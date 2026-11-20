@@ -121,16 +121,26 @@ async function importStorageState(file: string | undefined, verify: boolean) {
   db.close();
 }
 
+/** Online, consistent copy of the database (includes config, login and Telegram token). */
+async function backup(dest: string | undefined) {
+  if (!dest) throw new Error("用法：backup <目标文件>");
+  const db = openDataDb(DATA_DIR);
+  await db.backup(dest);
+  db.close();
+  console.log(`已备份到 ${dest}`);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 const commands: Record<string, () => Promise<void> | void> = {
   serve,
   collect,
   status,
+  backup: () => backup(args[0]),
   "import-storage-state": () => importStorageState(args.find((a) => !a.startsWith("--")), !args.includes("--no-verify")),
 };
 const run = commands[cmd ?? ""];
 if (!run) {
-  console.error("用法：cli.ts serve | collect | status | import-storage-state <file> [--no-verify]");
+  console.error("用法：cli.ts serve | collect | status | backup <file> | import-storage-state <file> [--no-verify]");
   process.exit(2);
 }
 Promise.resolve(run()).catch((err) => {

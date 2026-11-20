@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+ARG NODE_IMAGE=node:26.12-trixie-slim
+
+FROM ${NODE_IMAGE} AS web
+WORKDIR /app/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+FROM ${NODE_IMAGE} AS deps
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+FROM ${NODE_IMAGE}
+# firefox-esr/xvfb/x11vnc/websockify serve the in-page Google login; the Playwright
+# Firefox build (installed below with its system libraries) does the headless collection.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates firefox-esr xvfb x11vnc websockify fonts-noto-cjk tini \
+    && rm -rf /var/lib/apt/lists/*
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json ./
+RUN npx playwright install --with-deps firefox && rm -rf /var/lib/apt/lists/* /root/.npm
+COPY server/src ./server/src
+COPY --from=web /app/web/out ./web/out
+RUN mkdir -p /data && chown node:node /data
+USER node
+ENV DATA_DIR=/data LISTEN_ADDR=0.0.0.0:8080 NODE_ENV=production
+VOLUME /data
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+ENTRYPOINT ["tini", "--", "node", "server/src/cli.ts"]
+CMD ["serve"]
