@@ -28,7 +28,7 @@ RUN npx playwright install --with-deps firefox && rm -rf /var/lib/apt/lists/* /r
 COPY server/src ./server/src
 COPY --from=web /app/web/out ./web/out
 RUN mkdir -p /data && chown node:node /data
-USER node
+USER 1000:1000
 ENV DATA_DIR=/data LISTEN_ADDR=0.0.0.0:8080 NODE_ENV=production
 VOLUME /data
 EXPOSE 8080
