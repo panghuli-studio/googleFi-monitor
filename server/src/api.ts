@@ -78,16 +78,17 @@ export function buildState(svc: Service) {
   if (cycle) {
     const dayStarts = JSON.parse(samples[0].s!.day_starts) as number[];
     dayStarts.forEach((ds, i) => {
-      if (ds > t) return;
       const row: Record<string, number | string> = {
         day: new Date(ds * 1000).toLocaleDateString("en-US", { timeZone: tz, month: "numeric", day: "numeric" }),
       };
+      daily.push(row);
+      // Future days keep an empty slot so the axis spans the whole cycle.
+      if (ds > t) return;
       for (const { card, s } of samples) {
         if (s!.cycle_start !== cycle.start) continue;
         const vals = JSON.parse(s!.device_daily) as number[];
         row[card.id] = Number(formatGb(vals[i] ?? 0));
       }
-      daily.push(row);
     });
   }
   const lastRound = db.prepare("SELECT started_at, finished_at, ok, error FROM rounds ORDER BY id DESC LIMIT 1").get() as
@@ -178,7 +179,8 @@ export function createApp(svc: Service, login: LoginController, metrics: { conte
     const b = await body<{ baseVersion: number; config: BusinessConfig }>(c);
     try {
       const version = await svc.exclusive(async () => {
-        const v = saveConfig(db, b.config, b.baseVersion);
+        // Admin and per-card contacts may still be missing during first setup; readiness keeps monitoring off until they are set.
+        const v = saveConfig(db, b.config, b.baseVersion, { allowIncomplete: true });
         reevaluateAll(db);
         return v;
       });

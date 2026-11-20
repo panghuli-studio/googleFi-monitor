@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import Database from "better-sqlite3";
+import type { ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { existsSync } from "node:fs";
+import { createServer, type Server } from "node:net";
+import { join } from "node:path";
+import { test } from "node:test";
+import { LOGIN_URL, LoginSession } from "../src/login.ts";
+
+/** Stands in for Xvfb/Firefox/x11vnc/websockify: listens where the real tool would and records argv. */
+function fakeSpawner(onFirefoxExit: (profile: string) => void) {
+  const calls: { cmd: string; args: string[]; env: NodeJS.ProcessEnv }[] = [];
+  const servers: Server[] = [];
+  return {
+    calls,
+    servers,
+    spawn(cmd: string, args: string[], env: NodeJS.ProcessEnv) {
+      calls.push({ cmd, args, env });
+      const p = new EventEmitter() as ChildProcess & EventEmitter;
+      Object.assign(p, { exitCode: null, signalCode: null });
+      const listen = (port: number) => {
+        const s = createServer((c) => c.destroy()).listen(port, "127.0.0.1");
+        servers.push(s);
+      };
+      if (cmd === "x11vnc") listen(Number(args[args.indexOf("-rfbport") + 1]));
+      if (cmd === "websockify") listen(Number(args[0].split(":")[1]));
+      p.kill = () => {
+        if (p.exitCode !== null) return true;
+        if (cmd === "firefox-esr") onFirefoxExit(args[args.indexOf("--profile") + 1]);
+        Object.assign(p, { exitCode: 0 });
+        setImmediate(() => p.emit("exit", 0));
+        return true;
+      };
+      return p;
+    },
+  };
+}
+
+function writeCookies(profile: string, withSid: boolean) {
+  const db = new Database(join(profile, "cookies.sqlite"));
+  db.exec("CREATE TABLE moz_cookies (name TEXT, value TEXT, host TEXT, path TEXT, expiry INTEGER, isSecure INTEGER, isHttpOnly INTEGER, sameSite INTEGER)");
+  if (withSid) db.prepare("INSERT INTO moz_cookies VALUES ('SID', 'v', '.google.com', '/', 1829756911340, 1, 1, 256)").run();
+  db.close();
+}
+
+test("starts a non-automated Firefox on a virtual display and returns its Google cookies", async () => {
+  let profile = "";
+  const sp = fakeSpawner((p) => {
+    profile = p;
+    writeCookies(p, true);
+  });
+  const s = new LoginSession({ onIdle: () => {}, spawner: sp });
+  await s.start();
+  assert.deepEqual(sp.calls.map((c) => c.cmd), ["Xvfb", "firefox-esr", "x11vnc", "websockify"]);
+  const ff = sp.calls[1];
+  assert.ok(ff.args.includes("--no-remote") && ff.args.includes(LOGIN_URL));
+  assert.ok(!ff.args.some((a) => a.includes("marionette") || a.includes("remote-debugging")));
+  assert.equal(ff.env.DISPLAY, sp.calls[0].args[0]);
+  const state = await s.finish();
+  assert.deepEqual(state.cookies.map((c) => c.name), ["SID"]);
+  await s.close();
+  assert.equal(existsSync(profile), false, "temporary profile is deleted");
+  for (const srv of sp.servers) srv.close();
+});
+
+test("finishing before signing in is an error", async () => {
+  const sp = fakeSpawner((p) => writeCookies(p, false));
+  const s = new LoginSession({ onIdle: () => {}, spawner: sp });
+  await s.start();
+  await assert.rejects(() => s.finish(), /没有完成 Google 登录/);
+  await s.close();
+  for (const srv of sp.servers) srv.close();
+});

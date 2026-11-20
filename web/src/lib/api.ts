@@ -1,0 +1,178 @@
+import useSWR from "swr"
+
+export type Role = "main" | "data_only"
+export type CardStatus = "ok" | "warning" | "action" | "disconnected" | "unavailable" | "no_data"
+
+export interface CardConfig {
+  id: string
+  fiDeviceId: string
+  displayName: string
+  role: Role
+  limitGb: number
+  warningPercent: number
+  actionPercent: number
+  onAction: "disconnect" | "notify" | null
+  contact: string | null
+}
+
+export interface CardView extends CardConfig {
+  firstConfiguredAt: number
+  disconnected: boolean
+  usageBytes: number | null
+  usageGb: number | null
+  percent: number | null
+  displayText: string | null
+  sampleFromPreviousCycle: boolean
+  status: CardStatus
+  stale: boolean
+  lastSuccessAt: number | null
+  lastError: string | null
+}
+
+export interface Contact {
+  key: string
+  name: string
+  chatId: string
+}
+
+export interface Incident {
+  key: string
+  type: string
+  scope: string
+  openedAt: number
+  detail: string
+  title: string
+}
+
+export interface BusinessConfig {
+  adminContact: string | null
+  intervalHours: number
+  timeoutMinutes: number
+  contacts: Contact[]
+  cards: CardConfig[]
+}
+
+export interface AppState {
+  now: number
+  configVersion: number
+  readiness: { ready: boolean; missing: string[] }
+  account: { id: string | null; loginStored: boolean; loginOk: boolean | null }
+  telegram: { configured: boolean; last4: string | null; botUsername: string | null }
+  autoDisconnect: { available: boolean; enabled: boolean }
+  intervalHours: number
+  timeoutMinutes: number
+  adminContact: string | null
+  contacts: Contact[]
+  cycle: { start: number; end: number } | null
+  lastRound: { started_at: number; finished_at: number | null; ok: number; error: string | null } | null
+  lastSuccessAt: number | null
+  pendingNotifications: number
+  incidents: Incident[]
+  cards: CardView[]
+  daily: Record<string, number | string>[]
+  loginSession: { active: boolean; startedAt?: number }
+}
+
+export interface EventRow {
+  id: number
+  createdAt: number
+  kind: string
+  cardId: string | null
+  level: string | null
+  title: string
+  detail: string
+  configVersion: number | null
+  deliveries: string | null
+}
+
+export interface ScanCard {
+  fiDeviceId: string
+  name: string
+  role: Role
+  statusText: string | null
+  usageGb: number
+  configuredAs: string | null
+  roleConflict: boolean
+}
+
+export interface ScanResult {
+  accountId: string
+  accountBound: boolean
+  cards: ScanCard[]
+}
+
+export class ApiError extends Error {
+  fields?: Record<string, string>
+  constructor(message: string, fields?: Record<string, string>) {
+    super(message)
+    this.fields = fields
+  }
+}
+
+export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const res = await fetch(path, {
+    method: init?.method ?? "GET",
+    headers: init?.body === undefined ? undefined : { "content-type": "application/json" },
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `请求失败（HTTP ${res.status}）`, (data as { fields?: Record<string, string> }).fields)
+  return data as T
+}
+
+const fetcher = <T,>(path: string) => api<T>(path)
+
+export function useAppState() {
+  return useSWR<AppState>("/api/state", fetcher, { refreshInterval: 30_000 })
+}
+
+export function useEvents() {
+  return useSWR<EventRow[]>("/api/events?limit=200", fetcher, { refreshInterval: 60_000 })
+}
+
+export function configFromState(s: AppState): BusinessConfig {
+  return {
+    adminContact: s.adminContact,
+    intervalHours: s.intervalHours,
+    timeoutMinutes: s.timeoutMinutes,
+    contacts: s.contacts.map((c) => ({ ...c })),
+    cards: s.cards.map((c) => ({
+      id: c.id,
+      fiDeviceId: c.fiDeviceId,
+      displayName: c.displayName,
+      role: c.role,
+      limitGb: c.limitGb,
+      warningPercent: c.warningPercent,
+      actionPercent: c.actionPercent,
+      onAction: c.onAction,
+      contact: c.contact,
+    })),
+  }
+}
+
+export async function saveConfig(s: AppState, mutate: (cfg: BusinessConfig) => void) {
+  const cfg = configFromState(s)
+  mutate(cfg)
+  return api<{ version: number }>("/api/config", { method: "PUT", body: { baseVersion: s.configVersion, config: cfg } })
+}
+
+const SHANGHAI = "Asia/Shanghai"
+const FI_TZ = "America/Los_Angeles"
+
+export function fmtTime(sec: number | null | undefined) {
+  if (!sec) return "—"
+  return new Date(sec * 1000).toLocaleString("zh-CN", { timeZone: SHANGHAI, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+}
+
+export function fmtDay(sec: number) {
+  return new Date(sec * 1000).toLocaleDateString("zh-CN", { timeZone: FI_TZ, month: "long", day: "numeric" })
+}
+
+export function fmtAgo(sec: number | null, now: number) {
+  if (!sec) return "从未"
+  const d = now - sec
+  if (d < 60) return "刚刚"
+  if (d < 3600) return `${Math.floor(d / 60)} 分钟前`
+  if (d < 86400) return `${Math.floor(d / 3600)} 小时前`
+  return `${Math.floor(d / 86400)} 天前`
+}
