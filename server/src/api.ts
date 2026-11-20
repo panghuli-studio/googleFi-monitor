@@ -1,0 +1,343 @@
+import { Hono } from "hono";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { readAccount, saveStorageState } from "./collector.ts";
+import { closeIncident, latestSample, openIncidents, reevaluateAll } from "./events.ts";
+import type { LoginSession } from "./login.ts";
+import { findChats, sendTestMessage, verifyToken } from "./notifier.ts";
+import { formatGb, isStale, levelFor, percentOf } from "./rules.ts";
+import type { Service } from "./service.ts";
+import {
+  ConfigError,
+  configReadiness,
+  currentVersion,
+  DEFAULTS,
+  getSetting,
+  listCards,
+  loadConfig,
+  now,
+  saveConfig,
+  setSetting,
+  VersionConflictError,
+  type BusinessConfig,
+  type CardConfig,
+} from "./store.ts";
+
+export type CardStatus = "ok" | "warning" | "action" | "disconnected" | "unavailable" | "no_data";
+
+export interface LoginController {
+  current(): LoginSession | null;
+  start(): Promise<LoginSession>;
+  finish(): Promise<void>;
+  cancel(): Promise<void>;
+}
+
+const tz = "America/Los_Angeles";
+
+export function buildState(svc: Service) {
+  const db = svc.db;
+  const cfg = loadConfig(db);
+  const t = now();
+  const loginOk = getSetting(db, "login_ok");
+  const incidents = openIncidents(db);
+  const loginBroken = incidents.some((i) => i.type === "login" || i.type === "account_mismatch");
+  const token = getSetting(db, "telegram_token");
+  const cards = listCards(db).map((card) => {
+    const s = latestSample(db, card.id);
+    const st = db.prepare("SELECT last_success_at, last_attempt_at, last_ok, last_error FROM card_state WHERE card_id = ?").get(card.id) as
+      | { last_success_at: number | null; last_attempt_at: number | null; last_ok: number | null; last_error: string | null }
+      | undefined;
+    const stale = isStale(st?.last_success_at ?? null, card.firstConfiguredAt, t, cfg.intervalHours, cfg.timeoutMinutes);
+    const current = s && s.cycle_end > t ? s : null;
+    let status: CardStatus;
+    if (card.disconnected) status = "disconnected";
+    else if (!s) status = stale || st?.last_ok === 0 ? "unavailable" : "no_data";
+    else if (!current || stale || loginBroken || st?.last_ok === 0) status = "unavailable";
+    else {
+      const level = levelFor(current.usage_bytes, card);
+      status = level === "none" ? "ok" : level;
+    }
+    return {
+      ...card,
+      usageBytes: current?.usage_bytes ?? s?.usage_bytes ?? null,
+      usageGb: s ? Number(formatGb(current?.usage_bytes ?? s.usage_bytes)) : null,
+      percent: s ? percentOf(current?.usage_bytes ?? s.usage_bytes, card.limitGb) : null,
+      displayText: s?.display_text ?? null,
+      sampleFromPreviousCycle: Boolean(s && !current),
+      status,
+      stale,
+      lastSuccessAt: st?.last_success_at ?? null,
+      lastError: st?.last_ok === 0 ? st.last_error : null,
+    };
+  });
+
+  const samples = listCards(db)
+    .map((c) => ({ card: c, s: latestSample(db, c.id) }))
+    .filter((x) => x.s && x.s.cycle_end > t);
+  const cycle = samples[0]?.s ? { start: samples[0].s.cycle_start, end: samples[0].s.cycle_end } : null;
+  const daily: Record<string, number | string>[] = [];
+  if (cycle) {
+    const dayStarts = JSON.parse(samples[0].s!.day_starts) as number[];
+    dayStarts.forEach((ds, i) => {
+      if (ds > t) return;
+      const row: Record<string, number | string> = {
+        day: new Date(ds * 1000).toLocaleDateString("en-US", { timeZone: tz, month: "numeric", day: "numeric" }),
+      };
+      for (const { card, s } of samples) {
+        if (s!.cycle_start !== cycle.start) continue;
+        const vals = JSON.parse(s!.device_daily) as number[];
+        row[card.id] = Number(formatGb(vals[i] ?? 0));
+      }
+      daily.push(row);
+    });
+  }
+  const lastRound = db.prepare("SELECT started_at, finished_at, ok, error FROM rounds ORDER BY id DESC LIMIT 1").get() as
+    | { started_at: number; finished_at: number | null; ok: number; error: string | null }
+    | undefined;
+  const lastOk = db.prepare("SELECT MAX(finished_at) AS t FROM rounds WHERE ok = 1").get() as { t: number | null };
+  const pending = db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE status = 'pending'").get() as { n: number };
+  const readiness = configReadiness(db);
+
+  return {
+    now: t,
+    configVersion: currentVersion(db),
+    readiness,
+    account: { id: getSetting(db, "account_id"), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: loginOk === null ? null : loginOk === "1" },
+    telegram: { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") },
+    autoDisconnect: { available: false, enabled: false },
+    intervalHours: cfg.intervalHours,
+    timeoutMinutes: cfg.timeoutMinutes,
+    adminContact: cfg.adminContact,
+    contacts: cfg.contacts,
+    cycle,
+    lastRound: lastRound ?? null,
+    lastSuccessAt: lastOk.t,
+    pendingNotifications: pending.n,
+    incidents,
+    cards,
+    daily,
+    defaults: DEFAULTS,
+    loginSession: svc.loginSession ? { active: true, startedAt: svc.loginSession.startedAt } : { active: false },
+  };
+}
+
+async function body<T>(c: { req: { json(): Promise<unknown> } }): Promise<T> {
+  try {
+    return (await c.req.json()) as T;
+  } catch {
+    return {} as T;
+  }
+}
+
+function errorMessage(err: unknown) {
+  return err instanceof Error ? err.message : String(err);
+}
+
+export function createApp(svc: Service, login: LoginController, metrics: { contentType: string; render(): Promise<string> }, staticRoot: string) {
+  const db = svc.db;
+  const app = new Hono();
+
+  // Writes must come from this site: blocks cross-site form posts and fetches from other pages.
+  app.use("/api/*", async (c, next) => {
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+      const origin = c.req.header("origin");
+      const host = c.req.header("host");
+      if (origin && (!host || new URL(origin).host !== host)) return c.json({ error: "跨站请求被拒绝" }, 403);
+    }
+    await next();
+  });
+
+  app.get("/healthz", (c) => c.text("ok"));
+  app.get("/metrics", async (c) => c.body(await metrics.render(), 200, { "Content-Type": metrics.contentType }));
+
+  app.get("/api/state", (c) => c.json(buildState(svc)));
+
+  app.get("/api/events", (c) => {
+    const limit = Math.min(Number(c.req.query("limit") ?? 200) || 200, 1000);
+    const rows = db
+      .prepare(
+        `SELECT e.id, e.created_at AS createdAt, e.kind, e.card_id AS cardId, e.level, e.title, e.detail, e.config_version AS configVersion,
+           (SELECT GROUP_CONCAT(o.status) FROM outbox o WHERE o.event_id = e.id) AS deliveries
+         FROM events e ORDER BY e.id DESC LIMIT ?`,
+      )
+      .all(limit);
+    return c.json(rows);
+  });
+
+  app.get("/api/config/versions", (c) =>
+    c.json(db.prepare("SELECT id, created_at AS createdAt, summary FROM config_versions ORDER BY id DESC LIMIT 100").all()),
+  );
+  app.get("/api/config/versions/:id", (c) => {
+    const row = db.prepare("SELECT id, created_at AS createdAt, summary, snapshot FROM config_versions WHERE id = ?").get(Number(c.req.param("id"))) as
+      | { snapshot: string }
+      | undefined;
+    return row ? c.json({ ...row, snapshot: JSON.parse(row.snapshot) }) : c.json({ error: "版本不存在" }, 404);
+  });
+  app.get("/api/config/export", (c) => c.json({ version: currentVersion(db), config: loadConfig(db) }));
+
+  app.put("/api/config", async (c) => {
+    const b = await body<{ baseVersion: number; config: BusinessConfig }>(c);
+    try {
+      const version = await svc.exclusive(async () => {
+        const v = saveConfig(db, b.config, b.baseVersion);
+        reevaluateAll(db);
+        return v;
+      });
+      svc.schedule();
+      void svc.flush();
+      return c.json({ version });
+    } catch (err) {
+      if (err instanceof VersionConflictError) return c.json({ error: err.message }, 409);
+      if (err instanceof ConfigError) return c.json({ error: err.message, fields: err.fields }, 400);
+      throw err;
+    }
+  });
+
+  app.post("/api/scan", async (c) => {
+    const state = svc.loginStorageState();
+    if (!state) return c.json({ error: "请先登录 Google" }, 400);
+    try {
+      const result = await svc.exclusive(() => readAccount(state, svc.fetcher, loadConfig(db).timeoutMinutes * 60_000));
+      saveStorageState(db, result.fetched.storageState);
+      setSetting(db, "login_ok", "1");
+      closeIncident(db, "login", "account", "账户页已能正常读取。");
+      const bound = getSetting(db, "account_id");
+      if (bound && bound !== result.parsed.accountId) return c.json({ error: "读到的账号与已绑定的账号不同，扫描结果已拒绝" }, 409);
+      const known = new Map(listCards(db).map((x) => [x.fiDeviceId, x]));
+      return c.json({
+        accountId: result.parsed.accountId,
+        accountBound: Boolean(bound),
+        cards: result.parsed.cards.map((pc) => ({
+          fiDeviceId: pc.fiDeviceId,
+          name: pc.name,
+          role: pc.role,
+          statusText: pc.statusText,
+          usageGb: Number(formatGb(pc.usageBytes)),
+          configuredAs: known.get(pc.fiDeviceId)?.id ?? null,
+          roleConflict: Boolean(known.get(pc.fiDeviceId) && known.get(pc.fiDeviceId)!.role !== pc.role),
+        })),
+      });
+    } catch (err) {
+      return c.json({ error: errorMessage(err) }, 502);
+    }
+  });
+
+  /** Adds the chosen new cards with default limits; binds the account on first use. */
+  app.post("/api/scan/apply", async (c) => {
+    const b = await body<{ baseVersion: number; accountId: string; cards: { fiDeviceId: string; name: string; role: "main" | "data_only" }[] }>(c);
+    const bound = getSetting(db, "account_id");
+    if (bound && bound !== b.accountId) return c.json({ error: "账号与绑定不符" }, 409);
+    try {
+      const version = await svc.exclusive(async () =>
+        db.transaction(() => {
+          const cfg = loadConfig(db);
+          const existing = new Set(cfg.cards.map((x) => x.fiDeviceId));
+          const usedIds = new Set(cfg.cards.map((x) => x.id));
+          const added: CardConfig[] = [];
+          for (const pc of b.cards ?? []) {
+            if (existing.has(pc.fiDeviceId)) continue;
+            const prefix = pc.role === "main" ? "main" : "data";
+            let n = 1;
+            while (usedIds.has(`${prefix}_${String(n).padStart(2, "0")}`)) n++;
+            const id = `${prefix}_${String(n).padStart(2, "0")}`;
+            usedIds.add(id);
+            added.push({
+              id,
+              fiDeviceId: pc.fiDeviceId,
+              displayName: pc.name,
+              role: pc.role,
+              limitGb: DEFAULTS.limitGb,
+              warningPercent: DEFAULTS.warningPercent,
+              actionPercent: DEFAULTS.actionPercent,
+              onAction: pc.role === "data_only" ? "disconnect" : null,
+              contact: null,
+            });
+          }
+          const v = saveConfig(db, { ...cfg, cards: [...cfg.cards, ...added] }, b.baseVersion, { allowIncomplete: true });
+          if (!bound) setSetting(db, "account_id", b.accountId);
+          return v;
+        })(),
+      );
+      svc.schedule();
+      return c.json({ version });
+    } catch (err) {
+      if (err instanceof VersionConflictError) return c.json({ error: err.message }, 409);
+      if (err instanceof ConfigError) return c.json({ error: err.message, fields: err.fields }, 400);
+      throw err;
+    }
+  });
+
+  app.post("/api/collect", async (c) => {
+    try {
+      return c.json(await svc.collectNow());
+    } catch (err) {
+      return c.json({ error: errorMessage(err) }, 500);
+    }
+  });
+
+  app.put("/api/telegram/token", async (c) => {
+    const b = await body<{ token: string }>(c);
+    const token = (b.token ?? "").trim();
+    if (!/^\d+:[\w-]{20,}$/.test(token)) return c.json({ error: "token 格式不对，应形如 123456:ABC…" }, 400);
+    try {
+      const me = await verifyToken(token);
+      setSetting(db, "telegram_token", token);
+      setSetting(db, "telegram_bot_username", me.username);
+      void svc.flush();
+      return c.json({ botUsername: me.username, last4: token.slice(-4) });
+    } catch (err) {
+      return c.json({ error: `getMe 校验失败：${errorMessage(err)}` }, 400);
+    }
+  });
+
+  app.get("/api/telegram/chats", async (c) => {
+    const token = getSetting(db, "telegram_token");
+    if (!token) return c.json({ error: "请先填写 Telegram bot token" }, 400);
+    try {
+      return c.json(await findChats(token));
+    } catch (err) {
+      return c.json({ error: errorMessage(err) }, 502);
+    }
+  });
+
+  app.post("/api/telegram/test", async (c) => {
+    const b = await body<{ contactKey: string }>(c);
+    try {
+      await sendTestMessage(db, b.contactKey, svc.sender);
+      return c.json({ ok: true });
+    } catch (err) {
+      return c.json({ error: errorMessage(err) }, 400);
+    }
+  });
+
+  app.put("/api/auto-disconnect", (c) => c.json({ error: "自动下线功能尚未上线" }, 409));
+  app.post("/api/cards/:id/disconnect", (c) => c.json({ error: "手动下线功能尚未上线" }, 409));
+
+  app.post("/api/login/start", async (c) => {
+    try {
+      const s = await login.start();
+      return c.json({ id: s.id, wsPath: "/api/login/vnc" });
+    } catch (err) {
+      return c.json({ error: `无法启动登录浏览器：${errorMessage(err)}` }, 500);
+    }
+  });
+  app.post("/api/login/finish", async (c) => {
+    try {
+      await login.finish();
+      return c.json({ ok: true });
+    } catch (err) {
+      return c.json({ error: errorMessage(err) }, 400);
+    }
+  });
+  app.post("/api/login/cancel", async (c) => {
+    await login.cancel();
+    return c.json({ ok: true });
+  });
+
+  app.onError((err, c) => {
+    console.error(err);
+    return c.json({ error: errorMessage(err) }, 500);
+  });
+
+  app.use("/*", serveStatic({ root: staticRoot }));
+  return app;
+}

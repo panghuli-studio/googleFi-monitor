@@ -1,0 +1,259 @@
+// Parses the page data embedded in the initial HTML of https://fi.google.com/account.
+// The data is an HTML-entity-escaped JSON object of nested positional arrays without
+// field names; see docs/architecture.md "数据来源与解析".
+
+export class LoginRequiredError extends Error {
+  constructor(message = "Google 登录态失效：账户页跳转到了登录页") {
+    super(message);
+    this.name = "LoginRequiredError";
+  }
+}
+
+export class StructureError extends Error {
+  constructor(message: string) {
+    super(`账户页结构无法识别：${message}`);
+    this.name = "StructureError";
+  }
+}
+
+export type Role = "main" | "data_only";
+
+export interface ParsedCard {
+  fiDeviceId: string;
+  name: string;
+  role: Role;
+  statusText: string | null;
+  dayStarts: number[];
+  deviceDaily: number[];
+  tetheredDaily: number[] | null;
+  usageBytes: number;
+  displayText: string | null;
+}
+
+export interface ParsedAccountDaily {
+  dayStarts: number[];
+  allDevices: number[];
+  tethered: number[] | null;
+}
+
+export interface ParsedAccount {
+  accountId: string;
+  cycleStart: number;
+  cycleEnd: number;
+  cards: ParsedCard[];
+  accountDaily: ParsedAccountDaily | null;
+}
+
+type Node = unknown;
+
+const DAY = 86400;
+
+function decodeEntities(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|quot|amp|lt|gt|apos|#39);/gi, (_m, e: string) => {
+    const k = e.toLowerCase();
+    if (k === "quot") return '"';
+    if (k === "amp") return "&";
+    if (k === "lt") return "<";
+    if (k === "gt") return ">";
+    if (k === "apos" || k === "#39") return "'";
+    if (k.startsWith("#x")) return String.fromCodePoint(parseInt(k.slice(2), 16));
+    return String.fromCodePoint(parseInt(k.slice(1), 10));
+  });
+}
+
+export function looksLikeLoginPage(finalUrl: string, html: string): boolean {
+  if (/^https:\/\/accounts\.google\.com\//.test(finalUrl)) return true;
+  return !html.includes('data-d="') && /<form[^>]+(signin|ServiceLogin)/i.test(html);
+}
+
+function extractPageData(html: string): Record<string, Node> {
+  const m = html.match(/<span class="YW2M1e" data-d="([^"]*)"/);
+  if (!m) throw new StructureError("找不到页面数据节点（YW2M1e data-d）");
+  try {
+    return JSON.parse(decodeEntities(m[1])) as Record<string, Node>;
+  } catch {
+    throw new StructureError("页面数据不是合法 JSON");
+  }
+}
+
+function* walk(node: Node): Generator<Node[]> {
+  if (!Array.isArray(node)) {
+    if (node && typeof node === "object") for (const v of Object.values(node)) yield* walk(v);
+    return;
+  }
+  yield node;
+  for (const child of node) yield* walk(child);
+}
+
+function at(node: Node, ...path: number[]): Node {
+  let cur = node;
+  for (const i of path) {
+    if (!Array.isArray(cur)) return undefined;
+    cur = cur[i];
+  }
+  return cur;
+}
+
+const str = (v: Node): string | undefined => (typeof v === "string" ? v : undefined);
+const isLabel = (v: Node, text: string) => Array.isArray(v) && v.length === 2 && v[1] === text;
+const isNumArray = (v: Node): v is number[] =>
+  Array.isArray(v) && v.every((x) => typeof x === "number" && Number.isFinite(x) && x >= 0);
+
+interface ListEntry {
+  fiDeviceId: string;
+  name: string;
+  subText: string | null;
+  accountId: string | null;
+}
+
+// Entry shape: [null, [null, [[null, [loc, [null, name]]], [[null, [loc, [null, subtitle]]]]], [… 26: [id]], null, null, [null, typeCode, _, accountId]]]
+function parseListEntries(root: Node): ListEntry[] {
+  for (const arr of walk(root)) {
+    const entries: ListEntry[] = [];
+    for (const e of arr) {
+      const id = str(at(e, 1, 2, 26, 0));
+      const name = str(at(e, 1, 1, 0, 1, 1, 1));
+      if (!id || name === undefined) continue;
+      entries.push({
+        fiDeviceId: id,
+        name,
+        subText: str(at(e, 1, 1, 1, 0, 1, 1, 1)) ?? null,
+        accountId: str(at(e, 1, 5, 3)) ?? null,
+      });
+    }
+    if (entries.some((x) => x.fiDeviceId.startsWith("device-"))) return entries;
+  }
+  throw new StructureError("找不到设备与订阅列表");
+}
+
+// Detail map entry: ["device-…", [["en_US", "Device details"], …]]
+function parseDetails(root: Node): Map<string, Node> {
+  const details = new Map<string, Node>();
+  for (const arr of walk(root)) {
+    if (arr.length === 2 && typeof arr[0] === "string" && isLabel(at(arr, 1, 0), "Device details")) {
+      details.set(arr[0], arr[1]);
+    }
+  }
+  return details;
+}
+
+interface DailySeries {
+  dayStarts: number[];
+  series: Map<string, number[]>;
+}
+
+// Chart node: [["en_US", "Daily"], null, [[null, dayStarts[], [[null, idx, [loc, label], values[], …], …], …]]]
+function findDaily(node: Node): DailySeries | null {
+  for (const arr of walk(node)) {
+    if (!isLabel(arr[0], "Daily")) continue;
+    const body = at(arr, 2, 0);
+    const dayStarts = at(body, 1);
+    const seriesList = at(body, 2);
+    if (!isNumArray(dayStarts) || !Array.isArray(seriesList)) {
+      throw new StructureError("Daily 序列缺少时间戳或用量数组");
+    }
+    const series = new Map<string, number[]>();
+    for (const s of seriesList) {
+      const label = str(at(s, 2, 1));
+      const values = at(s, 3);
+      if (!label || !isNumArray(values) || values.length !== dayStarts.length) {
+        throw new StructureError("Daily 用量数组与时间戳长度不一致或含非数字");
+      }
+      series.set(label, values);
+    }
+    return { dayStarts, series };
+  }
+  return null;
+}
+
+// Summary entry: [null, null, null, [loc, label], …, [null, null, [null, [loc, [null, "<span>0.18 GB</span>"]]]]]
+function findDisplayText(node: Node, label: string): string | null {
+  for (const arr of walk(node)) {
+    if (arr[0] === null && isLabel(arr[3], label)) {
+      const html = str(at(arr, 8, 2, 1, 1, 1));
+      if (html) return html.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim();
+    }
+  }
+  return null;
+}
+
+function containsText(node: Node, text: string): boolean {
+  for (const arr of walk(node)) if (arr.some((x) => typeof x === "string" && x === text)) return true;
+  return false;
+}
+
+function findCycleEnd(root: Node): number {
+  for (const arr of walk(root)) {
+    const text = str(at(arr, 0, 1, 1, 1));
+    if (text && text.startsWith("Cycle ends") && typeof arr[1] === "string" && /^\d{10}$/.test(arr[1])) {
+      return Number(arr[1]);
+    }
+  }
+  throw new StructureError("找不到账期终点（Cycle ends）");
+}
+
+function checkDayStarts(dayStarts: number[]) {
+  if (dayStarts.length === 0) throw new StructureError("Daily 时间戳为空");
+  for (let i = 1; i < dayStarts.length; i++) {
+    const gap = dayStarts[i] - dayStarts[i - 1];
+    // Daylight saving changes shift local midnight by an hour.
+    if (gap !== DAY && gap !== DAY - 3600 && gap !== DAY + 3600) {
+      throw new StructureError(`Daily 时间戳间隔异常（${gap} 秒）`);
+    }
+  }
+}
+
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com/account"): ParsedAccount {
+  if (looksLikeLoginPage(finalUrl, html)) throw new LoginRequiredError();
+  const data = extractPageData(html);
+
+  const entries = parseListEntries(data);
+  const deviceEntries = entries.filter((e) => e.fiDeviceId.startsWith("device-"));
+  const accountIds = new Set(deviceEntries.map((e) => e.accountId));
+  if (accountIds.size !== 1 || accountIds.has(null)) throw new StructureError("设备列表中的账号标识缺失或不一致");
+  const accountId = [...accountIds][0] as string;
+
+  const details = parseDetails(data);
+  const cycleEnd = findCycleEnd(data);
+
+  const cards: ParsedCard[] = deviceEntries.map((e) => {
+    const detail = details.get(e.fiDeviceId);
+    if (!detail) throw new StructureError(`卡 ${e.fiDeviceId} 没有详情数据`);
+    const daily = findDaily(detail);
+    if (!daily) throw new StructureError(`卡 ${e.fiDeviceId} 没有 Daily 序列`);
+    checkDayStarts(daily.dayStarts);
+    const device = daily.series.get("Device");
+    if (!device) throw new StructureError(`卡 ${e.fiDeviceId} 的 Daily 序列缺少 Device`);
+    const role: Role = containsText(detail, "Data-only SIM") ? "data_only" : "main";
+    return {
+      fiDeviceId: e.fiDeviceId,
+      name: e.name,
+      role,
+      statusText: role === "data_only" ? e.subText : null,
+      dayStarts: daily.dayStarts,
+      deviceDaily: device,
+      tetheredDaily: daily.series.get("Tethered devices") ?? null,
+      usageBytes: sum(device),
+      displayText: findDisplayText(detail, "Device"),
+    };
+  });
+
+  const starts = new Set(cards.map((c) => c.dayStarts[0]));
+  if (starts.size !== 1) throw new StructureError("各卡 Daily 序列的起点不一致，无法确定账期起点");
+  const cycleStart = cards[0].dayStarts[0];
+  const length = (cycleEnd - cycleStart) / DAY;
+  if (length < 27 || length > 32) throw new StructureError(`账期长度异常（${length.toFixed(2)} 天）`);
+
+  let accountDaily: ParsedAccountDaily | null = null;
+  for (const arr of walk(data)) {
+    if (!isLabel(arr[1], "Your daily activity")) continue;
+    const d = findDaily(arr);
+    const all = d?.series.get("All devices");
+    if (d && all) accountDaily = { dayStarts: d.dayStarts, allDevices: all, tethered: d.series.get("Tethered devices") ?? null };
+    break;
+  }
+
+  return { accountId, cycleStart, cycleEnd, cards, accountDaily };
+}

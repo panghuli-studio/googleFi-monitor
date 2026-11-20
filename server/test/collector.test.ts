@@ -1,0 +1,193 @@
+import assert from "node:assert/strict";
+import { beforeEach, mock, test } from "node:test";
+import { collectRound } from "../src/collector.ts";
+import { reevaluateAll } from "../src/events.ts";
+import { LoginRequiredError } from "../src/parser.ts";
+import { checkStaleness } from "../src/service.ts";
+import { configReadiness, setSetting } from "../src/store.ts";
+import { configuredDb, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, GiB, fakeFetcher, freshDb, outbox, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
+
+const DAY = 86400;
+let clock = (CYCLE_START + 2 * DAY) * 1000;
+beforeEach(() => {
+  clock = (CYCLE_START + 2 * DAY) * 1000;
+  mock.timers.reset();
+  mock.timers.enable({ apis: ["Date"], now: clock });
+});
+const advance = (sec: number) => mock.timers.tick(sec * 1000);
+
+test("first round on an unconfigured install stores nothing and reports unconfigured cards without notifying", async () => {
+  const db = freshDb();
+  const r = await collectRound(db, fakeFetcher([FIXTURE]));
+  assert.equal(r.ok, true);
+  assert.equal(outbox(db).length, 0);
+  const open = db.prepare("SELECT key FROM incidents WHERE open = 1").all();
+  assert.equal(open.length, 4);
+  assert.equal(configReadiness(db).ready, false);
+});
+
+test("below thresholds: samples are written, no notifications", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM samples").get() as { n: number }).n, 4);
+  assert.deepEqual(outbox(db), []);
+});
+
+test("warning goes to the card contact once; reruns and restarts do not repeat it", async () => {
+  const db = configuredDb();
+  const page = withUsage({ [DATA_A]: 9.2 * GiB });
+  await collectRound(db, fakeFetcher([page]));
+  await collectRound(db, fakeFetcher([page]));
+  reevaluateAll(db);
+  const o = outbox(db);
+  assert.equal(o.length, 1);
+  assert.deepEqual([o[0].contact_key, o[0].level, o[0].card_id], ["c1", "warning", "data_a"]);
+});
+
+test("first sample already at the action level sends only the action message, to contact and admin", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 10.5 * GiB })]));
+  const o = outbox(db).filter((x) => x.card_id === "data_a");
+  assert.deepEqual(o.map((x) => [x.contact_key, x.level]).sort(), [["admin", "action"], ["c1", "action"]]);
+  const text = (db.prepare("SELECT text FROM outbox LIMIT 1").get() as { text: string }).text;
+  assert.match(text, /自动下线尚未上线/);
+  assert.match(text, /延迟一天/);
+});
+
+test("main card at the action level alerts its contact only and keeps using", async () => {
+  const db = configuredDb((cfg) => (cfg.cards[0].contact = "c1"));
+  await collectRound(db, fakeFetcher([withUsage({ "device-1000000000000000001": 11 * GiB })]));
+  const o = outbox(db);
+  assert.deepEqual(o.map((x) => [x.contact_key, x.level]), [["c1", "action"]]);
+});
+
+test("same recipient for contact and admin gets a single message", async () => {
+  const db = configuredDb((cfg) => (cfg.cards[1].contact = "admin"));
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 10 * GiB })]));
+  assert.equal(outbox(db).length, 1);
+});
+
+test("warning then action produces both levels; a later downward revision does not resend", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 10.2 * GiB })]));
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 1 * GiB })]));
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 10.2 * GiB })]));
+  const o = outbox(db).filter((x) => x.card_id === "data_a");
+  assert.deepEqual(o.map((x) => `${x.level}:${x.contact_key}`), ["warning:c1", "action:c1", "action:admin"]);
+});
+
+test("a new billing cycle resets the dedup", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
+  advance(30 * DAY);
+  await collectRound(db, fakeFetcher([shiftCycle(30 * DAY, withUsage({ [DATA_A]: 9.5 * GiB }))]));
+  assert.equal(outbox(db).filter((x) => x.level === "warning").length, 2);
+});
+
+test("samples from a finished cycle are not re-evaluated after restart or config save", async () => {
+  const db = configuredDb((cfg) => (cfg.cards[1].limitGb = 100));
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
+  advance(29 * DAY);
+  updateConfig(db, (cfg) => (cfg.cards[1].limitGb = 10));
+  reevaluateAll(db);
+  assert.equal(outbox(db).length, 0);
+});
+
+test("lowering the limit re-evaluates the latest sample without a new fetch", async () => {
+  const db = configuredDb((cfg) => (cfg.cards[1].limitGb = 100));
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
+  assert.equal(outbox(db).length, 0);
+  updateConfig(db, (cfg) => (cfg.cards[1].limitGb = 10));
+  reevaluateAll(db);
+  assert.equal(outbox(db).length, 1);
+});
+
+test("changing the contact cancels the old pending message and notifies the new contact", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
+  updateConfig(db, (cfg) => (cfg.cards[1].contact = "c2"));
+  reevaluateAll(db);
+  const { flushOutbox } = await import("../src/notifier.ts");
+  setSetting(db, "telegram_token", "1:abc");
+  const sent: string[] = [];
+  await flushOutbox(db, { send: async (_t, chat) => void sent.push(chat) });
+  assert.deepEqual(sent, ["1003"]);
+  assert.deepEqual(outbox(db).map((x) => `${x.contact_key}:${x.status}`), ["c1:cancelled", "c2:sent"]);
+});
+
+test("login failure opens one incident, writes no samples and recovers once", async () => {
+  const db = configuredDb();
+  const f = fakeFetcher([new LoginRequiredError(), new LoginRequiredError(), FIXTURE, new LoginRequiredError()]);
+  await collectRound(db, f);
+  await collectRound(db, f);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM samples").get() as { n: number }).n, 0);
+  await collectRound(db, f);
+  await collectRound(db, f);
+  const kinds = outbox(db).filter((x) => x.incident_key === "login:account").map((x) => x.kind);
+  assert.deepEqual(kinds, ["incident_open", "incident_recover", "incident_open"]);
+});
+
+test("structure change is reported and never stored as zero", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([variant((t) => t.replaceAll('"Daily"', '"Hourly"'))]));
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM samples").get() as { n: number }).n, 0);
+  assert.deepEqual(outbox(db).map((x) => x.incident_key), ["inventory:account"]);
+});
+
+test("account mismatch stops the round without writing samples", async () => {
+  const db = configuredDb();
+  setSetting(db, "account_id", "someone-else");
+  const r = await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 11 * GiB })]));
+  assert.equal(r.ok, false);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM samples").get() as { n: number }).n, 0);
+  assert.deepEqual(outbox(db).map((x) => x.incident_key), ["account_mismatch:account"]);
+});
+
+test("a card missing from the list alerts only after two consecutive rounds", async () => {
+  const db = configuredDb();
+  const missingC = variant((t) => {
+    const d = JSON.parse(t);
+    const list = d["3"][27][4][0][1][5][1] as unknown[][];
+    d["3"][27][4][0][1][5][1] = list.filter((e) => !JSON.stringify(e).includes(DATA_C));
+    return JSON.stringify(d);
+  });
+  const f = fakeFetcher([missingC, missingC, FIXTURE]);
+  await collectRound(db, f);
+  assert.equal(outbox(db).length, 0);
+  await collectRound(db, f);
+  await collectRound(db, f);
+  assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.kind}`), ["card_failure:data_c:incident_open", "card_failure:data_c:incident_recover"]);
+});
+
+test("an unconfigured card notifies the admin once, across rounds, and closes when configured", async () => {
+  const db = configuredDb((cfg) => (cfg.cards = cfg.cards.filter((c) => c.fiDeviceId !== DATA_B)));
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.contact_key}`), [`unconfigured:${DATA_B}:admin`]);
+  updateConfig(db, (cfg) =>
+    cfg.cards.push({ id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, actionPercent: 100, onAction: "notify", contact: "c2" }),
+  );
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  assert.equal(outbox(db).at(-1)?.kind, "incident_recover");
+});
+
+test("staleness: a never-collected card goes stale from its configuration time and recovers once collected", async () => {
+  const db = configuredDb();
+  checkStaleness(db);
+  assert.equal(outbox(db).length, 0);
+  advance(12 * 3600 + 601);
+  checkStaleness(db);
+  checkStaleness(db);
+  assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.kind}`), ["stale:account:incident_open"]);
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  checkStaleness(db);
+  assert.equal(outbox(db).at(-1)?.kind, "incident_recover");
+});
+
+test("every event stores the config version and thresholds in force when it fired", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
+  const e = db.prepare("SELECT config_version, limit_bytes, warning_percent, action_percent, usage_bytes FROM events WHERE kind = 'card_warning'").get();
+  assert.deepEqual({ ...(e as object) }, { config_version: 1, limit_bytes: 10 * GiB, warning_percent: 90, action_percent: 100, usage_bytes: Math.round(9.5 * GiB) });
+});

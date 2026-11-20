@@ -1,0 +1,111 @@
+import { readFileSync } from "node:fs";
+import { openDb, type DB } from "../src/db.ts";
+import type { FetchResult, StorageState } from "../src/fetcher.ts";
+import { currentVersion, loadConfig, saveConfig, setSetting, type BusinessConfig } from "../src/store.ts";
+
+export const FIXTURE = readFileSync(new URL("./fixtures/account-2026-11.html", import.meta.url), "utf8");
+export const MAIN = "device-1000000000000000001";
+export const DATA_A = "device-1000000000000000002";
+export const DATA_B = "device-1000000000000000003";
+export const DATA_C = "device-1000000000000000004";
+export const CYCLE_START = 1795161600;
+export const CYCLE_END = 1797753600;
+export const GiB = 1024 ** 3;
+
+const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const encode = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Rewrites the page data of the sanitized fixture, e.g. to set non-zero usage. */
+export function variant(mutate: (text: string) => string, html = FIXTURE): string {
+  return html.replace(/data-d="([^"]*)"/, (_m, d: string) => `data-d="${encode(mutate(decode(d)))}"`);
+}
+
+/** Sets the first day of a card's "Device" series to the given byte count. */
+export function withUsage(usage: Record<string, number>, html = FIXTURE): string {
+  return variant((text) => {
+    const data = JSON.parse(text);
+    const details = data["3"][27][10] as [string, unknown][];
+    for (const [id, detail] of details) {
+      if (!(id in usage)) continue;
+      const stack: unknown[] = [detail];
+      while (stack.length) {
+        const n = stack.pop();
+        if (!Array.isArray(n)) continue;
+        if (Array.isArray(n[2]) && n[2][1] === "Device" && Array.isArray(n[3])) {
+          n[3] = n[3].map(() => 0);
+          n[3][0] = usage[id];
+        }
+        stack.push(...n);
+      }
+    }
+    return JSON.stringify(data);
+  }, html);
+}
+
+/** Moves the billing cycle (day starts and cycle end) by whole seconds. */
+export function shiftCycle(offset: number, html = FIXTURE): string {
+  const known = new Set<number>([CYCLE_END]);
+  for (let t = CYCLE_START; t < CYCLE_END; t += 86400) known.add(t);
+  return variant((text) => text.replace(/\b17\d{8}\b/g, (m) => (known.has(Number(m)) ? String(Number(m) + offset) : m)), html);
+}
+
+export function fakeFetcher(pages: (string | Error)[]) {
+  let i = 0;
+  const calls: number[] = [];
+  const fn = async (state: StorageState): Promise<FetchResult> => {
+    calls.push(i);
+    const p = pages[Math.min(i++, pages.length - 1)];
+    if (p instanceof Error) throw p;
+    return { html: p, finalUrl: "https://fi.google.com/account", status: 200, storageState: state };
+  };
+  return Object.assign(fn, { calls });
+}
+
+export function freshDb(): DB {
+  const db = openDb(":memory:");
+  setSetting(db, "storage_state", JSON.stringify({ cookies: [{ name: "SID", value: "x", domain: ".google.com", path: "/", expires: -1, httpOnly: true, secure: true, sameSite: "Lax" }], origins: [] }));
+  return db;
+}
+
+/** Account bound + four cards configured with contacts and an admin. */
+export function configuredDb(overrides: (cfg: BusinessConfig) => void = () => {}): DB {
+  const db = freshDb();
+  setSetting(db, "account_id", "100000000001");
+  const cfg: BusinessConfig = {
+    adminContact: "admin",
+    intervalHours: 6,
+    timeoutMinutes: 10,
+    contacts: [
+      { key: "admin", name: "管理员", chatId: "1001" },
+      { key: "c1", name: "联系人 1", chatId: "1002" },
+      { key: "c2", name: "联系人 2", chatId: "1003" },
+    ],
+    cards: [
+      { id: "main", fiDeviceId: MAIN, displayName: "主卡", role: "main", limitGb: 10, warningPercent: 90, actionPercent: 100, onAction: null, contact: "admin" },
+      { id: "data_a", fiDeviceId: DATA_A, displayName: "副卡 A", role: "data_only", limitGb: 10, warningPercent: 90, actionPercent: 100, onAction: "disconnect", contact: "c1" },
+      { id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, actionPercent: 100, onAction: "notify", contact: "c2" },
+      { id: "data_c", fiDeviceId: DATA_C, displayName: "副卡 C", role: "data_only", limitGb: 10, warningPercent: 90, actionPercent: 100, onAction: "disconnect", contact: "c2" },
+    ],
+  };
+  overrides(cfg);
+  saveConfig(db, cfg, currentVersion(db));
+  return db;
+}
+
+export function updateConfig(db: DB, mutate: (cfg: BusinessConfig) => void) {
+  const cfg = loadConfig(db);
+  mutate(cfg);
+  saveConfig(db, cfg, currentVersion(db));
+}
+
+export function outbox(db: DB) {
+  return db.prepare("SELECT o.contact_key, o.status, o.target_kind, e.kind, e.level, e.card_id, e.incident_key FROM outbox o JOIN events e ON e.id = o.event_id ORDER BY o.id").all() as {
+    contact_key: string;
+    status: string;
+    target_kind: string;
+    kind: string;
+    level: string | null;
+    card_id: string | null;
+    incident_key: string | null;
+  }[];
+}
