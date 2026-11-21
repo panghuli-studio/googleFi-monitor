@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { api } from "@/lib/api"
 import type RFBType from "@novnc/novnc"
@@ -24,6 +25,8 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   const rfb = useRef<RFBType | null>(null)
   const [phase, setPhase] = useState<Phase>("starting")
   const [error, setError] = useState<string | null>(null)
+  const [text, setText] = useState("")
+  const [remoteCopy, setRemoteCopy] = useState("")
 
   useEffect(() => {
     let cancelled = false
@@ -39,6 +42,7 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
         r.addEventListener("disconnect", () => {
           if (!cancelled) setPhase((p) => (p === "finishing" ? p : "error"))
         })
+        r.addEventListener("clipboard", (e) => setRemoteCopy((e as CustomEvent<{ text: string }>).detail.text))
         rfb.current = r
         setPhase("ready")
       } catch (e) {
@@ -51,6 +55,20 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
       rfb.current?.disconnect()
     }
   }, [])
+
+  // The page cannot read the local clipboard into the VNC canvas, and x11vnc's clipboard
+  // sync is unreliable for Firefox's CLIPBOARD selection, so text is typed as keystrokes.
+  const sendText = () => {
+    const r = rfb.current
+    if (!r || !text) return
+    r.clipboardPasteFrom(text)
+    for (const ch of text) {
+      const cp = ch.codePointAt(0)!
+      r.sendKey(cp < 0x100 ? cp : 0x01000000 + cp, null)
+    }
+    setText("")
+    r.focus()
+  }
 
   const cancel = async () => {
     rfb.current?.disconnect()
@@ -87,6 +105,22 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
           <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-destructive">{error ?? "与登录浏览器的连接已断开，请关闭后重试"}</p>
         )}
       </div>
+      <div className="flex gap-2">
+        <Input
+          aria-label="要输入到远程浏览器的文字"
+          placeholder="在这里粘贴（如账号、验证码），点“发送”后输入到远程浏览器当前的输入框"
+          value={text}
+          disabled={phase !== "ready"}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && sendText()}
+        />
+        <Button variant="secondary" disabled={phase !== "ready" || !text} onClick={sendText}>
+          发送
+        </Button>
+      </div>
+      {remoteCopy && (
+        <Input aria-label="远程浏览器里复制的文字" readOnly value={remoteCopy} onFocus={(e) => e.target.select()} />
+      )}
       <DialogFooter>
         <Button variant="outline" onClick={cancel}>
           取消
