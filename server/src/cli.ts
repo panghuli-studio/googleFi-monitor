@@ -1,0 +1,149 @@
+import { createAdaptorServer } from "@hono/node-server";
+import { createProxyServer } from "http-proxy-3";
+import { accessSync, constants, readFileSync } from "node:fs";
+import { delimiter, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Duplex } from "node:stream";
+import { createApp } from "./api.ts";
+import { storageStateFromFirefoxCookies } from "./cookies.ts";
+import { openDataDb } from "./db.ts";
+import { parseStorageState } from "./fetcher.ts";
+import { createMetrics } from "./metrics.ts";
+import { Service } from "./service.ts";
+import { configReadiness, getSetting } from "./store.ts";
+
+const DATA_DIR = process.env.DATA_DIR || "/data";
+const LISTEN_ADDR = process.env.LISTEN_ADDR || "127.0.0.1:8080";
+const STATIC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../web/out");
+
+function onPath(bin: string): boolean {
+  return (process.env.PATH ?? "").split(delimiter).some((dir) => {
+    try {
+      accessSync(join(dir, bin), constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function parseListen(addr: string): { host: string; port: number } {
+  const i = addr.lastIndexOf(":");
+  const host = addr.slice(0, i).replace(/^\[|\]$/g, "");
+  const port = Number(addr.slice(i + 1));
+  if (i < 0 || !Number.isInteger(port)) throw new Error(`LISTEN_ADDR 格式应为 host:port，收到 ${addr}`);
+  return { host, port };
+}
+
+async function serve() {
+  const db = openDataDb(DATA_DIR);
+  const svc = new Service({ db, dataDir: DATA_DIR });
+  svc.firefoxBin = onPath("firefox-esr") ? "firefox-esr" : "firefox";
+  const app = createApp(svc, svc.login, createMetrics(db), STATIC_ROOT);
+  const server = createAdaptorServer({ fetch: app.fetch });
+
+  const proxy = createProxyServer({ ws: true });
+  proxy.on("error", (err) => console.error("VNC 代理错误", err.message));
+  server.on("upgrade", (req, socket: Duplex, head) => {
+    const session = svc.loginSession;
+    const origin = req.headers.origin;
+    const sameSite = !origin || new URL(origin).host === req.headers.host;
+    if (req.url !== "/api/login/vnc" || !session || !sameSite) {
+      socket.destroy();
+      return;
+    }
+    socket.on("data", () => session.touch());
+    proxy.ws(req, socket, head, { target: `ws://127.0.0.1:${session.websockifyPort}` });
+  });
+
+  const { host, port } = parseListen(LISTEN_ADDR);
+  server.listen(port, host, () => console.log(`googlefi-monitor 监听 ${LISTEN_ADDR}，数据目录 ${DATA_DIR}`));
+  svc.start();
+
+  const shutdown = () => {
+    svc.stop();
+    server.close();
+    db.close();
+    process.exit(0);
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+}
+
+async function collect() {
+  const db = openDataDb(DATA_DIR);
+  const svc = new Service({ db, dataDir: DATA_DIR });
+  const r = await svc.collectNow();
+  await svc.flush();
+  console.log(r.ok ? `采集成功：${r.cards} 张卡` : `采集失败：${r.error}`);
+  db.close();
+  process.exitCode = r.ok ? 0 : 1;
+}
+
+function status() {
+  const db = openDataDb(DATA_DIR);
+  const r = configReadiness(db);
+  const last = db.prepare("SELECT started_at, ok, error FROM rounds ORDER BY id DESC LIMIT 1").get() as
+    | { started_at: number; ok: number; error: string | null }
+    | undefined;
+  console.log(
+    JSON.stringify(
+      {
+        ready: r.ready,
+        missing: r.missing,
+        accountBound: Boolean(getSetting(db, "account_id")),
+        loginStored: Boolean(getSetting(db, "storage_state")),
+        loginOk: getSetting(db, "login_ok"),
+        lastRound: last ? { at: new Date(last.started_at * 1000).toISOString(), ok: last.ok === 1, error: last.error } : null,
+      },
+      null,
+      2,
+    ),
+  );
+  db.close();
+}
+
+/** Seeds the Google login from a Playwright storageState JSON or a Firefox cookies.sqlite, after one read-only check. */
+async function importStorageState(file: string | undefined, verify: boolean) {
+  if (!file) throw new Error("用法：import-storage-state <storage-state.json | cookies.sqlite> [--no-verify]");
+  const state = file.endsWith(".sqlite") ? storageStateFromFirefoxCookies(file) : parseStorageState(readFileSync(file, "utf8"));
+  const db = openDataDb(DATA_DIR);
+  const svc = new Service({ db, dataDir: DATA_DIR });
+  if (verify) {
+    const r = await svc.acceptStorageState(state);
+    console.log(`登录态有效，已保存：账号 ${r.accountId.slice(0, 3)}…，${r.cards} 张卡`);
+  } else {
+    db.prepare("INSERT INTO settings (key, value) VALUES ('storage_state', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(
+      JSON.stringify(state),
+    );
+    console.log(`已保存 ${state.cookies.length} 个 Cookie（未校验）`);
+  }
+  db.close();
+}
+
+/** Online, consistent copy of the database (includes config, login and Telegram token). */
+async function backup(dest: string | undefined) {
+  if (!dest) throw new Error("用法：backup <目标文件>");
+  const db = openDataDb(DATA_DIR);
+  await db.backup(dest);
+  db.close();
+  console.log(`已备份到 ${dest}`);
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+const commands: Record<string, () => Promise<void> | void> = {
+  serve,
+  collect,
+  status,
+  backup: () => backup(args[0]),
+  "import-storage-state": () => importStorageState(args.find((a) => !a.startsWith("--")), !args.includes("--no-verify")),
+};
+const run = commands[cmd ?? ""];
+if (!run) {
+  console.error("用法：cli.ts serve | collect | status | backup <file> | import-storage-state <file> [--no-verify]");
+  process.exit(2);
+}
+Promise.resolve(run()).catch((err) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

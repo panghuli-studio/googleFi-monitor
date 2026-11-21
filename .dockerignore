@@ -1,0 +1,7 @@
+**/node_modules
+web/.next
+web/out
+.scratch
+.git
+data
+*.db*
