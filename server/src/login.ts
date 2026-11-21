@@ -1,0 +1,154 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { storageStateFromFirefoxCookies } from "./cookies.ts";
+import type { StorageState } from "./fetcher.ts";
+
+export const LOGIN_URL = "https://accounts.google.com/ServiceLogin?continue=" + encodeURIComponent("https://fi.google.com/account");
+export const IDLE_TIMEOUT_MS = 15 * 60_000;
+
+export interface Spawner {
+  spawn(cmd: string, args: string[], env: NodeJS.ProcessEnv): ChildProcess;
+}
+
+const defaultSpawner: Spawner = {
+  spawn: (cmd, args, env) => spawn(cmd, args, { env, stdio: ["ignore", "ignore", "pipe"] }),
+};
+
+async function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.once("error", reject);
+    srv.listen(0, "127.0.0.1", () => {
+      const addr = srv.address();
+      srv.close(() => (typeof addr === "object" && addr ? resolve(addr.port) : reject(new Error("无法分配端口"))));
+    });
+  });
+}
+
+async function waitForPort(port: number, timeoutMs: number) {
+  const { connect } = await import("node:net");
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const ok = await new Promise<boolean>((resolve) => {
+      const s = connect(port, "127.0.0.1");
+      s.once("connect", () => (s.destroy(), resolve(true)));
+      s.once("error", () => resolve(false));
+    });
+    if (ok) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`端口 ${port} 未就绪`);
+}
+
+function waitExit(p: ChildProcess, ms: number): Promise<void> {
+  if (p.exitCode !== null || p.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve) => {
+    const t = setTimeout(() => {
+      p.kill("SIGKILL");
+      resolve();
+    }, ms);
+    p.once("exit", () => {
+      clearTimeout(t);
+      resolve();
+    });
+  });
+}
+
+// Keeps the throwaway profile quiet: no first-run pages, no sync, no telemetry prompts.
+const USER_JS = `
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("browser.tabs.warnOnClose", false);
+user_pref("signon.rememberSignons", false);
+`;
+
+export interface LoginSessionInfo {
+  id: string;
+  startedAt: number;
+  websockifyPort: number;
+}
+
+/**
+ * A temporary, non-automated Firefox on Xvfb exposed through x11vnc + websockify, so the user can
+ * sign in to Google inside the admin page. Google often rejects sign-in from automated browsers.
+ */
+export class LoginSession {
+  readonly id = crypto.randomUUID();
+  readonly startedAt = Date.now();
+  websockifyPort = 0;
+  private procs: ChildProcess[] = [];
+  private firefoxProc: ChildProcess | null = null;
+  private profileDir = "";
+  private idleTimer: NodeJS.Timeout | null = null;
+  private readonly onIdle: () => void;
+  private readonly spawner: Spawner;
+  private readonly firefoxBin: string;
+
+  constructor(opts: { onIdle: () => void; spawner?: Spawner; firefoxBin?: string }) {
+    this.onIdle = opts.onIdle;
+    this.spawner = opts.spawner ?? defaultSpawner;
+    this.firefoxBin = opts.firefoxBin ?? "firefox-esr";
+  }
+
+  async start() {
+    this.profileDir = await mkdtemp(join(tmpdir(), "googlefi-login-"));
+    await writeFile(join(this.profileDir, "user.js"), USER_JS);
+    try {
+      const display = `:${100 + Math.floor(Math.random() * 800)}`;
+      const vncPort = await freePort();
+      this.websockifyPort = await freePort();
+      const env = { ...process.env, DISPLAY: display, HOME: this.profileDir };
+      this.procs.push(this.spawner.spawn("Xvfb", [display, "-screen", "0", "1280x800x24", "-nolisten", "tcp"], env));
+      await new Promise((r) => setTimeout(r, 800));
+      this.firefoxProc = this.spawner.spawn(this.firefoxBin, ["--no-remote", "--new-instance", "--profile", this.profileDir, LOGIN_URL], env);
+      this.procs.push(this.firefoxProc);
+      this.procs.push(
+        this.spawner.spawn("x11vnc", ["-display", display, "-rfbport", String(vncPort), "-localhost", "-nopw", "-forever", "-shared", "-quiet"], env),
+      );
+      await waitForPort(vncPort, 15_000);
+      this.procs.push(this.spawner.spawn("websockify", [`127.0.0.1:${this.websockifyPort}`, `127.0.0.1:${vncPort}`], env));
+      await waitForPort(this.websockifyPort, 15_000);
+      this.touch();
+    } catch (err) {
+      await this.close();
+      throw err;
+    }
+  }
+
+  /** Resets the 15-minute idle timer; called on every VNC frame from the browser. */
+  touch() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => this.onIdle(), IDLE_TIMEOUT_MS);
+  }
+
+  /** Stops Firefox so it flushes cookies, then reads them from the profile. */
+  async finish(): Promise<StorageState> {
+    if (this.firefoxProc) {
+      this.firefoxProc.kill("SIGTERM");
+      await waitExit(this.firefoxProc, 10_000);
+    }
+    const state = storageStateFromFirefoxCookies(join(this.profileDir, "cookies.sqlite"));
+    if (!state.cookies.some((c) => c.name === "SID")) throw new Error("浏览器里还没有完成 Google 登录（没有找到登录 Cookie）");
+    return state;
+  }
+
+  async close() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    for (const p of [...this.procs].reverse()) {
+      p.kill("SIGTERM");
+      await waitExit(p, 5_000);
+    }
+    this.procs = [];
+    if (this.profileDir) await rm(this.profileDir, { recursive: true, force: true });
+  }
+
+  info(): LoginSessionInfo {
+    return { id: this.id, startedAt: this.startedAt, websockifyPort: this.websockifyPort };
+  }
+}
