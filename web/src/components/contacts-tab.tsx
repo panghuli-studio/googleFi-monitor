@@ -10,7 +10,6 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { api, saveConfig, type AppState } from "@/lib/api"
 
@@ -55,7 +54,6 @@ export function ContactsTab({ state, refresh }: { state: AppState; refresh: () =
       "已删除联系人",
     )
 
-  const setAdmin = (key: string) => run(() => saveConfig(state, (cfg) => void (cfg.adminContact = key)), "管理员已更新")
 
   const findChats = async () => {
     try {
@@ -65,7 +63,6 @@ export function ContactsTab({ state, refresh }: { state: AppState; refresh: () =
     }
   }
 
-  const contactItems = state.contacts.map((c) => ({ value: c.key, label: c.name }))
 
   return (
     <div className="flex flex-col gap-6">
@@ -157,24 +154,12 @@ export function ContactsTab({ state, refresh }: { state: AppState; refresh: () =
       <Card>
         <CardHeader>
           <CardTitle className="text-base">管理员</CardTitle>
-          <CardDescription>登录失效、采集失败、未配置卡等管理事件只发给管理员；副卡到处理阈值也会抄送管理员。</CardDescription>
+          <CardDescription>
+            管理员就是主卡的联系人，在“概览”里编辑主卡即可更换。登录失效、采集失败、未配置卡等管理事件只发给管理员；副卡到处理阈值也会抄送管理员。
+          </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Field className="max-w-sm">
-            <FieldLabel>管理员联系人</FieldLabel>
-            <Select items={contactItems} value={state.adminContact} onValueChange={(v) => setAdmin(v as string)}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="选择管理员" />
-              </SelectTrigger>
-              <SelectContent>
-                {contactItems.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+        <CardContent className="text-sm">
+          当前管理员：{state.contacts.find((c) => c.key === state.adminContact)?.name ?? "未确定（主卡还没有选择联系人）"}
         </CardContent>
       </Card>
 

@@ -99,6 +99,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
               ))}
             </SelectContent>
           </Select>
+          {card.role === "main" && <FieldDescription>主卡的联系人就是管理员，同时接收登录失效、采集失败等管理通知。</FieldDescription>}
           <FieldError>{err("contact")}</FieldError>
         </Field>
         {card.role === "data_only" && (

@@ -71,7 +71,7 @@ export function SetupWizard({
           )}
           {step === 3 && (
             <>
-              <p>让每个联系人先给机器人发 /start，在“联系人”页查找会话、添加并发送测试消息，选定管理员；再在“概览”的卡片表里给每张卡选联系人。</p>
+              <p>让每个联系人先给机器人发 /start，在“联系人”页查找会话、添加并发送测试消息；再在“概览”的卡片表里给每张卡选联系人。主卡的联系人就是管理员。</p>
               <Button variant="outline" className="w-fit" onClick={() => (onOpenChange(false), goTo("contacts"))}>
                 去联系人页
               </Button>

@@ -1,6 +1,6 @@
 import type { DB } from "./db.ts";
 import { formatGb, isStale, levelFor, limitBytes, percentOf, type Level } from "./rules.ts";
-import { currentVersion, getSetting, listCards, loadConfig, now, type CardRow } from "./store.ts";
+import { adminContact, currentVersion, listCards, loadConfig, now, type CardRow } from "./store.ts";
 
 export type IncidentType =
   | "login"
@@ -94,7 +94,7 @@ export function openIncident(db: DB, type: IncidentType, scope: string, detail: 
     .get(key, type, scope, t, detail) as { seq: number };
   const title = INCIDENT_TITLES[type];
   const id = insertEvent(db, { kind: "incident_open", title, detail, incidentKey: key, dedupKey: `incident:${key}:${seq}:open` });
-  const admin = getSetting(db, "admin_contact");
+  const admin = adminContact(db);
   if (id !== null && admin && opts.notifyAdmin !== false) {
     enqueue(db, id, "admin", admin, `【告警】${title}\n${detail}`, `incident:${key}:${seq}:open:${admin}`);
   }
@@ -107,7 +107,7 @@ export function closeIncident(db: DB, type: IncidentType, scope: string, detail:
   db.prepare("UPDATE incidents SET open = 0, closed_at = ? WHERE key = ?").run(now(), key);
   const title = `已恢复：${INCIDENT_TITLES[type]}`;
   const id = insertEvent(db, { kind: "incident_recover", title, detail, incidentKey: key, dedupKey: `incident:${key}:${row.seq}:recover` });
-  const admin = getSetting(db, "admin_contact");
+  const admin = adminContact(db);
   if (id !== null && admin) enqueue(db, id, "admin", admin, `【恢复】${title}\n${detail}`, `incident:${key}:${row.seq}:recover:${admin}`);
 }
 
@@ -176,7 +176,7 @@ export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
   if (level === "none") return;
   const recipients = new Map<string, "contact" | "admin">();
   if (card.contact) recipients.set(card.contact, "contact");
-  const admin = getSetting(db, "admin_contact");
+  const admin = adminContact(db);
   if (level === "action" && card.role === "data_only" && admin && !recipients.has(admin)) recipients.set(admin, "admin");
   if (recipients.size === 0) return;
 

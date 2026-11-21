@@ -28,6 +28,7 @@ export interface Contact {
 }
 
 export interface BusinessConfig {
+  /** Derived, never stored: the main card's contact. Ignored on save. */
   adminContact: string | null;
   intervalHours: number;
   timeoutMinutes: number;
@@ -98,13 +99,24 @@ export function currentVersion(db: DB): number {
   return row.v ?? 0;
 }
 
+/** The admin is whoever is bound to the account's single main card; with zero or several main cards there is none. */
+export function deriveAdmin(cards: Pick<CardConfig, "role" | "contact">[]): string | null {
+  const mains = cards.filter((c) => c.role === "main");
+  return mains.length === 1 ? mains[0].contact : null;
+}
+
+export function adminContact(db: DB): string | null {
+  return deriveAdmin(listCards(db));
+}
+
 export function loadConfig(db: DB): BusinessConfig {
+  const cards = listCards(db);
   return {
-    adminContact: getSetting(db, "admin_contact"),
+    adminContact: deriveAdmin(cards),
     intervalHours: getNumberSetting(db, "interval_hours", DEFAULTS.intervalHours),
     timeoutMinutes: getNumberSetting(db, "timeout_minutes", DEFAULTS.timeoutMinutes),
     contacts: listContacts(db),
-    cards: listCards(db).map((r) => ({
+    cards: cards.map((r) => ({
       id: r.id,
       fiDeviceId: r.fiDeviceId,
       displayName: r.displayName,
@@ -145,8 +157,9 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
     if (!c.name?.trim()) errors[`contacts.${i}.name`] = "名称不能为空";
     if (!/^-?\d+$/.test(c.chatId ?? "")) errors[`contacts.${i}.chatId`] = "chat_id 必须是数字";
   });
-  if (!cfg.adminContact) errors.adminContact = "必须选择管理员联系人";
-  else if (!contactKeys.has(cfg.adminContact)) errors.adminContact = "管理员联系人不存在";
+  const mains = cfg.cards.filter((c) => c.role === "main");
+  if (mains.length > 1) errors.adminContact = "账号下出现多张主卡，无法确定管理员，管理通知暂停";
+  else if (mains.length === 1 && !mains[0].contact) errors.adminContact = "主卡必须选择联系人（主卡联系人即管理员）";
   if (!finite(cfg.intervalHours) || cfg.intervalHours < 1) errors.intervalHours = "采集间隔至少 1 小时";
   if (!finite(cfg.timeoutMinutes) || cfg.timeoutMinutes < 1 || cfg.timeoutMinutes > 60) errors.timeoutMinutes = "采集超时须在 1–60 分钟";
   const ids = new Set<string>();
@@ -172,7 +185,7 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
 
 function summarize(before: BusinessConfig, after: BusinessConfig): string {
   const parts: string[] = [];
-  if (before.adminContact !== after.adminContact) parts.push("管理员");
+  if (before.adminContact !== deriveAdmin(after.cards)) parts.push("管理员（随主卡联系人）");
   if (before.intervalHours !== after.intervalHours) parts.push(`采集间隔 ${before.intervalHours}→${after.intervalHours} 小时`);
   if (before.timeoutMinutes !== after.timeoutMinutes) parts.push(`采集超时 ${before.timeoutMinutes}→${after.timeoutMinutes} 分钟`);
   const oldContacts = new Map(before.contacts.map((c) => [c.key, c]));
@@ -231,13 +244,13 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
         action_percent = excluded.action_percent, on_action = excluded.on_action, contact = excluded.contact`);
     for (const c of cfg.cards) upsert.run({ ...c, displayName: c.displayName.trim(), t });
 
-    setSetting(db, "admin_contact", cfg.adminContact);
+    setSetting(db, "admin_contact", null);
     setSetting(db, "interval_hours", String(cfg.intervalHours));
     setSetting(db, "timeout_minutes", String(cfg.timeoutMinutes));
 
     const info = db
       .prepare("INSERT INTO config_versions (created_at, summary, snapshot) VALUES (?, ?, ?)")
-      .run(t, summarize(before, cfg), JSON.stringify(cfg));
+      .run(t, summarize(before, cfg), JSON.stringify({ ...cfg, adminContact: deriveAdmin(cfg.cards) }));
     return Number(info.lastInsertRowid);
   })();
 }
