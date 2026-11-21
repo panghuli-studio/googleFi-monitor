@@ -105,3 +105,20 @@ test("pending messages to an unconnected contact are cancelled, not sent", async
   assert.deepEqual(sent, []);
   assert.equal((db.prepare("SELECT status FROM outbox").get() as { status: string }).status, "cancelled");
 });
+
+test("command menu depends on role", async () => {
+  const { commandsFor } = await import("../src/bot.ts");
+  assert.deepEqual(commandsFor("none"), []);
+  assert.deepEqual(commandsFor("main").map((c) => c.command), ["usage", "disconnect", "help"]);
+  assert.deepEqual(commandsFor("contact").map((c) => c.command), ["usage", "help"]);
+});
+
+test("command plan gives each bound chat its menu and resets chats that lost access", async () => {
+  const { commandPlan } = await import("../src/bot.ts");
+  const db = configuredDb();
+  setSetting(db, "bot_command_chats", JSON.stringify(["1001", "4242"]));
+  const plan = commandPlan(db);
+  assert.deepEqual(plan.set.get("1001")!.map((c) => c.command), ["usage", "disconnect", "help"]);
+  assert.deepEqual(plan.set.get("1002")!.map((c) => c.command), ["usage", "help"]);
+  assert.deepEqual(plan.reset, ["4242"]);
+});
