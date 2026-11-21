@@ -3,7 +3,7 @@ import { redeemInvite } from "./contacts.ts";
 import type { DB } from "./db.ts";
 import { latestSample } from "./events.ts";
 import { formatGb, percentOf } from "./rules.ts";
-import { adminContact, listCards, now } from "./store.ts";
+import { adminContact, getSetting, listCards, now, setSetting } from "./store.ts";
 
 export const NOT_INVITED = "请使用邀请链接接通本机器人。";
 export const DISCONNECT_NOT_RELEASED = "下线功能尚未上线。";
@@ -40,6 +40,29 @@ function usageText(db: DB, cardIds: Set<string> | null): string {
 function helpText(role: Role): string {
   if (role.kind === "main") return ["可用命令：", "/usage 查看所有卡的用量", "/disconnect <卡名> 下线副卡（尚未上线）", "/help 显示本帮助"].join("\n");
   return ["可用命令：", "/usage 查看你关联的卡的用量", "/help 显示本帮助"].join("\n");
+}
+
+export type Command = { command: string; description: string };
+
+/** The command menu Telegram shows each chat; replies still re-check the role, the menu is only a hint. */
+export function commandsFor(role: Role["kind"]): Command[] {
+  if (role === "none") return [];
+  const cmds = [{ command: "usage", description: role === "main" ? "查看所有卡的用量" : "查看你关联的卡的用量" }];
+  if (role === "main") cmds.push({ command: "disconnect", description: "下线副卡（尚未上线）" });
+  cmds.push({ command: "help", description: "显示可用命令" });
+  return cmds;
+}
+
+/** Desired per-chat menus, plus chats that had one before and must be reset. */
+export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: string[] } {
+  const chats = (db.prepare("SELECT DISTINCT chat_id FROM contacts WHERE chat_id IS NOT NULL").all() as { chat_id: string }[]).map((r) => r.chat_id);
+  const set = new Map<string, Command[]>();
+  for (const chat of chats) {
+    const cmds = commandsFor(roleOf(db, chat).kind);
+    if (cmds.length) set.set(chat, cmds);
+  }
+  const before = JSON.parse(getSetting(db, "bot_command_chats") ?? "[]") as string[];
+  return { set, reset: before.filter((c) => !set.has(c)) };
 }
 
 const START_REPLY: Record<"invalid" | "expired" | "used", string> = {
@@ -88,11 +111,18 @@ export class BotRunner {
     this.token = token;
     if (!token) return;
     const bot = new Bot(token);
+    bot.on("message", async (ctx, next) => {
+      // A group chat_id bound by an invite would leak usage to every member, so the bot only talks in private chats.
+      if (ctx.chat.type === "private") return next();
+      if (ctx.chat.type === "group" || ctx.chat.type === "supergroup") await ctx.leaveChat().catch(() => undefined);
+    });
     bot.on("message:text", async (ctx) => {
       await ctx.reply(handleMessage(this.db, String(ctx.chat.id), ctx.message.text));
+      if (ctx.message.text.startsWith("/start")) void this.syncCommands();
     });
     bot.catch((err) => console.error("Telegram 机器人处理消息失败", err.message));
     this.bot = bot;
+    void this.syncCommands();
     void bot.start({ drop_pending_updates: false, allowed_updates: ["message"] }).catch((err: unknown) => {
       console.error("Telegram 机器人长轮询停止", err instanceof Error ? err.message : err);
       if (this.bot !== bot) return;
@@ -100,6 +130,22 @@ export class BotRunner {
       // A second poller (e.g. the old pod during a rollout) makes Telegram answer 409; retry instead of staying deaf.
       this.retry = setTimeout(() => void this.restart(token), 30_000);
     });
+  }
+
+  /** Pushes each chat's command menu to Telegram; call after anything that changes who holds which role. */
+  async syncCommands() {
+    const bot = this.bot;
+    if (!bot) return;
+    try {
+      const { set, reset } = commandPlan(this.db);
+      // Strangers get an empty default menu; only invited chats see commands.
+      await bot.api.deleteMyCommands();
+      for (const [chat, cmds] of set) await bot.api.setMyCommands(cmds, { scope: { type: "chat", chat_id: Number(chat) } });
+      for (const chat of reset) await bot.api.deleteMyCommands({ scope: { type: "chat", chat_id: Number(chat) } }).catch(() => undefined);
+      setSetting(this.db, "bot_command_chats", JSON.stringify([...set.keys()]));
+    } catch (err) {
+      console.error("同步 Telegram 命令菜单失败", err instanceof Error ? err.message : err);
+    }
   }
 
   async stop() {

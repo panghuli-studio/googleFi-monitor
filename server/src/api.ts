@@ -200,6 +200,7 @@ export function createApp(svc: Service, login: LoginController, metrics: { conte
       });
       svc.schedule();
       void svc.flush();
+      void svc.bot.syncCommands();
       return c.json({ version });
     } catch (err) {
       if (err instanceof VersionConflictError) return c.json({ error: err.message }, 409);
@@ -310,6 +311,7 @@ export function createApp(svc: Service, login: LoginController, metrics: { conte
     try {
       const out = await svc.exclusive(async () => fn());
       void svc.flush();
+      void svc.bot.syncCommands();
       return c.json(out ?? { ok: true });
     } catch (err) {
       if (err instanceof ContactError || err instanceof ConfigError) return c.json({ error: err.message }, 400);
