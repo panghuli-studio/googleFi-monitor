@@ -6,6 +6,7 @@ import { collectRound, loadStorageState, readAccount, saveStorageState, type Pag
 import type { DB } from "./db.ts";
 import { closeIncident, openIncident, reevaluateAll } from "./events.ts";
 import { fetchAccountPage, type StorageState } from "./fetcher.ts";
+import { BotRunner } from "./bot.ts";
 import { LoginSession } from "./login.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
 import { isStale } from "./rules.ts";
@@ -47,7 +48,9 @@ export class Service {
   private timers: NodeJS.Timeout[] = [];
   private nextRun: NodeJS.Timeout | null = null;
   private stopped = false;
+  private started = false;
   lastRound: (RoundResult & { at: number }) | null = null;
+  readonly bot: BotRunner;
   loginSession: LoginSession | null = null;
   firefoxBin = "firefox-esr";
 
@@ -56,6 +59,7 @@ export class Service {
     this.dataDir = opts.dataDir;
     this.fetcher = opts.fetcher ?? fetchAccountPage;
     this.sender = opts.sender ?? telegramSender;
+    this.bot = new BotRunner(this.db);
   }
 
   /** In-process mutex plus a file lock so the `collect` CLI never runs alongside `serve`. */
@@ -90,6 +94,8 @@ export class Service {
 
   start() {
     reevaluateAll(this.db);
+    this.started = true;
+    void this.bot.restart(getSetting(this.db, "telegram_token"));
     this.timers.push(setInterval(() => void this.flush(), 15_000));
     this.timers.push(
       setInterval(() => {
@@ -128,6 +134,11 @@ export class Service {
       }
       this.schedule();
     }, Math.max(1, delay) * 1000);
+  }
+
+  /** Only a running server polls Telegram; tests and one-shot CLI commands must not. */
+  tokenChanged() {
+    if (this.started && !this.stopped) void this.bot.restart(getSetting(this.db, "telegram_token"));
   }
 
   loginStorageState(): StorageState | null {
@@ -182,6 +193,7 @@ export class Service {
     this.stopped = true;
     for (const t of this.timers) clearInterval(t);
     if (this.nextRun) clearTimeout(this.nextRun);
+    void this.bot.stop();
     void this.login.cancel();
   }
 }

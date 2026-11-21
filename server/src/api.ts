@@ -3,7 +3,8 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { readAccount, saveStorageState } from "./collector.ts";
 import { closeIncident, latestSample, openIncidents, reevaluateAll } from "./events.ts";
 import type { LoginSession } from "./login.ts";
-import { findChats, sendTestMessage, verifyToken } from "./notifier.ts";
+import { ContactError, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
+import { sendTestMessage, verifyToken } from "./notifier.ts";
 import { formatGb, isStale, levelFor, percentOf } from "./rules.ts";
 import type { Service } from "./service.ts";
 import {
@@ -108,7 +109,20 @@ export function buildState(svc: Service) {
     intervalHours: cfg.intervalHours,
     timeoutMinutes: cfg.timeoutMinutes,
     adminContact: cfg.adminContact,
-    contacts: cfg.contacts,
+    contacts: cfg.contacts.map((ct) => {
+      const row = db.prepare("SELECT connected_at FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null } | undefined;
+      const invite = inviteStatus(db, ct.key, t);
+      return {
+        key: ct.key,
+        name: ct.name,
+        connected: Boolean(ct.chatId),
+        connectedAt: row?.connected_at ?? null,
+        isMain: ct.key === cfg.adminContact,
+        cardIds: cfg.cards.filter((card) => card.contact === ct.key).map((card) => card.id),
+        invitePending: invite.pending,
+        inviteExpiresAt: invite.expiresAt,
+      };
+    }),
     cycle,
     lastRound: lastRound ?? null,
     lastSuccessAt: lastOk.t,
@@ -284,6 +298,7 @@ export function createApp(svc: Service, login: LoginController, metrics: { conte
       const me = await verifyToken(token);
       setSetting(db, "telegram_token", token);
       setSetting(db, "telegram_bot_username", me.username);
+      svc.tokenChanged();
       void svc.flush();
       return c.json({ botUsername: me.username, last4: token.slice(-4) });
     } catch (err) {
@@ -291,15 +306,41 @@ export function createApp(svc: Service, login: LoginController, metrics: { conte
     }
   });
 
-  app.get("/api/telegram/chats", async (c) => {
-    const token = getSetting(db, "telegram_token");
-    if (!token) return c.json({ error: "请先填写 Telegram bot token" }, 400);
+  const contactRoute = async (c: { json(b: unknown, s?: 200 | 400 | 409): Response }, fn: () => unknown) => {
     try {
-      return c.json(await findChats(token));
+      const out = await svc.exclusive(async () => fn());
+      void svc.flush();
+      return c.json(out ?? { ok: true });
     } catch (err) {
-      return c.json({ error: errorMessage(err) }, 502);
+      if (err instanceof ContactError || err instanceof ConfigError) return c.json({ error: err.message }, 400);
+      if (err instanceof VersionConflictError) return c.json({ error: err.message }, 409);
+      throw err;
     }
+  };
+  const inviteBody = (inv: ReturnType<typeof issueInvite>) => {
+    if (!inv.link) throw new ContactError("请先设置 Telegram bot token");
+    return { contactKey: inv.contactKey, link: inv.link, expiresAt: inv.expiresAt };
+  };
+
+  app.post("/api/contacts/main/invite", (c) =>
+    contactRoute(c, () => {
+      if (!getSetting(db, "telegram_bot_username")) throw new ContactError("请先设置 Telegram bot token");
+      return inviteBody(issueInvite(db, ensureMainContact(db)));
+    }),
+  );
+  app.post("/api/contacts", async (c) => {
+    const b = await body<{ name: string; cardIds: string[] }>(c);
+    return contactRoute(c, () => {
+      if (!getSetting(db, "telegram_bot_username")) throw new ContactError("请先设置 Telegram bot token");
+      return inviteBody(issueInvite(db, createContact(db, String(b.name ?? ""), b.cardIds ?? [])));
+    });
   });
+  app.put("/api/contacts/:key", async (c) => {
+    const b = await body<{ name: string; cardIds?: string[] }>(c);
+    return contactRoute(c, () => updateContact(db, c.req.param("key"), String(b.name ?? ""), b.cardIds));
+  });
+  app.delete("/api/contacts/:key", (c) => contactRoute(c, () => deleteContact(db, c.req.param("key"))));
+  app.post("/api/contacts/:key/invite", (c) => contactRoute(c, () => inviteBody(issueInvite(db, c.req.param("key")))));
 
   app.post("/api/telegram/test", async (c) => {
     const b = await body<{ contactKey: string }>(c);

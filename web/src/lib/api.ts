@@ -32,7 +32,21 @@ export interface CardView extends CardConfig {
 export interface Contact {
   key: string
   name: string
-  chatId: string
+}
+
+export interface ContactView extends Contact {
+  connected: boolean
+  connectedAt: number | null
+  isMain: boolean
+  cardIds: string[]
+  invitePending: boolean
+  inviteExpiresAt: number | null
+}
+
+export interface Invite {
+  contactKey: string
+  link: string
+  expiresAt: number
 }
 
 export interface Incident {
@@ -62,7 +76,7 @@ export interface AppState {
   intervalHours: number
   timeoutMinutes: number
   adminContact: string | null
-  contacts: Contact[]
+  contacts: ContactView[]
   cycle: { start: number; end: number } | null
   lastRound: { started_at: number; finished_at: number | null; ok: number; error: string | null } | null
   lastSuccessAt: number | null
@@ -123,7 +137,8 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
 const fetcher = <T,>(path: string) => api<T>(path)
 
 export function useAppState() {
-  return useSWR<AppState>("/api/state", fetcher, { refreshInterval: 30_000 })
+  // Poll fast while an invite is waiting so "已接通" shows up right after the contact taps Start.
+  return useSWR<AppState>("/api/state", fetcher, { refreshInterval: (s) => (s?.contacts.some((c) => c.invitePending) ? 3_000 : 30_000) })
 }
 
 export function useEvents() {
@@ -135,7 +150,7 @@ export function configFromState(s: AppState): BusinessConfig {
     adminContact: s.adminContact,
     intervalHours: s.intervalHours,
     timeoutMinutes: s.timeoutMinutes,
-    contacts: s.contacts.map((c) => ({ ...c })),
+    contacts: s.contacts.map((c) => ({ key: c.key, name: c.name })),
     cards: s.cards.map((c) => ({
       id: c.id,
       fiDeviceId: c.fiDeviceId,

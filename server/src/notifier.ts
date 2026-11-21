@@ -66,9 +66,13 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
       db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '接收目标已变更' WHERE id = ?").run(row.id);
       continue;
     }
-    const contact = db.prepare("SELECT name, chat_id FROM contacts WHERE key = ?").get(row.contact_key) as { name: string; chat_id: string } | undefined;
+    const contact = db.prepare("SELECT name, chat_id FROM contacts WHERE key = ?").get(row.contact_key) as { name: string; chat_id: string | null } | undefined;
     if (!contact) {
       db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '联系人已删除' WHERE id = ?").run(row.id);
+      continue;
+    }
+    if (!contact.chat_id) {
+      db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '联系人未接通 Telegram' WHERE id = ?").run(row.id);
       continue;
     }
     try {
@@ -82,7 +86,7 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
         db.transaction(() => {
           db.prepare("UPDATE outbox SET status = 'failed', attempts = attempts + 1, last_error = ? WHERE id = ?").run(msg, row.id);
           const isAdmin = adminContact(db) === row.contact_key;
-          openIncident(db, "notify_failed", row.contact_key, `发给 ${contact.name} 的 Telegram 消息被拒绝：${msg}。请确认对方已给机器人发过 /start，然后在联系人页发送测试消息。`, {
+          openIncident(db, "notify_failed", row.contact_key, `发给 ${contact.name} 的 Telegram 消息被拒绝：${msg}。可能对方屏蔽了机器人；请在联系人页重新生成邀请链接让对方再次点开。`, {
             notifyAdmin: !isAdmin,
           });
         })();
@@ -102,8 +106,9 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
 export async function sendTestMessage(db: DB, contactKey: string, sender: Sender = telegramSender) {
   const token = getSetting(db, "telegram_token");
   if (!token) throw new Error("尚未填写 Telegram bot token");
-  const contact = db.prepare("SELECT name, chat_id FROM contacts WHERE key = ?").get(contactKey) as { name: string; chat_id: string } | undefined;
+  const contact = db.prepare("SELECT name, chat_id FROM contacts WHERE key = ?").get(contactKey) as { name: string; chat_id: string | null } | undefined;
   if (!contact) throw new Error("联系人不存在");
+  if (!contact.chat_id) throw new Error("联系人尚未通过邀请链接接通");
   await sender.send(token, contact.chat_id, `Google Fi 流量监控：这是一条测试消息，发给 ${contact.name}。`);
   closeIncident(db, "notify_failed", contactKey, `发给 ${contact.name} 的测试消息已送达。`);
 }
@@ -111,22 +116,4 @@ export async function sendTestMessage(db: DB, contactKey: string, sender: Sender
 export async function verifyToken(token: string): Promise<{ username: string }> {
   const me = await new Api(token).getMe();
   return { username: me.username };
-}
-
-export interface ChatCandidate {
-  chatId: string;
-  name: string;
-  type: string;
-}
-
-export async function findChats(token: string): Promise<ChatCandidate[]> {
-  const updates = await new Api(token).getUpdates({ limit: 100, timeout: 0 });
-  const chats = new Map<string, ChatCandidate>();
-  for (const u of updates) {
-    const chat = u.message?.chat ?? u.my_chat_member?.chat ?? u.channel_post?.chat ?? u.edited_message?.chat;
-    if (!chat) continue;
-    const name = "title" in chat && chat.title ? chat.title : [("first_name" in chat && chat.first_name) || "", ("last_name" in chat && chat.last_name) || ""].join(" ").trim();
-    chats.set(String(chat.id), { chatId: String(chat.id), name: name || ("username" in chat && chat.username) || String(chat.id), type: chat.type });
-  }
-  return [...chats.values()];
 }

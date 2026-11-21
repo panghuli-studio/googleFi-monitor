@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, mock, test } from "node:test";
+import { after, beforeEach, mock, test } from "node:test";
 import { createApp } from "../src/api.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
-import { CYCLE_START, DATA_A, fakeFetcher, FIXTURE, freshDb, GiB, withUsage } from "./helpers.ts";
+import { handleMessage } from "../src/bot.ts";
+import { setSetting } from "../src/store.ts";
+import { bindChats, CYCLE_START, DATA_A, fakeFetcher, FIXTURE, freshDb, GiB, withUsage } from "./helpers.ts";
 
 beforeEach(() => {
   mock.timers.reset();
@@ -16,6 +18,7 @@ beforeEach(() => {
 function setup(pages = [FIXTURE]) {
   const db = freshDb();
   const svc = new Service({ db, dataDir: mkdtempSync(join(tmpdir(), "gf-api-")), fetcher: fakeFetcher(pages), sender: { send: async () => {} } });
+  after(() => svc.stop());
   const app = createApp(svc, svc.login, createMetrics(db), "/nonexistent");
   const call = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
     app.request(path, { method, headers: { "content-type": "application/json", host: "gf.local", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -29,7 +32,7 @@ test("cross-site writes are rejected", async () => {
 });
 
 test("first-run flow: scan, apply, contacts, save, then the state shows real cards", async () => {
-  const { call, svc } = setup([withUsage({ [DATA_A]: 9.5 * GiB })]);
+  const { call, svc, db } = setup([withUsage({ [DATA_A]: 9.5 * GiB })]);
   const scan = (await (await call("POST", "/api/scan", {}, { origin: "http://gf.local" })).json()) as {
     accountId: string;
     cards: { fiDeviceId: string; name: string; role: "main" | "data_only" }[];
@@ -47,6 +50,7 @@ test("first-run flow: scan, apply, contacts, save, then the state shows real car
   for (const c of cfg.config.cards) c.contact = "admin";
   const saved = await call("PUT", "/api/config", { baseVersion: cfg.version, config: cfg.config });
   assert.equal(saved.status, 200);
+  bindChats(db, [{ key: "admin", chatId: "1001" }]);
   const stale = await call("PUT", "/api/config", { baseVersion: cfg.version, config: cfg.config });
   assert.equal(stale.status, 409);
 
@@ -63,4 +67,30 @@ test("disconnect endpoints report the feature as not released", async () => {
   const { call } = setup();
   assert.equal((await call("PUT", "/api/auto-disconnect", { enabled: true })).status, 409);
   assert.equal((await call("POST", "/api/cards/data_a/disconnect", {})).status, 409);
+});
+
+test("contacts are invited by link and only show as connected after /start", async () => {
+  const { call, db } = setup();
+  const scan = (await (await call("POST", "/api/scan")).json()) as { accountId: string; cards: { fiDeviceId: string; name: string; role: "main" | "data_only" }[] };
+  await call("POST", "/api/scan/apply", { baseVersion: 0, accountId: scan.accountId, cards: scan.cards });
+  assert.equal((await call("POST", "/api/contacts/main/invite")).status, 400, "needs a bot first");
+  setSetting(db, "telegram_bot_username", "fi_bot");
+  const main = (await (await call("POST", "/api/contacts/main/invite")).json()) as { contactKey: string; link: string };
+  type S = { contacts: { key: string; connected: boolean; isMain: boolean; invitePending: boolean; cardIds: string[] }[]; cards: { id: string; role: string }[] };
+  let state = (await (await call("GET", "/api/state")).json()) as S;
+  assert.deepEqual(state.contacts.map((c) => [c.isMain, c.connected, c.invitePending]), [[true, false, true]]);
+  handleMessage(db, "777", `/start ${new URL(main.link).searchParams.get("start")}`);
+  state = (await (await call("GET", "/api/state")).json()) as S;
+  assert.deepEqual(state.contacts.map((c) => [c.connected, c.invitePending]), [[true, false]]);
+
+  const dataIds = state.cards.filter((c) => c.role === "data_only").map((c) => c.id).slice(0, 2);
+  const sub = await call("POST", "/api/contacts", { name: "小明", cardIds: dataIds });
+  assert.equal(sub.status, 200);
+  const { contactKey } = (await sub.json()) as { contactKey: string };
+  state = (await (await call("GET", "/api/state")).json()) as S;
+  assert.deepEqual(state.contacts.find((c) => c.key === contactKey)?.cardIds.sort(), [...dataIds].sort());
+  assert.equal((await call("POST", `/api/contacts/${contactKey}/invite`)).status, 200);
+  assert.equal((await call("DELETE", `/api/contacts/${main.contactKey}`)).status, 400, "main contact can't be deleted");
+  assert.equal((await call("DELETE", `/api/contacts/${contactKey}`)).status, 200);
+  assert.equal((await call("GET", "/api/telegram/chats")).status, 404);
 });

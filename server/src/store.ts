@@ -24,7 +24,8 @@ export interface CardConfig {
 export interface Contact {
   key: string;
   name: string;
-  chatId: string;
+  /** Set only by the bot when the contact opens their invite link; ignored on config save. */
+  chatId: string | null;
 }
 
 export interface BusinessConfig {
@@ -89,7 +90,7 @@ export function listCards(db: DB): CardRow[] {
 }
 
 export function listContacts(db: DB): Contact[] {
-  return (db.prepare("SELECT key, name, chat_id FROM contacts ORDER BY name").all() as { key: string; name: string; chat_id: string }[]).map(
+  return (db.prepare("SELECT key, name, chat_id FROM contacts ORDER BY name").all() as { key: string; name: string; chat_id: string | null }[]).map(
     (r) => ({ key: r.key, name: r.name, chatId: r.chat_id }),
   );
 }
@@ -155,7 +156,6 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
     if (!c.key || contactKeys.has(c.key)) errors[`contacts.${i}.key`] = "联系人键为空或重复";
     contactKeys.add(c.key);
     if (!c.name?.trim()) errors[`contacts.${i}.name`] = "名称不能为空";
-    if (!/^-?\d+$/.test(c.chatId ?? "")) errors[`contacts.${i}.chatId`] = "chat_id 必须是数字";
   });
   const mains = cfg.cards.filter((c) => c.role === "main");
   if (mains.length > 1) errors.adminContact = "账号下出现多张主卡，无法确定管理员，管理通知暂停";
@@ -192,7 +192,7 @@ function summarize(before: BusinessConfig, after: BusinessConfig): string {
   for (const c of after.contacts) {
     const o = oldContacts.get(c.key);
     if (!o) parts.push(`新增联系人 ${c.name}`);
-    else if (o.name !== c.name || o.chatId !== c.chatId) parts.push(`修改联系人 ${c.name}`);
+    else if (o.name !== c.name) parts.push(`修改联系人 ${c.name}`);
     oldContacts.delete(c.key);
   }
   for (const c of oldContacts.values()) parts.push(`删除联系人 ${c.name}`);
@@ -230,9 +230,15 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
     const before = loadConfig(db);
     const t = now();
 
+    // Chat bindings come only from invites, so a stale page can't overwrite or forge them.
+    const bound = new Map(
+      (db.prepare("SELECT key, chat_id, connected_at FROM contacts").all() as { key: string; chat_id: string | null; connected_at: number | null }[]).map((r) => [r.key, r]),
+    );
     db.prepare("DELETE FROM contacts").run();
-    const insContact = db.prepare("INSERT INTO contacts (key, name, chat_id) VALUES (?, ?, ?)");
-    for (const c of cfg.contacts) insContact.run(c.key, c.name.trim(), c.chatId);
+    const insContact = db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at) VALUES (?, ?, ?, ?)");
+    for (const c of cfg.contacts) insContact.run(c.key, c.name.trim(), bound.get(c.key)?.chat_id ?? null, bound.get(c.key)?.connected_at ?? null);
+    const keepContacts = new Set(cfg.contacts.map((c) => c.key));
+    for (const k of bound.keys()) if (!keepContacts.has(k)) db.prepare("DELETE FROM invites WHERE contact_key = ?").run(k);
 
     const keep = new Set(cfg.cards.map((c) => c.id));
     for (const c of before.cards) if (!keep.has(c.id)) db.prepare("DELETE FROM cards WHERE id = ?").run(c.id);
@@ -264,6 +270,8 @@ export function configReadiness(db: DB): { ready: boolean; missing: string[] } {
   if (cfg.cards.length === 0) missing.push("没有卡");
   const errors = validateConfig(cfg);
   if (errors.adminContact) missing.push(errors.adminContact);
+  const admin = cfg.adminContact ? cfg.contacts.find((c) => c.key === cfg.adminContact) : null;
+  if (admin && !admin.chatId) missing.push("主卡联系人尚未通过邀请链接接通 Telegram");
   if (Object.keys(errors).some((k) => k.endsWith(".contact"))) missing.push("有卡未选择联系人");
   if (Object.keys(errors).some((k) => k !== "adminContact" && !k.endsWith(".contact"))) missing.push("配置存在无效字段");
   return { ready: missing.length === 0, missing };

@@ -1,0 +1,112 @@
+import { Bot } from "grammy";
+import { redeemInvite } from "./contacts.ts";
+import type { DB } from "./db.ts";
+import { latestSample } from "./events.ts";
+import { formatGb, percentOf } from "./rules.ts";
+import { adminContact, listCards, now } from "./store.ts";
+
+export const NOT_INVITED = "请使用邀请链接接通本机器人。";
+export const DISCONNECT_NOT_RELEASED = "下线功能尚未上线。";
+
+type Role = { kind: "main" } | { kind: "contact"; cardIds: Set<string> } | { kind: "none" };
+
+function roleOf(db: DB, chatId: string): Role {
+  const keys = (db.prepare("SELECT key FROM contacts WHERE chat_id = ?").all(chatId) as { key: string }[]).map((r) => r.key);
+  if (!keys.length) return { kind: "none" };
+  const admin = adminContact(db);
+  if (admin && keys.includes(admin)) return { kind: "main" };
+  const cardIds = new Set(listCards(db).filter((c) => c.contact && keys.includes(c.contact)).map((c) => c.id));
+  return { kind: "contact", cardIds };
+}
+
+const fmtDate = (sec: number) => new Date(sec * 1000).toLocaleDateString("zh-CN", { timeZone: "America/Los_Angeles", month: "numeric", day: "numeric" });
+
+function usageText(db: DB, cardIds: Set<string> | null): string {
+  const cards = listCards(db).filter((c) => cardIds === null || cardIds.has(c.id));
+  if (!cards.length) return "没有关联的卡。";
+  const t = now();
+  const lines = cards.map((card) => {
+    const s = latestSample(db, card.id);
+    if (!s) return `${card.displayName}：暂无采样`;
+    const old = s.cycle_end <= t ? "（上一账期）" : "";
+    const pct = percentOf(s.usage_bytes, card.limitGb).toFixed(0);
+    return `${card.displayName}${old}：${formatGb(s.usage_bytes)} / ${card.limitGb} GB（${pct}%），账期 ${fmtDate(s.cycle_start)}–${fmtDate(s.cycle_end - 1)}`;
+  });
+  const last = db.prepare("SELECT MAX(collected_at) AS t FROM samples").get() as { t: number | null };
+  if (last.t) lines.push(`数据采集于 ${new Date(last.t * 1000).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}（北京时间）`);
+  return lines.join("\n");
+}
+
+function helpText(role: Role): string {
+  if (role.kind === "main") return ["可用命令：", "/usage 查看所有卡的用量", "/disconnect <卡名> 下线副卡（尚未上线）", "/help 显示本帮助"].join("\n");
+  return ["可用命令：", "/usage 查看你关联的卡的用量", "/help 显示本帮助"].join("\n");
+}
+
+const START_REPLY: Record<"invalid" | "expired" | "used", string> = {
+  invalid: "邀请链接无效，请向管理员索取新的链接。",
+  expired: "邀请链接已过期，请向管理员索取新的链接。",
+  used: "邀请链接已被使用，请向管理员索取新的链接。",
+};
+
+/** Replies to one incoming text message. Pure apart from the database so it can be tested without Telegram. */
+export function handleMessage(db: DB, chatId: string, text: string, nowSec = now()): string {
+  const [rawCmd, ...args] = text.trim().split(/\s+/);
+  const cmd = rawCmd.replace(/@\w+$/, "").toLowerCase();
+  if (cmd === "/start" && args[0]) {
+    const r = redeemInvite(db, args[0], chatId, nowSec);
+    if (!r.ok) return START_REPLY[r.reason];
+    const role = roleOf(db, chatId);
+    const who = role.kind === "main" ? "主卡联系人" : "副卡联系人";
+    return `已接通：你是「${r.name}」（${who}），之后的流量通知会发到这里。\n\n${helpText(role)}`;
+  }
+  const role = roleOf(db, chatId);
+  if (role.kind === "none") return NOT_INVITED;
+  switch (cmd) {
+    case "/usage":
+      return usageText(db, role.kind === "main" ? null : role.cardIds);
+    case "/disconnect":
+      return role.kind === "main" ? DISCONNECT_NOT_RELEASED : "你没有权限使用 /disconnect。";
+    default:
+      return helpText(role);
+  }
+}
+
+/** Long-polling bot. It is the only getUpdates consumer: Telegram allows one at a time per token. */
+export class BotRunner {
+  private bot: Bot | null = null;
+  private token: string | null = null;
+  private retry: NodeJS.Timeout | null = null;
+  private readonly db: DB;
+
+  constructor(db: DB) {
+    this.db = db;
+  }
+
+  async restart(token: string | null) {
+    if (token === this.token && this.bot) return;
+    await this.stop();
+    this.token = token;
+    if (!token) return;
+    const bot = new Bot(token);
+    bot.on("message:text", async (ctx) => {
+      await ctx.reply(handleMessage(this.db, String(ctx.chat.id), ctx.message.text));
+    });
+    bot.catch((err) => console.error("Telegram 机器人处理消息失败", err.message));
+    this.bot = bot;
+    void bot.start({ drop_pending_updates: false, allowed_updates: ["message"] }).catch((err: unknown) => {
+      console.error("Telegram 机器人长轮询停止", err instanceof Error ? err.message : err);
+      if (this.bot !== bot) return;
+      this.bot = null;
+      // A second poller (e.g. the old pod during a rollout) makes Telegram answer 409; retry instead of staying deaf.
+      this.retry = setTimeout(() => void this.restart(token), 30_000);
+    });
+  }
+
+  async stop() {
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = null;
+    const bot = this.bot;
+    this.bot = null;
+    if (bot?.isRunning()) await bot.stop();
+  }
+}

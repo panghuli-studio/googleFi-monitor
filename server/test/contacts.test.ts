@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DISCONNECT_NOT_RELEASED, handleMessage, NOT_INVITED } from "../src/bot.ts";
+import { createContact, ensureMainContact, INVITE_TTL_SECONDS, issueInvite, redeemInvite } from "../src/contacts.ts";
+import { MIGRATIONS, migrate, openDb } from "../src/db.ts";
+import { configReadiness, listContacts, loadConfig, setSetting } from "../src/store.ts";
+import { configuredDb, freshDb } from "./helpers.ts";
+
+const T = 1_800_000_000;
+
+function scannedDb() {
+  const db = freshDb();
+  setSetting(db, "telegram_bot_username", "fi_bot");
+  setSetting(db, "account_id", "100000000001");
+  db.prepare(
+    `INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, action_percent, on_action, contact, first_configured_at)
+     VALUES ('main_01', 'd1', '主卡', 'main', 10, 90, 100, NULL, NULL, 0), ('data_01', 'd2', '副卡 A', 'data_only', 10, 90, 100, 'disconnect', NULL, 0),
+            ('data_02', 'd3', '副卡 B', 'data_only', 10, 90, 100, 'notify', NULL, 0)`,
+  ).run();
+  return db;
+}
+
+test("invite link is one-time and binds the chat on /start", () => {
+  const db = scannedDb();
+  const inv = issueInvite(db, ensureMainContact(db), T);
+  assert.match(inv.link!, /^https:\/\/t\.me\/fi_bot\?start=[\w-]+$/);
+  assert.ok(!JSON.stringify(db.prepare("SELECT * FROM invites").all()).includes(inv.token), "only the hash is stored");
+  assert.match(handleMessage(db, "555", `/start ${inv.token}`, T + 10), /已接通.*主卡联系人/s);
+  assert.equal(listContacts(db)[0].chatId, "555");
+  assert.match(handleMessage(db, "666", `/start ${inv.token}`, T + 20), /已被使用/);
+  assert.equal(listContacts(db)[0].chatId, "555");
+});
+
+test("invite expires after the TTL and a new invite replaces the old one", () => {
+  const db = scannedDb();
+  const key = createContact(db, "小明", ["data_01"]);
+  const old = issueInvite(db, key, T);
+  assert.equal(redeemInvite(db, old.token, "1", T + INVITE_TTL_SECONDS).ok, false);
+  assert.deepEqual(redeemInvite(db, old.token, "1", T + INVITE_TTL_SECONDS + 1), { ok: false, reason: "expired" });
+  const fresh = issueInvite(db, key, T + 100);
+  assert.deepEqual(redeemInvite(db, old.token, "1", T + 101), { ok: false, reason: "invalid" });
+  assert.equal(redeemInvite(db, fresh.token, "1", T + 102).ok, true);
+  assert.equal(redeemInvite(db, "nonsense", "2", T).ok, false);
+});
+
+test("unknown chats are told to use an invite link", () => {
+  const db = scannedDb();
+  for (const text of ["hi", "/usage", "/disconnect 副卡 A", "/help", "/start"]) assert.equal(handleMessage(db, "999", text), NOT_INVITED);
+});
+
+test("/usage and /disconnect are split by role", () => {
+  const db = configuredDb();
+  db.prepare(
+    `INSERT INTO samples (round_id, card_id, collected_at, cycle_start, cycle_end, usage_bytes, day_starts, device_daily)
+     VALUES (1, 'data_a', ?, ?, ?, ?, '[]', '[]'), (1, 'data_b', ?, ?, ?, ?, '[]', '[]')`,
+  ).run(T, T - 86400, T + 86400 * 20, 5 * 1024 ** 3, T, T - 86400, T + 86400 * 20, 1024 ** 3);
+  // c1 (chat 1002) owns 副卡 A; admin (chat 1001) is the main card's contact.
+  const own = handleMessage(db, "1002", "/usage");
+  assert.match(own, /副卡 A：5\.00 \/ 10 GB（50%）/);
+  assert.doesNotMatch(own, /副卡 B|主卡/);
+  const all = handleMessage(db, "1001", "/usage");
+  assert.match(all, /主卡：暂无采样/);
+  assert.match(all, /副卡 A/);
+  assert.match(all, /副卡 B：1\.00 \/ 10 GB（10%）/);
+  assert.equal(handleMessage(db, "1001", "/disconnect 副卡 A"), DISCONNECT_NOT_RELEASED);
+  assert.match(handleMessage(db, "1002", "/disconnect 副卡 A"), /没有权限/);
+  assert.match(handleMessage(db, "1001", "/help"), /\/disconnect/);
+  assert.doesNotMatch(handleMessage(db, "1002", "/help"), /\/disconnect/);
+});
+
+test("unconnected contacts get no notifications and block readiness only for the main contact", () => {
+  const db = scannedDb();
+  ensureMainContact(db);
+  assert.ok(configReadiness(db).missing.some((m) => m.includes("尚未通过邀请链接接通")));
+  const key = createContact(db, "小明", ["data_01", "data_02"]);
+  assert.deepEqual(loadConfig(db).cards.filter((c) => c.contact === key).map((c) => c.id), ["data_01", "data_02"]);
+  assert.throws(() => createContact(db, "x", ["main_01"]));
+});
+
+test("migration keeps existing contacts, chat ids and cards", () => {
+  const db = openDb(":memory:", 1);
+  db.prepare("INSERT INTO contacts (key, name, chat_id) VALUES ('admin', '管理员', '303009278')").run();
+  db.prepare(
+    `INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, action_percent, on_action, contact, first_configured_at)
+     VALUES ('main_01', 'd1', '主卡', 'main', 10, 90, 100, NULL, 'admin', 0)`,
+  ).run();
+  setSetting(db, "telegram_token", "1:x");
+  migrate(db);
+  assert.equal(db.pragma("user_version", { simple: true }), MIGRATIONS.length);
+  assert.deepEqual(listContacts(db), [{ key: "admin", name: "管理员", chatId: "303009278" }]);
+  assert.equal(loadConfig(db).adminContact, "admin");
+  assert.equal(handleMessage(db, "303009278", "/disconnect x"), DISCONNECT_NOT_RELEASED);
+});
+
+test("pending messages to an unconnected contact are cancelled, not sent", async () => {
+  const { flushOutbox } = await import("../src/notifier.ts");
+  const { enqueue } = await import("../src/events.ts");
+  const db = configuredDb();
+  setSetting(db, "telegram_token", "1:x");
+  db.prepare("UPDATE contacts SET chat_id = NULL WHERE key = 'c1'").run();
+  const ev = db.prepare("INSERT INTO events (created_at, kind, card_id, title, detail) VALUES (0, 'threshold', 'data_a', 't', 'd')").run();
+  enqueue(db, Number(ev.lastInsertRowid), "contact", "c1", "hi", "k1");
+  const sent: string[] = [];
+  await flushOutbox(db, { send: async (_t, chat) => void sent.push(chat) });
+  assert.deepEqual(sent, []);
+  assert.equal((db.prepare("SELECT status FROM outbox").get() as { status: string }).status, "cancelled");
+});

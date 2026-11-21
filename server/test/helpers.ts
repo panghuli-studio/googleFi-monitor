@@ -89,7 +89,13 @@ export function configuredDb(overrides: (cfg: BusinessConfig) => void = () => {}
   };
   overrides(cfg);
   saveConfig(db, cfg, currentVersion(db));
+  bindChats(db, cfg.contacts);
   return db;
+}
+
+/** Stands in for contacts opening their invite links; config saves never set chat ids. */
+export function bindChats(db: DB, contacts: { key: string; chatId: string | null }[]) {
+  for (const c of contacts) db.prepare("UPDATE contacts SET chat_id = ?, connected_at = 1 WHERE key = ?").run(c.chatId, c.key);
 }
 
 export function updateConfig(db: DB, mutate: (cfg: BusinessConfig) => void) {

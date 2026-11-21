@@ -144,7 +144,7 @@ export default function Page() {
         </Tabs>
       </main>
 
-      <SetupWizard open={wizard} onOpenChange={setWizard} state={state} openLogin={() => setLoginOpen(true)} scan={scan} goTo={setTab} />
+      <SetupWizard open={wizard} onOpenChange={setWizard} state={state} refresh={refresh} openLogin={() => setLoginOpen(true)} scan={scan} />
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} onDone={refresh} />
       <ScanDialog state={state} result={scanResult} onClose={() => setScanResult(null)} onApplied={refresh} />
     </div>

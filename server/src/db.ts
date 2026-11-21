@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 export type DB = Database.Database;
 
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE config_versions (
@@ -98,14 +98,29 @@ const MIGRATIONS: string[] = [
     detail TEXT NOT NULL
   );
   `,
+  // Contacts are created before they are reachable: chat_id stays NULL until the invite link is used.
+  `
+  CREATE TABLE contacts_new (key TEXT PRIMARY KEY, name TEXT NOT NULL, chat_id TEXT, connected_at INTEGER);
+  INSERT INTO contacts_new (key, name, chat_id, connected_at) SELECT key, name, chat_id, NULL FROM contacts;
+  DROP TABLE contacts;
+  ALTER TABLE contacts_new RENAME TO contacts;
+  CREATE TABLE invites (
+    token_hash TEXT PRIMARY KEY,
+    contact_key TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER
+  );
+  CREATE INDEX invites_contact ON invites (contact_key);
+  `,
 ];
 
-export function openDb(file: string): DB {
+export function openDb(file: string, upTo = MIGRATIONS.length): DB {
   const db = new Database(file);
   db.pragma("journal_mode = WAL");
   db.pragma("busy_timeout = 5000");
   db.pragma("foreign_keys = ON");
-  migrate(db);
+  migrate(db, upTo);
   return db;
 }
 
@@ -114,9 +129,9 @@ export function openDataDb(dataDir: string): DB {
   return openDb(join(dataDir, "googlefi-monitor.db"));
 }
 
-function migrate(db: DB) {
+export function migrate(db: DB, upTo = MIGRATIONS.length) {
   const current = db.pragma("user_version", { simple: true }) as number;
-  for (let v = current; v < MIGRATIONS.length; v++) {
+  for (let v = current; v < upTo; v++) {
     db.transaction(() => {
       db.exec(MIGRATIONS[v]);
       db.pragma(`user_version = ${v + 1}`);

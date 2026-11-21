@@ -46,7 +46,9 @@ docker run -d --name googlefi-monitor --shm-size=1g -p 127.0.0.1:8080:8080 -v go
 
 ## 首次配置
 
-在管理页面按“首次配置向导”：登录 Google → 扫描卡片 → 填 Telegram token → 添加联系人、选管理员、给每张卡选联系人。配置完整后自动开始定时采集。
+在管理页面按“首次配置向导”：登录 Google Fi → 扫描卡片 → 设置 Telegram bot token → 生成主卡联系人的邀请链接并在手机上点 Start → 为副卡联系人填名称、勾选关联的副卡，把生成的邀请链接发给对方。主卡联系人接通、每张卡都有联系人后自动开始定时采集。
+
+邀请链接 7 天有效、只能用一次；过期或换了 Telegram 账号时，在“联系人”页重新生成。同一个 bot token 不要同时给别的程序做 `getUpdates` 或 webhook，否则机器人收不到 `/start`。
 
 ## 登录维护
 

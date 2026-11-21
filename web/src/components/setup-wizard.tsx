@@ -5,36 +5,39 @@ import { Check, LogIn, RefreshCw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { MainContactCard, SubContactsCard } from "@/components/contacts-tab"
+import { TelegramTokenCard } from "@/components/telegram-token-card"
 import type { AppState } from "@/lib/api"
 
-const STEPS = ["登录 Google", "扫描卡片", "填写 Telegram 机器人", "添加联系人并分配到卡"]
+const STEPS = ["登录 Google Fi", "扫描卡片", "设置 Telegram 机器人", "接通主卡联系人", "邀请副卡联系人"]
 
 export function SetupWizard({
   open,
   onOpenChange,
   state,
+  refresh,
   openLogin,
   scan,
-  goTo,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   state: AppState
+  refresh: () => void
   openLogin: () => void
   scan: () => void
-  goTo: (tab: string) => void
 }) {
   const [step, setStep] = useState(0)
   const done = [
     state.account.loginStored && state.account.loginOk !== false,
     state.cards.length > 0,
     state.telegram.configured,
-    !!state.adminContact && state.cards.every((c) => c.contact),
+    state.contacts.some((c) => c.isMain && c.connected),
+    state.cards.filter((c) => c.role === "data_only").every((c) => state.contacts.some((p) => p.key === c.contact && p.connected)),
   ]
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             首次配置 · 第 {step + 1} / {STEPS.length} 步
@@ -61,20 +64,12 @@ export function SetupWizard({
               </Button>
             </>
           )}
-          {step === 2 && (
+          {step === 2 && <TelegramTokenCard state={state} refresh={refresh} />}
+          {step === 3 && <MainContactCard state={state} refresh={refresh} />}
+          {step === 4 && (
             <>
-              <p>向 @BotFather 创建机器人，把 token 填到“设置”页，保存时会校验。</p>
-              <Button variant="outline" className="w-fit" onClick={() => (onOpenChange(false), goTo("settings"))}>
-                去设置页
-              </Button>
-            </>
-          )}
-          {step === 3 && (
-            <>
-              <p>让每个联系人先给机器人发 /start，在“联系人”页查找会话、添加并发送测试消息；再在“概览”的卡片表里给每张卡选联系人。主卡的联系人就是管理员。</p>
-              <Button variant="outline" className="w-fit" onClick={() => (onOpenChange(false), goTo("contacts"))}>
-                去联系人页
-              </Button>
+              <p>给每张副卡指定联系人。联系人未接通时，这张卡的提醒不发给任何人；到处理阈值时仍会抄送主卡联系人。</p>
+              <SubContactsCard state={state} refresh={refresh} />
             </>
           )}
           <ol className="mt-2 flex flex-col gap-1">
