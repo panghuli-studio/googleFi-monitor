@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
+import { migrate } from "../src/db.ts";
 import { collectRound } from "../src/collector.ts";
-import { reevaluateAll } from "../src/events.ts";
+import { openIncident, reevaluateAll } from "../src/events.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { checkStaleness } from "../src/service.ts";
-import { configReadiness, setSetting } from "../src/store.ts";
-import { configuredDb, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, GiB, fakeFetcher, freshDb, outbox, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
+import { configReadiness, loadConfig, currentVersion, setSetting } from "../src/store.ts";
+import { configuredDb, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
 
 const DAY = 86400;
 let clock = (CYCLE_START + 2 * DAY) * 1000;
@@ -190,4 +191,82 @@ test("every event stores the config version and thresholds in force when it fire
   await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
   const e = db.prepare("SELECT config_version, limit_bytes, warning_percent, action_percent, usage_bytes FROM events WHERE kind = 'card_warning'").get();
   assert.deepEqual({ ...(e as object) }, { config_version: 1, limit_bytes: 10 * GiB, warning_percent: 90, action_percent: 100, usage_bytes: Math.round(9.5 * GiB) });
+});
+
+test("main phone replacement preserves the logical card and resumes collection", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  const before = loadConfig(db);
+  const version = currentVersion(db);
+  const replacement = "device-2000000000000000001";
+  const page = variant((text) => text.replaceAll(MAIN, replacement));
+  openIncident(db, "card_failure", "main", "旧设备已不在列表");
+  openIncident(db, "unconfigured", replacement, "新主卡尚未关联");
+  await collectRound(db, fakeFetcher([page]));
+  await collectRound(db, fakeFetcher([page]));
+  const after = loadConfig(db);
+  assert.deepEqual(after.cards, before.cards.map((c) => c.role === "main" ? { ...c, fiDeviceId: replacement } : c));
+  assert.equal(currentVersion(db), version + 1);
+  assert.equal((db.prepare("SELECT last_ok FROM card_state WHERE card_id = 'main'").get() as { last_ok: number }).last_ok, 1);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM samples WHERE card_id = 'main'").get() as { n: number }).n, 3);
+  assert.deepEqual(db.prepare("SELECT type FROM incidents WHERE open = 1").all(), []);
+});
+
+test("replacement never crosses an account binding or changes data-only bindings", async () => {
+  for (const bound of ["someone-else", null, "100000000001"]) {
+    const db = configuredDb();
+    setSetting(db, "account_id", bound);
+    const before = loadConfig(db);
+    const page = variant((text) => text.replaceAll(DATA_A, "device-2000000000000000002"));
+    await collectRound(db, fakeFetcher([page]));
+    assert.deepEqual(loadConfig(db), before);
+  }
+});
+
+test("an ambiguous main inventory does not rebind the configured main", async () => {
+  const db = configuredDb();
+  const before = loadConfig(db);
+  const page = variant((text) => text.replaceAll(MAIN, "device-2000000000000000001").replaceAll("Data-only SIM", "Phone"));
+  await collectRound(db, fakeFetcher([page]));
+  assert.deepEqual(loadConfig(db), before);
+  assert.equal((db.prepare("SELECT last_ok FROM card_state WHERE card_id = 'main'").get() as { last_ok: number }).last_ok, 0);
+});
+
+test("a main replacement from an unbound or different account is never adopted", async () => {
+  for (const bound of ["someone-else", null]) {
+    const db = configuredDb();
+    setSetting(db, "account_id", bound);
+    const before = loadConfig(db);
+    await collectRound(db, fakeFetcher([variant((text) => text.replaceAll(MAIN, "device-2000000000000000001"))]));
+    assert.deepEqual(loadConfig(db), before);
+  }
+});
+
+
+test("main cycle usage accumulates per handset without double counting or crossing cycles", async () => {
+  const db = configuredDb();
+  const replacement = "device-2000000000000000001";
+  const oldPage = withUsage({ [MAIN]: 2 * GiB });
+  const newPage = variant((text) => text.replaceAll(MAIN, replacement), withUsage({ [MAIN]: GiB }));
+  for (const page of [oldPage, newPage, newPage, oldPage]) {
+    await collectRound(db, fakeFetcher([page]));
+  }
+  let sample = db.prepare("SELECT usage_bytes FROM samples WHERE card_id = 'main' ORDER BY id DESC LIMIT 1").get() as { usage_bytes: number };
+  assert.equal(sample.usage_bytes, 3 * GiB, "returning to an old handset updates its contribution rather than adding it again");
+  await collectRound(db, fakeFetcher([shiftCycle(30 * DAY, newPage)]));
+  sample = db.prepare("SELECT usage_bytes FROM samples WHERE card_id = 'main' ORDER BY id DESC LIMIT 1").get() as { usage_bytes: number };
+  assert.equal(sample.usage_bytes, GiB);
+});
+
+
+test("upgrade seeds the old handset from the last stored sample before replacement", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([withUsage({ [MAIN]: 2 * GiB })]));
+  db.exec("DROP TABLE main_device_usage");
+  db.pragma("user_version = 2");
+  migrate(db);
+  const replacement = variant((text) => text.replaceAll(MAIN, "device-2000000000000000001"), withUsage({ [MAIN]: 0 }));
+  await collectRound(db, fakeFetcher([replacement]));
+  const sample = db.prepare("SELECT usage_bytes FROM samples WHERE card_id = 'main' ORDER BY id DESC LIMIT 1").get() as { usage_bytes: number };
+  assert.equal(sample.usage_bytes, 2 * GiB);
 });

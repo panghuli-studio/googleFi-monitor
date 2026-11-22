@@ -2,7 +2,7 @@ import type { DB } from "./db.ts";
 import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident } from "./events.ts";
 import { parseStorageState, type FetchResult, type StorageState } from "./fetcher.ts";
 import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
-import { getSetting, listCards, loadConfig, now, setSetting } from "./store.ts";
+import { currentVersion, getSetting, listCards, loadConfig, now, saveConfig, setSetting } from "./store.ts";
 
 export type PageFetcher = (state: StorageState, timeoutMs: number) => Promise<FetchResult>;
 
@@ -26,6 +26,20 @@ export async function readAccount(state: StorageState, fetcher: PageFetcher, tim
   const fetched = await fetcher(state, timeoutMs);
   if (fetched.status >= 400) throw new Error(`账户页返回 HTTP ${fetched.status}`);
   return { parsed: parseAccountHtml(fetched.html, fetched.finalUrl), fetched };
+}
+
+/** The bound member account has one logical main line; its handset ID can change. */
+export function mainDeviceReplacement(db: DB, parsed: ParsedAccount) {
+  if (getSetting(db, "account_id") !== parsed.accountId) return null;
+  const cards = listCards(db);
+  const mains = cards.filter((c) => c.role === "main");
+  const candidates = parsed.cards.filter((c) => c.role === "main");
+  if (mains.length !== 1 || candidates.length !== 1) return null;
+  const card = mains[0];
+  const device = candidates[0];
+  if (card.disconnected || parsed.cards.some((c) => c.fiDeviceId === card.fiDeviceId)) return null;
+  if (cards.some((c) => c.fiDeviceId === device.fiDeviceId)) return null;
+  return { card, device };
 }
 
 function markCardsAttempt(db: DB, error: string) {
@@ -92,6 +106,12 @@ export async function collectRound(db: DB, fetcher: PageFetcher): Promise<RoundR
     closeIncident(db, "account_mismatch", "account", "账号与绑定一致。");
     closeIncident(db, "inventory", "account", "完整卡列表核验成功。");
 
+    const replacement = mainDeviceReplacement(db, parsed);
+    if (replacement) {
+      const config = loadConfig(db);
+      config.cards = config.cards.map((c) => c.id === replacement.card.id ? { ...c, fiDeviceId: replacement.device.fiDeviceId } : c);
+      saveConfig(db, config, currentVersion(db), { allowIncomplete: true });
+    }
     const cards = listCards(db);
     const configured = new Map(cards.map((c) => [c.fiDeviceId, c]));
     const seen = new Set(parsed.cards.map((c) => c.fiDeviceId));
@@ -138,18 +158,38 @@ export async function collectRound(db: DB, fetcher: PageFetcher): Promise<RoundR
         }
         continue;
       }
-      const tethered = pc.tetheredDaily ? pc.tetheredDaily.reduce((a, b) => a + b, 0) : null;
+      let tethered = pc.tetheredDaily ? pc.tetheredDaily.reduce((a, b) => a + b, 0) : null;
+      let daily = pc.deviceDaily;
+      let displayText = pc.displayText;
+      if (card.role === "main") {
+        db.prepare(`INSERT INTO main_device_usage (card_id, cycle_start, fi_device_id, day_starts, device_daily, tethered_bytes)
+          VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(card_id, cycle_start, fi_device_id) DO UPDATE SET
+          day_starts = excluded.day_starts, device_daily = excluded.device_daily, tethered_bytes = excluded.tethered_bytes`)
+          .run(card.id, parsed.cycleStart, pc.fiDeviceId, JSON.stringify(pc.dayStarts), JSON.stringify(pc.deviceDaily), tethered);
+        const devices = db.prepare("SELECT day_starts, device_daily, tethered_bytes FROM main_device_usage WHERE card_id = ? AND cycle_start = ?")
+          .all(card.id, parsed.cycleStart) as { day_starts: string; device_daily: string; tethered_bytes: number | null }[];
+        const totals = new Map<number, number>();
+        for (const device of devices) {
+          const days = JSON.parse(device.day_starts) as number[];
+          const values = JSON.parse(device.device_daily) as number[];
+          days.forEach((day, i) => totals.set(day, (totals.get(day) ?? 0) + values[i]));
+        }
+        daily = pc.dayStarts.map((day) => totals.get(day) ?? 0);
+        tethered = devices.some((d) => d.tethered_bytes === null) ? null : devices.reduce((sum, d) => sum + d.tethered_bytes!, 0);
+        // A handset's display text does not describe the logical line after replacement.
+        if (devices.length > 1) displayText = null;
+      }
       insSample.run(
         roundId,
         card.id,
         t,
         parsed.cycleStart,
         parsed.cycleEnd,
-        pc.usageBytes,
+        daily.reduce((sum, value) => sum + value, 0),
         tethered,
-        pc.displayText,
+        displayText,
         JSON.stringify(pc.dayStarts),
-        JSON.stringify(pc.deviceDaily),
+        JSON.stringify(daily),
       );
       db.prepare(
         `INSERT INTO card_state (card_id, last_success_at, last_attempt_at, last_ok, consecutive_failures, last_error) VALUES (?, ?, ?, 1, 0, NULL)

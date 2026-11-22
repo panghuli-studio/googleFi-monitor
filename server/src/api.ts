@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { readAccount, saveStorageState } from "./collector.ts";
+import { mainDeviceReplacement, readAccount, saveStorageState } from "./collector.ts";
 import { closeIncident, latestSample, openIncidents, reevaluateAll } from "./events.ts";
 import type { LoginSession } from "./login.ts";
 import { ContactError, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
@@ -220,6 +220,8 @@ export function createApp(svc: Service, login: LoginController, metrics: { conte
       const bound = getSetting(db, "account_id");
       if (bound && bound !== result.parsed.accountId) return c.json({ error: "读到的账号与已绑定的账号不同，扫描结果已拒绝" }, 409);
       const known = new Map(listCards(db).map((x) => [x.fiDeviceId, x]));
+      const replacement = mainDeviceReplacement(db, result.parsed);
+      if (replacement) known.set(replacement.device.fiDeviceId, replacement.card);
       return c.json({
         accountId: result.parsed.accountId,
         accountBound: Boolean(bound),

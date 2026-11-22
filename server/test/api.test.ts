@@ -7,8 +7,8 @@ import { createApp } from "../src/api.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
 import { handleMessage } from "../src/bot.ts";
-import { setSetting } from "../src/store.ts";
-import { bindChats, CYCLE_START, DATA_A, fakeFetcher, FIXTURE, freshDb, GiB, withUsage } from "./helpers.ts";
+import { currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
+import { bindChats, configuredDb, MAIN, variant, CYCLE_START, DATA_A, fakeFetcher, FIXTURE, freshDb, GiB, withUsage } from "./helpers.ts";
 
 beforeEach(() => {
   mock.timers.reset();
@@ -93,4 +93,20 @@ test("contacts are invited by link and only show as connected after /start", asy
   assert.equal((await call("DELETE", `/api/contacts/${main.contactKey}`)).status, 400, "main contact can't be deleted");
   assert.equal((await call("DELETE", `/api/contacts/${contactKey}`)).status, 200);
   assert.equal((await call("GET", "/api/telegram/chats")).status, 404);
+});
+
+
+test("scan recognizes a replacement handset as the existing main card", async () => {
+  const page = variant((text) => text.replaceAll(MAIN, "device-2000000000000000001"));
+  const { db, call } = setup([page]);
+  const source = configuredDb();
+  saveConfig(db, loadConfig(source), currentVersion(db));
+  source.close();
+  setSetting(db, "account_id", "100000000001");
+  const version = currentVersion(db);
+  const response = await call("POST", "/api/scan");
+  assert.equal(response.status, 200);
+  const scan = await response.json() as { cards: { role: string; configuredAs: string | null }[] };
+  assert.equal(scan.cards.find((c) => c.role === "main")?.configuredAs, "main");
+  assert.equal(currentVersion(db), version, "scan does not invalidate an open config editor");
 });

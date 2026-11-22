@@ -204,6 +204,7 @@ function summarize(before: BusinessConfig, after: BusinessConfig): string {
       continue;
     }
     const diff: string[] = [];
+    if (o.fiDeviceId !== c.fiDeviceId) diff.push("设备绑定已更新");
     if (o.displayName !== c.displayName) diff.push(`名称→${c.displayName}`);
     if (o.limitGb !== c.limitGb) diff.push(`限额 ${o.limitGb}→${c.limitGb} GB`);
     if (o.warningPercent !== c.warningPercent || o.actionPercent !== c.actionPercent) {
