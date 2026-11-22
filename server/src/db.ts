@@ -113,6 +113,23 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX invites_contact ON invites (contact_key);
   `,
+  `
+  CREATE TABLE main_device_usage (
+    card_id TEXT NOT NULL,
+    cycle_start INTEGER NOT NULL,
+    fi_device_id TEXT NOT NULL,
+    day_starts TEXT NOT NULL,
+    device_daily TEXT NOT NULL,
+    tethered_bytes INTEGER,
+    PRIMARY KEY (card_id, cycle_start, fi_device_id)
+  );
+  INSERT INTO main_device_usage
+    SELECT s.card_id, s.cycle_start, c.fi_device_id, s.day_starts, s.device_daily, s.tethered_bytes
+    FROM samples s JOIN cards c ON c.id = s.card_id
+    WHERE c.role = 'main' AND s.id = (
+      SELECT MAX(p.id) FROM samples p WHERE p.card_id = s.card_id AND p.cycle_start = s.cycle_start
+    );
+  `,
 ];
 
 export function openDb(file: string, upTo = MIGRATIONS.length): DB {
