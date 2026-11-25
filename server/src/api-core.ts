@@ -145,7 +145,7 @@ export function buildState(svc: ApiService) {
     accounts,
     ignored: listIgnored(db),
     account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
-    telegram: { enabled: telegramEnabled(db), configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") },
+    telegram: { enabled: telegramEnabled(db), error: getSetting(db, "telegram_error"), configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") },
     autoDisconnect: { available: false, enabled: false },
     intervalHours: cfg.intervalHours,
     timeoutMinutes: cfg.timeoutMinutes,

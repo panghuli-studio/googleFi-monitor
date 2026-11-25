@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Trash2, Unplug, User, UserCheck, Plus, Repeat } from "lucide-react"
 
@@ -328,6 +328,14 @@ function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void
   const [replacing, setReplacing] = useState(false)
   const bot = state.telegram.botUsername
   const main = state.contacts.find((c) => c.isMain)
+  const waiting = state.telegram.configured && !main?.connected && Boolean(main?.invitePending)
+
+  // The extension polls Telegram on an alarm; while the user is pressing Start, poll right away instead of waiting for it.
+  useEffect(() => {
+    if (!waiting || !isExtensionRuntime()) return
+    const timer = setInterval(() => { void api("/api/browser/poll", { method: "POST" }).then(refresh).catch(() => {}) }, 3000)
+    return () => clearInterval(timer)
+  }, [waiting, refresh])
 
   const save = async (value: string) => {
     setBusy(true)
@@ -397,7 +405,10 @@ function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void
       <>
         <p className="text-muted-foreground">机器人 @{bot} 已就绪</p>
         {main?.invitePending ? (
-          <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p>等待你在 Telegram 里点「开始」…</p></div>
+          <>
+            <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p>等待你在 Telegram 里点「开始」…</p></div>
+            {state.telegram.error && <p role="alert" className="rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem] text-(--bad)">{state.telegram.error}</p>}
+          </>
         ) : (
           <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={() => void connect()}>在 Telegram 里连接 ↗</button>
         )}

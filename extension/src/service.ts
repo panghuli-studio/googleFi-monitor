@@ -1,4 +1,4 @@
-import { Api } from "grammy";
+import { Api, GrammyError, HttpError } from "grammy";
 import { Mutex } from "async-mutex";
 import type { ApiService } from "../../server/src/api-core.ts";
 import { commandPlan, handleMessage } from "../../server/src/bot.ts";
@@ -21,6 +21,17 @@ export interface MonitorHost {
 }
 
 const browserState = { cookies: [], origins: [] };
+
+/** Says what went wrong in words the user can act on; a conflict means another process polls the same bot. */
+export function telegramErrorText(err: unknown): string {
+  if (err instanceof GrammyError) {
+    if (err.error_code === 409) return "这个机器人正被别处同时使用（比如还在运行的旧服务器、另一个浏览器里的扩展，或设置过 webhook），消息被抢走了。请停掉那一处，再回来点开始。";
+    if (err.error_code === 401) return "机器人 token 无效或已被撤销，请到 BotFather 重新获取并更换。";
+    return `Telegram 返回错误：${err.description}`;
+  }
+  if (err instanceof HttpError) return "连不上 Telegram，请检查浏览器网络或代理。邀请会在连接恢复后继续处理。";
+  return "Telegram 连接失败，请检查机器人设置和浏览器网络。";
+}
 
 export class BrowserMonitor implements ApiService {
   readonly lock = new Mutex();
@@ -124,10 +135,16 @@ export class BrowserMonitor implements ApiService {
     try {
       await task();
       setSetting(this.db, "telegram_error", null);
-    } catch {
-      setSetting(this.db, "telegram_error", "Telegram 连接失败，请检查机器人设置和浏览器网络。联系人邀请会在连接恢复后继续处理。");
+    } catch (err) {
+      setSetting(this.db, "telegram_error", telegramErrorText(err));
     }
     await this.host.persist();
+  }
+
+  /** Polls now instead of waiting for the next alarm; the setup page calls this while it waits for the user to press Start. */
+  async pollNow() {
+    await this.telegramTask(() => this.pollTelegram());
+    await this.flush();
   }
 
   async syncCommands() {
