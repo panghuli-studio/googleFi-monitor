@@ -1,218 +1,245 @@
 "use client"
 
 import { useState } from "react"
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import { MoreHorizontal } from "lucide-react"
+import { Activity, Gauge, Plus, RefreshCw, Smartphone, Unplug, User } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { UsageBar } from "@/components/usage-bar"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { CardEditDialog } from "@/components/card-edit-dialog"
-import { StatusBadge } from "@/components/status-badge"
+import { CardName } from "@/components/card-name"
+import { UsageBar } from "@/components/usage-bar"
+import { cn } from "cn"
 import { fmtAgo, fmtDay, type AccountView, type AppState, type CardView } from "@/lib/api"
+import { accountCards, accountName, bySeverity, cardsWithoutContact, daysLeft, LEVEL_TEXT, levelOf, totalGb } from "@/lib/usage-view"
 
-const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]
-
-function usageLine(c: CardView) {
-  if (c.usageGb === null) return { value: "—", rest: `/ ${c.limitGb} GB` }
-  const pct = Math.round(c.percent ?? 0)
-  return { value: c.usageGb.toFixed(2), rest: `/ ${c.limitGb} GB · ${pct}%` }
+const CHIP: Record<string, string> = {
+  ok: "bg-(--ok-bg) text-(--ok)",
+  warn: "bg-(--warn-bg) text-(--warn)",
+  bad: "bg-(--bad-bg) text-(--bad)",
+  muted: "bg-secondary text-muted-foreground",
 }
 
-function remaining(c: CardView) {
-  if (c.usageGb === null) return null
-  const left = c.limitGb - c.usageGb
-  return left >= 0 ? `剩余 ${left.toFixed(2)} GB` : `剩余 0，超出 ${(-left).toFixed(2)} GB`
+function Chip({ tone, title, children }: { tone: keyof typeof CHIP; title?: string; children: React.ReactNode }) {
+  return (
+    <span title={title} className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.8125rem]", CHIP[tone])}>
+      {children}
+    </span>
+  )
 }
 
-function modeText(c: CardView) {
-  const kind = c.role === "main" ? "主卡" : "副卡"
-  return c.autoDisconnect ? `${kind} · 到限额断开（未上线，暂只通知）` : `${kind} · 只通知`
+function StatusChip({ card }: { card: CardView }) {
+  if (card.status === "disconnected") return <Chip tone="muted">已断开</Chip>
+  if (card.status === "unavailable") return <Chip tone="muted" title={card.statusReason ?? undefined}>无法更新</Chip>
+  if (card.status === "no_data") return <Chip tone="muted">还没有读数</Chip>
+  const level = levelOf(card)
+  return <Chip tone={level}>{level !== "ok" && "▲ "}{LEVEL_TEXT[level]}</Chip>
 }
 
-export function Overview({ state, contactName, refresh }: { state: AppState; contactName: (k: string | null) => string; refresh: () => void }) {
+function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; label: string; className?: string; lead?: boolean }) {
+  return (
+    <th className={cn("border-b px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground", className)}>
+      <span className="inline-flex items-center gap-1" title={label}>
+        {lead && <span aria-hidden className="invisible inline-flex size-4" />}
+        <Icon className="size-4" />
+        <span className="sr-only">{label}</span>
+      </span>
+    </th>
+  )
+}
+
+export function Overview({ state, contactName, goTo, collect, collecting, refresh }: {
+  state: AppState
+  contactName: (k: string | null) => string
+  goTo: (tab: string) => void
+  collect: () => void
+  collecting: boolean
+  refresh: () => void
+}) {
   const [edit, setEdit] = useState<CardView | null>(null)
-  const sections: { account: AccountView | null; cards: CardView[]; daily: AppState["daily"] }[] = state.accounts.length
-    ? state.accounts.map((a) => ({ account: a, cards: state.cards.filter((c) => c.accountId === a.id), daily: a.daily }))
-    : [{ account: null, cards: state.cards, daily: state.daily }]
+  const [chartAccount, setChartAccount] = useState<string | null>(null)
+  const accounts = state.accounts
+  const worst = bySeverity(state.cards).find((c) => levelOf(c) !== "ok")
+  const noContact = cardsWithoutContact(state)
+  const chosen = accounts.find((a) => a.id === chartAccount) ?? accounts.find((a) => a.daily.length) ?? accounts[0]
+  const canCollect = state.account.loginStored
 
   return (
-    <div className="flex flex-col gap-10">
-      {sections.map((sec) => (
-        <AccountSection
-          key={sec.account?.id ?? "none"}
-          state={state}
-          account={state.accounts.length > 1 ? sec.account : null}
-          cards={sec.cards}
-          daily={sec.daily}
-          contactName={contactName}
-          onEdit={setEdit}
-        />
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted-foreground">{accounts.length > 1 ? `${accounts.length} 个 Fi 账号 · ` : ""}{state.cards.length} 张卡</p>
+        <div className="flex items-center gap-3">
+          <span className="text-[0.8125rem] text-muted-foreground">上次更新 {fmtAgo(state.lastSuccessAt, state.now)}</span>
+          <button
+            type="button"
+            className="inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="立即更新"
+            title="立即更新"
+            disabled={collecting || !canCollect}
+            onClick={collect}
+          >
+            {collecting ? <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <RefreshCw className="size-[18px]" />}
+          </button>
+        </div>
+      </div>
+
+      <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-6" aria-label="状态">
+        {worst ? (
+          <Chip tone={levelOf(worst)}>▲ {worst.displayName} 已用 {Math.round(worst.percent ?? 0)}%，{LEVEL_TEXT[levelOf(worst)]}</Chip>
+        ) : (
+          <Chip tone="ok">✓ 一切正常</Chip>
+        )}
+        {noContact.length > 0 && (
+          <Chip tone="warn">
+            {noContact.length} 张卡没有联系人，提醒发不出去 ·
+            <button type="button" className="inline-flex align-middle text-(--brand-text)" aria-label="去添加" title="去添加" onClick={() => goTo("contacts")}>
+              <Plus className="size-4" />
+            </button>
+          </Chip>
+        )}
+      </section>
+
+      {accounts.length === 0 && (
+        <section className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-4 py-12 text-center">
+          <h2 className="text-lg font-semibold">还没有用量数据</h2>
+          <button type="button" className="inline-flex min-h-10 items-center rounded-[14px] bg-primary px-4 text-primary-foreground" onClick={() => goTo("accounts")}>开始设置</button>
+        </section>
+      )}
+
+      {accounts.map((account, i) => (
+        <AccountGroup key={account.id} state={state} account={account} index={i} contactName={contactName} onEdit={setEdit} />
       ))}
+
+      {chosen && <DailyChart state={state} account={chosen} accounts={accounts} onPick={setChartAccount} />}
       <CardEditDialog state={state} card={edit} onClose={() => setEdit(null)} onSaved={refresh} />
     </div>
   )
 }
 
-/** One Fi account: its cards, their table and the daily chart for that account's own billing cycle. */
-function AccountSection({ state, account, cards, daily, contactName, onEdit }: {
+function AccountGroup({ state, account, index, contactName, onEdit }: {
   state: AppState
-  account: AccountView | null
-  cards: CardView[]
-  daily: AppState["daily"]
+  account: AccountView
+  index: number
   contactName: (k: string | null) => string
   onEdit: (c: CardView) => void
 }) {
-  const chartConfig = Object.fromEntries(
-    cards.map((c, i) => [c.id, { label: c.displayName, color: CHART_COLORS[i % CHART_COLORS.length] }]),
-  ) satisfies ChartConfig
-  const chartCards = cards.filter((c) => daily.some((d) => c.id in d))
-
+  const cards = accountCards(state, account)
+  const left = daysLeft(account, state.now)
+  const name = accountName(state, account)
   return (
-    <section className="flex flex-col gap-6" aria-label={account ? `账号 ${cards.find((c) => c.role === "main")?.displayName ?? account.id.slice(-4)}` : undefined}>
-      {account && (
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">{cards.find((c) => c.role === "main")?.displayName ?? `账号 ${account.id.slice(-4)}`}</h2>
-          <p className="text-sm text-muted-foreground">
-            {account.loginOk === false ? "登录已失效 · " : ""}
-            {account.cycle ? `账期 ${fmtDay(account.cycle.start)} – ${fmtDay(account.cycle.end - 1)}` : "还没有本账期的读数"}
+    <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">
+            <span aria-hidden style={{ color: `var(--acct-${(index % 5) + 1})` }}>●</span> {name}
+          </h2>
+          <p className="text-[0.8125rem] text-muted-foreground">
+            {account.cycle ? `本账期 ${fmtDay(account.cycle.start)} – ${fmtDay(account.cycle.end - 1)} · 还剩 ${left} 天` : "还没有本账期的读数"}
+            {account.loginOk === false ? " · 登录已失效" : ""}
           </p>
         </div>
-      )}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {cards.map((c) => {
-          const u = usageLine(c)
-          return (
-            <Card key={c.id} className={c.status === "disconnected" ? "opacity-80" : ""}>
-              <CardHeader>
-                <CardDescription>{modeText(c)}</CardDescription>
-                <CardTitle className="text-base">{c.displayName}</CardTitle>
-                <CardAction>
-                  <StatusBadge status={c.status} />
-                </CardAction>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                <div className="flex items-baseline gap-1 tabular-nums">
-                  <span className="text-3xl font-semibold">{u.value}</span>
-                  <span className="text-sm text-muted-foreground">{u.rest}</span>
-                </div>
-                <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName} 用量`} />
-                <p className="text-xs text-muted-foreground">
-                  提醒 {c.warningPercent}% · 联系人 {contactName(c.contact)}
-                  {remaining(c) ? ` · ${remaining(c)}` : ""}
-                </p>
-                {c.status === "unavailable" && (
-                  <p className="text-xs text-muted-foreground">
-                    显示的是 {fmtAgo(c.lastSuccessAt, state.now)} 的读数{c.lastError ? `；最近一次失败：${c.lastError}` : ""}
-                  </p>
-                )}
-                {c.status === "no_data" && <p className="text-xs text-muted-foreground">还没有成功采集过</p>}
-              </CardContent>
-            </Card>
-          )
-        })}
+        <p className="text-[1.75rem] font-semibold leading-tight tabular-nums">
+          {totalGb(cards).toFixed(2)}
+          <span className="ml-1 text-[0.8125rem] font-normal text-muted-foreground">GB</span>
+        </p>
       </div>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              <IconTh icon={Smartphone} label="卡" className="min-w-[190px]" lead />
+              <IconTh icon={Gauge} label="用量" className="w-[34%]" />
+              <IconTh icon={User} label="联系人" className="hidden md:table-cell" />
+              <IconTh icon={Activity} label="状态" />
+              <IconTh icon={Unplug} label="Disconnect" className="text-center" />
+            </tr>
+          </thead>
+          <tbody>
+            {bySeverity(cards).map((c) => (
+              <tr key={c.id} className="border-b last:border-b-0">
+                <td className="whitespace-nowrap p-3 font-semibold">
+                  <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={`编辑 ${c.displayName}`} onClick={() => onEdit(c)}>
+                    <CardName card={c} index={state.cards.indexOf(c)} />
+                  </button>
+                </td>
+                <td className="p-3">
+                  <div className="mb-1 flex justify-between text-[0.8125rem] tabular-nums">
+                    <span>{c.usageGb === null ? "—" : c.usageGb.toFixed(2)} / {c.limitGb} GB</span>
+                    <span className="text-muted-foreground">{c.percent === null ? "" : `${Math.round(c.percent)}%`}</span>
+                  </div>
+                  <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName}（${c.warningPercent}% 时提醒）`} />
+                  {c.status === "unavailable" && c.statusReason && <p className="mt-1 text-xs text-muted-foreground">{c.statusReason}</p>}
+                </td>
+                <td className="hidden p-3 md:table-cell">
+                  {c.contact ? contactName(c.contact) : <Chip tone="warn">未设置联系人</Chip>}
+                </td>
+                <td className="p-3"><StatusChip card={c} /></td>
+                <td className="p-3 text-center">
+                  {c.role === "main" ? (
+                    <span className="text-muted-foreground">—</span>
+                  ) : (
+                    <button type="button" disabled className="inline-flex size-9 items-center justify-center rounded-full border opacity-50" aria-label={`Disconnect ${c.displayName}（尚未上线）`} title="尚未上线">
+                      <Unplug className="size-[18px]" />
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
 
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">卡片</CardTitle>
-          <CardDescription>限额、提醒、联系人都在这里改，保存后立即用最近一次采样重新判断。</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>卡</TableHead>
-                <TableHead>用量</TableHead>
-                <TableHead className="hidden md:table-cell">提醒</TableHead>
-                <TableHead className="hidden md:table-cell">联系人</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead className="w-10">
-                  <span className="sr-only">操作</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {cards.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground">
-                    还没有卡。先登录 Google，再点右上角“扫描卡片”。
-                  </TableCell>
-                </TableRow>
-              )}
-              {cards.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell>
-                    <div className="font-medium">{c.displayName}</div>
-                    <div className="text-xs text-muted-foreground">{c.role === "main" ? "主卡" : "Data-only SIM"}</div>
-                  </TableCell>
-                  <TableCell className="tabular-nums">
-                    {c.usageGb === null ? "—" : c.usageGb.toFixed(2)} / {c.limitGb} GB
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    {c.warningPercent}%
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">{contactName(c.contact)}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={c.status} />
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`${c.displayName} 操作`} />}>
-                        <MoreHorizontal />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onEdit(c)}>编辑限额与提醒</DropdownMenuItem>
-                        {c.role === "data_only" && (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem disabled>手动下线（尚未上线）</DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">每日用量（GB）</CardTitle>
-          <CardDescription>本账期，按卡堆叠。Google Fi 上报约延迟一天，最近一两天的数字还会变。</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {daily.length === 0 ? (
-            <p className="py-12 text-center text-sm text-muted-foreground">还没有本账期的读数</p>
-          ) : (
-            <ChartContainer config={chartConfig} className="h-64 w-full">
-              <BarChart data={daily} accessibilityLayer>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} />
-                <YAxis tickLine={false} axisLine={false} width={40} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                {chartCards.map((c, i) => (
-                  <Bar
-                    key={c.id}
-                    dataKey={c.id}
-                    stackId="a"
-                    fill={`var(--color-${c.id})`}
-                    radius={i === chartCards.length - 1 ? [4, 4, 0, 0] : undefined}
-                  />
-                ))}
-              </BarChart>
-            </ChartContainer>
-          )}
-        </CardContent>
-      </Card>
+/** Per-day total of the account's cards: bars take the green → yellow → red gradient by height. */
+function DailyChart({ state, account, accounts, onPick }: { state: AppState; account: AccountView; accounts: AccountView[]; onPick: (id: string) => void }) {
+  const ids = new Set(accountCards(state, account).map((c) => c.id))
+  const days = account.daily.map((row) => ({ day: String(row.day), gb: Object.entries(row).reduce((sum, [k, v]) => (ids.has(k) && typeof v === "number" ? sum + v : sum), 0) }))
+  const max = Math.max(0.1, ...days.map((d) => d.gb))
+  const slot = days.length ? 400 / days.length : 0
+  return (
+    <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold" title="Google Fi 的数据约延迟一天，最近两天还会变">每日用量（GB）</h2>
+        {accounts.length > 1 && (
+          <select
+            aria-label="账号"
+            className="min-h-9 rounded-[10px] border bg-card px-2"
+            value={account.id}
+            onChange={(e) => onPick(e.target.value)}
+          >
+            {accounts.map((a) => <option key={a.id} value={a.id}>{accountName(state, a)}</option>)}
+          </select>
+        )}
+      </div>
+      {days.length === 0 ? (
+        <p className="py-12 text-center text-sm text-muted-foreground">还没有本账期的读数</p>
+      ) : (
+        <>
+          <svg viewBox="0 0 400 120" role="img" aria-label={`每日用量 ${accountName(state, account)}`} className="h-auto w-full">
+            <defs>
+              <linearGradient id="daily-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="10">
+                <stop offset="0" style={{ stopColor: "var(--bar-g)" }} />
+                <stop offset="0.4" style={{ stopColor: "var(--bar-g)" }} />
+                <stop offset="0.75" style={{ stopColor: "var(--bar-y)" }} />
+                <stop offset="1" style={{ stopColor: "var(--bar-r)" }} />
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="110.5" x2="400" y2="110.5" style={{ stroke: "var(--border)" }} />
+            {days.map((d, i) => {
+              const h = Math.max(d.gb > 0 ? 2 : 0, (d.gb / max) * 100)
+              return (
+                <rect key={i} x={i * slot + slot * 0.15} y={110 - h} width={slot * 0.7} height={h} rx="2" fill="url(#daily-gradient)">
+                  <title>{`${d.day}：${d.gb.toFixed(2)} GB`}</title>
+                </rect>
+              )
+            })}
+          </svg>
+          <div className="flex justify-between text-[0.8125rem] text-muted-foreground">
+            <span>{days[0].day}</span>
+            <span>最高 {max.toFixed(1)} GB / 天</span>
+            <span>{days.length} 天</span>
+          </div>
+        </>
+      )}
     </section>
   )
 }

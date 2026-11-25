@@ -93,7 +93,7 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
 }
 
 /** Samples, the threshold events they produce and admin incidents are written in one transaction (outbox); sending happens elsewhere. */
-async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState, account: AccountRow): Promise<RoundResult> {
+export async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }): Promise<RoundResult> {
   let accountId = account.id;
   const roundId = Number(db.prepare("INSERT INTO rounds (started_at, account_id) VALUES (?, ?)").run(now(), accountId).lastInsertRowid);
   const finish = (ok: boolean, error?: string) =>
@@ -102,7 +102,7 @@ async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState,
   const cfg = loadConfig(db);
   let result: { parsed: ParsedAccount; fetched: FetchResult };
   try {
-    result = await readAccount(state, fetcher, cfg.timeoutMinutes * 60_000, account.authuser ?? undefined);
+    result = prefetched ?? await readAccount(state, fetcher, cfg.timeoutMinutes * 60_000, account.authuser ?? undefined);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     db.transaction(() => {

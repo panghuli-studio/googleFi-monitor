@@ -1,4 +1,4 @@
-/* global chrome, indexedDB, console, localStorage, document, innerWidth */
+/* global chrome, indexedDB, console, localStorage, document, innerWidth, Response */
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,13 +9,32 @@ import AxeBuilder from "@axe-core/playwright";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setAuthuser, setLoginOk, setSetting } from "../src/store.ts";
-import { ACCOUNT, bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_B, variant, withUsage } from "./helpers.ts";
+import { ACCOUNT, bindChats, configuredDb, fakeFetcher, FIXTURE, GiB, MAIN, DATA_A, DATA_B, variant, withUsage } from "./helpers.ts";
+
+async function mockFi(worker, pages) {
+  await worker.evaluate((pages) => {
+    globalThis.fiSessionReads = [];
+    globalThis.fiSessionExpired = false;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if (url.protocol === "chrome-extension:") return originalFetch(input, init);
+      if (url.origin !== "https://fi.google.com") throw new Error("Unexpected external request in test");
+      const authuser = url.searchParams.get("authuser");
+      globalThis.fiSessionReads.push(authuser);
+      const response = new Response(pages[authuser] ?? "", { status: 200 });
+      Object.defineProperty(response, "url", { value: url.href });
+      if (globalThis.fiSessionExpired || !pages[authuser]) Object.defineProperty(response, "type", { value: "opaqueredirect" });
+      return response;
+    };
+  }, pages);
+}
 
 const output = resolve(".scratch/extension-visual");
 await mkdir(output, { recursive: true });
 const profile = await mkdtemp(join(tmpdir(), "googlefi-extension-test-"));
 const extension = resolve("extension/dist/chrome-mv3");
-const launch = () => chromium.launchPersistentContext(profile, {
+const launch = (profilePath = profile) => chromium.launchPersistentContext(profilePath, {
   channel: "chromium", headless: true, reducedMotion: "reduce",
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
@@ -44,6 +63,40 @@ const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async
 assert.equal((await svc.collectNow()).ok, true);
 const bytes = Array.from(db.export());
 db.close();
+{
+  const detectionProfile = await mkdtemp(join(tmpdir(), "googlefi-auto-scan-test-"));
+  const context = await launch(detectionProfile);
+  try {
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+    const id = new URL(worker.url()).host;
+    const readyPage = await context.newPage();
+    await readyPage.goto(`chrome-extension://${id}/options.html`);
+    await readyPage.getByRole("button", { name: "配置向导" }).waitFor();
+    await readyPage.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
+    await readyPage.close();
+  await mockFi(worker, { "1": FIXTURE });
+  const fi = await context.newPage();
+  await fi.route("https://fi.google.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Fi test</title>" }));
+  await fi.goto("https://fi.google.com/account?authuser=1#plan");
+  const detectedPopup = await context.newPage();
+  await detectedPopup.goto(`chrome-extension://${id}/popup.html`);
+  await detectedPopup.getByText("Data SIM A", { exact: true }).waitFor();
+  assert.equal(await detectedPopup.getByRole("button", { name: "扫描卡片", exact: true }).count(), 0);
+  assert.equal(await detectedPopup.getByRole("button", { name: "连接 Google Fi", exact: true }).count(), 0);
+  assert.deepEqual(await worker.evaluate(() => globalThis.fiSessionReads), ["1"]);
+  await detectedPopup.screenshot({ path: join(output, "popup-detected-session.png") });
+  await detectedPopup.close();
+  await worker.evaluate(() => { globalThis.fiSessionExpired = true; });
+  const expiredPopup = await context.newPage();
+  await expiredPopup.goto(`chrome-extension://${id}/popup.html`);
+  await expiredPopup.getByRole("button", { name: "开始设置", exact: true }).waitFor();
+  await expiredPopup.close();
+  await fi.close();
+  } finally {
+    await context.close();
+    await rm(detectionProfile, { recursive: true, force: true });
+  }
+}
 let context = await launch();
 try {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
@@ -55,7 +108,8 @@ try {
     const response = await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" });
     return response?.status === 200;
   });
-  await page.evaluate(async (data) => {
+  await page.close();
+  await worker.evaluate(async (data) => {
     await new Promise((resolve, reject) => {
       const request = indexedDB.open("keyval-store");
       request.onsuccess = () => {
@@ -70,18 +124,23 @@ try {
   }, bytes);
   await context.close();
   context = await launch();
+  const restoredWorker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  await mockFi(restoredWorker, {
+    "0": withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }),
+    "1": variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000")),
+  });
   const errors = [];
   const options = await context.newPage();
   options.on("pageerror", (error) => errors.push(error.message));
   await options.goto(`chrome-extension://${id}/options.html`);
-  await options.getByRole("cell", { name: "副卡 A Data-only SIM", exact: true }).waitFor();
+  await options.getByRole("button", { name: "编辑 副卡 A", exact: true }).waitFor();
   const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(state.data.cards.length, 8);
   assert.equal(state.data.accounts.length, 2);
   assert.equal(state.data.contacts.length, 3);
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
-  await options.getByRole("heading", { name: "第二主卡" }).waitFor();
-  await options.getByRole("tab", { name: "账号", exact: true }).click();
+  await options.getByRole("heading", { name: /Fi 账号 2/ }).waitFor();
+  await options.getByRole("tab", { name: "账号管理", exact: true }).click();
   await options.getByRole("switch", { name: "自动扫描新卡" }).first().waitFor();
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("cell", { name: "联系人 1", exact: true }).waitFor();
@@ -98,12 +157,12 @@ try {
     await options.screenshot({ path: join(output, `settings-${theme}-1280.png`), fullPage: true });
     const axe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(axe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `设置页无障碍检查：${theme}`);
-    await options.getByRole("tab", { name: "账号", exact: true }).click();
+    await options.getByRole("tab", { name: "账号管理", exact: true }).click();
     await options.getByRole("switch", { name: "自动扫描新卡" }).first().waitFor();
     await options.screenshot({ path: join(output, `accounts-${theme}-1280.png`), fullPage: true });
     const accountsAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(accountsAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `账号页无障碍检查：${theme}`);
-    await options.getByRole("tab", { name: "用量概览", exact: true }).click();
+    await options.getByRole("tab", { name: "概览", exact: true }).click();
     await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
     const overviewAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(overviewAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `概览页无障碍检查：${theme}`);
@@ -125,13 +184,12 @@ try {
     await popup.close();
   }
   await options.reload();
-  await options.getByRole("tab", { name: "用量概览", exact: true }).click();
-  await options.getByRole("button", { name: "副卡 C 操作" }).first().click();
-  await options.getByRole("menuitem", { name: "编辑限额与提醒" }).click();
+  await options.getByRole("tab", { name: "概览", exact: true }).click();
+  await options.getByRole("button", { name: "编辑 副卡 C" }).first().click();
   await options.getByRole("button", { name: "删除 副卡 C" }).click();
   await options.getByRole("alertdialog").getByRole("button", { name: "删除", exact: true }).click();
   await options.getByText("已删除 副卡 C").waitFor();
-  await options.getByRole("tab", { name: "账号", exact: true }).click();
+  await options.getByRole("tab", { name: "账号管理", exact: true }).click();
   await options.getByRole("button", { name: "恢复 副卡 C" }).waitFor();
   const afterDelete = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(afterDelete.data.cards.some((card) => card.id === "data_c"), false);

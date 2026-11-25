@@ -1,4 +1,5 @@
-import { getSetting, primaryAccount, setSetting } from "../../server/src/store.ts";
+import { getSetting, listAccounts, primaryAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
+import { LoginRequiredError } from "../../server/src/parser.ts";
 import type { BrowserMonitor } from "./service.ts";
 
 interface PendingLogin { fiTabId: number; returnTabId: number | null; expiresAt: number }
@@ -11,7 +12,42 @@ export class LoginFlow {
   private readonly svc: BrowserMonitor;
   private readonly tabs: LoginTabs;
   private checking = false;
+  private detection: Promise<{ connected: boolean }> | null = null;
   constructor(svc: BrowserMonitor, tabs: LoginTabs) { this.svc = svc; this.tabs = tabs; }
+
+  detect(urls: string[]) {
+    if (!this.detection) this.detection = this.detectExisting(urls).finally(() => { this.detection = null; });
+    return this.detection;
+  }
+
+  private async detectExisting(urls: string[]) {
+    const accounts = listAccounts(this.svc.db);
+    const candidates = new Set<number>();
+    for (const value of urls) {
+      const url = new URL(value);
+      if (url.origin !== "https://fi.google.com" || !/^\/account\/?$/.test(url.pathname)) continue;
+      const authuser = Number(url.searchParams.get("authuser") ?? 0);
+      if (Number.isInteger(authuser) && authuser >= 0 && authuser <= 99) candidates.add(authuser);
+    }
+    for (const account of accounts) if (account.authuser !== null) candidates.add(account.authuser);
+    if (!candidates.size) candidates.add(0);
+    let connected = false;
+    let unavailable = false;
+    for (const authuser of candidates) {
+      try {
+        await this.svc.useAccount(authuser);
+        connected = true;
+      } catch (error) {
+        if (error instanceof LoginRequiredError) {
+          await this.svc.exclusive(async () => {
+            for (const account of accounts) if (account.authuser === authuser) setLoginOk(this.svc.db, false, account.id);
+          });
+        } else unavailable = true;
+      }
+    }
+    if (!connected && unavailable) throw new Error("暂时无法校验 Google Fi 登录状态，请检查网络后重试");
+    return { connected };
+  }
 
   pending(): PendingLogin | null {
     const value = getSetting(this.svc.db, "browser_login_pending");
