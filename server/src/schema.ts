@@ -220,6 +220,20 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE rounds ADD COLUMN account_id TEXT;
   UPDATE rounds SET account_id = (SELECT id FROM accounts ORDER BY created_at, id LIMIT 1);
   `,
+  // Per-account switches, cards the user removed (never added back by a scan) and the Telegram id read from a card name.
+  `
+  ALTER TABLE accounts ADD COLUMN auto_scan INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE accounts ADD COLUMN detect_contacts INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE accounts ADD COLUMN open_login INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE contacts ADD COLUMN tg_id TEXT;
+  CREATE TABLE ignored_cards (
+    fi_device_id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('main', 'data_only')),
+    ignored_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 

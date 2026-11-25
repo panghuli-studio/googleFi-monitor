@@ -1,4 +1,5 @@
 import type { DB } from "./db.ts";
+import { addNewCards, linkContactsFromNames, listIgnored } from "./cards.ts";
 import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident } from "./events.ts";
 import type { FetchResult } from "./fetcher.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
@@ -149,11 +150,14 @@ async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState,
       config.cards = config.cards.map((c) => c.id === replacement.card.id ? { ...c, fiDeviceId: replacement.device.fiDeviceId } : c);
       saveConfig(db, config, currentVersion(db), { allowIncomplete: true });
     }
+    const leftover = bound ? addNewCards(db, account, parsed.cards) : parsed.cards;
+    if (bound && account.detectContacts) linkContactsFromNames(db, accountId);
     const cards = listCards(db).filter((c) => c.accountId === accountId);
     const configured = new Map(cards.map((c) => [c.fiDeviceId, c]));
     const seen = new Set(parsed.cards.map((c) => c.fiDeviceId));
+    const ignored = new Set(listIgnored(db).map((c) => c.fiDeviceId));
     let unconfigured = 0;
-    for (const pc of parsed.cards) {
+    for (const pc of leftover) {
       if (configured.has(pc.fiDeviceId)) continue;
       unconfigured++;
       openIncident(
@@ -166,7 +170,7 @@ async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState,
     }
     const openUnconfigured = db.prepare("SELECT scope FROM incidents WHERE type = 'unconfigured' AND open = 1 AND account_id = ?").all(accountId) as { scope: string }[];
     for (const { scope } of openUnconfigured) {
-      if (configured.has(scope)) closeIncident(db, "unconfigured", scope, "该卡已加入配置。");
+      if (configured.has(scope) || ignored.has(scope)) closeIncident(db, "unconfigured", scope, "该卡已加入配置或已忽略。");
       else if (!seen.has(scope)) closeIncident(db, "unconfigured", scope, "该卡已不在账号的卡列表中。");
     }
     setInventory(db, { lastSuccessAt: t, unconfigured }, accountId);

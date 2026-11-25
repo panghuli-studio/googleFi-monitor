@@ -102,6 +102,11 @@ export function configuredDb(overrides: (cfg: BusinessConfig) => void = () => {}
   return db;
 }
 
+/** Turns the per-account auto-adding of scanned cards off. */
+export function manualScan(db: DB) {
+  db.prepare("UPDATE accounts SET auto_scan = 0").run();
+}
+
 /** Stands in for contacts opening their invite links; config saves never set chat ids. */
 export function bindChats(db: DB, contacts: { key: string; chatId: string | null }[]) {
   for (const c of contacts) db.prepare("UPDATE contacts SET chat_id = ?, connected_at = 1 WHERE key = ?").run(c.chatId, c.key);
