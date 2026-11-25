@@ -66,10 +66,33 @@ export interface BusinessConfig {
   cards: CardConfig[]
 }
 
+export interface AccountView {
+  id: string
+  authuser: number | null
+  loginOk: boolean | null
+  autoScan: boolean
+  detectContacts: boolean
+  openLogin: boolean
+  cardIds: string[]
+  cycle: { start: number; end: number } | null
+  daily: Record<string, number | string>[]
+  lastSuccessAt: number | null
+}
+
+export interface IgnoredCard {
+  fiDeviceId: string
+  accountId: string
+  name: string
+  role: Role
+  ignoredAt: number
+}
+
 export interface AppState {
   now: number
   configVersion: number
   readiness: { ready: boolean; missing: string[] }
+  accounts: AccountView[]
+  ignored: IgnoredCard[]
   account: { id: string | null; loginStored: boolean; loginOk: boolean | null }
   telegram: { configured: boolean; last4: string | null; botUsername: string | null }
   autoDisconnect: { available: boolean; enabled: boolean }

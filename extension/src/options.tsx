@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import useSWR from "swr";
-import { Activity, ChartNoAxesCombined, ChevronRight, CircleHelp, Radio, RefreshCw, Settings2, Users } from "lucide-react";
+import { Activity, ChartNoAxesCombined, UserRound, ChevronRight, CircleHelp, Radio, RefreshCw, Settings2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
 import { Overview } from "@/components/overview";
+import { AccountsTab } from "@/components/accounts-tab";
 import { ContactsTab } from "@/components/contacts-tab";
 import { EventsTab } from "@/components/events-tab";
 import { SettingsTab } from "@/components/settings-tab";
@@ -21,6 +22,7 @@ import { useTheme, type Theme } from "./theme";
 
 const sections = [
   { id: "overview", title: "用量概览", description: "每张卡的用量、阈值和每日变化。", icon: ChartNoAxesCombined },
+  { id: "accounts", title: "账号", description: "每个 Google Fi 账号的扫描、联系人识别和已忽略的卡。", icon: UserRound },
   { id: "contacts", title: "联系人", description: "管理主卡与副卡联系人，分配提醒接收人。", icon: Users },
   { id: "events", title: "事件记录", description: "查看用量提醒、异常和通知发送情况。", icon: Activity },
   { id: "settings", title: "基本设置", description: "管理 Google 账号、Telegram 与采集偏好。", icon: Settings2 },
@@ -85,6 +87,7 @@ export function Options() {
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">最近采集 {fmtAgo(state.lastSuccessAt, state.now)}</p><div className="flex gap-2"><Button variant="outline" disabled={scanning || !state.account.loginStored} onClick={() => void scan()}><RefreshCw className={scanning ? "animate-spin" : ""} />{scanning ? "扫描中…" : "扫描卡片"}</Button><Button disabled={collecting || !state.account.loginStored} onClick={() => void collect()}>{collecting ? "采集中…" : "立即采集"}</Button></div></div>
             <Overview state={state} refresh={refresh} contactName={(key) => state.contacts.find((contact) => contact.key === key)?.name ?? "未选择"} />
           </TabsContent>
+          <TabsContent value="accounts"><AccountsTab state={state} refresh={refresh} addAccount={() => setLogin(true)} /></TabsContent>
           <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} /></TabsContent>
           <TabsContent value="events"><EventsTab state={state} /></TabsContent>
           <TabsContent value="settings">
