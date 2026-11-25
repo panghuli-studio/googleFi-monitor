@@ -3,7 +3,7 @@ import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident
 import type { FetchResult } from "./fetcher.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
 import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
-import { currentVersion, ensureAccount, getSetting, listAccounts, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting, UNBOUND_ACCOUNT, type AccountRow } from "./store.ts";
+import { currentVersion, ensureAccount, getSetting, listAccounts, setAuthuser, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting, UNBOUND_ACCOUNT, type AccountRow } from "./store.ts";
 
 /** `authuser` selects one of the Google accounts signed in to the same browser. */
 export type PageFetcher = (state: StorageState, timeoutMs: number, authuser?: number) => Promise<FetchResult>;
@@ -28,6 +28,25 @@ export async function readAccount(state: StorageState, fetcher: PageFetcher, tim
   const fetched = await fetcher(state, timeoutMs, authuser);
   if (fetched.status >= 400) throw new Error(`账户页返回 HTTP ${fetched.status}`);
   return { parsed: parseAccountHtml(fetched.html, fetched.finalUrl), fetched };
+}
+
+const MAX_AUTHUSER = 5;
+
+/**
+ * Google's authuser index of a signed-in account can change (sign-out, another account added). When a page
+ * belongs to another account, try the other indexes (at most MAX_AUTHUSER + 1 page loads) for the expected one.
+ */
+async function probeAuthuser(state: StorageState, fetcher: PageFetcher, timeoutMs: number, expected: string, tried: number | undefined) {
+  for (let i = 0; i <= MAX_AUTHUSER; i++) {
+    if (i === (tried ?? 0)) continue;
+    try {
+      const found = await readAccount(state, fetcher, timeoutMs, i);
+      if (found.parsed.accountId === expected) return { authuser: i, ...found };
+    } catch {
+      // a missing session slot ends in a login page or an error; keep looking
+    }
+  }
+  return null;
 }
 
 /** A bound member account has one logical main line; its handset ID can change. */
@@ -100,6 +119,13 @@ async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState,
     return { ok: false, error: msg };
   }
 
+  if (accountId !== UNBOUND_ACCOUNT && result.parsed.accountId !== accountId) {
+    const probed = await probeAuthuser(state, fetcher, cfg.timeoutMinutes * 60_000, accountId, account.authuser ?? undefined);
+    if (probed) {
+      setAuthuser(db, probed.authuser, accountId);
+      result = probed;
+    }
+  }
   const { parsed, fetched } = result;
   const t = now();
   const outcome = db.transaction((): RoundResult => {

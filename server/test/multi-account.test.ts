@@ -4,7 +4,7 @@ import { collectRound } from "../src/collector.ts";
 import type { DB } from "../src/db.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { buildState } from "../src/api-core.ts";
-import { setAuthuser } from "../src/store.ts";
+import { listAccounts, registerAccount, setAuthuser } from "../src/store.ts";
 import { ACCOUNT, configuredDb, CYCLE_START, FIXTURE, GiB, outbox, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
 import type { FetchResult, StorageState } from "../src/fetcher.ts";
 
@@ -82,4 +82,31 @@ test("a page belonging to another account stops only that account's round", asyn
   assert.equal(count(db, "SELECT COUNT(*) AS n FROM samples WHERE card_id = 'data_a'"), 1);
   assert.equal(count(db, "SELECT COUNT(*) AS n FROM samples WHERE card_id = 'data_x'"), 0);
   assert.ok(outbox(db).some((o) => o.incident_key === `account_mismatch:${SECOND}`));
+});
+
+test("when the stored authuser now shows another account, the others are probed and the match is remembered", async () => {
+  const db = setup();
+  setAuthuser(db, 3, SECOND);
+  const fetcher = byAuthuser({ undefined: FIXTURE, "0": FIXTURE, "1": second(FIXTURE), "3": FIXTURE });
+  const r = await collectRound(db, fetcher);
+  assert.equal(r.ok, true);
+  assert.equal((db.prepare("SELECT authuser FROM accounts WHERE id = ?").get(SECOND) as { authuser: number }).authuser, 1);
+  assert.equal(count(db, "SELECT COUNT(*) AS n FROM samples WHERE card_id = 'data_x'"), 1);
+});
+
+test("probing tries each index at most once", async () => {
+  const db = setup();
+  const fetcher = byAuthuser({ undefined: FIXTURE, "0": FIXTURE, "1": FIXTURE, "2": FIXTURE, "3": FIXTURE, "4": FIXTURE, "5": FIXTURE });
+  await collectRound(db, fetcher);
+  assert.ok(fetcher.asked.length <= 1 + 1 + 6, `asked ${fetcher.asked.length} times`);
+});
+
+test("registering accounts adds new ones up to the cap and re-registering only updates authuser", () => {
+  const db = configuredDb();
+  registerAccount(db, "200000000002", 1);
+  registerAccount(db, "200000000002", 2);
+  assert.equal(listAccounts(db).length, 2);
+  assert.equal(listAccounts(db).find((a) => a.id === "200000000002")!.authuser, 2);
+  for (const id of ["300000000003", "400000000004", "500000000005"]) registerAccount(db, id);
+  assert.throws(() => registerAccount(db, "600000000006"), /最多监控 5 个账号/);
 });

@@ -98,6 +98,25 @@ export function ensureAccount(db: DB): AccountRow {
 }
 
 /** Identifies the account once; callers reject a different account before getting here. */
+export const MAX_ACCOUNTS = 5;
+
+export function hasAccount(db: DB, id: string): boolean {
+  return Boolean(db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(id));
+}
+
+/**
+ * Makes sure the account exists: an unidentified placeholder takes the id, otherwise a new account is added
+ * (up to MAX_ACCOUNTS). Re-registering a known account only updates its authuser.
+ */
+export function registerAccount(db: DB, id: string, authuser?: number) {
+  if (!hasAccount(db, id)) {
+    if (db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(UNBOUND_ACCOUNT)) bindAccount(db, id);
+    else if (listAccounts(db).length >= MAX_ACCOUNTS) throw new Error(`最多监控 ${MAX_ACCOUNTS} 个账号`);
+    else db.prepare("INSERT INTO accounts (id, created_at) VALUES (?, ?)").run(id, now());
+  }
+  if (authuser !== undefined) setAuthuser(db, authuser, id);
+}
+
 export function bindAccount(db: DB, id: string) {
   const current = primaryAccount(db);
   if (!current) {
@@ -106,6 +125,7 @@ export function bindAccount(db: DB, id: string) {
   }
   if (current.id === id) return;
   if (current.id !== UNBOUND_ACCOUNT) throw new Error("已绑定另一个 Fi 账号");
+  if (hasAccount(db, id)) throw new Error("该账号已存在");
   db.prepare("UPDATE accounts SET id = ? WHERE id = ?").run(id, UNBOUND_ACCOUNT);
   db.prepare("UPDATE cards SET account_id = ? WHERE account_id = ?").run(id, UNBOUND_ACCOUNT);
   // Account-level incidents are scoped by the account id; follow the rename.

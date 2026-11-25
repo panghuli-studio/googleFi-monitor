@@ -8,14 +8,16 @@ import { sendTestMessage, verifyToken } from "./notifier.ts";
 import { formatGb, isStale, levelFor, percentOf } from "./rules.ts";
 import type { Service } from "./service.ts";
 import {
-  bindAccount,
   boundAccountId,
-  ensureAccount,
   ConfigError,
   configReadiness,
   currentVersion,
   DEFAULTS,
   getSetting,
+  hasAccount,
+  MAX_ACCOUNTS,
+  registerAccount,
+  UNBOUND_ACCOUNT,
   listAccounts,
   listCards,
   loadConfig,
@@ -236,14 +238,20 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
   app.post("/api/scan", async (c) => {
     const state = svc.loginStorageState();
     if (!state) return c.json({ error: "请先登录 Google" }, 400);
+    const requested = (await c.req.json().catch(() => ({}))) as { authuser?: unknown };
+    const authuser = Number.isInteger(requested.authuser) && (requested.authuser as number) >= 0 ? (requested.authuser as number) : undefined;
     try {
-      const result = await svc.exclusive(() => readAccount(state, svc.fetcher, loadConfig(db).timeoutMinutes * 60_000));
+      const result = await svc.exclusive(() => readAccount(state, svc.fetcher, loadConfig(db).timeoutMinutes * 60_000, authuser));
       saveStorageState(db, result.fetched.storageState);
-      setLoginOk(db, true);
-      closeIncident(db, "login", ensureAccount(db).id, "账户页已能正常读取。");
-      const bound = boundAccountId(db);
-      if (bound && bound !== result.parsed.accountId) return c.json({ error: "读到的账号与已绑定的账号不同，扫描结果已拒绝" }, 409);
-      const known = new Map(listCards(db).map((x) => [x.fiDeviceId, x]));
+      // A page for an account that is not registered yet is a new account to add, not an error.
+      const bound = hasAccount(db, result.parsed.accountId) ? result.parsed.accountId : null;
+      if (bound) {
+        setLoginOk(db, true, bound);
+        closeIncident(db, "login", bound, "账户页已能正常读取。");
+      } else if (listAccounts(db).length >= MAX_ACCOUNTS && !hasAccount(db, UNBOUND_ACCOUNT)) {
+        return c.json({ error: `最多监控 ${MAX_ACCOUNTS} 个账号` }, 409);
+      }
+      const known = new Map(listCards(db).filter((x) => x.accountId === result.parsed.accountId).map((x) => [x.fiDeviceId, x]));
       const replacement = mainDeviceReplacement(db, bound, result.parsed);
       if (replacement) known.set(replacement.device.fiDeviceId, replacement.card);
       return c.json({
@@ -266,13 +274,11 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
 
   /** Adds the chosen new cards with default limits; binds the account on first use. */
   app.post("/api/scan/apply", async (c) => {
-    const b = await body<{ baseVersion: number; accountId: string; cards: { fiDeviceId: string; name: string; role: "main" | "data_only" }[] }>(c);
-    const bound = boundAccountId(db);
-    if (bound && bound !== b.accountId) return c.json({ error: "账号与绑定不符" }, 409);
+    const b = await body<{ baseVersion: number; accountId: string; authuser?: number; cards: { fiDeviceId: string; name: string; role: "main" | "data_only" }[] }>(c);
     try {
       const version = await svc.exclusive(async () =>
         db.transaction(() => {
-          if (!bound) bindAccount(db, b.accountId);
+          registerAccount(db, b.accountId, Number.isInteger(b.authuser) ? b.authuser : undefined);
           const cfg = loadConfig(db);
           const existing = new Set(cfg.cards.map((x) => x.fiDeviceId));
           const usedIds = new Set(cfg.cards.map((x) => x.id));
