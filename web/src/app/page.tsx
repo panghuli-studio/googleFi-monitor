@@ -16,7 +16,6 @@ import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
 import { SettingsTab } from "@/components/settings-tab"
-import { SetupWizard } from "@/components/setup-wizard"
 import { api, fmtAgo, fmtDay, useAppState, type AppState, type ScanResult } from "@/lib/api"
 
 function headerLine(s: AppState) {
@@ -32,7 +31,6 @@ function headerLine(s: AppState) {
 export default function Page() {
   const { data: state, error, mutate } = useAppState()
   const [tab, setTab] = useState("overview")
-  const [wizard, setWizard] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
   const [scanResult, setScanResult] = useState<ScanResult | null>(null)
   const [scanning, setScanning] = useState(false)
@@ -85,9 +83,6 @@ export default function Page() {
             <p className="text-sm text-muted-foreground">{headerLine(state)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setWizard(true)}>
-              首次配置向导
-            </Button>
             <Button variant="outline" size="sm" disabled={collecting || !state.account.loginStored} onClick={collect}>
               {collecting ? "采集中…" : "立即采集"}
             </Button>
@@ -99,17 +94,6 @@ export default function Page() {
       </header>
 
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
-        {!state.readiness.ready && (
-          <Alert>
-            <AlertTitle>待配置，监控尚未启动</AlertTitle>
-            <AlertDescription>
-              还差：{state.readiness.missing.join("；")}。
-              <Button variant="link" className="h-auto p-0" onClick={() => setWizard(true)}>
-                打开首次配置向导
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
         {state.incidents.map((i) => (
           <Alert key={i.key} variant="destructive">
             <AlertTitle>{i.title}</AlertTitle>
@@ -135,7 +119,7 @@ export default function Page() {
             <Overview state={state} contactName={contactName} refresh={refresh} goTo={setTab} collect={collect} collecting={collecting} />
           </TabsContent>
           <TabsContent value="accounts">
-            <AccountsTab state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} />
+            <AccountsTab state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} collect={collect} />
           </TabsContent>
           <TabsContent value="contacts">
             <ContactsTab state={state} refresh={refresh} />
@@ -148,8 +132,6 @@ export default function Page() {
           </TabsContent>
         </Tabs>
       </main>
-
-      <SetupWizard open={wizard} onOpenChange={setWizard} state={state} refresh={refresh} openLogin={() => setLoginOpen(true)} scan={scan} />
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} onDone={() => { refresh(); void collect() }} />
       <ScanDialog state={state} result={scanResult} onClose={() => setScanResult(null)} onApplied={refresh} />
     </div>

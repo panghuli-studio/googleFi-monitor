@@ -54,6 +54,7 @@ bindAccount(db, "100000000001");
 setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
 setLoginOk(db, true);
 setSetting(db, "telegram_bot_username", "sample_bot");
+setSetting(db, "telegram_token", "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ");
 const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
   fetcher: ((first, second) => (state, timeout, authuser) => (authuser === 1 ? second : first)(state, timeout))(
     fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB })]),
@@ -71,7 +72,7 @@ db.close();
     const id = new URL(worker.url()).host;
     const readyPage = await context.newPage();
     await readyPage.goto(`chrome-extension://${id}/options.html`);
-    await readyPage.getByRole("button", { name: "配置向导" }).waitFor();
+    await readyPage.getByRole("heading", { name: "概览", exact: true }).waitFor();
     await readyPage.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
     await readyPage.close();
   await mockFi(worker, { "1": FIXTURE });
@@ -103,7 +104,7 @@ try {
   const id = new URL(worker.url()).host;
   const page = await context.newPage();
   await page.goto(`chrome-extension://${id}/options.html`);
-  await page.getByRole("button", { name: "配置向导" }).waitFor();
+  await page.getByRole("heading", { name: "概览", exact: true }).waitFor();
   await page.waitForFunction(async () => {
     const response = await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" });
     return response?.status === 200;
@@ -141,9 +142,11 @@ try {
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
   await options.getByRole("heading", { name: /Fi 账号 2/ }).waitFor();
   await options.getByRole("tab", { name: "账号管理", exact: true }).click();
-  await options.getByRole("switch", { name: "自动扫描新卡" }).first().waitFor();
+  await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
+  for (const fold of await options.getByRole("button", { name: /^\d+ 张卡$/ }).all()) await fold.click();
+  await options.getByRole("button", { name: "删除 副卡 C" }).first().waitFor();
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
-  await options.getByRole("cell", { name: "联系人 1", exact: true }).waitFor();
+  await options.getByRole("tabpanel", { name: "联系人" }).getByRole("cell", { name: "联系人 1", exact: true }).waitFor();
   await options.getByRole("tab", { name: "基本设置", exact: true }).click();
   await options.getByRole("button", { name: "连接 Google Fi", exact: true }).click();
   await options.getByRole("dialog").getByRole("button", { name: "前往 Google Fi 登录" }).waitFor();
@@ -158,7 +161,9 @@ try {
     const axe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(axe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `设置页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "账号管理", exact: true }).click();
-    await options.getByRole("switch", { name: "自动扫描新卡" }).first().waitFor();
+    await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
+  for (const fold of await options.getByRole("button", { name: /^\d+ 张卡$/ }).all()) await fold.click();
+  await options.getByRole("button", { name: "删除 副卡 C" }).first().waitFor();
     await options.screenshot({ path: join(output, `accounts-${theme}-1280.png`), fullPage: true });
     const accountsAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(accountsAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `账号页无障碍检查：${theme}`);
@@ -188,7 +193,7 @@ try {
   await options.getByRole("button", { name: "编辑 副卡 C" }).first().click();
   await options.getByRole("button", { name: "删除 副卡 C" }).click();
   await options.getByRole("alertdialog").getByRole("button", { name: "删除", exact: true }).click();
-  await options.getByText("已删除 副卡 C").waitFor();
+  await options.getByText("已删除「副卡 C」").waitFor();
   await options.getByRole("tab", { name: "账号管理", exact: true }).click();
   await options.getByRole("button", { name: "恢复 副卡 C" }).waitFor();
   const afterDelete = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
