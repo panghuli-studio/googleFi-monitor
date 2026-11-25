@@ -80,6 +80,12 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
         </div>
       </div>
 
+      {state.incidents.map((i) => (
+        <div key={i.key} role="alert" className="flex items-center gap-2 rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem]">
+          <span aria-hidden className="text-(--bad)">!</span>
+          <span className="grow"><b>{i.title}</b> · {i.detail}</span>
+        </div>
+      ))}
       <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-6" aria-label="状态">
         {worst ? (
           <Chip tone={levelOf(worst)}>▲ {worst.displayName} 已用 {Math.round(worst.percent ?? 0)}%，{LEVEL_TEXT[levelOf(worst)]}</Chip>
