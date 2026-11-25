@@ -133,7 +133,7 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
             <th className={th}><span className="inline-flex items-center gap-1" title="限额（GB）"><Gauge className="size-4" />GB<span className="sr-only">限额（GB）</span></span></th>
             <th className={th}><span className="inline-flex items-center gap-1" title="提醒（%）"><Bell className="size-4" />%<span className="sr-only">提醒（%）</span></span></th>
             <th className={cn(th, "text-center")}><span title="达到限额后自动断开"><Unplug className="mx-auto size-4" /><span className="sr-only">达到限额后自动断开</span></span></th>
-            <th className={th}><span title="联系人"><User className="size-4" /><span className="sr-only">联系人</span></span></th>
+            {state.telegram.enabled && <th className={th}><span title="联系人"><User className="size-4" /><span className="sr-only">联系人</span></span></th>}
             <th className={cn(th, "text-center")}><span title="删除"><Trash2 className="mx-auto size-4" /><span className="sr-only">删除</span></span></th>
           </tr>
         </thead>
@@ -152,16 +152,18 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
                     <Unplug className="size-[18px]" />
                   </button>
                 </td>
-                <td className="p-3">
-                  {c.role === "main" ? (
-                    <span>{state.contacts.find((x) => x.key === c.contact)?.name ?? "我"}</span>
-                  ) : (
-                    <select className={cn(FIELD, "max-w-[11rem]")} value={v.contact ?? ""} aria-label={`${c.displayName} 联系人`} aria-invalid={!!err("contact")} onChange={(e) => patch(c, { contact: e.target.value || null })}>
-                      <option value="">未设置联系人</option>
-                      {state.contacts.filter((x) => !x.isMain).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
-                    </select>
-                  )}
-                </td>
+                {state.telegram.enabled && (
+                  <td className="p-3">
+                    {c.role === "main" ? (
+                      <span>{state.contacts.find((x) => x.key === c.contact)?.name ?? "我"}</span>
+                    ) : (
+                      <select className={cn(FIELD, "max-w-[11rem]")} value={v.contact ?? ""} aria-label={`${c.displayName} 联系人`} aria-invalid={!!err("contact")} onChange={(e) => patch(c, { contact: e.target.value || null })}>
+                        <option value="">未设置联系人</option>
+                        {state.contacts.filter((x) => !x.isMain).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
+                      </select>
+                    )}
+                  </td>
+                )}
                 <td className="p-3 text-center">
                   {c.role === "main" ? <span className="text-muted-foreground">—</span> : (
                     <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.displayName}`} title="删除" onClick={() => void removeCard(state, c, refresh)}><Trash2 className="size-[18px]" /></button>
@@ -276,7 +278,7 @@ function Checklist({ state, refresh, addAccount, collect }: { state: AppState; r
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-labelledby="start">
       <div className="flex items-center justify-between">
         <h2 id="start" className="text-lg font-semibold">开始使用</h2>
-        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] text-muted-foreground">{steps.filter(Boolean).length} / 3</span>
+        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] text-muted-foreground">{steps.filter(Boolean).length} / {state.telegram.enabled ? 3 : 2}</span>
       </div>
       <ol className="m-0 flex list-none flex-col p-0">
         <Step n={1} title="连接 Google Fi" done={steps[0]} active={firstOpen === 0}>
@@ -309,9 +311,11 @@ function Checklist({ state, refresh, addAccount, collect }: { state: AppState; r
           ))}
           <IgnoredList state={state} refresh={refresh} />
         </Step>
-        <Step n={3} title="连接我的 Telegram" done={steps[2]} active={firstOpen === 2}>
-          <TelegramStep state={state} refresh={refresh} />
-        </Step>
+        {state.telegram.enabled && (
+          <Step n={3} title="连接我的 Telegram" done={steps[2]} active={firstOpen === 2}>
+            <TelegramStep state={state} refresh={refresh} />
+          </Step>
+        )}
       </ol>
     </section>
   )

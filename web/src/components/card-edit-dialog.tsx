@@ -86,6 +86,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
           <Input id="w" type="number" value={draft.warningPercent} onChange={(e) => setDraft({ ...draft, warningPercent: e.target.value })} />
         </Field>
         {err("warningPercent") && <FieldError>{err("warningPercent")}</FieldError>}
+        {state.telegram.enabled && (
         <Field data-invalid={!!err("contact")}>
           <FieldLabel>联系人</FieldLabel>
           <Select items={contactItems} value={draft.contact} onValueChange={(v) => setDraft({ ...draft, contact: v as string })}>
@@ -103,6 +104,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
           {card.role === "main" && <FieldDescription>主卡的联系人就是管理员，同时接收登录失效、采集失败等管理通知。</FieldDescription>}
           <FieldError>{err("contact")}</FieldError>
         </Field>
+        )}
         <Field orientation="horizontal">
           <Switch id="ad" checked={draft.autoDisconnect} onCheckedChange={(v) => setDraft({ ...draft, autoDisconnect: v })} />
           <FieldLabel htmlFor="ad">达到限额后自动断开</FieldLabel>

@@ -118,7 +118,7 @@ kubectl exec <pod> -- rm /data/backup.db
 
 ## 把机器人交给扩展
 
-同一个机器人不能被服务器和扩展同时轮询，否则互相抢更新。要把服务器上已保存的 bot token 转给扩展：
+机器人只给扩展用：服务器不再轮询、不再发送提醒，也不再接受 token 和邀请。同一个机器人不能被服务器和扩展同时轮询，否则互相抢更新。要把服务器上已保存的 bot token 转给扩展：
 
 ```bash
 node --experimental-strip-types server/src/cli.ts export-telegram-token

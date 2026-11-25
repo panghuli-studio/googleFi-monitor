@@ -181,6 +181,14 @@ export function takeTelegramToken(db: DB): string | null {
   return token;
 }
 
+/**
+ * The Telegram bot belongs to the Chrome extension: the server database sets `telegram_enabled` to 0, so it never
+ * polls, sends, or asks for contacts. Any database without the setting (the extension's) has the bot on.
+ */
+export function telegramEnabled(db: DB): boolean {
+  return getSetting(db, "telegram_enabled") !== "0";
+}
+
 export function getNumberSetting(db: DB, key: string, fallback: number): number {
   const v = getSetting(db, key);
   return v === null ? fallback : Number(v);
@@ -367,7 +375,7 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
   return db.transaction(() => {
     if (currentVersion(db) !== baseVersion) throw new VersionConflictError();
     const errors = validateConfig(cfg);
-    if (opts.allowIncomplete) {
+    if (opts.allowIncomplete || !telegramEnabled(db)) {
       for (const k of Object.keys(errors)) if (k === "adminContact" || k.endsWith(".contact")) delete errors[k];
     }
     if (Object.keys(errors).length) throw new ConfigError(errors);
@@ -421,10 +429,12 @@ export function configReadiness(db: DB): { ready: boolean; missing: string[] } {
   const cfg = loadConfig(db);
   if (cfg.cards.length === 0) missing.push("没有卡");
   const errors = validateConfig(cfg);
-  if (errors.adminContact) missing.push(errors.adminContact);
-  const admins = cfg.contacts.filter((c) => cfg.adminContacts.includes(c.key));
-  if (admins.some((a) => !a.chatId)) missing.push("主卡联系人尚未通过邀请链接接通 Telegram");
-  if (Object.keys(errors).some((k) => k.endsWith(".contact"))) missing.push("有卡未选择联系人");
+  if (telegramEnabled(db)) {
+    if (errors.adminContact) missing.push(errors.adminContact);
+    const admins = cfg.contacts.filter((c) => cfg.adminContacts.includes(c.key));
+    if (admins.some((a) => !a.chatId)) missing.push("主卡联系人尚未通过邀请链接接通 Telegram");
+    if (Object.keys(errors).some((k) => k.endsWith(".contact"))) missing.push("有卡未选择联系人");
+  }
   if (Object.keys(errors).some((k) => k !== "adminContact" && !k.endsWith(".contact"))) missing.push("配置存在无效字段");
   return { ready: missing.length === 0, missing };
 }
