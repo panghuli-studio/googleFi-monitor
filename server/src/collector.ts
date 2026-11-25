@@ -1,6 +1,7 @@
 import type { DB } from "./db.ts";
 import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident } from "./events.ts";
-import { parseStorageState, type FetchResult, type StorageState } from "./fetcher.ts";
+import type { FetchResult } from "./fetcher.ts";
+import { parseStorageState, type StorageState } from "./storage-state.ts";
 import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
 import { currentVersion, getSetting, listCards, loadConfig, now, saveConfig, setSetting } from "./store.ts";
 
@@ -56,13 +57,12 @@ function markCardsAttempt(db: DB, error: string) {
  * One collection round. Samples, the threshold events they produce and admin incidents are
  * written in a single transaction (outbox); sending happens elsewhere.
  */
-export async function collectRound(db: DB, fetcher: PageFetcher): Promise<RoundResult> {
+export async function collectRound(db: DB, fetcher: PageFetcher, state = loadStorageState(db)): Promise<RoundResult> {
   const startedAt = now();
   const roundId = Number(db.prepare("INSERT INTO rounds (started_at) VALUES (?)").run(startedAt).lastInsertRowid);
   const finish = (ok: boolean, error?: string) =>
     db.prepare("UPDATE rounds SET finished_at = ?, ok = ?, error = ? WHERE id = ?").run(now(), ok ? 1 : 0, error ?? null, roundId);
 
-  const state = loadStorageState(db);
   if (!state) {
     finish(false, "尚未登录 Google");
     return { ok: false, error: "尚未登录 Google" };

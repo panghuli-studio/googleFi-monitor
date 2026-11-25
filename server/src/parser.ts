@@ -228,7 +228,6 @@ function parseUsageRecords(root: Node, accountId: string, deviceIds: string[]): 
     records.set(id, { cycleStart: start, cycleEnd: end, dayStarts, deviceDaily: values });
   }
   if (records.size === 0) return null;
-  if (deviceIds.some((id) => !records.has(id))) throw new StructureError("部分卡缺少原始用量记录");
   if (new Set([...records.values()].map((r) => `${r.cycleStart}/${r.cycleEnd}`)).size !== 1) {
     throw new StructureError("各卡原始用量记录的账期不一致");
   }
@@ -260,15 +259,27 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
 
   const details = parseDetails(data);
   const usageRecords = parseUsageRecords(data, accountId, deviceEntries.map((e) => e.fiDeviceId));
-  const firstRecord = usageRecords?.get(deviceEntries[0].fiDeviceId);
+  const firstRecord = usageRecords?.values().next().value;
   const cycleEnd = firstRecord ? firstRecord.cycleEnd : findCycleEnd(data);
 
   const cards: ParsedCard[] = deviceEntries.map((e) => {
     const detail = details.get(e.fiDeviceId);
     if (!detail) throw new StructureError(`卡 ${e.fiDeviceId} 没有详情数据`);
     const record = usageRecords?.get(e.fiDeviceId);
-    // Some plans embed an empty chart template; its timestamps and zero values are not usage data.
-    const daily = record ? { dayStarts: record.dayStarts, series: new Map([["Device", record.deviceDaily]]) } : findDaily(detail);
+    const displayText = findDisplayText(detail, "Device");
+    let daily: DailySeries | null;
+    if (usageRecords && firstRecord) {
+      // Fi omits unused SIM records; require an explicit zero display and an independently verified cycle.
+      if (!record && !/^0(?:\.0+)?\s*(?:GB|MB|KB|B)$/.test(displayText ?? "")) {
+        throw new StructureError("卡片缺少原始用量记录，且详情未明确显示零用量");
+      }
+      daily = {
+        dayStarts: record?.dayStarts ?? firstRecord.dayStarts,
+        series: new Map([["Device", record?.deviceDaily ?? firstRecord.dayStarts.map(() => 0)]]),
+      };
+    } else {
+      daily = findDaily(detail);
+    }
     if (!daily) throw new StructureError(`卡 ${e.fiDeviceId} 没有 Daily 序列`);
     checkDayStarts(daily.dayStarts);
     const device = daily.series.get("Device");
@@ -283,7 +294,7 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
       deviceDaily: device,
       tetheredDaily: daily.series.get("Tethered devices") ?? null,
       usageBytes: sum(device),
-      displayText: findDisplayText(detail, "Device"),
+      displayText,
     };
   });
 
