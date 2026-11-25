@@ -27,7 +27,8 @@ export const cardsWithoutContact = (state: AppState) => state.cards.filter((c) =
 export const setupSteps = (state: AppState) => [
   state.accounts.some((a) => a.loginOk === true),
   state.cards.length > 0,
-  state.telegram.configured && state.contacts.some((c) => c.isMain && c.connected),
+  // The bot belongs to the Chrome extension; the server has no Telegram step.
+  !state.telegram.enabled || (state.telegram.configured && state.contacts.some((c) => c.isMain && c.connected)),
 ]
 export const setupDone = (state: AppState) => setupSteps(state).every(Boolean)
 

@@ -17,7 +17,7 @@ beforeEach(() => {
 
 function setup(pages = [FIXTURE]) {
   const db = freshDb();
-  const svc = new Service({ db, dataDir: mkdtempSync(join(tmpdir(), "gf-api-")), fetcher: fakeFetcher(pages), sender: { send: async () => {} } });
+  const svc = new Service({ db, dataDir: mkdtempSync(join(tmpdir(), "gf-api-")), fetcher: fakeFetcher(pages), sender: { send: async () => {} }, telegram: true });
   after(() => svc.stop());
   const app = createApp(svc, svc.login, createMetrics(db), "/nonexistent");
   const call = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>

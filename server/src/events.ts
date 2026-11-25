@@ -1,6 +1,6 @@
 import type { DB } from "./db.ts";
 import { formatGb, isStale, levelFor, limitBytes, percentOf, type Level } from "./rules.ts";
-import { adminContact, allAdminContacts, currentVersion, listCards, loadConfig, now, type CardRow } from "./store.ts";
+import { adminContact, allAdminContacts, currentVersion, listCards, loadConfig, now, telegramEnabled, type CardRow } from "./store.ts";
 
 export type IncidentType =
   | "login"
@@ -62,6 +62,7 @@ export function insertEvent(db: DB, e: NewEvent): number | null {
 }
 
 export function enqueue(db: DB, eventId: number, targetKind: "contact" | "admin", contactKey: string, text: string, dedupKey: string) {
+  if (!telegramEnabled(db)) return;
   db.prepare(
     `INSERT OR IGNORE INTO outbox (event_id, target_kind, contact_key, text, next_attempt_at, dedup_key)
      VALUES (?, ?, ?, ?, ?, ?)`,

@@ -10,7 +10,7 @@ import { BotRunner } from "./bot.ts";
 import { LoginSession } from "./login.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
 import { isStale } from "./rules.ts";
-import { boundAccountId, configReadiness, ensureAccount, getSetting, listCards, loadConfig, now, setLoginOk } from "./store.ts";
+import { boundAccountId, configReadiness, ensureAccount, getSetting, listCards, loadConfig, now, setLoginOk, setSetting, telegramEnabled } from "./store.ts";
 
 /** Marks stale cards; runs on its own timer so a stuck collection loop is still detected. */
 export function checkStaleness(db: DB, nowSec = now()) {
@@ -39,6 +39,8 @@ export interface ServiceOptions {
   dataDir: string;
   fetcher?: PageFetcher;
   sender?: Sender;
+  /** Only tests that exercise the shared Telegram logic turn this on; the server never uses the bot. */
+  telegram?: boolean;
 }
 
 /** Owns the collection lock, the scheduler and the background loops of `serve`. */
@@ -63,6 +65,7 @@ export class Service {
     this.fetcher = opts.fetcher ?? fetchAccountPage;
     this.sender = opts.sender ?? telegramSender;
     this.bot = new BotRunner(this.db);
+    setSetting(this.db, "telegram_enabled", opts.telegram ? "1" : "0");
   }
 
   /** In-process mutex plus a file lock so the `collect` CLI never runs alongside `serve`. */
@@ -98,7 +101,7 @@ export class Service {
   start() {
     reevaluateAll(this.db);
     this.started = true;
-    void this.bot.restart(getSetting(this.db, "telegram_token"));
+    if (telegramEnabled(this.db)) void this.bot.restart(getSetting(this.db, "telegram_token"));
     this.timers.push(setInterval(() => void this.flush(), 15_000));
     this.timers.push(
       setInterval(() => {
@@ -141,7 +144,7 @@ export class Service {
 
   /** Only a running server polls Telegram; tests and one-shot CLI commands must not. */
   tokenChanged() {
-    if (this.started && !this.stopped) void this.bot.restart(getSetting(this.db, "telegram_token"));
+    if (this.started && !this.stopped && telegramEnabled(this.db)) void this.bot.restart(getSetting(this.db, "telegram_token"));
   }
 
   loginStorageState(): StorageState | null {

@@ -49,6 +49,7 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
 
   return (
     <div className="flex flex-col gap-6">
+      {state.telegram.enabled && (
       <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
         <h2 className="text-lg font-semibold">告警设置</h2>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
@@ -69,6 +70,7 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
           </div>
         </div>
       </section>
+      )}
 
       <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
         <h2 className="text-lg font-semibold">检查频率</h2>

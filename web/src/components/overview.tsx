@@ -57,7 +57,7 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
   const [chartAccount, setChartAccount] = useState<string | null>(null)
   const accounts = state.accounts
   const worst = bySeverity(state.cards).find((c) => levelOf(c) !== "ok")
-  const noContact = cardsWithoutContact(state)
+  const noContact = state.telegram.enabled ? cardsWithoutContact(state) : []
   const chosen = accounts.find((a) => a.id === chartAccount) ?? accounts.find((a) => a.daily.length) ?? accounts[0]
   const canCollect = state.account.loginStored
 
@@ -152,7 +152,7 @@ function AccountGroup({ state, account, index, contactName, onEdit }: {
             <tr>
               <IconTh icon={Smartphone} label="卡" className="min-w-[190px]" lead />
               <IconTh icon={Gauge} label="用量" className="w-[34%]" />
-              <IconTh icon={User} label="联系人" className="hidden md:table-cell" />
+              {state.telegram.enabled && <IconTh icon={User} label="联系人" className="hidden md:table-cell" />}
               <IconTh icon={Activity} label="状态" />
               <IconTh icon={Unplug} label="Disconnect" className="text-center" />
             </tr>
@@ -173,9 +173,11 @@ function AccountGroup({ state, account, index, contactName, onEdit }: {
                   <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName}（${c.warningPercent}% 时提醒）`} />
                   {c.status === "unavailable" && c.statusReason && <p className="mt-1 text-xs text-muted-foreground">{c.statusReason}</p>}
                 </td>
-                <td className="hidden p-3 md:table-cell">
-                  {c.contact ? contactName(c.contact) : <Chip tone="warn">未设置联系人</Chip>}
-                </td>
+                {state.telegram.enabled && (
+                  <td className="hidden p-3 md:table-cell">
+                    {c.contact ? contactName(c.contact) : <Chip tone="warn">未设置联系人</Chip>}
+                  </td>
+                )}
                 <td className="p-3"><StatusChip card={c} /></td>
                 <td className="p-3 text-center">
                   {c.role === "main" ? (
