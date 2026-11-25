@@ -7,7 +7,7 @@ import { fmtTime, useEvents, type AppState } from "@/lib/api"
 
 const KIND: Record<string, { label: string; destructive?: boolean }> = {
   card_warning: { label: "提醒" },
-  card_action: { label: "处理级", destructive: true },
+  card_action: { label: "已达限额", destructive: true },
   incident_open: { label: "故障", destructive: true },
   incident_recover: { label: "恢复" },
 }
