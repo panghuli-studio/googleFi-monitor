@@ -15,6 +15,7 @@ export interface CardConfig {
   role: Role;
   limitGb: number;
   warningPercent: number;
+  autoDisconnect: boolean;
   contact: string | null;
 }
 
@@ -132,6 +133,7 @@ interface CardDbRow {
   role: Role;
   limit_gb: number;
   warning_percent: number;
+  auto_disconnect: number;
   contact: string | null;
   account_id: string;
   first_configured_at: number;
@@ -146,6 +148,7 @@ export function listCards(db: DB): CardRow[] {
     role: r.role,
     limitGb: r.limit_gb,
     warningPercent: r.warning_percent,
+    autoDisconnect: r.auto_disconnect === 1,
     contact: r.contact,
     accountId: r.account_id,
     firstConfiguredAt: r.first_configured_at,
@@ -188,6 +191,7 @@ export function loadConfig(db: DB): BusinessConfig {
       role: r.role,
       limitGb: r.limitGb,
       warningPercent: r.warningPercent,
+      autoDisconnect: r.autoDisconnect,
       contact: r.contact,
     })),
   };
@@ -237,6 +241,7 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
     if (!finite(c.warningPercent) || !(c.warningPercent > 0 && c.warningPercent < 100)) {
       errors[`${p}.warningPercent`] = "提醒须大于 0 且小于 100";
     }
+    if (typeof c.autoDisconnect !== "boolean") errors[`${p}.autoDisconnect`] = "自动断开须为开或关";
     if (!c.contact) errors[`${p}.contact`] = "必须选择联系人";
     else if (!contactKeys.has(c.contact)) errors[`${p}.contact`] = "联系人不存在";
   });
@@ -268,6 +273,7 @@ function summarize(before: BusinessConfig, after: BusinessConfig): string {
     if (o.displayName !== c.displayName) diff.push(`名称→${c.displayName}`);
     if (o.limitGb !== c.limitGb) diff.push(`限额 ${o.limitGb}→${c.limitGb} GB`);
     if (o.warningPercent !== c.warningPercent) diff.push(`提醒 ${o.warningPercent}→${c.warningPercent}%`);
+    if (o.autoDisconnect !== c.autoDisconnect) diff.push(`自动断开→${c.autoDisconnect ? "开" : "关"}`);
     if (o.contact !== c.contact) diff.push("联系人");
     if (diff.length) parts.push(`${c.displayName}：${diff.join("，")}`);
     oldCards.delete(c.id);
@@ -301,13 +307,13 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
     const keep = new Set(cfg.cards.map((c) => c.id));
     for (const c of before.cards) if (!keep.has(c.id)) db.prepare("DELETE FROM cards WHERE id = ?").run(c.id);
     const upsert = db.prepare(`
-      INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
-      VALUES (@id, @accountId, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @contact, @t)
+      INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, auto_disconnect, contact, first_configured_at)
+      VALUES (@id, @accountId, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @autoDisconnect, @contact, @t)
       ON CONFLICT(id) DO UPDATE SET fi_device_id = excluded.fi_device_id, display_name = excluded.display_name,
         role = excluded.role, limit_gb = excluded.limit_gb, warning_percent = excluded.warning_percent,
-        contact = excluded.contact`);
+        auto_disconnect = excluded.auto_disconnect, contact = excluded.contact`);
     const accountId = ensureAccount(db).id;
-    for (const c of cfg.cards) upsert.run({ ...c, displayName: c.displayName.trim(), t, accountId });
+    for (const c of cfg.cards) upsert.run({ ...c, autoDisconnect: c.autoDisconnect ? 1 : 0, displayName: c.displayName.trim(), t, accountId });
 
     setSetting(db, "admin_contact", null);
     setSetting(db, "interval_hours", String(cfg.intervalHours));

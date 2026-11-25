@@ -234,3 +234,5 @@ details.foldbox[open] > summary.fold { margin-bottom: var(--s3); }
 
 .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .acctlabel { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-2); }
+
+.btn.togg.warnon[aria-pressed="true"] { color: var(--warn); background: var(--warn-bg); }

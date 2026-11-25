@@ -153,9 +153,9 @@ function cardMessage(card: CardRow, s: SampleRow, level: Exclude<Level, "none">)
   const tail =
     level === "warning"
       ? ""
-      : card.role === "main"
-        ? "\n主卡保持使用，请留意剩余流量。"
-        : "\n自动下线尚未上线，本次只通知，卡保持连接。";
+      : card.autoDisconnect
+        ? "\n自动断开尚未上线，本次只通知，卡保持连接。"
+        : "\n未开启自动断开，请留意剩余流量。";
   const cycleEndIncl = s.cycle_end - 1;
   return (
     `${head}\n用量 ${formatGb(s.usage_bytes)} / ${card.limitGb} GB（${pct}%）\n` +
@@ -188,7 +188,7 @@ export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
       title: level === "warning" ? "达到提醒阈值" : "达到限额",
       detail:
         `${card.displayName} 用量 ${formatGb(s.usage_bytes)} / ${card.limitGb} GB（${pct}%）` +
-        (level === "action" && card.role === "data_only" ? "，自动下线尚未上线，只通知" : ""),
+        (level === "action" && card.autoDisconnect ? "，自动断开尚未上线，只通知" : ""),
       dedupKey: evKey,
       cardId: card.id,
       level,

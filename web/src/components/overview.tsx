@@ -29,7 +29,8 @@ function remaining(c: CardView) {
 }
 
 function modeText(c: CardView) {
-  return c.role === "main" ? "主卡 · 只告警" : "副卡 · 只通知"
+  const kind = c.role === "main" ? "主卡" : "副卡"
+  return c.autoDisconnect ? `${kind} · 到限额断开（未上线，暂只通知）` : `${kind} · 只通知`
 }
 
 export function Overview({ state, contactName, refresh }: { state: AppState; contactName: (k: string | null) => string; refresh: () => void }) {

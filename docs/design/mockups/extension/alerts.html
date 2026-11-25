@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>告警设计 · Google Fi Monitor</title><link rel="stylesheet" href="proto.css?v=56">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>告警设计 · Google Fi Monitor</title><link rel="stylesheet" href="proto.css?v=60">
 <style>body{padding:var(--s5)} .doc{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s5)} table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:middle} th{color:var(--fg-2);font-weight:500;font-size:var(--t-sm)} .toolbar{margin:0;width:auto;justify-content:center;display:inline-flex} a{color:var(--brand-text)}</style></head>
 <body><main class="doc">
 <header><h1>告警：三条出口</h1><p class="muted">同一次「用量越线」，扩展同时从三个地方告诉人：工具栏角标（不用点开就看到）、Chrome 桌面通知（当下提醒你自己）、Telegram 消息（发给卡的联系人）。示例数据为虚构。<a href="ux.html">回到交互说明</a></p></header>
@@ -27,7 +27,7 @@
 <section class="stack"><h2>4. 规则</h2>
 <table><tr><th>规则</th><th>来源</th></tr>
 <tr><td>两个节点：提醒（默认用到限额的 90%，每张卡可改）和达到限额；限额也是每张卡可改</td><td>已有（<code>events.ts</code>）</td></tr>
-<tr><td>达到限额默认自动断开，不再提供开关和第二个百分比；Disconnect 上线前只发通知</td><td><b>已在代码里落实</b>：删除了「处理阈值」和自动下线开关</td></tr>
+<tr><td>每张卡有「达到限额后自动断开」开关（副卡默认开、主卡默认关），没有第二个百分比；Disconnect 上线前只发通知</td><td><b>已在代码里落实</b>：删除了「处理阈值」和自动下线开关</td></tr>
 <tr><td>每张卡、每个账期、每个级别只通知一次，重复采集不重复通知</td><td>已有（<code>evaluateCard</code> 的去重键）</td></tr>
 <tr><td>提醒发给该卡的联系人；达到限额时另外抄送你</td><td>已有（同上）</td></tr>
 <tr><td>在这台电脑弹桌面通知、点亮工具栏角标</td><td><b>提议</b>，需要新增 <code>notifications</code> 权限（角标不需要权限）</td></tr>
