@@ -1,0 +1,65 @@
+@import "../../web/src/app/globals.css";
+@source "../../web/src";
+@source "../";
+
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#f8f9fb, #11171d);
+  --foreground: light-dark(#202833, #e5eaf0);
+  --card: light-dark(#ffffff, #1b232b);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #b91c60;
+  --primary-foreground: #ffffff;
+  --secondary: light-dark(#edf0f5, #26313c);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: light-dark(#596575, #a5b0bd);
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --border: light-dark(#dce1e8, #36414c);
+  --input: var(--border);
+  --ring: light-dark(#b91c60, #ff82b7);
+  --brand-text: var(--ring);
+  --radius: 0.875rem;
+  --font-geist-sans: system-ui;
+  --font-geist-mono: ui-monospace;
+}
+/* Shared shadcn components use .dark for non-color variants; semantic tokens follow color-scheme. */
+:root.dark {
+  --background: #11171d; --foreground: #e5eaf0;
+  --card: #1b232b; --card-foreground: var(--foreground);
+  --popover: var(--card); --popover-foreground: var(--foreground);
+  --primary: #b91c60; --primary-foreground: #ffffff;
+  --secondary: #26313c; --secondary-foreground: var(--foreground);
+  --muted: var(--secondary); --muted-foreground: #a5b0bd;
+  --accent: var(--secondary); --accent-foreground: var(--foreground);
+  --border: #36414c; --input: var(--border); --ring: #ff82b7;
+}
+body { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
+.brand-text { color: var(--brand-text); }
+.options-content .text-primary { color: var(--brand-text); }
+.brand-icon { background: var(--primary); color: var(--primary-foreground); }
+.options-layout { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 56px; max-width: 1200px; margin-inline: auto; padding: 48px 28px; }
+.options-nav { position: sticky; top: 32px; align-self: start; width: 100%; background: transparent; gap: 8px; padding: 0; }
+.options-nav [data-slot="tabs-trigger"] { min-height: 48px; padding: 12px 16px; border: 0; justify-content: start; flex: initial; color: var(--muted-foreground); }
+.options-nav [data-active] { color: var(--brand-text); background: var(--secondary); box-shadow: none; }
+.options-content { min-width: 0; }
+.options-content [data-slot="card"] { box-shadow: none; border-radius: var(--radius-xl); }
+.options-content [data-slot="card-header"] { padding: 24px 28px 16px; }
+.options-content [data-slot="card-content"] { padding-inline: 28px; padding-bottom: 24px; }
+html:has(> .popup-body) { width: 392px; min-width: 392px; }
+.popup-body { width: 392px; min-width: 392px; }
+.popup-shell { padding: 22px; }
+.popup-group { padding: 20px; border-radius: var(--radius-xl); background: var(--card); }
+.popup-card-row + .popup-card-row { border-top: 1px solid var(--border); }
+@media (max-width: 720px) {
+  .options-layout { display: flex; flex-direction: column; gap: 24px; padding: 24px 16px; }
+  .options-nav { position: static; flex-direction: row !important; justify-content: start; overflow-x: auto; }
+  .options-nav [data-slot="tabs-trigger"] { width: auto; flex-shrink: 0; }
+  .options-content [data-slot="card-header"], .options-content [data-slot="card-content"] { padding-inline: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

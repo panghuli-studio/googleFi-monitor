@@ -1,8 +1,8 @@
-import { firefox, type BrowserContextOptions } from "playwright";
+import { firefox } from "playwright";
+import type { StorageState } from "./storage-state.ts";
+export { parseStorageState, type StorageState } from "./storage-state.ts";
 
 export const ACCOUNT_URL = "https://fi.google.com/account";
-
-export type StorageState = Exclude<BrowserContextOptions["storageState"], string | undefined>;
 
 export interface FetchResult {
   html: string;
@@ -32,12 +32,4 @@ export async function fetchAccountPage(storageState: StorageState, timeoutMs: nu
   } finally {
     await browser.close();
   }
-}
-
-export function parseStorageState(text: string): StorageState {
-  const v = JSON.parse(text) as StorageState;
-  if (!v || !Array.isArray(v.cookies) || !v.cookies.some((c) => /(^|\.)google\.com$/.test(c.domain.replace(/^\./, "")))) {
-    throw new Error("不是有效的 Playwright storageState：没有 google.com 的 Cookie");
-  }
-  return { cookies: v.cookies, origins: Array.isArray(v.origins) ? v.origins : [] };
 }

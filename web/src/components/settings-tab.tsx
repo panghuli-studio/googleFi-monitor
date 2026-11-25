@@ -11,7 +11,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TelegramTokenCard } from "@/components/telegram-token-card"
-import { api, ApiError, fmtAgo, fmtTime, saveConfig, type AppState } from "@/lib/api"
+import { api, ApiError, fmtAgo, fmtTime, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
 
 function loginText(s: AppState) {
   if (!s.account.loginStored) return "尚未登录"
@@ -25,6 +25,17 @@ export function SettingsTab({ state, refresh, openLogin }: { state: AppState; re
   const [timeout, setTimeoutMinutes] = useState(String(state.timeoutMinutes))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const exportConfig = async () => {
+    try {
+      const config = await api("/api/config/export")
+      const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }))
+      const link = document.createElement("a")
+      link.href = url
+      link.download = "googlefi-monitor-config.json"
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) { toast.error(error instanceof Error ? error.message : String(error)) }
+  }
   const { data: versions } = useSWR("/api/config/versions", (p: string) => api<{ id: number; createdAt: number; summary: string }[]>(p))
 
   const saveSchedule = async () => {
@@ -49,7 +60,7 @@ export function SettingsTab({ state, refresh, openLogin }: { state: AppState; re
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Google 登录</CardTitle>
+          <CardTitle className="text-base">{isExtensionRuntime() ? "Google Fi 账号" : "Google 登录"}</CardTitle>
           <CardDescription>
             当前状态：{loginText(state)}
             {state.lastSuccessAt ? `；最近成功采集 ${fmtAgo(state.lastSuccessAt, state.now)}` : ""}。失效时在这里重新登录。
@@ -57,7 +68,7 @@ export function SettingsTab({ state, refresh, openLogin }: { state: AppState; re
         </CardHeader>
         <CardContent>
           <Button variant="outline" onClick={openLogin}>
-            <LogIn /> 登录 Google
+            <LogIn /> {isExtensionRuntime() ? "连接 Google Fi" : "登录 Google"}
           </Button>
         </CardContent>
       </Card>
@@ -94,9 +105,9 @@ export function SettingsTab({ state, refresh, openLogin }: { state: AppState; re
           <CardTitle className="text-base">配置历史</CardTitle>
           <CardDescription>
             每次保存生成一个版本，事件记录引用触发时的版本。当前版本 {state.configVersion}。{" "}
-            <a className="underline underline-offset-4" href="/api/config/export" download="googlefi-monitor-config.json">
+            <Button variant="link" className="h-auto p-0" onClick={exportConfig}>
               <Download className="inline size-3.5" /> 导出当前配置
-            </a>
+            </Button>
           </CardDescription>
         </CardHeader>
         <CardContent>

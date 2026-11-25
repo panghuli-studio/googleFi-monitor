@@ -1,0 +1,165 @@
+import { Api } from "grammy";
+import { Mutex } from "async-mutex";
+import type { ApiService } from "../../server/src/api-core.ts";
+import { commandPlan, handleMessage } from "../../server/src/bot.ts";
+import { collectRound, type PageFetcher } from "../../server/src/collector.ts";
+import { closeIncident, openIncident, reevaluateAll } from "../../server/src/events.ts";
+import { flushOutbox, telegramSender, type Sender } from "../../server/src/notifier.ts";
+import { LoginRequiredError, parseAccountHtml } from "../../server/src/parser.ts";
+import { isStale } from "../../server/src/rules.ts";
+import { configReadiness, getSetting, listCards, loadConfig, now, setSetting } from "../../server/src/store.ts";
+import type { PortableDatabase } from "./database.ts";
+import type { FetchResult } from "../../server/src/fetcher.ts";
+
+export interface MonitorHost {
+  persist(): Promise<void>;
+  alarm(name: string, periodMinutes: number): Promise<void>;
+  clearAlarm(name: string): Promise<void>;
+  openFi(authuser: number): Promise<void>;
+}
+
+const browserState = { cookies: [], origins: [] };
+
+export class BrowserMonitor implements ApiService {
+  readonly lock = new Mutex();
+  private readonly notifications = new Mutex();
+  private readonly updates = new Mutex();
+  readonly loginSession = null;
+  readonly bot = { syncCommands: () => this.telegramTask(() => this.syncCommands()) };
+  readonly fetcher: PageFetcher;
+  readonly sender: Sender;
+  readonly db: PortableDatabase;
+  readonly host: MonitorHost;
+  private readonly accountFetcher: (authuser: number, timeout: number) => Promise<FetchResult>;
+
+  constructor(db: PortableDatabase, host: MonitorHost, deps: { fetcher?: PageFetcher; sender?: Sender; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
+    this.db = db;
+    this.host = host;
+    this.accountFetcher = deps.accountFetcher ?? ((authuser, timeout) => this.fetchPage(authuser, timeout));
+    this.fetcher = deps.fetcher ?? ((_state, timeout) => this.accountFetcher(this.authuser(), timeout));
+    this.sender = deps.sender ?? telegramSender;
+  }
+
+  authuser() { return Number(getSetting(this.db, "browser_authuser") ?? 0); }
+
+  private async fetchPage(authuser: number, timeout: number) {
+    const url = `https://fi.google.com/account?authuser=${authuser}`;
+    const res = await fetch(url, { credentials: "include", redirect: "manual", signal: AbortSignal.timeout(timeout) });
+    if (res.type === "opaqueredirect") throw new LoginRequiredError();
+    if (!res.ok) throw new Error(`账户页返回 HTTP ${res.status}`);
+    return { html: await res.text(), finalUrl: res.url, status: res.status, storageState: browserState };
+  }
+
+  async useAccount(authuser: number) {
+    if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw new Error("账号序号必须为 0–99 的整数");
+    const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
+    const parsed = parseAccountHtml(page.html, page.finalUrl);
+    const bound = getSetting(this.db, "account_id");
+    if (bound && bound !== parsed.accountId) throw new Error("该账号与已绑定账号不同，请继续使用已绑定账号");
+    await this.exclusive(async () => {
+      setSetting(this.db, "browser_authuser", String(authuser));
+      setSetting(this.db, "storage_state", JSON.stringify(browserState));
+      setSetting(this.db, "login_ok", "1");
+      closeIncident(this.db, "login", "account", "浏览器登录态校验成功。");
+    });
+    return { ok: true, cards: parsed.cards.length };
+  }
+
+  loginStorageState() { return getSetting(this.db, "storage_state") ? browserState : null; }
+
+  async exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    return this.lock.runExclusive(async () => {
+      try { return await fn(); } finally { await this.host.persist(); }
+    });
+  }
+
+  async collectNow() {
+    const result = await this.exclusive(() => collectRound(this.db, this.fetcher, this.loginStorageState()));
+    await this.flush();
+    return result;
+  }
+
+  async schedule() {
+    if (configReadiness(this.db).ready) await this.host.alarm("monitor:collect", loadConfig(this.db).intervalHours * 60);
+    else await this.host.clearAlarm("monitor:collect");
+    await this.host.alarm("monitor:maintenance", 0.5);
+  }
+
+  async flush() {
+    await this.notifications.runExclusive(async () => {
+      await flushOutbox(this.db, this.sender);
+      await this.host.persist();
+    });
+  }
+
+  tokenChanged() {
+    setSetting(this.db, "telegram_offset", null);
+    void this.telegramTask(() => this.pollTelegram());
+  }
+
+  private async telegramTask(task: () => Promise<void>) {
+    try {
+      await task();
+      setSetting(this.db, "telegram_error", null);
+    } catch {
+      setSetting(this.db, "telegram_error", "Telegram 连接失败，请检查机器人设置和浏览器网络。联系人邀请会在连接恢复后继续处理。");
+    }
+    await this.host.persist();
+  }
+
+  async syncCommands() {
+    const token = getSetting(this.db, "telegram_token");
+    if (!token) return;
+    const api = new Api(token);
+    const { set, reset } = commandPlan(this.db);
+    await api.deleteMyCommands();
+    for (const [chat, commands] of set) await api.setMyCommands(commands, { scope: { type: "chat", chat_id: Number(chat) } });
+    for (const chat of reset) await api.deleteMyCommands({ scope: { type: "chat", chat_id: Number(chat) } });
+    setSetting(this.db, "bot_command_chats", JSON.stringify([...set.keys()]));
+    await this.host.persist();
+  }
+
+  async pollTelegram() {
+    await this.updates.runExclusive(async () => {
+      const token = getSetting(this.db, "telegram_token");
+      if (!token) return;
+      const api = new Api(token);
+      const offset = Number(getSetting(this.db, "telegram_offset") ?? 0);
+      const updates = await api.getUpdates({ offset, timeout: 0, allowed_updates: ["message"] });
+      for (const update of updates) {
+        this.db.transaction(() => {
+          const message = update.message;
+          if (message?.chat.type === "private" && message.text) {
+            const reply = handleMessage(this.db, String(message.chat.id), message.text);
+            this.db.prepare("INSERT OR IGNORE INTO telegram_replies (update_id, chat_id, text) VALUES (?, ?, ?)").run(update.update_id, String(message.chat.id), reply);
+          }
+          setSetting(this.db, "telegram_offset", String(update.update_id + 1));
+        })();
+        await this.host.persist();
+      }
+      const replies = this.db.prepare("SELECT update_id, chat_id, text FROM telegram_replies WHERE sent = 0 ORDER BY update_id").all() as { update_id: number; chat_id: string; text: string }[];
+      for (const reply of replies) {
+        await api.sendMessage(reply.chat_id, reply.text);
+        this.db.prepare("UPDATE telegram_replies SET sent = 1 WHERE update_id = ?").run(reply.update_id);
+        await this.host.persist();
+      }
+      if (updates.length) await this.syncCommands();
+    });
+  }
+
+  async maintain() {
+    await this.exclusive(async () => {
+      reevaluateAll(this.db);
+      if (!configReadiness(this.db).ready) return;
+      const cfg = loadConfig(this.db);
+      const stale = listCards(this.db).filter((card) => {
+        const row = this.db.prepare("SELECT last_success_at FROM card_state WHERE card_id = ?").get(card.id) as { last_success_at: number | null } | undefined;
+        return isStale(row?.last_success_at ?? null, card.firstConfiguredAt, now(), cfg.intervalHours, cfg.timeoutMinutes);
+      });
+      if (stale.length) openIncident(this.db, "stale", "account", "部分卡已超过采集有效期，请检查浏览器网络和 Google 登录状态。");
+      else closeIncident(this.db, "stale", "account", "所有卡已恢复采集。");
+    });
+    await this.telegramTask(() => this.pollTelegram());
+    await this.flush();
+  }
+}

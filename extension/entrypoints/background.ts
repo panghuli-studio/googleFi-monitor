@@ -1,0 +1,105 @@
+import { browser } from "wxt/browser";
+import { defineBackground } from "wxt/utils/define-background";
+import { get, set } from "idb-keyval";
+import { createApi, type LoginController } from "../../server/src/api-core.ts";
+import { getSetting } from "../../server/src/store.ts";
+import { openPortableDb } from "../src/database.ts";
+import { BrowserMonitor } from "../src/service.ts";
+import { LoginFlow } from "../src/login-flow.ts";
+
+async function initialize() {
+  const bytes = await get<Uint8Array>("monitor-database");
+  const db = await openPortableDb(bytes, { locateFile: () => `${browser.runtime.getURL("/")}sql-wasm.wasm` });
+  const svc = new BrowserMonitor(db, {
+    persist: () => set("monitor-database", db.export()),
+    async alarm(name, periodInMinutes) {
+      const existing = await browser.alarms.get(name);
+      if (!existing || existing.periodInMinutes !== periodInMinutes) await browser.alarms.create(name, { periodInMinutes, delayInMinutes: periodInMinutes });
+    },
+    async clearAlarm(name) { await browser.alarms.clear(name); },
+    async openFi(authuser) { await browser.tabs.create({ url: `https://fi.google.com/account?authuser=${authuser}` }); },
+  });
+  const login: LoginController = {
+    current: () => null,
+    async start() { throw new Error("请直接在本机浏览器中登录 Google Fi"); },
+    async finish() { await svc.useAccount(svc.authuser()); },
+    async cancel() {},
+  };
+  const flow = new LoginFlow(svc, {
+    open: (url) => browser.tabs.create({ url, active: true }),
+    async returnTo(tabId) {
+      if (tabId !== null) {
+        try {
+          const tab = await browser.tabs.update(tabId, { active: true });
+          if (!tab) throw new Error("设置页已关闭");
+          if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true });
+          return;
+        } catch { /* The original settings tab may have been closed during sign-in. */ }
+      }
+      await browser.runtime.openOptionsPage();
+    },
+  });
+  const app = createApi(svc, login, { contentType: "text/plain", async render() { return ""; } });
+  app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: getSetting(db, "login_ok") === "1" }));
+  app.post("/api/browser/login", async (c) => {
+    const { returnTabId } = await c.req.json<{ returnTabId?: number }>();
+    await flow.begin(Number.isInteger(returnTabId) ? returnTabId! : null);
+    const pending = flow.pending();
+    if (pending) {
+      const tab = await browser.tabs.get(pending.fiTabId);
+      if (tab.status === "complete" && tab.url) await flow.updated(pending.fiTabId, tab.url);
+    }
+    return c.json({ ok: true });
+  });
+  app.put("/api/browser/account", async (c) => {
+    try {
+      const { authuser } = await c.req.json<{ authuser: number }>();
+      return c.json(await svc.useAccount(authuser));
+    } catch (err) { return c.json({ error: err instanceof Error ? err.message : "无法验证 Google Fi 登录状态" }, 400); }
+  });
+  app.post("/api/browser/open", async (c) => {
+    const { authuser } = await c.req.json<{ authuser?: number }>();
+    if (authuser !== undefined && (!Number.isInteger(authuser) || authuser < 0 || authuser > 99)) return c.json({ error: "账号序号无效" }, 400);
+    await svc.host.openFi(authuser ?? svc.authuser());
+    return c.json({ ok: true });
+  });
+  await svc.schedule();
+  await svc.host.persist();
+  return { svc, app, flow };
+}
+
+export default defineBackground(() => {
+  const ready = initialize();
+  browser.runtime.onMessage.addListener((message, sender, reply) => {
+    if (message?.type !== "monitor:request") return false;
+    if (sender.id !== browser.runtime.id || !sender.url?.startsWith(browser.runtime.getURL("/"))) {
+      reply({ status: 403, data: { error: "请求来源无权访问本机监控数据" } });
+      return false;
+    }
+    void (async () => {
+      try {
+        const { svc, app } = await ready;
+        if (typeof message.path !== "string" || !message.path.startsWith("/api/")) throw new Error("接口路径无效");
+        const response = await app.request(message.path, {
+          method: message.method ?? "GET",
+          headers: { "content-type": "application/json" },
+          body: message.path === "/api/browser/login" ? JSON.stringify({ returnTabId: sender.tab?.id }) : message.body === undefined ? undefined : JSON.stringify(message.body),
+        });
+        await svc.host.persist();
+        reply({ status: response.status, data: await response.json() });
+      } catch (err) { reply({ status: 500, data: { error: err instanceof Error ? err.message : "本机监控服务不可用" } }); }
+    })();
+    return true;
+  });
+  browser.runtime.onStartup.addListener(async () => { await (await ready).svc.schedule(); });
+  browser.runtime.onInstalled.addListener(async () => { await (await ready).svc.schedule(); });
+  browser.tabs.onUpdated.addListener(async (tabId, change, tab) => {
+    if (change.status !== "complete" || !tab.url) return;
+    await (await ready).flow.updated(tabId, tab.url);
+  });
+  browser.alarms.onAlarm.addListener(async ({ name }) => {
+    const { svc } = await ready;
+    if (name === "monitor:collect") await svc.collectNow();
+    if (name === "monitor:maintenance") await svc.maintain();
+  });
+});

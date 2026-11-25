@@ -1,0 +1,50 @@
+import { getSetting, setSetting } from "../../server/src/store.ts";
+import type { BrowserMonitor } from "./service.ts";
+
+interface PendingLogin { fiTabId: number; returnTabId: number | null; expiresAt: number }
+export interface LoginTabs {
+  open(url: string): Promise<{ id?: number }>;
+  returnTo(tabId: number | null): Promise<void>;
+}
+
+export class LoginFlow {
+  private readonly svc: BrowserMonitor;
+  private readonly tabs: LoginTabs;
+  private checking = false;
+  constructor(svc: BrowserMonitor, tabs: LoginTabs) { this.svc = svc; this.tabs = tabs; }
+
+  pending(): PendingLogin | null {
+    const value = getSetting(this.svc.db, "browser_login_pending");
+    if (!value) return null;
+    const pending = JSON.parse(value) as PendingLogin;
+    return pending.expiresAt > Date.now() ? pending : null;
+  }
+
+  async begin(returnTabId: number | null) {
+    const authuser = getSetting(this.svc.db, "browser_authuser");
+    const tab = await this.tabs.open(`https://fi.google.com/account${authuser === null ? "" : `?authuser=${authuser}`}`);
+    if (tab.id === undefined) throw new Error("无法打开 Google Fi 登录页面");
+    setSetting(this.svc.db, "browser_login_error", null);
+    setSetting(this.svc.db, "browser_login_pending", JSON.stringify({ fiTabId: tab.id, returnTabId, expiresAt: Date.now() + 20 * 60_000 }));
+    await this.svc.host.persist();
+  }
+
+  async updated(tabId: number, url: string) {
+    const pending = this.pending();
+    if (!pending || pending.fiTabId !== tabId || this.checking) return;
+    const page = new URL(url);
+    if (page.origin !== "https://fi.google.com" || !/^\/account\/?$/.test(page.pathname)) return;
+    const authuser = Number(page.searchParams.get("authuser") ?? 0);
+    this.checking = true;
+    try {
+      await this.svc.useAccount(authuser);
+      setSetting(this.svc.db, "browser_login_pending", null);
+      setSetting(this.svc.db, "browser_login_error", null);
+      await this.svc.host.persist();
+      await this.tabs.returnTo(pending.returnTabId);
+    } catch {
+      setSetting(this.svc.db, "browser_login_error", "尚未读到账户用量。请在 Google Fi 完成登录，并切换到你的 Fi 账号；看到用量主页后会自动连接。");
+      await this.svc.host.persist();
+    } finally { this.checking = false; }
+  }
+}

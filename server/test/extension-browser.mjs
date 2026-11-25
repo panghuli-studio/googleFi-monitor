@@ -1,0 +1,110 @@
+/* global chrome, indexedDB, console, localStorage, document, innerWidth */
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { URL } from "node:url";
+import { chromium } from "playwright";
+import AxeBuilder from "@axe-core/playwright";
+import { openPortableDb } from "../../extension/src/database.ts";
+import { BrowserMonitor } from "../../extension/src/service.ts";
+import { currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
+import { bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_B, withUsage } from "./helpers.ts";
+
+const output = resolve(".scratch/extension-visual");
+await mkdir(output, { recursive: true });
+const profile = await mkdtemp(join(tmpdir(), "googlefi-extension-test-"));
+const extension = resolve("extension/.output/chrome-mv3");
+const launch = () => chromium.launchPersistentContext(profile, {
+  channel: "chromium", headless: true, reducedMotion: "reduce",
+  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+});
+const source = configuredDb();
+const db = await openPortableDb();
+const config = loadConfig(source);
+saveConfig(db, config, currentVersion(db));
+bindChats(db, config.contacts);
+source.close();
+setSetting(db, "account_id", "100000000001");
+setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
+setSetting(db, "login_ok", "1");
+setSetting(db, "telegram_bot_username", "sample_bot");
+const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
+  fetcher: fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB })]),
+});
+assert.equal((await svc.collectNow()).ok, true);
+const bytes = Array.from(db.export());
+db.close();
+let context = await launch();
+try {
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  const id = new URL(worker.url()).host;
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${id}/options.html`);
+  await page.getByRole("button", { name: "配置向导" }).waitFor();
+  await page.waitForFunction(async () => {
+    const response = await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" });
+    return response?.status === 200;
+  });
+  await page.evaluate(async (data) => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open("keyval-store");
+      request.onsuccess = () => {
+        const database = request.result;
+        const transaction = database.transaction("keyval", "readwrite");
+        transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database");
+        transaction.oncomplete = () => { database.close(); resolve(undefined); };
+        transaction.onerror = () => reject(transaction.error);
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }, bytes);
+  await context.close();
+  context = await launch();
+  const errors = [];
+  const options = await context.newPage();
+  options.on("pageerror", (error) => errors.push(error.message));
+  await options.goto(`chrome-extension://${id}/options.html`);
+  await options.getByRole("cell", { name: "副卡 A Data-only SIM", exact: true }).waitFor();
+  const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
+  assert.equal(state.data.cards.length, 4);
+  assert.equal(state.data.contacts.length, 3);
+  assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
+  await options.getByRole("tab", { name: "联系人", exact: true }).click();
+  await options.getByRole("cell", { name: "联系人 1", exact: true }).waitFor();
+  await options.getByRole("tab", { name: "基本设置", exact: true }).click();
+  await options.getByRole("button", { name: "连接 Google Fi", exact: true }).click();
+  await options.getByRole("dialog").getByRole("button", { name: "前往 Google Fi 登录" }).waitFor();
+  assert.equal(await options.getByRole("dialog").getByRole("spinbutton").count(), 0);
+  await options.keyboard.press("Escape");
+  for (const theme of ["light", "dark"]) {
+    await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
+    await options.reload();
+    await options.getByRole("tab", { name: "基本设置", exact: true }).click();
+    await options.getByText("采集间隔（小时）", { exact: true }).waitFor();
+    await options.screenshot({ path: join(output, `settings-${theme}-1280.png`), fullPage: true });
+    const axe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    assert.deepEqual(axe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `设置页无障碍检查：${theme}`);
+    await options.getByRole("tab", { name: "联系人", exact: true }).click();
+    await options.screenshot({ path: join(output, `contacts-${theme}-1280.png`), fullPage: true });
+    await options.setViewportSize({ width: 375, height: 812 });
+    await options.screenshot({ path: join(output, `contacts-${theme}-375.png`), fullPage: true });
+    assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏不应整页横向溢出");
+    await options.setViewportSize({ width: 1280, height: 900 });
+    const popup = await context.newPage();
+    popup.on("pageerror", (error) => errors.push(error.message));
+    await popup.setViewportSize({ width: 392, height: 700 });
+    await popup.goto(`chrome-extension://${id}/popup.html`);
+    await popup.getByText("3.40 GB", { exact: true }).waitFor();
+    await popup.screenshot({ path: join(output, `popup-${theme}.png`), fullPage: true });
+    const popupAxe = await new AxeBuilder({ page: popup }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    assert.deepEqual(popupAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => ({ target: node.target, detail: node.failureSummary })) })), [], `弹窗无障碍检查：${theme}`);
+    await popup.close();
+  }
+  assert.deepEqual(errors, []);
+  console.log("扩展浏览器验证通过：重启恢复、卡片用量、联系人、登录弹层、深浅主题、375px 布局和无障碍检查。");
+  console.log(`截图保存到 ${output}`);
+} finally {
+  await context.close();
+  await rm(profile, { recursive: true, force: true });
+}

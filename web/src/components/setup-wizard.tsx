@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { MainContactCard, SubContactsCard } from "@/components/contacts-tab"
 import { TelegramTokenCard } from "@/components/telegram-token-card"
-import type { AppState } from "@/lib/api"
+import { isExtensionRuntime, type AppState } from "@/lib/api"
 
 const STEPS = ["登录 Google Fi", "扫描卡片", "设置 Telegram 机器人", "接通主卡联系人", "邀请副卡联系人"]
 
@@ -50,7 +50,7 @@ export function SetupWizard({
         <div className="flex flex-col gap-3 text-sm text-muted-foreground">
           {step === 0 && (
             <>
-              <p>在页面里打开一个服务器上的真实浏览器，正常登录 Google（含二次验证）。</p>
+              <p>{isExtensionRuntime() ? "在当前 Chrome 中打开 Google Fi，正常登录后返回校验。连接后可关闭 Fi 页面。" : "在页面里打开一个服务器上的真实浏览器，正常登录 Google（含二次验证）。"}</p>
               <Button variant="outline" className="w-fit" onClick={openLogin}>
                 <LogIn /> 打开登录窗口
               </Button>
