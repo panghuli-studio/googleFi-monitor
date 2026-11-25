@@ -9,6 +9,7 @@ import type { Service } from "./service.ts";
 import {
   bindAccount,
   boundAccountId,
+  ensureAccount,
   ConfigError,
   configReadiness,
   currentVersion,
@@ -112,7 +113,7 @@ export function buildState(svc: ApiService) {
     autoDisconnect: { available: false, enabled: false },
     intervalHours: cfg.intervalHours,
     timeoutMinutes: cfg.timeoutMinutes,
-    adminContact: cfg.adminContact,
+    adminContacts: cfg.adminContacts,
     contacts: cfg.contacts.map((ct) => {
       const row = db.prepare("SELECT connected_at FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null } | undefined;
       const invite = inviteStatus(db, ct.key, t);
@@ -121,7 +122,7 @@ export function buildState(svc: ApiService) {
         name: ct.name,
         connected: Boolean(ct.chatId),
         connectedAt: row?.connected_at ?? null,
-        isMain: ct.key === cfg.adminContact,
+        isMain: cfg.adminContacts.includes(ct.key),
         cardIds: cfg.cards.filter((card) => card.contact === ct.key).map((card) => card.id),
         invitePending: invite.pending,
         inviteExpiresAt: invite.expiresAt,
@@ -220,7 +221,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
       const result = await svc.exclusive(() => readAccount(state, svc.fetcher, loadConfig(db).timeoutMinutes * 60_000));
       saveStorageState(db, result.fetched.storageState);
       setLoginOk(db, true);
-      closeIncident(db, "login", "account", "账户页已能正常读取。");
+      closeIncident(db, "login", ensureAccount(db).id, "账户页已能正常读取。");
       const bound = boundAccountId(db);
       if (bound && bound !== result.parsed.accountId) return c.json({ error: "读到的账号与已绑定的账号不同，扫描结果已拒绝" }, 409);
       const known = new Map(listCards(db).map((x) => [x.fiDeviceId, x]));
@@ -266,6 +267,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
             usedIds.add(id);
             added.push({
               id,
+              accountId: b.accountId,
               fiDeviceId: pc.fiDeviceId,
               displayName: pc.name,
               role: pc.role,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { adminContact, ConfigError, configReadiness, currentVersion, loadConfig, saveConfig, VersionConflictError } from "../src/store.ts";
-import { configuredDb, updateConfig } from "./helpers.ts";
+import { ACCOUNT, configuredDb, updateConfig } from "./helpers.ts";
 
 test("invalid values are rejected and the stored config stays unchanged", () => {
   const db = configuredDb();
@@ -44,17 +44,17 @@ test("each save creates a version with a change summary", () => {
 
 test("the admin is the main card's contact and follows it when that contact changes", () => {
   const db = configuredDb();
-  assert.equal(loadConfig(db).adminContact, "admin");
+  assert.deepEqual(loadConfig(db).adminContacts, ["admin"]);
   updateConfig(db, (c) => {
-    c.adminContact = "c2";
+    c.adminContacts = ["c2"];
     c.cards[0].contact = "c1";
   });
-  assert.equal(adminContact(db), "c1");
+  assert.equal(adminContact(db, ACCOUNT), "c1");
 });
 
 test("with several main cards there is no admin and the config is incomplete", () => {
   const db = configuredDb();
   db.prepare("UPDATE cards SET role = 'main' WHERE id = 'data_a'").run();
-  assert.equal(adminContact(db), null);
+  assert.equal(adminContact(db, ACCOUNT), null);
   assert.ok(configReadiness(db).missing.some((m) => m.includes("多张主卡")));
 });

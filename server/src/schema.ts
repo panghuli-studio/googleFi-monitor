@@ -197,6 +197,19 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE cards ADD COLUMN auto_disconnect INTEGER NOT NULL DEFAULT 0;
   UPDATE cards SET auto_disconnect = 1 WHERE role = 'data_only';
   `,
+  // Account-level incidents are scoped by the Fi account id instead of the literal 'account'.
+  `
+  INSERT INTO accounts (id, created_at)
+    SELECT 'unbound', CAST(strftime('%s', 'now') AS INTEGER)
+    WHERE NOT EXISTS (SELECT 1 FROM accounts) AND EXISTS (SELECT 1 FROM incidents WHERE scope = 'account');
+  UPDATE events
+    SET incident_key = substr(incident_key, 1, length(incident_key) - 8) || ':' || (SELECT id FROM accounts ORDER BY created_at, id LIMIT 1)
+    WHERE incident_key LIKE '%:account';
+  UPDATE incidents
+    SET key = type || ':' || (SELECT id FROM accounts ORDER BY created_at, id LIMIT 1),
+        scope = (SELECT id FROM accounts ORDER BY created_at, id LIMIT 1)
+    WHERE scope = 'account';
+  `,
 ];
 
 

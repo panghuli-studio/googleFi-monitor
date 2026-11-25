@@ -1,7 +1,7 @@
 import { Api, GrammyError, HttpError } from "grammy";
 import type { DB } from "./db.ts";
 import { closeIncident, isIncidentOpen, openIncident } from "./events.ts";
-import { adminContact, getSetting, now } from "./store.ts";
+import { allAdminContacts, getSetting, now } from "./store.ts";
 
 export interface Sender {
   send(token: string, chatId: string, text: string): Promise<void>;
@@ -40,7 +40,7 @@ interface OutboxRow {
 /** Cancels a pending message whose recipient is no longer responsible for it. */
 function stillValid(db: DB, row: OutboxRow): boolean {
   if (row.target_kind === "admin") {
-    if (adminContact(db) !== row.contact_key) return false;
+    if (!allAdminContacts(db).includes(row.contact_key)) return false;
   } else if (row.card_id) {
     const card = db.prepare("SELECT contact FROM cards WHERE id = ?").get(row.card_id) as { contact: string | null } | undefined;
     if (!card || card.contact !== row.contact_key) return false;
@@ -85,7 +85,7 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
       if (kind === "permanent") {
         db.transaction(() => {
           db.prepare("UPDATE outbox SET status = 'failed', attempts = attempts + 1, last_error = ? WHERE id = ?").run(msg, row.id);
-          const isAdmin = adminContact(db) === row.contact_key;
+          const isAdmin = allAdminContacts(db).includes(row.contact_key);
           openIncident(db, "notify_failed", row.contact_key, `发给 ${contact.name} 的 Telegram 消息被拒绝：${msg}。可能对方屏蔽了机器人；请在联系人页重新生成邀请链接让对方再次点开。`, {
             notifyAdmin: !isAdmin,
           });

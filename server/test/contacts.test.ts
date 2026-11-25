@@ -88,7 +88,7 @@ test("migration keeps existing contacts, chat ids and cards", () => {
   migrate(db);
   assert.equal(db.pragma("user_version", { simple: true }), MIGRATIONS.length);
   assert.deepEqual(listContacts(db), [{ key: "admin", name: "管理员", chatId: "303009278" }]);
-  assert.equal(loadConfig(db).adminContact, "admin");
+  assert.deepEqual(loadConfig(db).adminContacts, ["admin"]);
   assert.equal(handleMessage(db, "303009278", "/disconnect x"), DISCONNECT_NOT_RELEASED);
 });
 
