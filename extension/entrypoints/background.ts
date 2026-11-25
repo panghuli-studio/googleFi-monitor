@@ -17,6 +17,9 @@ async function initialize() {
       if (!existing || existing.periodInMinutes !== periodInMinutes) await browser.alarms.create(name, { periodInMinutes, delayInMinutes: periodInMinutes });
     },
     async clearAlarm(name) { await browser.alarms.clear(name); },
+    async notify(id, title, message) {
+      await browser.notifications.create(id, { type: "basic", iconUrl: browser.runtime.getURL("/icon/128.png"), title, message });
+    },
     async openFi(authuser) { await browser.tabs.create({ url: `https://fi.google.com/account?authuser=${authuser}` }); },
   });
   const login: LoginController = {

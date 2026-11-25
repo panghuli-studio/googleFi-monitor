@@ -8,7 +8,7 @@ Extension Name: Google Fi Monitor
 
 Short Description: 查看 Google Fi 每张卡的流量，管理联系人和 Telegram 用量提醒。
 
-Detailed Description: 在本机查看 Google Fi 主卡与副卡的账期用量、每日趋势及采集状态。为每张卡设置流量限额和提醒阈值，邀请联系人接收 Telegram 通知，查看事件和配置历史。弹窗快速查看，独立设置页管理全部配置，支持深浅主题。Chrome 运行时定时采集，Fi 页面无需保持打开。自动下线功能尚未上线。
+Detailed Description: 在本机查看 Google Fi 主卡与副卡的账期用量、每日趋势及采集状态。为每张卡设置流量限额和提醒阈值，邀请联系人接收 Telegram 通知，查看事件记录。弹窗快速查看，独立设置页管理全部配置，支持深浅主题。Chrome 运行时定时采集，Fi 页面无需保持打开。自动下线功能尚未上线。
 
 Category: Productivity
 
@@ -27,6 +27,7 @@ Primary Language: 中文
 | Permission | Type | Justification |
 |---|---|---|
 | alarms | permissions | Schedule account usage collection and check incoming Telegram invitation messages while Chrome is running. |
+| notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. |
 | https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. |
 | https://api.telegram.org/* | host_permissions | Validate the user-provided bot, receive contact invitation responses and usage commands, and deliver configured usage alerts to connected contacts. |
 
