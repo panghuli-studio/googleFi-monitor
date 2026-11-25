@@ -1,17 +1,15 @@
 "use client"
 
 import { useState } from "react"
-import useSWR from "swr"
 import { toast } from "sonner"
-import { Download, LogIn } from "lucide-react"
+import { LogIn } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TelegramTokenCard } from "@/components/telegram-token-card"
-import { api, ApiError, fmtAgo, fmtTime, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
+import { ApiError, fmtAgo, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
 
 function loginText(s: AppState) {
   if (!s.account.loginStored) return "尚未登录"
@@ -22,28 +20,13 @@ function loginText(s: AppState) {
 
 export function SettingsTab({ state, refresh, openLogin }: { state: AppState; refresh: () => void; openLogin: () => void }) {
   const [interval, setIntervalHours] = useState(String(state.intervalHours))
-  const [timeout, setTimeoutMinutes] = useState(String(state.timeoutMinutes))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
-  const exportConfig = async () => {
-    try {
-      const config = await api("/api/config/export")
-      const url = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }))
-      const link = document.createElement("a")
-      link.href = url
-      link.download = "googlefi-monitor-config.json"
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (error) { toast.error(error instanceof Error ? error.message : String(error)) }
-  }
-  const { data: versions } = useSWR("/api/config/versions", (p: string) => api<{ id: number; createdAt: number; summary: string }[]>(p))
-
   const saveSchedule = async () => {
     setBusy(true)
     try {
       await saveConfig(state, (cfg) => {
         cfg.intervalHours = Number(interval)
-        cfg.timeoutMinutes = Number(timeout)
       })
       setErrors({})
       toast.success("已保存")
@@ -78,7 +61,7 @@ export function SettingsTab({ state, refresh, openLogin }: { state: AppState; re
       <Card>
         <CardHeader>
           <CardTitle className="text-base">采集</CardTitle>
-          <CardDescription>Google Fi 网页数据本身约延迟一天，采集更频繁不会更及时，只会增加被风控的可能。</CardDescription>
+          <CardDescription>Google Fi 网页数据本身约延迟一天，采集更频繁不会更及时，只会增加被风控的可能。超过 2 × 间隔仍没有成功采集，会判为过期并通知管理员。</CardDescription>
         </CardHeader>
         <CardContent>
           <FieldGroup className="max-w-md">
@@ -87,48 +70,10 @@ export function SettingsTab({ state, refresh, openLogin }: { state: AppState; re
               <Input id="iv" type="number" min={1} value={interval} onChange={(e) => setIntervalHours(e.target.value)} />
               <FieldError>{errors.intervalHours}</FieldError>
             </Field>
-            <Field data-invalid={!!errors.timeoutMinutes}>
-              <FieldLabel htmlFor="to">采集超时（分钟）</FieldLabel>
-              <Input id="to" type="number" min={1} max={60} value={timeout} onChange={(e) => setTimeoutMinutes(e.target.value)} />
-              <FieldDescription>超过 2 × 间隔 + 超时没有成功采集，判为过期并通知管理员。</FieldDescription>
-              <FieldError>{errors.timeoutMinutes}</FieldError>
-            </Field>
             <Button className="w-fit" disabled={busy} onClick={saveSchedule}>
               保存
             </Button>
           </FieldGroup>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">配置历史</CardTitle>
-          <CardDescription>
-            每次保存生成一个版本，事件记录引用触发时的版本。当前版本 {state.configVersion}。{" "}
-            <Button variant="link" className="h-auto p-0" onClick={exportConfig}>
-              <Download className="inline size-3.5" /> 导出当前配置
-            </Button>
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>版本</TableHead>
-                <TableHead>时间</TableHead>
-                <TableHead>修改内容</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {versions?.map((v) => (
-                <TableRow key={v.id}>
-                  <TableCell className="tabular-nums">{v.id}</TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{fmtTime(v.createdAt)}</TableCell>
-                  <TableCell className="whitespace-normal">{v.summary}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
         </CardContent>
       </Card>
     </div>
