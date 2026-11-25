@@ -7,9 +7,8 @@ import { Copy, Link2, Pencil, Send, Trash2, UserPlus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { api, fmtTime, type AppState, type ContactView, type Invite } from "@/lib/api"
@@ -108,40 +107,11 @@ export function MainContactCard({ state, refresh }: { state: AppState; refresh: 
   )
 }
 
-function CardPicker({ state, value, onChange }: { state: AppState; value: string[]; onChange: (v: string[]) => void }) {
-  const dataCards = state.cards.filter((c) => c.role === "data_only")
-  return (
-    <FieldSet>
-      <FieldLegend variant="label">关联的副卡</FieldLegend>
-      {dataCards.length === 0 && <FieldDescription>还没有副卡，先扫描卡片。</FieldDescription>}
-      <FieldGroup data-slot="checkbox-group" className="gap-2">
-        {dataCards.map((card) => {
-          const owner = state.contacts.find((c) => c.key === card.contact && !value.includes(card.id))
-          return (
-            <Field key={card.id} orientation="horizontal">
-              <Checkbox
-                id={`pick-${card.id}`}
-                checked={value.includes(card.id)}
-                onCheckedChange={(on) => onChange(on ? [...value, card.id] : value.filter((x) => x !== card.id))}
-              />
-              <FieldLabel htmlFor={`pick-${card.id}`} className="font-normal">
-                {card.displayName}
-                {owner && <span className="text-muted-foreground">（当前：{owner.name}，勾选后改为此联系人）</span>}
-              </FieldLabel>
-            </Field>
-          )
-        })}
-      </FieldGroup>
-    </FieldSet>
-  )
-}
-
-function EditContactDialog({ state, contact, onClose, refresh }: { state: AppState; contact: ContactView; onClose: () => void; refresh: () => void }) {
+function EditContactDialog({ contact, onClose, refresh }: { contact: ContactView; onClose: () => void; refresh: () => void }) {
   const { busy, run } = useRunner(refresh)
   const [name, setName] = useState(contact.name)
-  const [cardIds, setCardIds] = useState(contact.cardIds)
   const save = async () => {
-    const ok = await run(() => api(`/api/contacts/${contact.key}`, { method: "PUT", body: { name, cardIds } }), "已保存")
+    const ok = await run(() => api(`/api/contacts/${contact.key}`, { method: "PUT", body: { name } }), "已保存")
     if (ok) onClose()
   }
   return (
@@ -149,14 +119,13 @@ function EditContactDialog({ state, contact, onClose, refresh }: { state: AppSta
       <DialogContent>
         <DialogHeader>
           <DialogTitle>编辑联系人</DialogTitle>
-          <DialogDescription>改名称和关联的副卡；Telegram 接通状态不变。</DialogDescription>
+          <DialogDescription>改名称；Telegram 接通状态不变。卡关联在卡的编辑里选联系人。</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="ec-name">名称</FieldLabel>
             <Input id="ec-name" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <CardPicker state={state} value={cardIds} onChange={setCardIds} />
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -174,7 +143,6 @@ function EditContactDialog({ state, contact, onClose, refresh }: { state: AppSta
 export function SubContactsCard({ state, refresh }: { state: AppState; refresh: () => void }) {
   const { busy, run } = useRunner(refresh)
   const [name, setName] = useState("")
-  const [cardIds, setCardIds] = useState<string[]>([])
   const [invites, setInvites] = useState<Record<string, Invite>>({})
   const [editing, setEditing] = useState<ContactView | null>(null)
   const subs = state.contacts.filter((c) => !c.isMain)
@@ -182,11 +150,10 @@ export function SubContactsCard({ state, refresh }: { state: AppState; refresh: 
   const remember = (r: Invite | undefined) => r && setInvites((m) => ({ ...m, [r.contactKey]: r }))
 
   const add = async () => {
-    const r = await run(() => api<Invite>("/api/contacts", { method: "POST", body: { name, cardIds } }), "已添加，把邀请链接发给对方")
+    const r = await run(() => api<Invite>("/api/contacts", { method: "POST", body: { name, cardIds: [] } }), "已添加，把邀请链接发给对方")
     if (r) {
       remember(r)
       setName("")
-      setCardIds([])
     }
   }
 
@@ -264,14 +231,13 @@ export function SubContactsCard({ state, refresh }: { state: AppState; refresh: 
             <FieldLabel htmlFor="nc-name">新联系人名称</FieldLabel>
             <Input id="nc-name" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <CardPicker state={state} value={cardIds} onChange={setCardIds} />
           <Button className="w-fit" disabled={busy || !!blocked || !name.trim()} onClick={add}>
             <UserPlus /> 添加并生成邀请链接
           </Button>
           {blocked && <FieldDescription>{blocked}</FieldDescription>}
         </FieldGroup>
       </CardContent>
-      {editing && <EditContactDialog state={state} contact={editing} onClose={() => setEditing(null)} refresh={refresh} />}
+      {editing && <EditContactDialog contact={editing} onClose={() => setEditing(null)} refresh={refresh} />}
     </Card>
   )
 }
