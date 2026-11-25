@@ -61,5 +61,5 @@ html:has(> .popup-body) { width: 392px; min-width: 392px; }
   .options-content [data-slot="card-header"], .options-content [data-slot="card-content"] { padding-inline: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
