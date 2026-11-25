@@ -46,9 +46,9 @@ test("first-run flow: scan, apply, contacts, save, then the state shows real car
   const switches = (state.cards as unknown as { role: string; autoDisconnect: boolean }[]).map((c) => [c.role, c.autoDisconnect]);
   assert.deepEqual(switches.sort(), [["data_only", true], ["data_only", true], ["data_only", true], ["main", false]]);
 
-  const cfg = (await (await call("GET", "/api/config/export")).json()) as { version: number; config: { adminContact: string | null; contacts: unknown[]; cards: { contact: string | null }[] } };
+  const cfg = (await (await call("GET", "/api/config/export")).json()) as { version: number; config: { adminContacts: string[]; contacts: unknown[]; cards: { contact: string | null }[] } };
   cfg.config.contacts = [{ key: "admin", name: "管理员", chatId: "1001" }];
-  cfg.config.adminContact = "admin";
+  cfg.config.adminContacts = ["admin"];
   for (const c of cfg.config.cards) c.contact = "admin";
   const saved = await call("PUT", "/api/config", { baseVersion: cfg.version, config: cfg.config });
   assert.equal(saved.status, 200);

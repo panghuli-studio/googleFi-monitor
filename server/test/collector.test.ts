@@ -6,7 +6,7 @@ import { openIncident, reevaluateAll } from "../src/events.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { checkStaleness } from "../src/service.ts";
 import { configReadiness, loadConfig, currentVersion, setSetting, type BusinessConfig } from "../src/store.ts";
-import { configuredDb, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
+import { ACCOUNT, configuredDb, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
 
 const DAY = 86400;
 let clock = (CYCLE_START + 2 * DAY) * 1000;
@@ -137,7 +137,7 @@ test("login failure opens one incident, writes no samples and recovers once", as
   assert.equal((db.prepare("SELECT COUNT(*) n FROM samples").get() as { n: number }).n, 0);
   await collectRound(db, f);
   await collectRound(db, f);
-  const kinds = outbox(db).filter((x) => x.incident_key === "login:account").map((x) => x.kind);
+  const kinds = outbox(db).filter((x) => x.incident_key === `login:${ACCOUNT}`).map((x) => x.kind);
   assert.deepEqual(kinds, ["incident_open", "incident_recover", "incident_open"]);
 });
 
@@ -145,7 +145,7 @@ test("structure change is reported and never stored as zero", async () => {
   const db = configuredDb();
   await collectRound(db, fakeFetcher([variant((t) => t.replaceAll('"Daily"', '"Hourly"'))]));
   assert.equal((db.prepare("SELECT COUNT(*) n FROM samples").get() as { n: number }).n, 0);
-  assert.deepEqual(outbox(db).map((x) => x.incident_key), ["inventory:account"]);
+  assert.deepEqual(outbox(db).map((x) => x.incident_key), [`inventory:${ACCOUNT}`]);
 });
 
 test("account mismatch stops the round without writing samples", async () => {
@@ -154,7 +154,7 @@ test("account mismatch stops the round without writing samples", async () => {
   const r = await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 11 * GiB })]));
   assert.equal(r.ok, false);
   assert.equal((db.prepare("SELECT COUNT(*) n FROM samples").get() as { n: number }).n, 0);
-  assert.deepEqual(outbox(db).map((x) => x.incident_key), ["account_mismatch:account"]);
+  assert.deepEqual(outbox(db).map((x) => x.incident_key), ["account_mismatch:someone-else"]);
 });
 
 test("a card missing from the list alerts only after two consecutive rounds", async () => {
@@ -179,7 +179,7 @@ test("an unconfigured card notifies the admin once, across rounds, and closes wh
   await collectRound(db, fakeFetcher([FIXTURE]));
   assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.contact_key}`), [`unconfigured:${DATA_B}:admin`]);
   updateConfig(db, (cfg) =>
-    cfg.cards.push({ id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" }),
+    cfg.cards.push({ id: "data_b", accountId: ACCOUNT, fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" }),
   );
   await collectRound(db, fakeFetcher([FIXTURE]));
   assert.equal(outbox(db).at(-1)?.kind, "incident_recover");
@@ -192,7 +192,7 @@ test("staleness: a never-collected card goes stale from its configuration time a
   advance(12 * 3600 + 601);
   checkStaleness(db);
   checkStaleness(db);
-  assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.kind}`), ["stale:account:incident_open"]);
+  assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.kind}`), [`stale:${ACCOUNT}:incident_open`]);
   await collectRound(db, fakeFetcher([FIXTURE]));
   checkStaleness(db);
   assert.equal(outbox(db).at(-1)?.kind, "incident_recover");

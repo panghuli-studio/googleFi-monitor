@@ -57,12 +57,14 @@ export function inviteStatus(db: DB, contactKey: string, nowSec = now()): { pend
 export function ensureMainContact(db: DB): string {
   const cfg = loadConfig(db);
   const mains = cfg.cards.filter((c) => c.role === "main");
-  if (mains.length !== 1) throw new ContactError(mains.length ? "账号下有多张主卡，无法确定主卡联系人" : "请先扫描卡片");
-  if (mains[0].contact) return mains[0].contact;
-  const key = newKey(cfg, "main");
+  if (!mains.length) throw new ContactError("请先扫描卡片");
+  // One person usually administers every account: reuse a main card's contact before creating a new one.
+  const existing = mains.find((c) => c.contact)?.contact ?? null;
+  if (existing && mains.every((c) => c.contact)) return existing;
+  const key = existing ?? newKey(cfg, "main");
   save(db, (c) => {
-    c.contacts.push({ key, name: "主卡联系人", chatId: null });
-    for (const card of c.cards) if (card.role === "main") card.contact = key;
+    if (!existing) c.contacts.push({ key, name: "主卡联系人", chatId: null });
+    for (const card of c.cards) if (card.role === "main" && !card.contact) card.contact = key;
   });
   return key;
 }

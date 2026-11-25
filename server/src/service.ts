@@ -10,23 +10,26 @@ import { BotRunner } from "./bot.ts";
 import { LoginSession } from "./login.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
 import { isStale } from "./rules.ts";
-import { boundAccountId, configReadiness, getSetting, listCards, loadConfig, now, setLoginOk } from "./store.ts";
+import { boundAccountId, configReadiness, ensureAccount, getSetting, listCards, loadConfig, now, setLoginOk } from "./store.ts";
 
 /** Marks stale cards; runs on its own timer so a stuck collection loop is still detected. */
 export function checkStaleness(db: DB, nowSec = now()) {
   if (!configReadiness(db).ready) return;
   const cfg = loadConfig(db);
-  const stale: string[] = [];
-  for (const card of listCards(db)) {
+  const cards = listCards(db);
+  const stale = new Map<string, string[]>(cards.map((c) => [c.accountId, []]));
+  for (const card of cards) {
     if (card.disconnected) continue;
     const st = db.prepare("SELECT last_success_at FROM card_state WHERE card_id = ?").get(card.id) as { last_success_at: number | null } | undefined;
-    if (isStale(st?.last_success_at ?? null, card.firstConfiguredAt, nowSec, cfg.intervalHours, cfg.timeoutMinutes)) stale.push(card.displayName);
+    if (isStale(st?.last_success_at ?? null, card.firstConfiguredAt, nowSec, cfg.intervalHours, cfg.timeoutMinutes)) stale.get(card.accountId)!.push(card.displayName);
   }
   db.transaction(() => {
-    if (stale.length) {
-      openIncident(db, "stale", "account", `以下卡超过 ${2 * cfg.intervalHours} 小时加超时时间没有成功采集：${stale.join("、")}。`);
-    } else {
-      closeIncident(db, "stale", "account", "所有卡已恢复成功采集。");
+    for (const [accountId, names] of stale) {
+      if (names.length) {
+        openIncident(db, "stale", accountId, `以下卡超过 ${2 * cfg.intervalHours} 小时加超时时间没有成功采集：${names.join("、")}。`);
+      } else {
+        closeIncident(db, "stale", accountId, "所有卡已恢复成功采集。");
+      }
     }
   })();
 }
@@ -154,7 +157,7 @@ export class Service {
       this.db.transaction(() => {
         saveStorageState(this.db, fetched.storageState);
         setLoginOk(this.db, true);
-        closeIncident(this.db, "login", "account", "已重新登录 Google。");
+        closeIncident(this.db, "login", ensureAccount(this.db).id, "已重新登录 Google。");
       })();
       this.schedule();
       return { accountId: parsed.accountId, cards: parsed.cards.length };

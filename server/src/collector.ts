@@ -3,7 +3,7 @@ import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident
 import type { FetchResult } from "./fetcher.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
 import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
-import { boundAccountId, currentVersion, getSetting, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting } from "./store.ts";
+import { boundAccountId, currentVersion, ensureAccount, getSetting, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting } from "./store.ts";
 
 export type PageFetcher = (state: StorageState, timeoutMs: number) => Promise<FetchResult>;
 
@@ -68,6 +68,7 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
     return { ok: false, error: "尚未登录 Google" };
   }
   const cfg = loadConfig(db);
+  const accountId = ensureAccount(db).id;
   let result: { parsed: ParsedAccount; fetched: FetchResult };
   try {
     result = await readAccount(state, fetcher, cfg.timeoutMinutes * 60_000);
@@ -76,11 +77,11 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
     db.transaction(() => {
       if (err instanceof LoginRequiredError) {
         setLoginOk(db, false);
-        openIncident(db, "login", "account", `${msg}。所有卡暂停更新，请在管理页面重新登录 Google。`);
+        openIncident(db, "login", accountId, `${msg}。所有卡暂停更新，请在管理页面重新登录 Google。`);
       } else if (err instanceof StructureError) {
-        openIncident(db, "inventory", "account", `${msg}。本轮没有写入任何读数。`);
+        openIncident(db, "inventory", accountId, `${msg}。本轮没有写入任何读数。`);
       } else {
-        openIncident(db, "inventory", "account", `读取账户页失败：${msg}`);
+        openIncident(db, "inventory", accountId, `读取账户页失败：${msg}`);
       }
       markCardsAttempt(db, msg);
       finish(false, msg);
@@ -93,17 +94,17 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
   const outcome = db.transaction((): RoundResult => {
     saveStorageState(db, fetched.storageState);
     setLoginOk(db, true);
-    closeIncident(db, "login", "account", "账户页已能正常读取。");
+    closeIncident(db, "login", accountId, "账户页已能正常读取。");
 
     const bound = boundAccountId(db);
     if (bound && bound !== parsed.accountId) {
-      openIncident(db, "account_mismatch", "account", "读到的 Google Fi 账号与绑定的账号不同，本轮不写入任何读数。");
+      openIncident(db, "account_mismatch", accountId, "读到的 Google Fi 账号与绑定的账号不同，本轮不写入任何读数。");
       markCardsAttempt(db, "账号与绑定不符");
       finish(false, "账号与绑定不符");
       return { ok: false, error: "账号与绑定不符" };
     }
-    closeIncident(db, "account_mismatch", "account", "账号与绑定一致。");
-    closeIncident(db, "inventory", "account", "完整卡列表核验成功。");
+    closeIncident(db, "account_mismatch", accountId, "账号与绑定一致。");
+    closeIncident(db, "inventory", accountId, "完整卡列表核验成功。");
 
     const replacement = mainDeviceReplacement(db, parsed);
     if (replacement) {

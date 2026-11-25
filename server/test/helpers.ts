@@ -61,6 +61,8 @@ export function fakeFetcher(pages: (string | Error)[]) {
   return Object.assign(fn, { calls });
 }
 
+export const ACCOUNT = "100000000001";
+
 export function freshDb(): DB {
   const db = openDb(":memory:");
   setSetting(db, "storage_state", JSON.stringify({ cookies: [{ name: "SID", value: "x", domain: ".google.com", path: "/", expires: -1, httpOnly: true, secure: true, sameSite: "Lax" }], origins: [] }));
@@ -77,9 +79,9 @@ export function setBoundAccount(db: DB, id: string | null) {
 /** Account bound + four cards configured with contacts and an admin. */
 export function configuredDb(overrides: (cfg: BusinessConfig) => void = () => {}): DB {
   const db = freshDb();
-  bindAccount(db, "100000000001");
+  bindAccount(db, ACCOUNT);
   const cfg: BusinessConfig = {
-    adminContact: "admin",
+    adminContacts: ["admin"],
     intervalHours: 6,
     timeoutMinutes: 10,
     contacts: [
@@ -88,10 +90,10 @@ export function configuredDb(overrides: (cfg: BusinessConfig) => void = () => {}
       { key: "c2", name: "联系人 2", chatId: "1003" },
     ],
     cards: [
-      { id: "main", fiDeviceId: MAIN, displayName: "主卡", role: "main", limitGb: 10, warningPercent: 90, autoDisconnect: false, contact: "admin" },
-      { id: "data_a", fiDeviceId: DATA_A, displayName: "副卡 A", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c1" },
-      { id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" },
-      { id: "data_c", fiDeviceId: DATA_C, displayName: "副卡 C", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" },
+      { id: "main", accountId: ACCOUNT, fiDeviceId: MAIN, displayName: "主卡", role: "main", limitGb: 10, warningPercent: 90, autoDisconnect: false, contact: "admin" },
+      { id: "data_a", accountId: ACCOUNT, fiDeviceId: DATA_A, displayName: "副卡 A", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c1" },
+      { id: "data_b", accountId: ACCOUNT, fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" },
+      { id: "data_c", accountId: ACCOUNT, fiDeviceId: DATA_C, displayName: "副卡 C", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" },
     ],
   };
   overrides(cfg);
