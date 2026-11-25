@@ -150,7 +150,7 @@ export default function Page() {
       </main>
 
       <SetupWizard open={wizard} onOpenChange={setWizard} state={state} refresh={refresh} openLogin={() => setLoginOpen(true)} scan={scan} />
-      <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} onDone={refresh} />
+      <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} onDone={() => { refresh(); void collect() }} />
       <ScanDialog state={state} result={scanResult} onClose={() => setScanResult(null)} onApplied={refresh} />
     </div>
   )
