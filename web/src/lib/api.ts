@@ -5,6 +5,7 @@ export type CardStatus = "ok" | "warning" | "action" | "disconnected" | "unavail
 
 export interface CardConfig {
   id: string
+  accountId: string
   fiDeviceId: string
   displayName: string
   role: Role
@@ -58,7 +59,7 @@ export interface Incident {
 }
 
 export interface BusinessConfig {
-  adminContact: string | null
+  adminContacts: string[]
   intervalHours: number
   timeoutMinutes: number
   contacts: Contact[]
@@ -74,7 +75,7 @@ export interface AppState {
   autoDisconnect: { available: boolean; enabled: boolean }
   intervalHours: number
   timeoutMinutes: number
-  adminContact: string | null
+  adminContacts: string[]
   contacts: ContactView[]
   cycle: { start: number; end: number } | null
   lastRound: { started_at: number; finished_at: number | null; ok: number; error: string | null } | null
@@ -159,12 +160,13 @@ export function useEvents() {
 
 export function configFromState(s: AppState): BusinessConfig {
   return {
-    adminContact: s.adminContact,
+    adminContacts: s.adminContacts,
     intervalHours: s.intervalHours,
     timeoutMinutes: s.timeoutMinutes,
     contacts: s.contacts.map((c) => ({ key: c.key, name: c.name })),
     cards: s.cards.map((c) => ({
       id: c.id,
+      accountId: c.accountId,
       fiDeviceId: c.fiDeviceId,
       displayName: c.displayName,
       role: c.role,

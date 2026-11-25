@@ -3,19 +3,25 @@ import { redeemInvite } from "./contacts.ts";
 import type { DB } from "./db.ts";
 import { latestSample } from "./events.ts";
 import { formatGb, percentOf } from "./rules.ts";
-import { adminContact, getSetting, listCards, now, setSetting } from "./store.ts";
+import { deriveAdmin, getSetting, listCards, now, setSetting } from "./store.ts";
 
 export const NOT_INVITED = "请使用邀请链接接通本机器人。";
 export const DISCONNECT_NOT_RELEASED = "下线功能尚未上线。";
 
-type Role = { kind: "main" } | { kind: "contact"; cardIds: Set<string> } | { kind: "none" };
+type Role = { kind: "main"; cardIds: Set<string> } | { kind: "contact"; cardIds: Set<string> } | { kind: "none" };
 
 function roleOf(db: DB, chatId: string): Role {
   const keys = (db.prepare("SELECT key FROM contacts WHERE chat_id = ?").all(chatId) as { key: string }[]).map((r) => r.key);
   if (!keys.length) return { kind: "none" };
-  const admin = adminContact(db);
-  if (admin && keys.includes(admin)) return { kind: "main" };
-  const cardIds = new Set(listCards(db).filter((c) => c.contact && keys.includes(c.contact)).map((c) => c.id));
+  const cards = listCards(db);
+  const administered = new Set(
+    [...new Set(cards.map((c) => c.accountId))].filter((id) => {
+      const admin = deriveAdmin(cards, id);
+      return admin !== null && keys.includes(admin);
+    }),
+  );
+  if (administered.size) return { kind: "main", cardIds: new Set(cards.filter((c) => administered.has(c.accountId)).map((c) => c.id)) };
+  const cardIds = new Set(cards.filter((c) => c.contact && keys.includes(c.contact)).map((c) => c.id));
   return { kind: "contact", cardIds };
 }
 
@@ -86,7 +92,7 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
   if (role.kind === "none") return NOT_INVITED;
   switch (cmd) {
     case "/usage":
-      return usageText(db, role.kind === "main" ? null : role.cardIds);
+      return usageText(db, role.cardIds);
     case "/disconnect":
       return role.kind === "main" ? DISCONNECT_NOT_RELEASED : "你没有权限使用 /disconnect。";
     default:

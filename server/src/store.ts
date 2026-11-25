@@ -10,6 +10,7 @@ export const DEFAULTS = {
 
 export interface CardConfig {
   id: string;
+  accountId: string;
   fiDeviceId: string;
   displayName: string;
   role: Role;
@@ -27,8 +28,8 @@ export interface Contact {
 }
 
 export interface BusinessConfig {
-  /** Derived, never stored: the main card's contact. Ignored on save. */
-  adminContact: string | null;
+  /** Derived, never stored: each account's main-card contact, de-duplicated. Ignored on save. */
+  adminContacts: string[];
   intervalHours: number;
   timeoutMinutes: number;
   contacts: Contact[];
@@ -107,6 +108,13 @@ export function bindAccount(db: DB, id: string) {
   if (current.id !== UNBOUND_ACCOUNT) throw new Error("已绑定另一个 Fi 账号");
   db.prepare("UPDATE accounts SET id = ? WHERE id = ?").run(id, UNBOUND_ACCOUNT);
   db.prepare("UPDATE cards SET account_id = ? WHERE account_id = ?").run(id, UNBOUND_ACCOUNT);
+  // Account-level incidents are scoped by the account id; follow the rename.
+  db.prepare("UPDATE incidents SET scope = ?, key = type || ':' || ? WHERE scope = ?").run(id, id, UNBOUND_ACCOUNT);
+  db.prepare("UPDATE events SET incident_key = substr(incident_key, 1, length(incident_key) - ?) || ? WHERE incident_key LIKE ?").run(
+    UNBOUND_ACCOUNT.length + 1,
+    `:${id}`,
+    `%:${UNBOUND_ACCOUNT}`,
+  );
 }
 
 export function setLoginOk(db: DB, ok: boolean) {
@@ -167,25 +175,42 @@ export function currentVersion(db: DB): number {
   return row.v ?? 0;
 }
 
-/** The admin is whoever is bound to the account's single main card; with zero or several main cards there is none. */
-export function deriveAdmin(cards: Pick<CardConfig, "role" | "contact">[]): string | null {
-  const mains = cards.filter((c) => c.role === "main");
+type AdminCard = Pick<CardConfig, "accountId" | "role" | "contact">;
+
+/** An account's admin is whoever is bound to its single main card; with zero or several main cards there is none. */
+export function deriveAdmin(cards: AdminCard[], accountId: string): string | null {
+  const mains = cards.filter((c) => c.accountId === accountId && c.role === "main");
   return mains.length === 1 ? mains[0].contact : null;
 }
 
-export function adminContact(db: DB): string | null {
-  return deriveAdmin(listCards(db));
+/** Every account's admin, de-duplicated (one person is usually the admin of all of them). */
+export function deriveAdmins(cards: AdminCard[]): string[] {
+  const admins = new Set<string>();
+  for (const id of new Set(cards.map((c) => c.accountId))) {
+    const admin = deriveAdmin(cards, id);
+    if (admin) admins.add(admin);
+  }
+  return [...admins];
+}
+
+export function adminContact(db: DB, accountId: string): string | null {
+  return deriveAdmin(listCards(db), accountId);
+}
+
+export function allAdminContacts(db: DB): string[] {
+  return deriveAdmins(listCards(db));
 }
 
 export function loadConfig(db: DB): BusinessConfig {
   const cards = listCards(db);
   return {
-    adminContact: deriveAdmin(cards),
+    adminContacts: deriveAdmins(cards),
     intervalHours: getNumberSetting(db, "interval_hours", DEFAULTS.intervalHours),
     timeoutMinutes: getNumberSetting(db, "timeout_minutes", DEFAULTS.timeoutMinutes),
     contacts: listContacts(db),
     cards: cards.map((r) => ({
       id: r.id,
+      accountId: r.accountId,
       fiDeviceId: r.fiDeviceId,
       displayName: r.displayName,
       role: r.role,
@@ -223,9 +248,11 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
     contactKeys.add(c.key);
     if (!c.name?.trim()) errors[`contacts.${i}.name`] = "名称不能为空";
   });
-  const mains = cfg.cards.filter((c) => c.role === "main");
-  if (mains.length > 1) errors.adminContact = "账号下出现多张主卡，无法确定管理员，管理通知暂停";
-  else if (mains.length === 1 && !mains[0].contact) errors.adminContact = "主卡必须选择联系人（主卡联系人即管理员）";
+  for (const accountId of new Set(cfg.cards.map((c) => c.accountId))) {
+    const mains = cfg.cards.filter((c) => c.accountId === accountId && c.role === "main");
+    if (mains.length > 1) errors.adminContact = "账号下出现多张主卡，无法确定管理员，管理通知暂停";
+    else if (mains.length === 1 && !mains[0].contact) errors.adminContact ??= "主卡必须选择联系人（主卡联系人即管理员）";
+  }
   if (!finite(cfg.intervalHours) || cfg.intervalHours < 1) errors.intervalHours = "采集间隔至少 1 小时";
   if (!finite(cfg.timeoutMinutes) || cfg.timeoutMinutes < 1 || cfg.timeoutMinutes > 60) errors.timeoutMinutes = "采集超时须在 1–60 分钟";
   const ids = new Set<string>();
@@ -236,6 +263,7 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
     if (!c.fiDeviceId || fiIds.has(c.fiDeviceId)) errors[`${p}.fiDeviceId`] = "设备标识为空或重复";
     ids.add(c.id);
     fiIds.add(c.fiDeviceId);
+    if (!c.accountId) errors[`${p}.accountId`] = "卡必须属于一个账号";
     if (!c.displayName?.trim()) errors[`${p}.displayName`] = "显示名不能为空";
     if (!finite(c.limitGb) || c.limitGb <= 0) errors[`${p}.limitGb`] = "限额必须是正数";
     if (!finite(c.warningPercent) || !(c.warningPercent > 0 && c.warningPercent < 100)) {
@@ -250,7 +278,7 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
 
 function summarize(before: BusinessConfig, after: BusinessConfig): string {
   const parts: string[] = [];
-  if (before.adminContact !== deriveAdmin(after.cards)) parts.push("管理员（随主卡联系人）");
+  if (before.adminContacts.join(",") !== deriveAdmins(after.cards).join(",")) parts.push("管理员（随主卡联系人）");
   if (before.intervalHours !== after.intervalHours) parts.push(`采集间隔 ${before.intervalHours}→${after.intervalHours} 小时`);
   if (before.timeoutMinutes !== after.timeoutMinutes) parts.push(`采集超时 ${before.timeoutMinutes}→${after.timeoutMinutes} 分钟`);
   const oldContacts = new Map(before.contacts.map((c) => [c.key, c]));
@@ -312,8 +340,9 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
       ON CONFLICT(id) DO UPDATE SET fi_device_id = excluded.fi_device_id, display_name = excluded.display_name,
         role = excluded.role, limit_gb = excluded.limit_gb, warning_percent = excluded.warning_percent,
         auto_disconnect = excluded.auto_disconnect, contact = excluded.contact`);
-    const accountId = ensureAccount(db).id;
-    for (const c of cfg.cards) upsert.run({ ...c, autoDisconnect: c.autoDisconnect ? 1 : 0, displayName: c.displayName.trim(), t, accountId });
+    const addAccount = db.prepare("INSERT OR IGNORE INTO accounts (id, created_at) VALUES (?, ?)");
+    for (const id of new Set(cfg.cards.map((c) => c.accountId))) addAccount.run(id, t);
+    for (const c of cfg.cards) upsert.run({ ...c, autoDisconnect: c.autoDisconnect ? 1 : 0, displayName: c.displayName.trim(), t });
 
     setSetting(db, "admin_contact", null);
     setSetting(db, "interval_hours", String(cfg.intervalHours));
@@ -321,7 +350,7 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
 
     const info = db
       .prepare("INSERT INTO config_versions (created_at, summary, snapshot) VALUES (?, ?, ?)")
-      .run(t, summarize(before, cfg), JSON.stringify({ ...cfg, adminContact: deriveAdmin(cfg.cards) }));
+      .run(t, summarize(before, cfg), JSON.stringify({ ...cfg, adminContacts: deriveAdmins(cfg.cards) }));
     return Number(info.lastInsertRowid);
   })();
 }
@@ -335,8 +364,8 @@ export function configReadiness(db: DB): { ready: boolean; missing: string[] } {
   if (cfg.cards.length === 0) missing.push("没有卡");
   const errors = validateConfig(cfg);
   if (errors.adminContact) missing.push(errors.adminContact);
-  const admin = cfg.adminContact ? cfg.contacts.find((c) => c.key === cfg.adminContact) : null;
-  if (admin && !admin.chatId) missing.push("主卡联系人尚未通过邀请链接接通 Telegram");
+  const admins = cfg.contacts.filter((c) => cfg.adminContacts.includes(c.key));
+  if (admins.some((a) => !a.chatId)) missing.push("主卡联系人尚未通过邀请链接接通 Telegram");
   if (Object.keys(errors).some((k) => k.endsWith(".contact"))) missing.push("有卡未选择联系人");
   if (Object.keys(errors).some((k) => k !== "adminContact" && !k.endsWith(".contact"))) missing.push("配置存在无效字段");
   return { ready: missing.length === 0, missing };

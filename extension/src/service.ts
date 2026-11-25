@@ -7,7 +7,7 @@ import { closeIncident, openIncident, reevaluateAll } from "../../server/src/eve
 import { flushOutbox, telegramSender, type Sender } from "../../server/src/notifier.ts";
 import { LoginRequiredError, parseAccountHtml } from "../../server/src/parser.ts";
 import { isStale } from "../../server/src/rules.ts";
-import { boundAccountId, configReadiness, getSetting, listCards, loadConfig, now, primaryAccount, setAuthuser, setLoginOk, setSetting } from "../../server/src/store.ts";
+import { boundAccountId, configReadiness, ensureAccount, getSetting, listCards, loadConfig, now, primaryAccount, setAuthuser, setLoginOk, setSetting } from "../../server/src/store.ts";
 import type { PortableDatabase } from "./database.ts";
 import type { FetchResult } from "../../server/src/fetcher.ts";
 
@@ -60,7 +60,7 @@ export class BrowserMonitor implements ApiService {
       setAuthuser(this.db, authuser);
       setSetting(this.db, "storage_state", JSON.stringify(browserState));
       setLoginOk(this.db, true);
-      closeIncident(this.db, "login", "account", "浏览器登录态校验成功。");
+      closeIncident(this.db, "login", ensureAccount(this.db).id, "浏览器登录态校验成功。");
     });
     return { ok: true, cards: parsed.cards.length };
   }
@@ -152,12 +152,16 @@ export class BrowserMonitor implements ApiService {
       reevaluateAll(this.db);
       if (!configReadiness(this.db).ready) return;
       const cfg = loadConfig(this.db);
-      const stale = listCards(this.db).filter((card) => {
-        const row = this.db.prepare("SELECT last_success_at FROM card_state WHERE card_id = ?").get(card.id) as { last_success_at: number | null } | undefined;
-        return isStale(row?.last_success_at ?? null, card.firstConfiguredAt, now(), cfg.intervalHours, cfg.timeoutMinutes);
-      });
-      if (stale.length) openIncident(this.db, "stale", "account", "部分卡已超过采集有效期，请检查浏览器网络和 Google 登录状态。");
-      else closeIncident(this.db, "stale", "account", "所有卡已恢复采集。");
+      const cards = listCards(this.db);
+      for (const accountId of new Set(cards.map((c) => c.accountId))) {
+        const stale = cards.filter((card) => {
+          if (card.accountId !== accountId) return false;
+          const row = this.db.prepare("SELECT last_success_at FROM card_state WHERE card_id = ?").get(card.id) as { last_success_at: number | null } | undefined;
+          return isStale(row?.last_success_at ?? null, card.firstConfiguredAt, now(), cfg.intervalHours, cfg.timeoutMinutes);
+        });
+        if (stale.length) openIncident(this.db, "stale", accountId, "部分卡已超过采集有效期，请检查浏览器网络和 Google 登录状态。");
+        else closeIncident(this.db, "stale", accountId, "所有卡已恢复采集。");
+      }
     });
     await this.telegramTask(() => this.pollTelegram());
     await this.flush();
