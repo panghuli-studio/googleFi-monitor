@@ -325,7 +325,8 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
 
   app.put("/api/telegram/token", async (c) => {
     const b = await body<{ token: string }>(c);
-    const token = (b.token ?? "").trim();
+    // Pasted tokens can carry whitespace and invisible characters that Telegram rejects.
+    const token = (b.token ?? "").replace(/[\s\u200b-\u200f\u2060\ufeff]/g, "");
     if (!/^\d+:[\w-]{20,}$/.test(token)) return c.json({ error: "token 格式不对，应形如 123456:ABC…" }, 400);
     try {
       const me = await verifyToken(token);
