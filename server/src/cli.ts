@@ -10,7 +10,7 @@ import { openDataDb } from "./db.ts";
 import { parseStorageState } from "./fetcher.ts";
 import { createMetrics } from "./metrics.ts";
 import { Service } from "./service.ts";
-import { boundAccountId, configReadiness, getSetting, primaryAccount } from "./store.ts";
+import { boundAccountId, configReadiness, getSetting, primaryAccount, takeTelegramToken } from "./store.ts";
 
 const DATA_DIR = process.env.DATA_DIR || "/data";
 const LISTEN_ADDR = process.env.LISTEN_ADDR || "127.0.0.1:8080";
@@ -130,17 +130,28 @@ async function backup(dest: string | undefined) {
   console.log(`已备份到 ${dest}`);
 }
 
+/** Prints the bot token on stdout and removes it from this server; restart the server afterwards so it stops polling. */
+function exportTelegramToken() {
+  const db = openDataDb(DATA_DIR);
+  const token = takeTelegramToken(db);
+  db.close();
+  if (!token) throw new Error("服务器上没有保存 Telegram bot token");
+  console.log(token);
+  console.error("已从服务器移除这个 token。请重启服务，让它不再使用这个机器人，再把上面的 token 粘贴到扩展里。");
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 const commands: Record<string, () => Promise<void> | void> = {
   serve,
   collect,
   status,
   backup: () => backup(args[0]),
+  "export-telegram-token": exportTelegramToken,
   "import-storage-state": () => importStorageState(args.find((a) => !a.startsWith("--")), !args.includes("--no-verify")),
 };
 const run = commands[cmd ?? ""];
 if (!run) {
-  console.error("用法：cli.ts serve | collect | status | backup <file> | import-storage-state <file> [--no-verify]");
+  console.error("用法：cli.ts serve | collect | status | backup <file> | export-telegram-token | import-storage-state <file> [--no-verify]");
   process.exit(2);
 }
 Promise.resolve(run()).catch((err) => {

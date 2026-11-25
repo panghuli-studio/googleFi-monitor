@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { ClipboardPaste } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -14,10 +15,22 @@ export function TelegramTokenCard({ state, refresh }: { state: AppState; refresh
   const [token, setToken] = useState("")
   const [busy, setBusy] = useState(false)
 
-  const saveToken = async () => {
+  const pasteAndSave = async () => {
+    let text = ""
+    try {
+      text = await navigator.clipboard.readText()
+    } catch {
+      toast.error("无法读取剪贴板，请手动粘贴")
+      return
+    }
+    setToken(text)
+    await saveToken(text)
+  }
+
+  const saveToken = async (value = token) => {
     setBusy(true)
     try {
-      const r = await api<{ botUsername: string }>("/api/telegram/token", { method: "PUT", body: { token } })
+      const r = await api<{ botUsername: string }>("/api/telegram/token", { method: "PUT", body: { token: value } })
       toast.success(`已保存，机器人 @${r.botUsername}`)
       setToken("")
       refresh()
@@ -54,9 +67,14 @@ export function TelegramTokenCard({ state, refresh }: { state: AppState; refresh
             />
             <FieldDescription>保存时调用 getMe 校验，显示机器人用户名。</FieldDescription>
           </Field>
-          <Button className="w-fit" disabled={busy || !token.trim()} onClick={saveToken}>
-            保存 token
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={busy} onClick={() => void pasteAndSave()}>
+              <ClipboardPaste /> 粘贴并保存
+            </Button>
+            <Button disabled={busy || !token.trim()} onClick={() => void saveToken()}>
+              保存 token
+            </Button>
+          </div>
         </FieldGroup>
       </CardContent>
     </Card>
