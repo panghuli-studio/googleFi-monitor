@@ -117,7 +117,8 @@ try {
     popup.on("pageerror", (error) => errors.push(error.message));
     await popup.setViewportSize({ width: 392, height: 700 });
     await popup.goto(`chrome-extension://${id}/popup.html`);
-    await popup.getByText("3.40 GB", { exact: true }).waitFor();
+    await popup.getByText("3.40 / 10 GB", { exact: true }).waitFor();
+    assert.equal(await popup.evaluate(() => document.querySelector(".popup-shell").offsetHeight <= 600), true, "弹窗高度不超过 600px");
     await popup.screenshot({ path: join(output, `popup-${theme}.png`), fullPage: true });
     const popupAxe = await new AxeBuilder({ page: popup }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(popupAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => ({ target: node.target, detail: node.failureSummary })) })), [], `弹窗无障碍检查：${theme}`);
