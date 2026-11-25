@@ -1,4 +1,4 @@
-import { getSetting, setSetting } from "../../server/src/store.ts";
+import { getSetting, primaryAccount, setSetting } from "../../server/src/store.ts";
 import type { BrowserMonitor } from "./service.ts";
 
 interface PendingLogin { fiTabId: number; returnTabId: number | null; expiresAt: number }
@@ -21,7 +21,7 @@ export class LoginFlow {
   }
 
   async begin(returnTabId: number | null) {
-    const authuser = getSetting(this.svc.db, "browser_authuser");
+    const authuser = primaryAccount(this.svc.db)?.authuser ?? null;
     const tab = await this.tabs.open(`https://fi.google.com/account${authuser === null ? "" : `?authuser=${authuser}`}`);
     if (tab.id === undefined) throw new Error("无法打开 Google Fi 登录页面");
     setSetting(this.svc.db, "browser_login_error", null);

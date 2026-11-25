@@ -10,7 +10,7 @@ import { BotRunner } from "./bot.ts";
 import { LoginSession } from "./login.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
 import { isStale } from "./rules.ts";
-import { configReadiness, getSetting, listCards, loadConfig, now, setSetting } from "./store.ts";
+import { boundAccountId, configReadiness, getSetting, listCards, loadConfig, now, setLoginOk } from "./store.ts";
 
 /** Marks stale cards; runs on its own timer so a stuck collection loop is still detected. */
 export function checkStaleness(db: DB, nowSec = now()) {
@@ -149,12 +149,11 @@ export class Service {
   async acceptStorageState(state: StorageState): Promise<{ accountId: string; cards: number }> {
     return this.exclusive(async () => {
       const { parsed, fetched } = await readAccount(state, this.fetcher, loadConfig(this.db).timeoutMinutes * 60_000);
-      const bound = getSetting(this.db, "account_id");
+      const bound = boundAccountId(this.db);
       if (bound && bound !== parsed.accountId) throw new Error("登录的 Google 账号与已绑定的 Fi 账号不同，登录态未保存");
       this.db.transaction(() => {
         saveStorageState(this.db, fetched.storageState);
-        setSetting(this.db, "login_ok", "1");
-        setSetting(this.db, "login_checked_at", String(now()));
+        setLoginOk(this.db, true);
         closeIncident(this.db, "login", "account", "已重新登录 Google。");
       })();
       this.schedule();

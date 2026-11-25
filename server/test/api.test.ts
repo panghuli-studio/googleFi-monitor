@@ -7,7 +7,7 @@ import { createApp } from "../src/api.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
 import { handleMessage } from "../src/bot.ts";
-import { currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
+import { bindAccount, currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
 import { bindChats, configuredDb, MAIN, variant, CYCLE_START, DATA_A, fakeFetcher, FIXTURE, freshDb, GiB, withUsage } from "./helpers.ts";
 
 beforeEach(() => {
@@ -102,7 +102,7 @@ test("scan recognizes a replacement handset as the existing main card", async ()
   const source = configuredDb();
   saveConfig(db, loadConfig(source), currentVersion(db));
   source.close();
-  setSetting(db, "account_id", "100000000001");
+  bindAccount(db, "100000000001");
   const version = currentVersion(db);
   const response = await call("POST", "/api/scan");
   assert.equal(response.status, 200);

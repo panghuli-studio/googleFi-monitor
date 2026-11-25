@@ -7,6 +7,8 @@ import { sendTestMessage, verifyToken } from "./notifier.ts";
 import { formatGb, isStale, levelFor, percentOf } from "./rules.ts";
 import type { Service } from "./service.ts";
 import {
+  bindAccount,
+  boundAccountId,
   ConfigError,
   configReadiness,
   currentVersion,
@@ -15,7 +17,9 @@ import {
   listCards,
   loadConfig,
   now,
+  primaryAccount,
   saveConfig,
+  setLoginOk,
   setSetting,
   VersionConflictError,
   type BusinessConfig,
@@ -39,7 +43,6 @@ export function buildState(svc: ApiService) {
   const db = svc.db;
   const cfg = loadConfig(db);
   const t = now();
-  const loginOk = getSetting(db, "login_ok");
   const incidents = openIncidents(db);
   const loginBroken = incidents.some((i) => i.type === "login" || i.type === "account_mismatch");
   const token = getSetting(db, "telegram_token");
@@ -104,7 +107,7 @@ export function buildState(svc: ApiService) {
     now: t,
     configVersion: currentVersion(db),
     readiness,
-    account: { id: getSetting(db, "account_id"), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: loginOk === null ? null : loginOk === "1" },
+    account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
     telegram: { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") },
     autoDisconnect: { available: false, enabled: false },
     intervalHours: cfg.intervalHours,
@@ -216,9 +219,9 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
     try {
       const result = await svc.exclusive(() => readAccount(state, svc.fetcher, loadConfig(db).timeoutMinutes * 60_000));
       saveStorageState(db, result.fetched.storageState);
-      setSetting(db, "login_ok", "1");
+      setLoginOk(db, true);
       closeIncident(db, "login", "account", "账户页已能正常读取。");
-      const bound = getSetting(db, "account_id");
+      const bound = boundAccountId(db);
       if (bound && bound !== result.parsed.accountId) return c.json({ error: "读到的账号与已绑定的账号不同，扫描结果已拒绝" }, 409);
       const known = new Map(listCards(db).map((x) => [x.fiDeviceId, x]));
       const replacement = mainDeviceReplacement(db, result.parsed);
@@ -244,11 +247,12 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
   /** Adds the chosen new cards with default limits; binds the account on first use. */
   app.post("/api/scan/apply", async (c) => {
     const b = await body<{ baseVersion: number; accountId: string; cards: { fiDeviceId: string; name: string; role: "main" | "data_only" }[] }>(c);
-    const bound = getSetting(db, "account_id");
+    const bound = boundAccountId(db);
     if (bound && bound !== b.accountId) return c.json({ error: "账号与绑定不符" }, 409);
     try {
       const version = await svc.exclusive(async () =>
         db.transaction(() => {
+          if (!bound) bindAccount(db, b.accountId);
           const cfg = loadConfig(db);
           const existing = new Set(cfg.cards.map((x) => x.fiDeviceId));
           const usedIds = new Set(cfg.cards.map((x) => x.id));
@@ -271,7 +275,6 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
             });
           }
           const v = saveConfig(db, { ...cfg, cards: [...cfg.cards, ...added] }, b.baseVersion, { allowIncomplete: true });
-          if (!bound) setSetting(db, "account_id", b.accountId);
           return v;
         })(),
       );

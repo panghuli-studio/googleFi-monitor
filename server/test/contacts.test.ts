@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { DISCONNECT_NOT_RELEASED, handleMessage, NOT_INVITED } from "../src/bot.ts";
 import { createContact, ensureMainContact, INVITE_TTL_SECONDS, issueInvite, redeemInvite } from "../src/contacts.ts";
 import { MIGRATIONS, migrate, openDb } from "../src/db.ts";
-import { configReadiness, listContacts, loadConfig, setSetting } from "../src/store.ts";
+import { bindAccount, configReadiness, listContacts, loadConfig, setSetting } from "../src/store.ts";
 import { configuredDb, freshDb } from "./helpers.ts";
 
 const T = 1_800_000_000;
@@ -11,11 +11,11 @@ const T = 1_800_000_000;
 function scannedDb() {
   const db = freshDb();
   setSetting(db, "telegram_bot_username", "fi_bot");
-  setSetting(db, "account_id", "100000000001");
+  bindAccount(db, "100000000001");
   db.prepare(
-    `INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
-     VALUES ('main_01', 'd1', '主卡', 'main', 10, 90, NULL, 0), ('data_01', 'd2', '副卡 A', 'data_only', 10, 90, NULL, 0),
-            ('data_02', 'd3', '副卡 B', 'data_only', 10, 90, NULL, 0)`,
+    `INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
+     VALUES ('main_01', '100000000001', 'd1', '主卡', 'main', 10, 90, NULL, 0), ('data_01', '100000000001', 'd2', '副卡 A', 'data_only', 10, 90, NULL, 0),
+            ('data_02', '100000000001', 'd3', '副卡 B', 'data_only', 10, 90, NULL, 0)`,
   ).run();
   return db;
 }

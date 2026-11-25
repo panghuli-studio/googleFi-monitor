@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
-import { migrate } from "../src/db.ts";
+import { MIGRATIONS } from "../src/db.ts";
 import { collectRound } from "../src/collector.ts";
 import { openIncident, reevaluateAll } from "../src/events.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { checkStaleness } from "../src/service.ts";
 import { configReadiness, loadConfig, currentVersion, setSetting } from "../src/store.ts";
-import { configuredDb, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
+import { configuredDb, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
 
 const DAY = 86400;
 let clock = (CYCLE_START + 2 * DAY) * 1000;
@@ -138,7 +138,7 @@ test("structure change is reported and never stored as zero", async () => {
 
 test("account mismatch stops the round without writing samples", async () => {
   const db = configuredDb();
-  setSetting(db, "account_id", "someone-else");
+  setBoundAccount(db, "someone-else");
   const r = await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 11 * GiB })]));
   assert.equal(r.ok, false);
   assert.equal((db.prepare("SELECT COUNT(*) n FROM samples").get() as { n: number }).n, 0);
@@ -215,7 +215,7 @@ test("main phone replacement preserves the logical card and resumes collection",
 test("replacement never crosses an account binding or changes data-only bindings", async () => {
   for (const bound of ["someone-else", null, "100000000001"]) {
     const db = configuredDb();
-    setSetting(db, "account_id", bound);
+    setBoundAccount(db, bound);
     const before = loadConfig(db);
     const page = variant((text) => text.replaceAll(DATA_A, "device-2000000000000000002"));
     await collectRound(db, fakeFetcher([page]));
@@ -235,7 +235,7 @@ test("an ambiguous main inventory does not rebind the configured main", async ()
 test("a main replacement from an unbound or different account is never adopted", async () => {
   for (const bound of ["someone-else", null]) {
     const db = configuredDb();
-    setSetting(db, "account_id", bound);
+    setBoundAccount(db, bound);
     const before = loadConfig(db);
     await collectRound(db, fakeFetcher([variant((text) => text.replaceAll(MAIN, "device-2000000000000000001"))]));
     assert.deepEqual(loadConfig(db), before);
@@ -263,8 +263,7 @@ test("upgrade seeds the old handset from the last stored sample before replaceme
   const db = configuredDb();
   await collectRound(db, fakeFetcher([withUsage({ [MAIN]: 2 * GiB })]));
   db.exec("DROP TABLE main_device_usage");
-  db.pragma("user_version = 2");
-  migrate(db);
+  db.exec(MIGRATIONS[2]);
   const replacement = variant((text) => text.replaceAll(MAIN, "device-2000000000000000001"), withUsage({ [MAIN]: 0 }));
   await collectRound(db, fakeFetcher([replacement]));
   const sample = db.prepare("SELECT usage_bytes FROM samples WHERE card_id = 'main' ORDER BY id DESC LIMIT 1").get() as { usage_bytes: number };

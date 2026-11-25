@@ -2,7 +2,7 @@ import { Gauge, Registry } from "prom-client";
 import type { DB } from "./db.ts";
 import { latestSample } from "./events.ts";
 import { limitBytes } from "./rules.ts";
-import { getSetting, listCards, now } from "./store.ts";
+import { listCards, now, primaryAccount } from "./store.ts";
 
 const ACTION_STATES = ["none", "pending", "submitted", "confirmed", "failed", "unknown"] as const;
 
@@ -53,12 +53,11 @@ export function createMetrics(db: DB) {
           cycleStart.set(labels, s.cycle_start);
         }
       }
-      const inv = getSetting(db, "inventory");
-      const v = inv ? (JSON.parse(inv) as { lastSuccessAt: number; unconfigured: number }) : null;
+      const account = primaryAccount(db);
+      const v = account?.inventory ?? null;
       optionalGauge("googlefi_unconfigured_cards", "最近一次完整列表核验的未配置卡数", v?.unconfigured ?? null);
       optionalGauge("googlefi_inventory_last_success_timestamp_seconds", "最近完整列表核验时间", v?.lastSuccessAt ?? null);
-      const login = getSetting(db, "login_ok");
-      optionalGauge("googlefi_login_ok", "账号登录态是否有效", login === null ? null : Number(login));
+      optionalGauge("googlefi_login_ok", "账号登录态是否有效", account?.loginOk == null ? null : Number(account.loginOk));
   };
 
   return {
