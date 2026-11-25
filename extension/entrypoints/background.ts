@@ -51,6 +51,7 @@ async function initialize() {
     },
   });
   const app = createApi(svc, login, { contentType: "text/plain", async render() { return ""; } });
+  app.post("/api/browser/poll", async (c) => { await svc.pollNow(); return c.json({ telegramError: getSetting(db, "telegram_error") }); });
   app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: primaryAccount(db)?.loginOk === true }));
   app.post("/api/browser/detect", async (c) => {
     const tabs = await browser.tabs.query({ url: "https://fi.google.com/account*" });
