@@ -3,6 +3,7 @@ import { defineConfig } from "wxt";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
+  outDir: "dist",
   modules: ["@wxt-dev/module-react"],
   alias: {
     "@/components": resolve(import.meta.dirname, "../web/src/components"),

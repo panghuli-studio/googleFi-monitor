@@ -12,7 +12,7 @@ npm --prefix web ci
 npm run build:extension
 ```
 
-在 Chrome 扩展管理页开启开发者模式，加载 `extension/.output/chrome-mv3`。后续重新构建后，在扩展管理页点击重新加载。`extension-spike/` 是早期采样工具，不能代替本目录的完整监控版本。
+在 Chrome 扩展管理页开启开发者模式，加载 `extension/dist/chrome-mv3`（先在仓库根目录运行 `npm run build`）。后续重新构建后，在扩展管理页点击重新加载。`extension-spike/` 是早期采样工具，不能代替本目录的完整监控版本。
 
 弹窗里的「连接 Google Fi」打开登录引导，点击前往官网后，在 Google Fi 选择自己的账号并完成登录。插件会检测账户主页，校验成功后自动返回设置页并扫描卡片，不要求用户输入账号序号。确认添加卡片后，继续配置机器人并邀请联系人。连接到未登记的账号时作为新账号添加（最多 5 个），已登记的账号只更新账号序号。
 
