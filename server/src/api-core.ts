@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { DB } from "./db.ts";
+import { listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
 import { mainDeviceReplacement, readAccount, saveStorageState } from "./collector.ts";
 import { closeIncident, latestSample, openIncidents, reevaluateAll } from "./events.ts";
 import type { LoginSession } from "./login.ts";
@@ -28,7 +29,6 @@ import {
   setSetting,
   VersionConflictError,
   type BusinessConfig,
-  type CardConfig,
   type CardRow,
 } from "./store.ts";
 
@@ -111,6 +111,9 @@ export function buildState(svc: ApiService) {
     id: account.id,
     authuser: account.authuser,
     loginOk: account.loginOk,
+    autoScan: account.autoScan,
+    detectContacts: account.detectContacts,
+    openLogin: account.openLogin,
     cardIds: cards.filter((c) => c.accountId === account.id).map((c) => c.id),
     ...cycleAndDaily(db, listCards(db).filter((c) => c.accountId === account.id), t),
     lastSuccessAt: (db.prepare("SELECT MAX(finished_at) AS t FROM rounds WHERE ok = 1 AND account_id = ?").get(account.id) as { t: number | null }).t,
@@ -129,6 +132,7 @@ export function buildState(svc: ApiService) {
     configVersion: currentVersion(db),
     readiness,
     accounts,
+    ignored: listIgnored(db),
     account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
     telegram: { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") },
     autoDisconnect: { available: false, enabled: false },
@@ -281,29 +285,11 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
           registerAccount(db, b.accountId, Number.isInteger(b.authuser) ? b.authuser : undefined);
           const cfg = loadConfig(db);
           const existing = new Set(cfg.cards.map((x) => x.fiDeviceId));
-          const usedIds = new Set(cfg.cards.map((x) => x.id));
-          const added: CardConfig[] = [];
           for (const pc of b.cards ?? []) {
             if (existing.has(pc.fiDeviceId)) continue;
-            const prefix = pc.role === "main" ? "main" : "data";
-            let n = 1;
-            while (usedIds.has(`${prefix}_${String(n).padStart(2, "0")}`)) n++;
-            const id = `${prefix}_${String(n).padStart(2, "0")}`;
-            usedIds.add(id);
-            added.push({
-              id,
-              accountId: b.accountId,
-              fiDeviceId: pc.fiDeviceId,
-              displayName: pc.name,
-              role: pc.role,
-              limitGb: DEFAULTS.limitGb,
-              warningPercent: DEFAULTS.warningPercent,
-              autoDisconnect: pc.role === "data_only",
-              contact: null,
-            });
+            cfg.cards.push(newCardConfig(cfg, b.accountId, pc));
           }
-          const v = saveConfig(db, { ...cfg, cards: [...cfg.cards, ...added] }, b.baseVersion, { allowIncomplete: true });
-          return v;
+          return saveConfig(db, cfg, b.baseVersion, { allowIncomplete: true });
         })(),
       );
       svc.schedule();
@@ -314,6 +300,20 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
       throw err;
     }
   });
+
+  /** Per-account switches: auto-adding scanned cards, reading `tg-<id>` from card names, opening the login page on expiry. */
+  app.put("/api/accounts/:id", async (c) => {
+    const id = c.req.param("id");
+    if (!hasAccount(db, id)) return c.json({ error: "账号不存在" }, 404);
+    const b = await body<{ autoScan?: boolean; detectContacts?: boolean; openLogin?: boolean }>(c);
+    for (const [key, column] of [["autoScan", "auto_scan"], ["detectContacts", "detect_contacts"], ["openLogin", "open_login"]] as const) {
+      if (typeof b[key] === "boolean") db.prepare(`UPDATE accounts SET ${column} = ? WHERE id = ?`).run(b[key] ? 1 : 0, id);
+    }
+    return c.json({ ok: true });
+  });
+
+  app.post("/api/ignored/:fiDeviceId/restore", (c) =>
+    restoreIgnored(db, c.req.param("fiDeviceId")) ? c.json({ ok: true }) : c.json({ error: "没有这条忽略记录" }, 404));
 
   app.post("/api/collect", async (c) => {
     try {
