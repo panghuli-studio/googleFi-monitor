@@ -45,12 +45,6 @@ export function Options() {
     catch (err) { toast.error(err instanceof Error ? err.message : String(err)); }
     finally { setScanning(false); refresh(); }
   }, [refresh]);
-  useEffect(() => {
-    if (location.hash === "#scan" && state?.account.loginStored) {
-      history.replaceState(null, "", location.pathname);
-      void scan();
-    }
-  }, [scan, state?.account.loginStored]);
   const collect = async () => {
     setCollecting(true);
     try {
@@ -60,6 +54,12 @@ export function Options() {
     } catch (err) { toast.error(err instanceof Error ? err.message : String(err)); }
     finally { setCollecting(false); refresh(); }
   };
+  useEffect(() => {
+    if (location.hash === "#scan" && state?.account.loginStored) {
+      history.replaceState(null, "", location.pathname);
+      void collect();
+    }
+  }, [state?.account.loginStored]);
   const current = sections.find((item) => item.id === tab)!;
   return <>
     <Toaster theme={theme} />
@@ -97,7 +97,7 @@ export function Options() {
           <SetupWizard open={wizard} onOpenChange={setWizard} state={state} refresh={refresh} openLogin={() => setLogin(true)} scan={() => void scan()} />
           <ScanDialog state={state} result={scanResult} onClose={() => setScanResult(null)} onApplied={refresh} />
         </>}
-        <BrowserLogin open={login} onOpenChange={setLogin} onDone={() => { refresh(); void scan(); }} />
+        <BrowserLogin open={login} onOpenChange={setLogin} onDone={() => { refresh(); void collect(); }} />
       </main>
     </Tabs>
   </>;

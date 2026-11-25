@@ -9,7 +9,7 @@ import { MainContactCard, SubContactsCard } from "@/components/contacts-tab"
 import { TelegramTokenCard } from "@/components/telegram-token-card"
 import { isExtensionRuntime, type AppState } from "@/lib/api"
 
-const STEPS = ["登录 Google Fi", "扫描卡片", "设置 Telegram 机器人", "接通主卡联系人", "邀请副卡联系人"]
+const STEPS = ["连接 Google Fi", "加入卡片", "设置 Telegram 机器人", "连接主卡联系人", "副卡联系人"]
 
 export function SetupWizard({
   open,
@@ -58,7 +58,7 @@ export function SetupWizard({
           )}
           {step === 1 && (
             <>
-              <p>用登录态读取完整卡列表，绑定账号。新卡限额默认 10 GB，阈值默认 90% / 100%。</p>
+              <p>登录后会自动读取并加入卡，限额默认 10 GB，提醒默认 90%。需要时也可以手动扫描。</p>
               <Button variant="outline" className="w-fit" disabled={!state.account.loginStored} onClick={scan}>
                 <RefreshCw /> 扫描卡片
               </Button>

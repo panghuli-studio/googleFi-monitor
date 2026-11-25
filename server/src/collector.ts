@@ -4,7 +4,7 @@ import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident
 import type { FetchResult } from "./fetcher.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
 import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
-import { currentVersion, ensureAccount, getSetting, listAccounts, setAuthuser, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting, UNBOUND_ACCOUNT, type AccountRow } from "./store.ts";
+import { bindAccount, currentVersion, ensureAccount, hasAccount, getSetting, listAccounts, setAuthuser, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting, UNBOUND_ACCOUNT, type AccountRow } from "./store.ts";
 
 /** `authuser` selects one of the Google accounts signed in to the same browser. */
 export type PageFetcher = (state: StorageState, timeoutMs: number, authuser?: number) => Promise<FetchResult>;
@@ -94,7 +94,7 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
 
 /** Samples, the threshold events they produce and admin incidents are written in one transaction (outbox); sending happens elsewhere. */
 async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState, account: AccountRow): Promise<RoundResult> {
-  const accountId = account.id;
+  let accountId = account.id;
   const roundId = Number(db.prepare("INSERT INTO rounds (started_at, account_id) VALUES (?, ?)").run(now(), accountId).lastInsertRowid);
   const finish = (ok: boolean, error?: string) =>
     db.prepare("UPDATE rounds SET finished_at = ?, ok = ?, error = ? WHERE id = ?").run(now(), ok ? 1 : 0, error ?? null, roundId);
@@ -134,6 +134,11 @@ async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState,
     setLoginOk(db, true, accountId);
     closeIncident(db, "login", accountId, "账户页已能正常读取。");
 
+    // The first successful read of an install with no identified account names it, so scanning needs no separate step.
+    if (accountId === UNBOUND_ACCOUNT && !hasAccount(db, parsed.accountId)) {
+      bindAccount(db, parsed.accountId);
+      accountId = parsed.accountId;
+    }
     const bound = accountId === UNBOUND_ACCOUNT ? null : accountId;
     if (bound && bound !== parsed.accountId) {
       openIncident(db, "account_mismatch", accountId, "读到的 Google Fi 账号与绑定的账号不同，本轮不写入任何读数。");
