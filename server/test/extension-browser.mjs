@@ -14,7 +14,7 @@ import { ACCOUNT, bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_
 const output = resolve(".scratch/extension-visual");
 await mkdir(output, { recursive: true });
 const profile = await mkdtemp(join(tmpdir(), "googlefi-extension-test-"));
-const extension = resolve("extension/.output/chrome-mv3");
+const extension = resolve("extension/dist/chrome-mv3");
 const launch = () => chromium.launchPersistentContext(profile, {
   channel: "chromium", headless: true, reducedMotion: "reduce",
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],

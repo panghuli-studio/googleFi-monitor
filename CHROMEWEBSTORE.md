@@ -22,7 +22,7 @@ Primary Language: 中文
 
 ## Permissions Justification
 
-生产清单位于 `extension/wxt.config.ts`，构建产物 `extension/.output/chrome-mv3/manifest.json`。
+生产清单位于 `extension/wxt.config.ts`，构建产物 `extension/dist/chrome-mv3/manifest.json`。
 
 | Permission | Type | Justification |
 |---|---|---|
