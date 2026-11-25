@@ -62,6 +62,12 @@ export interface AccountRow {
   authuser: number | null;
   loginOk: boolean | null;
   inventory: { lastSuccessAt: number; unconfigured: number } | null;
+  /** New cards found by a scan are added automatically. */
+  autoScan: boolean;
+  /** A `tg-<id>` in a card name links the card to a contact. */
+  detectContacts: boolean;
+  /** Open the Google sign-in page when the login expires. */
+  openLogin: boolean;
 }
 
 interface AccountDbRow {
@@ -69,6 +75,9 @@ interface AccountDbRow {
   authuser: number | null;
   login_ok: number | null;
   inventory_json: string | null;
+  auto_scan: number;
+  detect_contacts: number;
+  open_login: number;
 }
 
 const toAccount = (r: AccountDbRow): AccountRow => ({
@@ -76,6 +85,9 @@ const toAccount = (r: AccountDbRow): AccountRow => ({
   authuser: r.authuser,
   loginOk: r.login_ok === null ? null : r.login_ok === 1,
   inventory: r.inventory_json ? (JSON.parse(r.inventory_json) as AccountRow["inventory"]) : null,
+  autoScan: r.auto_scan === 1,
+  detectContacts: r.detect_contacts === 1,
+  openLogin: r.open_login === 1,
 });
 
 /** One account is supported for now; this is the single row, whichever id it has. */
@@ -351,16 +363,22 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
 
     // Chat bindings come only from invites, so a stale page can't overwrite or forge them.
     const bound = new Map(
-      (db.prepare("SELECT key, chat_id, connected_at FROM contacts").all() as { key: string; chat_id: string | null; connected_at: number | null }[]).map((r) => [r.key, r]),
+      (db.prepare("SELECT key, chat_id, connected_at, tg_id FROM contacts").all() as { key: string; chat_id: string | null; connected_at: number | null; tg_id: string | null }[]).map((r) => [r.key, r]),
     );
     db.prepare("DELETE FROM contacts").run();
-    const insContact = db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at) VALUES (?, ?, ?, ?)");
-    for (const c of cfg.contacts) insContact.run(c.key, c.name.trim(), bound.get(c.key)?.chat_id ?? null, bound.get(c.key)?.connected_at ?? null);
+    const insContact = db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at, tg_id) VALUES (?, ?, ?, ?, ?)");
+    for (const c of cfg.contacts) insContact.run(c.key, c.name.trim(), bound.get(c.key)?.chat_id ?? null, bound.get(c.key)?.connected_at ?? null, bound.get(c.key)?.tg_id ?? null);
     const keepContacts = new Set(cfg.contacts.map((c) => c.key));
     for (const k of bound.keys()) if (!keepContacts.has(k)) db.prepare("DELETE FROM invites WHERE contact_key = ?").run(k);
 
     const keep = new Set(cfg.cards.map((c) => c.id));
-    for (const c of before.cards) if (!keep.has(c.id)) db.prepare("DELETE FROM cards WHERE id = ?").run(c.id);
+    const ignore = db.prepare("INSERT OR REPLACE INTO ignored_cards (fi_device_id, account_id, name, role, ignored_at) VALUES (?, ?, ?, ?, ?)");
+    for (const c of before.cards) {
+      if (keep.has(c.id)) continue;
+      db.prepare("DELETE FROM cards WHERE id = ?").run(c.id);
+      ignore.run(c.fiDeviceId, c.accountId, c.displayName, c.role, t);
+    }
+    for (const c of cfg.cards) db.prepare("DELETE FROM ignored_cards WHERE fi_device_id = ?").run(c.fiDeviceId);
     const upsert = db.prepare(`
       INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, auto_disconnect, contact, first_configured_at)
       VALUES (@id, @accountId, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @autoDisconnect, @contact, @t)

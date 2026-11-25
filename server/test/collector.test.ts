@@ -6,7 +6,7 @@ import { openIncident, reevaluateAll } from "../src/events.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { checkStaleness } from "../src/service.ts";
 import { configReadiness, loadConfig, currentVersion, setSetting, type BusinessConfig } from "../src/store.ts";
-import { ACCOUNT, configuredDb, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
+import { ACCOUNT, configuredDb, manualScan, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
 
 const DAY = 86400;
 let clock = (CYCLE_START + 2 * DAY) * 1000;
@@ -175,6 +175,7 @@ test("a card missing from the list alerts only after two consecutive rounds", as
 
 test("an unconfigured card notifies the admin once, across rounds, and closes when configured", async () => {
   const db = configuredDb((cfg) => (cfg.cards = cfg.cards.filter((c) => c.fiDeviceId !== DATA_B)));
+  manualScan(db);
   await collectRound(db, fakeFetcher([FIXTURE]));
   await collectRound(db, fakeFetcher([FIXTURE]));
   assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.contact_key}`), [`unconfigured:${DATA_B}:admin`]);
@@ -227,6 +228,7 @@ test("main phone replacement preserves the logical card and resumes collection",
 test("replacement never crosses an account binding or changes data-only bindings", async () => {
   for (const bound of ["someone-else", null, "100000000001"]) {
     const db = configuredDb();
+    manualScan(db);
     setBoundAccount(db, bound);
     const before = loadConfig(db);
     const page = variant((text) => text.replaceAll(DATA_A, "device-2000000000000000002"));
@@ -237,6 +239,7 @@ test("replacement never crosses an account binding or changes data-only bindings
 
 test("an ambiguous main inventory does not rebind the configured main", async () => {
   const db = configuredDb();
+  manualScan(db);
   const before = loadConfig(db);
   const page = variant((text) => text.replaceAll(MAIN, "device-2000000000000000001").replaceAll("Data-only SIM", "Phone"));
   await collectRound(db, fakeFetcher([page]));
