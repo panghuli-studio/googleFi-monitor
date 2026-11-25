@@ -192,6 +192,49 @@ function findCycleEnd(root: Node): number {
   throw new StructureError("找不到账期终点（Cycle ends）");
 }
 
+interface DeviceUsageRecord {
+  cycleStart: number;
+  cycleEnd: number;
+  dayStarts: number[];
+  deviceDaily: number[];
+}
+
+function parseUsageRecords(root: Node, accountId: string, deviceIds: string[]): Map<string, DeviceUsageRecord> | null {
+  const records = new Map<string, DeviceUsageRecord>();
+  for (const arr of walk(root)) {
+    if (arr[0] !== 1 || typeof arr[6] !== "string" || !deviceIds.includes(`device-${arr[6]}`)) continue;
+    if (arr[5] !== accountId) throw new StructureError("原始用量记录的账号与设备列表不一致");
+    const start = arr[10];
+    const end = arr[11];
+    const values = arr[20];
+    const total = at(arr, 2, 1);
+    if (typeof start !== "number" || typeof end !== "number" || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+      || start <= 0 || end <= start || end > 9999999999 || !isNumArray(values) || values.length < 27 || values.length > 32
+      || typeof total !== "number" || sum(values) !== total) {
+      throw new StructureError("原始用量记录的账期、每日数组或总量不一致");
+    }
+    const midnight = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles");
+    if (midnight.hour !== 0 || midnight.minute !== 0 || midnight.second !== 0
+      || midnight.add({ days: values.length }).epochMilliseconds / 1000 !== end) {
+      throw new StructureError("原始每日用量的天数与太平洋时间账期边界不一致");
+    }
+    const dayStarts = values.map((_, i) => midnight.add({ days: i }).epochMilliseconds / 1000);
+    const id = `device-${arr[6]}`;
+    const previous = records.get(id);
+    if (previous && (previous.cycleStart !== start || previous.cycleEnd !== end
+      || previous.deviceDaily.some((value, i) => value !== values[i]))) {
+      throw new StructureError("同一设备存在冲突的原始用量记录");
+    }
+    records.set(id, { cycleStart: start, cycleEnd: end, dayStarts, deviceDaily: values });
+  }
+  if (records.size === 0) return null;
+  if (deviceIds.some((id) => !records.has(id))) throw new StructureError("部分卡缺少原始用量记录");
+  if (new Set([...records.values()].map((r) => `${r.cycleStart}/${r.cycleEnd}`)).size !== 1) {
+    throw new StructureError("各卡原始用量记录的账期不一致");
+  }
+  return records;
+}
+
 function checkDayStarts(dayStarts: number[]) {
   if (dayStarts.length === 0) throw new StructureError("Daily 时间戳为空");
   for (let i = 1; i < dayStarts.length; i++) {
@@ -216,12 +259,16 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
   const accountId = [...accountIds][0] as string;
 
   const details = parseDetails(data);
-  const cycleEnd = findCycleEnd(data);
+  const usageRecords = parseUsageRecords(data, accountId, deviceEntries.map((e) => e.fiDeviceId));
+  const firstRecord = usageRecords?.get(deviceEntries[0].fiDeviceId);
+  const cycleEnd = firstRecord ? firstRecord.cycleEnd : findCycleEnd(data);
 
   const cards: ParsedCard[] = deviceEntries.map((e) => {
     const detail = details.get(e.fiDeviceId);
     if (!detail) throw new StructureError(`卡 ${e.fiDeviceId} 没有详情数据`);
-    const daily = findDaily(detail);
+    const record = usageRecords?.get(e.fiDeviceId);
+    // Some plans embed an empty chart template; its timestamps and zero values are not usage data.
+    const daily = record ? { dayStarts: record.dayStarts, series: new Map([["Device", record.deviceDaily]]) } : findDaily(detail);
     if (!daily) throw new StructureError(`卡 ${e.fiDeviceId} 没有 Daily 序列`);
     checkDayStarts(daily.dayStarts);
     const device = daily.series.get("Device");
@@ -247,7 +294,7 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
   if (length < 27 || length > 32) throw new StructureError(`账期长度异常（${length.toFixed(2)} 天）`);
 
   let accountDaily: ParsedAccountDaily | null = null;
-  for (const arr of walk(data)) {
+  for (const arr of usageRecords ? [] : walk(data)) {
     if (!isLabel(arr[1], "Your daily activity")) continue;
     const d = findDaily(arr);
     const all = d?.series.get("All devices");
