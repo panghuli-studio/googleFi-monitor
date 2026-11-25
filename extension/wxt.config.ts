@@ -12,7 +12,7 @@ export default defineConfig({
     name: "Google Fi Monitor",
     description: "在本机监控 Google Fi 用量、管理联系人和 Telegram 告警。",
     minimum_chrome_version: "144",
-    permissions: ["alarms"],
+    permissions: ["alarms", "notifications"],
     host_permissions: ["https://fi.google.com/*", "https://api.telegram.org/*"],
     content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
   },

@@ -7,7 +7,7 @@ import { closeIncident, openIncident, reevaluateAll } from "../../server/src/eve
 import { flushOutbox, telegramSender, type Sender } from "../../server/src/notifier.ts";
 import { LoginRequiredError, parseAccountHtml } from "../../server/src/parser.ts";
 import { isStale } from "../../server/src/rules.ts";
-import { boundAccountId, configReadiness, ensureAccount, getSetting, listCards, loadConfig, now, primaryAccount, setAuthuser, setLoginOk, setSetting } from "../../server/src/store.ts";
+import { configReadiness, getSetting, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
 import type { PortableDatabase } from "./database.ts";
 import type { FetchResult } from "../../server/src/fetcher.ts";
 
@@ -16,6 +16,8 @@ export interface MonitorHost {
   alarm(name: string, periodMinutes: number): Promise<void>;
   clearAlarm(name: string): Promise<void>;
   openFi(authuser: number): Promise<void>;
+  /** Shows a desktop notification; `id` makes repeats replace each other. */
+  notify?(id: string, title: string, message: string): Promise<void>;
 }
 
 const browserState = { cookies: [], origins: [] };
@@ -54,13 +56,11 @@ export class BrowserMonitor implements ApiService {
     if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw new Error("账号序号必须为 0–99 的整数");
     const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
     const parsed = parseAccountHtml(page.html, page.finalUrl);
-    const bound = boundAccountId(this.db);
-    if (bound && bound !== parsed.accountId) throw new Error("该账号与已绑定账号不同，请继续使用已绑定账号");
     await this.exclusive(async () => {
-      setAuthuser(this.db, authuser);
+      registerAccount(this.db, parsed.accountId, authuser);
       setSetting(this.db, "storage_state", JSON.stringify(browserState));
-      setLoginOk(this.db, true);
-      closeIncident(this.db, "login", ensureAccount(this.db).id, "浏览器登录态校验成功。");
+      setLoginOk(this.db, true, parsed.accountId);
+      closeIncident(this.db, "login", parsed.accountId, "浏览器登录态校验成功。");
     });
     return { ok: true, cards: parsed.cards.length };
   }
@@ -88,8 +88,26 @@ export class BrowserMonitor implements ApiService {
   async flush() {
     await this.notifications.runExclusive(async () => {
       await flushOutbox(this.db, this.sender);
+      await this.notifyDesktop();
       await this.host.persist();
     });
+  }
+
+  /**
+   * One desktop notification per new threshold or alert event; the event's own dedup key already makes it once per
+   * card, cycle and level. The first call only records the current position so old events are never replayed.
+   */
+  private async notifyDesktop() {
+    const last = getSetting(this.db, "desktop_notified_event_id");
+    const newest = (this.db.prepare("SELECT COALESCE(MAX(id), 0) AS id FROM events").get() as { id: number }).id;
+    setSetting(this.db, "desktop_notified_event_id", String(newest));
+    if (last === null || !this.host.notify) return;
+    const rows = this.db
+      .prepare("SELECT id, title, detail FROM events WHERE id > ? AND kind IN ('card_warning', 'card_action', 'incident_open') ORDER BY id")
+      .all(Number(last)) as { id: number; title: string; detail: string }[];
+    for (const row of rows) {
+      try { await this.host.notify(`event-${row.id}`, row.title, row.detail); } catch { /* a notification that cannot show must not stop collection */ }
+    }
   }
 
   tokenChanged() {
