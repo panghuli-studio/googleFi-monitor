@@ -6,6 +6,7 @@ import { LoginFlow } from "../../extension/src/login-flow.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { buildState } from "../src/api-core.ts";
 import { FIXTURE } from "./helpers.ts";
+import { currentVersion, loadConfig, registerAccount, saveConfig } from "../src/store.ts";
 
 async function setup(read: (authuser: number) => void = () => {}) {
   const db = await openPortableDb();
@@ -27,8 +28,29 @@ test("opening the popup detects an already signed-in Fi account without a pendin
   assert.deepEqual(await flow.detect(["https://fi.google.com/account?authuser=1#plan"]), { connected: true });
   assert.deepEqual(calls, [1]);
   assert.equal(buildState(svc).account.loginOk, true);
+  assert.equal(buildState(svc).cards.length, 4);
+  assert.ok(buildState(svc).cards.every((card) => card.usageBytes !== null));
   assert.equal(svc.authuser(), 1);
   assert.equal(flow.pending(), null);
+  db.close();
+});
+
+test("automatic detection respects disabled auto-scan and does not restore manually deleted cards", async () => {
+  const { db, flow, calls } = await setup();
+  registerAccount(db, "100000000001", 1);
+  db.prepare("UPDATE accounts SET auto_scan = 0").run();
+  await flow.detect([]);
+  assert.equal(loadConfig(db).cards.length, 0);
+  db.prepare("UPDATE accounts SET auto_scan = 1").run();
+  await flow.detect([]);
+  const cfg = loadConfig(db);
+  assert.equal(cfg.cards.length, 4);
+  const removed = cfg.cards.pop()!;
+  saveConfig(db, cfg, currentVersion(db), { allowIncomplete: true });
+  await flow.detect([]);
+  assert.equal(loadConfig(db).cards.length, 3);
+  assert.ok(!loadConfig(db).cards.some((card) => card.fiDeviceId === removed.fiDeviceId));
+  assert.deepEqual(calls, [1, 1, 1]);
   db.close();
 });
 

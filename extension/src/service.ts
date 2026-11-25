@@ -2,12 +2,12 @@ import { Api } from "grammy";
 import { Mutex } from "async-mutex";
 import type { ApiService } from "../../server/src/api-core.ts";
 import { commandPlan, handleMessage } from "../../server/src/bot.ts";
-import { collectRound, type PageFetcher } from "../../server/src/collector.ts";
+import { collectAccount, collectRound, type PageFetcher } from "../../server/src/collector.ts";
 import { closeIncident, openIncident, reevaluateAll } from "../../server/src/events.ts";
 import { flushOutbox, telegramSender, type Sender } from "../../server/src/notifier.ts";
 import { LoginRequiredError, parseAccountHtml } from "../../server/src/parser.ts";
 import { isStale } from "../../server/src/rules.ts";
-import { configReadiness, getSetting, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
+import { configReadiness, getSetting, listAccounts, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
 import type { PortableDatabase } from "./database.ts";
 import type { FetchResult } from "../../server/src/fetcher.ts";
 
@@ -61,7 +61,12 @@ export class BrowserMonitor implements ApiService {
       setSetting(this.db, "storage_state", JSON.stringify(browserState));
       setLoginOk(this.db, true, parsed.accountId);
       closeIncident(this.db, "login", parsed.accountId, "浏览器登录态校验成功。");
+      const account = listAccounts(this.db).find((account) => account.id === parsed.accountId)!;
+      // Login validation already fetched this page; synchronizing must not issue a second account GET.
+      const result = await collectAccount(this.db, this.fetcher, browserState, account, { parsed, fetched: page });
+      if (!result.ok) throw new Error(result.error ?? "无法同步 Google Fi 卡片");
     });
+    await this.schedule();
     return { ok: true, cards: parsed.cards.length };
   }
 

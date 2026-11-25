@@ -97,7 +97,7 @@ export function Options() {
           <SetupWizard open={wizard} onOpenChange={setWizard} state={state} refresh={refresh} openLogin={() => setLogin(true)} scan={() => void scan()} />
           <ScanDialog state={state} result={scanResult} onClose={() => setScanResult(null)} onApplied={refresh} />
         </>}
-        <BrowserLogin open={login} onOpenChange={setLogin} onDone={() => { refresh(); void collect(); }} />
+        <BrowserLogin open={login} onOpenChange={setLogin} onDone={refresh} />
       </main>
     </Tabs>
   </>;
