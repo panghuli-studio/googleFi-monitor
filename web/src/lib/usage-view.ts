@@ -22,3 +22,14 @@ export const totalGb = (cards: CardView[]) => cards.reduce((sum, c) => sum + (c.
 export const daysLeft = (account: AccountView, now: number) => (account.cycle ? Math.max(0, Math.ceil((account.cycle.end - now) / 86400)) : null)
 
 export const cardsWithoutContact = (state: AppState) => state.cards.filter((c) => c.role === "data_only" && !c.contact)
+
+/** The three first-run steps; the accounts page shows the checklist until all are done. */
+export const setupSteps = (state: AppState) => [
+  state.accounts.some((a) => a.loginOk === true),
+  state.cards.length > 0,
+  state.telegram.configured && state.contacts.some((c) => c.isMain && c.connected),
+]
+export const setupDone = (state: AppState) => setupSteps(state).every(Boolean)
+
+/** The Telegram id written into a card name as `tg-<id>`, as the server reads it. */
+export const telegramIdOf = (name: string) => /\btg-(\d{5,})\b/i.exec(name)?.[1] ?? null

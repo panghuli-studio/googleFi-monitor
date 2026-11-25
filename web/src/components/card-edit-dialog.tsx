@@ -12,7 +12,8 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { api, ApiError, saveConfig, type AppState, type BusinessConfig, type CardConfig, type CardView } from "@/lib/api"
+import { ApiError, saveConfig, type AppState, type CardView } from "@/lib/api"
+import { removeCard } from "@/lib/card-actions"
 
 export function CardEditDialog({ state, card, onClose, onSaved }: { state: AppState; card: CardView | null; onClose: () => void; onSaved: () => void }) {
   return (
@@ -58,31 +59,9 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
     }
   }
 
-  /** Removes the card; it becomes ignored (scans do not add it back) and the toast offers to undo it for a few seconds. */
   const remove = async () => {
-    const removed: CardConfig = { id: card.id, accountId: card.accountId, fiDeviceId: card.fiDeviceId, displayName: card.displayName, role: card.role, limitGb: card.limitGb, warningPercent: card.warningPercent, autoDisconnect: card.autoDisconnect, contact: card.contact }
-    try {
-      await saveConfig(state, (cfg) => { cfg.cards = cfg.cards.filter((c) => c.id !== card.id) })
-      onSaved()
-      onClose()
-      toast(`已删除 ${card.displayName}`, {
-        duration: 5000,
-        action: {
-          label: "撤销",
-          onClick: async () => {
-            try {
-              const current = await api<{ version: number; config: BusinessConfig }>("/api/config/export")
-              await api("/api/config", { method: "PUT", body: { baseVersion: current.version, config: { ...current.config, cards: [...current.config.cards, removed] } } })
-              onSaved()
-            } catch (e) {
-              toast.error(e instanceof Error ? e.message : String(e))
-            }
-          },
-        },
-      })
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e))
-    }
+    await removeCard(state, card, onSaved)
+    onClose()
   }
 
   return (
