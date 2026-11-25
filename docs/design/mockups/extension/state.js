@@ -1,0 +1,25 @@
+// 原型状态：地址 ?set=setup:tg,health:login 直达；页内操作也会改它。
+(() => {
+  const DEFAULTS = { setup: "done", health: "ok", theme: "system", busy: "0", dc: "on", clip: "on", accts: "2" };
+  const state = { ...DEFAULTS };
+  const q = new URLSearchParams(location.search).get("set");
+  if (q) q.split(",").forEach((kv) => { const [k, v] = kv.split(":"); if (k in DEFAULTS) state[k] = v; });
+  const apply = () => {
+    document.documentElement.dataset.theme = state.theme === "system" ? "" : state.theme;
+    if (state.theme === "system") delete document.documentElement.dataset.theme;
+  };
+  window.S = {
+    get: (k) => state[k],
+    all: () => ({ ...state }),
+    running: () => state.setup === "done",
+    set(patch) {
+      Object.assign(state, patch);
+      apply();
+      const u = new URL(location.href);
+      u.searchParams.set("set", Object.entries(state).filter(([k, v]) => v !== DEFAULTS[k] || k === "setup").map(([k, v]) => `${k}:${v}`).join(","));
+      history.replaceState(null, "", u);
+      document.dispatchEvent(new Event("proto:state"));
+    }
+  };
+  apply();
+})();
