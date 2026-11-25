@@ -235,6 +235,51 @@ export const MIGRATIONS: string[] = [
   );
   `,
   `ALTER TABLE accounts ADD COLUMN name TEXT;`,
+
+  `
+  CREATE TABLE relay_pairings (
+    code_hash TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER
+  );
+  CREATE TABLE relay_clients (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    last_synced_at INTEGER
+  );
+  CREATE TABLE relay_contacts (
+    client_id TEXT NOT NULL REFERENCES relay_clients(id) ON DELETE CASCADE,
+    contact_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    is_main INTEGER NOT NULL,
+    usage_text TEXT NOT NULL,
+    chat_id TEXT,
+    connected_at INTEGER,
+    PRIMARY KEY (client_id, contact_key)
+  );
+  CREATE TABLE relay_invites (
+    token_hash TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    contact_key TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at INTEGER,
+    FOREIGN KEY (client_id, contact_key) REFERENCES relay_contacts(client_id, contact_key) ON DELETE CASCADE
+  );
+  CREATE TABLE relay_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id TEXT NOT NULL,
+    contact_key TEXT NOT NULL,
+    dedup_key TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
+    text TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent', 'failed', 'cancelled')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER NOT NULL,
+    UNIQUE (client_id, dedup_key),
+    FOREIGN KEY (client_id, contact_key) REFERENCES relay_contacts(client_id, contact_key) ON DELETE CASCADE
+  );
+  `,
 ];
 
 

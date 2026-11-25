@@ -4,6 +4,7 @@ import type { DB } from "./db.ts";
 import { latestSample } from "./events.ts";
 import { formatGb, percentOf } from "./rules.ts";
 import { deriveAdmin, getSetting, listCards, now, setSetting } from "./store.ts";
+import { handleRelayMessage } from "./relay.ts";
 
 export const NOT_INVITED = "请使用邀请链接接通本机器人。";
 export const DISCONNECT_NOT_RELEASED = "下线功能尚未上线。";
@@ -27,7 +28,7 @@ function roleOf(db: DB, chatId: string): Role {
 
 const fmtDate = (sec: number) => new Date(sec * 1000).toLocaleDateString("zh-CN", { timeZone: "America/Los_Angeles", month: "numeric", day: "numeric" });
 
-function usageText(db: DB, cardIds: Set<string> | null): string {
+export function usageText(db: DB, cardIds: Set<string> | null): string {
   const cards = listCards(db).filter((c) => cardIds === null || cardIds.has(c.id));
   if (!cards.length) return "没有关联的卡。";
   const t = now();
@@ -38,8 +39,8 @@ function usageText(db: DB, cardIds: Set<string> | null): string {
     const pct = percentOf(s.usage_bytes, card.limitGb).toFixed(0);
     return `${card.displayName}${old}：${formatGb(s.usage_bytes)} / ${card.limitGb} GB（${pct}%），账期 ${fmtDate(s.cycle_start)}–${fmtDate(s.cycle_end - 1)}`;
   });
-  const last = db.prepare("SELECT MAX(collected_at) AS t FROM samples").get() as { t: number | null };
-  if (last.t) lines.push(`数据采集于 ${new Date(last.t * 1000).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}（北京时间）`);
+  const last = Math.max(0, ...cards.map((card) => latestSample(db, card.id)?.collected_at ?? 0));
+  if (last) lines.push(`数据采集于 ${new Date(last * 1000).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}（北京时间）`);
   return lines.join("\n");
 }
 
@@ -66,6 +67,11 @@ export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: strin
   for (const chat of chats) {
     const cmds = commandsFor(roleOf(db, chat).kind);
     if (cmds.length) set.set(chat, cmds);
+  }
+  const remote = db.prepare("SELECT chat_id, MAX(is_main) AS main FROM relay_contacts WHERE chat_id IS NOT NULL GROUP BY chat_id").all() as { chat_id: string; main: number }[];
+  for (const chat of remote) {
+    const isMain = chat.main || roleOf(db, chat.chat_id).kind === "main";
+    set.set(chat.chat_id, commandsFor(isMain ? "main" : "contact"));
   }
   const before = JSON.parse(getSetting(db, "bot_command_chats") ?? "[]") as string[];
   return { set, reset: before.filter((c) => !set.has(c)) };
@@ -100,6 +106,13 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
   }
 }
 
+export function handleIncomingMessage(db: DB, chatId: string, text: string, nowSec = now()): string {
+  const remote = handleRelayMessage(db, chatId, text, nowSec);
+  if (remote === null) return handleMessage(db, chatId, text, nowSec);
+  if (!/^\/usage(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;
+  return `【网页版】\n${handleMessage(db, chatId, text, nowSec)}\n\n${remote}`;
+}
+
 /** Long-polling bot. It is the only getUpdates consumer: Telegram allows one at a time per token. */
 export class BotRunner {
   private bot: Bot | null = null;
@@ -123,7 +136,9 @@ export class BotRunner {
       if (ctx.chat.type === "group" || ctx.chat.type === "supergroup") await ctx.leaveChat().catch(() => undefined);
     });
     bot.on("message:text", async (ctx) => {
-      await ctx.reply(handleMessage(this.db, String(ctx.chat.id), ctx.message.text));
+      const reply = handleIncomingMessage(this.db, String(ctx.chat.id), ctx.message.text);
+      // Multiple sources can exceed Telegram's per-message limit.
+      for (let offset = 0; offset < reply.length; offset += 4000) await ctx.reply(reply.slice(offset, offset + 4000));
       if (ctx.message.text.startsWith("/start")) void this.syncCommands();
     });
     bot.catch((err) => console.error("Telegram 机器人处理消息失败", err.message));
