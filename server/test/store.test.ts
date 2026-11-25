@@ -10,7 +10,6 @@ test("invalid values are rejected and the stored config stays unchanged", () => 
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].limitGb = 0),
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].limitGb = Number.NaN),
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].warningPercent = 100),
-    (c: ReturnType<typeof loadConfig>) => (c.cards[0].onAction = "disconnect"),
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].contact = "nobody"),
     (c: ReturnType<typeof loadConfig>) => (c.cards[0].contact = null),
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].role = "main"),
@@ -54,7 +53,7 @@ test("the admin is the main card's contact and follows it when that contact chan
 
 test("with several main cards there is no admin and the config is incomplete", () => {
   const db = configuredDb();
-  db.prepare("UPDATE cards SET role = 'main', on_action = NULL WHERE id = 'data_a'").run();
+  db.prepare("UPDATE cards SET role = 'main' WHERE id = 'data_a'").run();
   assert.equal(adminContact(db), null);
   assert.ok(configReadiness(db).missing.some((m) => m.includes("多张主卡")));
 });

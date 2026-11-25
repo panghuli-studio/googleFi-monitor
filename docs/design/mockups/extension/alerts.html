@@ -27,7 +27,7 @@
 <section class="stack"><h2>4. 规则</h2>
 <table><tr><th>规则</th><th>来源</th></tr>
 <tr><td>两个节点：提醒（默认用到限额的 90%，每张卡可改）和达到限额；限额也是每张卡可改</td><td>已有（<code>events.ts</code>）</td></tr>
-<tr><td>达到限额默认自动断开，不再提供开关和第二个百分比；Disconnect 上线前只发通知</td><td><b>提议</b>（现在有开关和「处理阈值」，要删）</td></tr>
+<tr><td>达到限额默认自动断开，不再提供开关和第二个百分比；Disconnect 上线前只发通知</td><td><b>已在代码里落实</b>：删除了「处理阈值」和自动下线开关</td></tr>
 <tr><td>每张卡、每个账期、每个级别只通知一次，重复采集不重复通知</td><td>已有（<code>evaluateCard</code> 的去重键）</td></tr>
 <tr><td>提醒发给该卡的联系人；达到限额时另外抄送你</td><td>已有（同上）</td></tr>
 <tr><td>在这台电脑弹桌面通知、点亮工具栏角标</td><td><b>提议</b>，需要新增 <code>notifications</code> 权限（角标不需要权限）</td></tr>

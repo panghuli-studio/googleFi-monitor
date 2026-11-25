@@ -267,8 +267,6 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
               role: pc.role,
               limitGb: DEFAULTS.limitGb,
               warningPercent: DEFAULTS.warningPercent,
-              actionPercent: DEFAULTS.actionPercent,
-              onAction: pc.role === "data_only" ? "disconnect" : null,
               contact: null,
             });
           }

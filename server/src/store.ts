@@ -4,7 +4,6 @@ import type { Role } from "./parser.ts";
 export const DEFAULTS = {
   limitGb: 10,
   warningPercent: 90,
-  actionPercent: 100,
   intervalHours: 6,
   timeoutMinutes: 10,
 } as const;
@@ -16,8 +15,6 @@ export interface CardConfig {
   role: Role;
   limitGb: number;
   warningPercent: number;
-  actionPercent: number;
-  onAction: "disconnect" | "notify" | null;
   contact: string | null;
 }
 
@@ -66,8 +63,6 @@ interface CardDbRow {
   role: Role;
   limit_gb: number;
   warning_percent: number;
-  action_percent: number;
-  on_action: "disconnect" | "notify" | null;
   contact: string | null;
   first_configured_at: number;
   disconnected: number;
@@ -81,8 +76,6 @@ export function listCards(db: DB): CardRow[] {
     role: r.role,
     limitGb: r.limit_gb,
     warningPercent: r.warning_percent,
-    actionPercent: r.action_percent,
-    onAction: r.on_action,
     contact: r.contact,
     firstConfiguredAt: r.first_configured_at,
     disconnected: r.disconnected === 1,
@@ -124,8 +117,6 @@ export function loadConfig(db: DB): BusinessConfig {
       role: r.role,
       limitGb: r.limitGb,
       warningPercent: r.warningPercent,
-      actionPercent: r.actionPercent,
-      onAction: r.onAction,
       contact: r.contact,
     })),
   };
@@ -172,11 +163,9 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
     fiIds.add(c.fiDeviceId);
     if (!c.displayName?.trim()) errors[`${p}.displayName`] = "显示名不能为空";
     if (!finite(c.limitGb) || c.limitGb <= 0) errors[`${p}.limitGb`] = "限额必须是正数";
-    if (!finite(c.warningPercent) || !finite(c.actionPercent) || !(c.warningPercent > 0 && c.warningPercent < c.actionPercent)) {
-      errors[`${p}.warningPercent`] = "须满足 0 < 提醒阈值 < 处理阈值";
+    if (!finite(c.warningPercent) || !(c.warningPercent > 0 && c.warningPercent < 100)) {
+      errors[`${p}.warningPercent`] = "提醒须大于 0 且小于 100";
     }
-    if (c.role === "main" && c.onAction !== null) errors[`${p}.onAction`] = "主卡不能设置处理动作";
-    if (c.role === "data_only" && c.onAction !== "disconnect" && c.onAction !== "notify") errors[`${p}.onAction`] = "副卡处理动作须为 disconnect 或 notify";
     if (!c.contact) errors[`${p}.contact`] = "必须选择联系人";
     else if (!contactKeys.has(c.contact)) errors[`${p}.contact`] = "联系人不存在";
   });
@@ -207,10 +196,7 @@ function summarize(before: BusinessConfig, after: BusinessConfig): string {
     if (o.fiDeviceId !== c.fiDeviceId) diff.push("设备绑定已更新");
     if (o.displayName !== c.displayName) diff.push(`名称→${c.displayName}`);
     if (o.limitGb !== c.limitGb) diff.push(`限额 ${o.limitGb}→${c.limitGb} GB`);
-    if (o.warningPercent !== c.warningPercent || o.actionPercent !== c.actionPercent) {
-      diff.push(`阈值 ${o.warningPercent}/${o.actionPercent}→${c.warningPercent}/${c.actionPercent}%`);
-    }
-    if (o.onAction !== c.onAction) diff.push(`处理动作→${c.onAction}`);
+    if (o.warningPercent !== c.warningPercent) diff.push(`提醒 ${o.warningPercent}→${c.warningPercent}%`);
     if (o.contact !== c.contact) diff.push("联系人");
     if (diff.length) parts.push(`${c.displayName}：${diff.join("，")}`);
     oldCards.delete(c.id);
@@ -244,11 +230,11 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
     const keep = new Set(cfg.cards.map((c) => c.id));
     for (const c of before.cards) if (!keep.has(c.id)) db.prepare("DELETE FROM cards WHERE id = ?").run(c.id);
     const upsert = db.prepare(`
-      INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, action_percent, on_action, contact, first_configured_at)
-      VALUES (@id, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @actionPercent, @onAction, @contact, @t)
+      INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
+      VALUES (@id, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @contact, @t)
       ON CONFLICT(id) DO UPDATE SET fi_device_id = excluded.fi_device_id, display_name = excluded.display_name,
         role = excluded.role, limit_gb = excluded.limit_gb, warning_percent = excluded.warning_percent,
-        action_percent = excluded.action_percent, on_action = excluded.on_action, contact = excluded.contact`);
+        contact = excluded.contact`);
     for (const c of cfg.cards) upsert.run({ ...c, displayName: c.displayName.trim(), t });
 
     setSetting(db, "admin_contact", null);

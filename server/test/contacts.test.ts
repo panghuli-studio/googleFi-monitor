@@ -13,9 +13,9 @@ function scannedDb() {
   setSetting(db, "telegram_bot_username", "fi_bot");
   setSetting(db, "account_id", "100000000001");
   db.prepare(
-    `INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, action_percent, on_action, contact, first_configured_at)
-     VALUES ('main_01', 'd1', '主卡', 'main', 10, 90, 100, NULL, NULL, 0), ('data_01', 'd2', '副卡 A', 'data_only', 10, 90, 100, 'disconnect', NULL, 0),
-            ('data_02', 'd3', '副卡 B', 'data_only', 10, 90, 100, 'notify', NULL, 0)`,
+    `INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
+     VALUES ('main_01', 'd1', '主卡', 'main', 10, 90, NULL, 0), ('data_01', 'd2', '副卡 A', 'data_only', 10, 90, NULL, 0),
+            ('data_02', 'd3', '副卡 B', 'data_only', 10, 90, NULL, 0)`,
   ).run();
   return db;
 }

@@ -138,6 +138,24 @@ export const MIGRATIONS: string[] = [
       SELECT MAX(p.id) FROM samples p WHERE p.card_id = s.card_id AND p.cycle_start = s.cycle_start
     );
   `,
+  // The limit itself is the second level now: no separate action percent, no per-card action switch.
+  `
+  CREATE TABLE cards_new (
+    id TEXT PRIMARY KEY,
+    fi_device_id TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('main', 'data_only')),
+    limit_gb REAL NOT NULL,
+    warning_percent REAL NOT NULL,
+    contact TEXT,
+    first_configured_at INTEGER NOT NULL,
+    disconnected INTEGER NOT NULL DEFAULT 0
+  );
+  INSERT INTO cards_new (id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at, disconnected)
+    SELECT id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at, disconnected FROM cards;
+  DROP TABLE cards;
+  ALTER TABLE cards_new RENAME TO cards;
+  `,
 ];
 
 
