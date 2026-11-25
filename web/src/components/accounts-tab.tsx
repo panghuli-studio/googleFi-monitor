@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Trash2, Unplug, User, UserCheck, Plus, Repeat } from "lucide-react"
+import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Trash2, Unplug, X, User, UserCheck, Plus, Repeat } from "lucide-react"
 
 import { CardName } from "@/components/card-name"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -33,6 +33,36 @@ function useFlag(refresh: () => void) {
 export function AccountsTab({ state, refresh, addAccount, collect, hideAdd }: { state: AppState; refresh: () => void; addAccount: () => void; collect: () => void; hideAdd?: boolean }) {
   const running = setupDone(state)
   return running ? <Running state={state} refresh={refresh} addAccount={addAccount} collect={collect} hideAdd={hideAdd} /> : <Checklist state={state} refresh={refresh} addAccount={addAccount} collect={collect} />
+}
+
+function AccountName({ state, account, refresh }: { state: AppState; account: AccountView; refresh: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState("")
+  const save = async () => {
+    try {
+      await api(`/api/accounts/${account.id}`, { method: "PUT", body: { name: value } })
+      setEditing(false)
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    }
+  }
+  if (!editing) {
+    return (
+      <span className="flex items-center gap-1">
+        <b>{accountName(state, account)}</b>
+        <button type="button" className={ICON_BTN} aria-label={`重命名 ${accountName(state, account)}`} title="重命名" onClick={() => { setValue(accountName(state, account)); setEditing(true) }}><Pencil className="size-[18px]" /></button>
+      </span>
+    )
+  }
+  return (
+    <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); void save() }}>
+      <label className="sr-only" htmlFor={`an-${account.id}`}>账号名称</label>
+      <input id={`an-${account.id}`} autoFocus maxLength={30} className="min-h-9 w-40 rounded-[14px] border bg-card px-3" value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setEditing(false) }} />
+      <button type="submit" className={ICON_BTN} aria-label="保存名称" title="保存"><Check className="size-[18px]" /></button>
+      <button type="button" className={ICON_BTN} aria-label="取消" title="取消" onClick={() => setEditing(false)}><X className="size-[18px]" /></button>
+    </form>
+  )
 }
 
 /* ---------- 账号块 ---------- */
@@ -201,7 +231,7 @@ function Running({ state, refresh, addAccount, collect, hideAdd }: { state: AppS
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <span aria-hidden style={{ color: `var(--acct-${(i % 5) + 1})` }}>●</span>
-                  <b>{accountName(state, account)}</b>
+                  <AccountName state={state} account={account} refresh={refresh} />
                 </div>
                 <div className="flex items-center gap-1">
                   <LoginMenu account={account} refresh={refresh} relogin={addAccount} />
@@ -261,7 +291,7 @@ function IgnoredList({ state, refresh }: { state: AppState; refresh: () => void 
 function Step({ n, title, done, active, children }: { n: number; title: string; done: boolean; active: boolean; children: React.ReactNode }) {
   const locked = !done && !active
   return (
-    <li className="grid grid-cols-[32px_minmax(0,1fr)] gap-4 border-b py-4 last:border-b-0" aria-current={active ? "step" : undefined}>
+    <li className="grid grid-cols-[32px_minmax(0,1fr)] gap-4 border-t py-4 first:border-t-0" aria-current={active ? "step" : undefined}>
       <span aria-hidden className={cn("grid size-8 place-items-center rounded-full font-semibold", done ? "bg-(--ok-bg) text-(--ok)" : active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground")}>{done ? "✓" : n}</span>
       <div className={cn("flex flex-col gap-3", locked && "opacity-60")}>
         <h3 className="font-semibold">{title}</h3>
@@ -285,7 +315,7 @@ function Checklist({ state, refresh, addAccount, collect }: { state: AppState; r
           {steps[0] ? (
             state.accounts.map((a) => (
               <div key={a.id} className="flex items-center justify-between py-2">
-                <b>{accountName(state, a)}</b>
+                <AccountName state={state} account={a} refresh={refresh} />
                 <LoginMenu account={a} refresh={refresh} relogin={addAccount} />
               </div>
             ))
@@ -302,9 +332,9 @@ function Checklist({ state, refresh, addAccount, collect }: { state: AppState; r
             <div key={a.id} className="flex flex-col rounded-[14px] border" role="group" aria-label={accountName(state, a)}>
               {state.accounts.length > 1 && <div className="px-4 py-2 text-[0.8125rem] text-muted-foreground">{accountName(state, a)}</div>}
               {accountCards(state, a).map((c) => (
-                <div key={c.id} className="flex items-center justify-between border-t px-4 py-2 first:border-t-0">
+                <div key={c.id} className="flex items-center justify-between gap-3 border-t px-4 py-3 first:border-t-0">
                   <b><CardName card={c} index={state.cards.indexOf(c)} /></b>
-                  {c.role === "main" ? <span /> : <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.displayName}`} title="删除" onClick={() => void removeCard(state, c, refresh)}><Trash2 className="size-[18px]" /></button>}
+                  <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.displayName}`} title="删除" onClick={() => void removeCard(state, c, refresh)}><Trash2 className="size-[18px]" /></button>
                 </div>
               ))}
             </div>
@@ -407,6 +437,7 @@ function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void
         {main?.invitePending ? (
           <>
             <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p>等待你在 Telegram 里点「开始」…</p></div>
+            <button type="button" className={cn(BTN, "w-fit")} onClick={() => void connect()}><RefreshCw className="size-[18px]" />重新连接</button>
             {state.telegram.error && <p role="alert" className="rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem] text-(--bad)">{state.telegram.error}</p>}
           </>
         ) : (

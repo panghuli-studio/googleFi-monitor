@@ -124,6 +124,7 @@ export function buildState(svc: ApiService) {
     loginOk: account.loginOk,
     autoScan: account.autoScan,
     detectContacts: account.detectContacts,
+    name: account.name,
     openLogin: account.openLogin,
     cardIds: cards.filter((c) => c.accountId === account.id).map((c) => c.id),
     ...cycleAndDaily(db, listCards(db).filter((c) => c.accountId === account.id), t),
@@ -316,7 +317,11 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
   app.put("/api/accounts/:id", async (c) => {
     const id = c.req.param("id");
     if (!hasAccount(db, id)) return c.json({ error: "账号不存在" }, 404);
-    const b = await body<{ autoScan?: boolean; detectContacts?: boolean; openLogin?: boolean }>(c);
+    const b = await body<{ autoScan?: boolean; detectContacts?: boolean; openLogin?: boolean; name?: string }>(c);
+    if (typeof b.name === "string") {
+      const name = b.name.trim().slice(0, 30);
+      db.prepare("UPDATE accounts SET name = ? WHERE id = ?").run(name || null, id);
+    }
     for (const [key, column] of [["autoScan", "auto_scan"], ["detectContacts", "detect_contacts"], ["openLogin", "open_login"]] as const) {
       if (typeof b[key] === "boolean") db.prepare(`UPDATE accounts SET ${column} = ? WHERE id = ?`).run(b[key] ? 1 : 0, id);
     }

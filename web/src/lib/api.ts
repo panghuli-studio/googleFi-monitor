@@ -70,6 +70,7 @@ export interface BusinessConfig {
 export interface AccountView {
   id: string
   authuser: number | null
+  name: string | null
   loginOk: boolean | null
   autoScan: boolean
   detectContacts: boolean
