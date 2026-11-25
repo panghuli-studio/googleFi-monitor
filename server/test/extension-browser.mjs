@@ -8,8 +8,8 @@ import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
-import { bindAccount, currentVersion, loadConfig, saveConfig, setLoginOk, setSetting } from "../src/store.ts";
-import { bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_B, withUsage } from "./helpers.ts";
+import { bindAccount, currentVersion, loadConfig, saveConfig, setAuthuser, setLoginOk, setSetting } from "../src/store.ts";
+import { ACCOUNT, bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_B, variant, withUsage } from "./helpers.ts";
 
 const output = resolve(".scratch/extension-visual");
 await mkdir(output, { recursive: true });
@@ -22,7 +22,13 @@ const launch = () => chromium.launchPersistentContext(profile, {
 const source = configuredDb();
 const db = await openPortableDb();
 const config = loadConfig(source);
+const SECOND = "200000000002";
+config.cards.push(
+  { id: "main_x", accountId: SECOND, fiDeviceId: "device-2000000000000000001", displayName: "第二主卡", role: "main", limitGb: 10, warningPercent: 90, autoDisconnect: false, contact: "admin" },
+  { id: "data_x", accountId: SECOND, fiDeviceId: "device-2000000000000000002", displayName: "第二副卡", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" },
+);
 saveConfig(db, config, currentVersion(db));
+setAuthuser(db, 1, SECOND);
 bindChats(db, config.contacts);
 source.close();
 bindAccount(db, "100000000001");
@@ -30,7 +36,10 @@ setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
 setLoginOk(db, true);
 setSetting(db, "telegram_bot_username", "sample_bot");
 const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
-  fetcher: fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB })]),
+  fetcher: ((first, second) => (state, timeout, authuser) => (authuser === 1 ? second : first)(state, timeout))(
+    fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB })]),
+    fakeFetcher([variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000"))]),
+  ),
 });
 assert.equal((await svc.collectNow()).ok, true);
 const bytes = Array.from(db.export());
@@ -67,9 +76,13 @@ try {
   await options.goto(`chrome-extension://${id}/options.html`);
   await options.getByRole("cell", { name: "副卡 A Data-only SIM", exact: true }).waitFor();
   const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-  assert.equal(state.data.cards.length, 4);
+  assert.equal(state.data.cards.length, 8);
+  assert.equal(state.data.accounts.length, 2);
   assert.equal(state.data.contacts.length, 3);
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
+  await options.getByRole("heading", { name: "第二主卡" }).waitFor();
+  await options.getByRole("tab", { name: "账号", exact: true }).click();
+  await options.getByRole("switch", { name: "自动扫描新卡" }).first().waitFor();
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("cell", { name: "联系人 1", exact: true }).waitFor();
   await options.getByRole("tab", { name: "基本设置", exact: true }).click();
@@ -85,6 +98,15 @@ try {
     await options.screenshot({ path: join(output, `settings-${theme}-1280.png`), fullPage: true });
     const axe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(axe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `设置页无障碍检查：${theme}`);
+    await options.getByRole("tab", { name: "账号", exact: true }).click();
+    await options.getByRole("switch", { name: "自动扫描新卡" }).first().waitFor();
+    await options.screenshot({ path: join(output, `accounts-${theme}-1280.png`), fullPage: true });
+    const accountsAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    assert.deepEqual(accountsAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `账号页无障碍检查：${theme}`);
+    await options.getByRole("tab", { name: "用量概览", exact: true }).click();
+    await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
+    const overviewAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    assert.deepEqual(overviewAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `概览页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "联系人", exact: true }).click();
     await options.screenshot({ path: join(output, `contacts-${theme}-1280.png`), fullPage: true });
     await options.setViewportSize({ width: 375, height: 812 });
