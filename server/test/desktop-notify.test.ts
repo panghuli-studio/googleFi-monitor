@@ -32,7 +32,7 @@ test("a second Google Fi account is registered instead of rejected", async () =>
   const { db, svc } = await monitor();
   bindAccount(db, "200000000002");
   const page = FIXTURE;
-  (svc as unknown as { accountFetcher: unknown }).accountFetcher = async (_a: number, _t: number) => ({ html: page, finalUrl: "https://fi.google.com/account", status: 200, storageState: { cookies: [], origins: [] } });
+  (svc as unknown as { accountFetcher: unknown }).accountFetcher = async () => ({ html: page, finalUrl: "https://fi.google.com/account", status: 200, storageState: { cookies: [], origins: [] } });
   const r = await svc.useAccount(2);
   assert.equal(r.ok, true);
   assert.deepEqual(listAccounts(db).map((a) => [a.id, a.authuser]).sort(), [["100000000001", 2], ["200000000002", null]]);

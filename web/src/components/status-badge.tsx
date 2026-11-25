@@ -4,7 +4,7 @@ import type { CardStatus } from "@/lib/api"
 const LABELS: Record<CardStatus, string> = {
   ok: "正常",
   warning: "提醒",
-  action: "处理级",
+  action: "已达限额",
   disconnected: "已下线",
   unavailable: "无法更新",
   no_data: "无数据",

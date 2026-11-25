@@ -1,11 +1,19 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { get, set } from "idb-keyval";
-import { createApi, type LoginController } from "../../server/src/api-core.ts";
+import { buildState, createApi, type LoginController } from "../../server/src/api-core.ts";
 import { getSetting, primaryAccount } from "../../server/src/store.ts";
 import { openPortableDb } from "../src/database.ts";
 import { BrowserMonitor } from "../src/service.ts";
 import { LoginFlow } from "../src/login-flow.ts";
+
+/** Toolbar badge: how many cards need attention (warning, limit reached, unavailable) plus open alerts. */
+async function updateBadge(svc: BrowserMonitor) {
+  const state = buildState(svc);
+  const count = state.cards.filter((c) => c.status === "warning" || c.status === "action" || c.status === "unavailable").length + state.incidents.length;
+  await browser.action.setBadgeText({ text: count ? String(count) : "" });
+  if (count) await browser.action.setBadgeBackgroundColor({ color: state.cards.some((c) => c.status === "action") || state.incidents.length ? "#dc2626" : "#d97706" });
+}
 
 async function initialize() {
   const bytes = await get<Uint8Array>("monitor-database");
@@ -104,5 +112,6 @@ export default defineBackground(() => {
     const { svc } = await ready;
     if (name === "monitor:collect") await svc.collectNow();
     if (name === "monitor:maintenance") await svc.maintain();
+    await updateBadge(svc);
   });
 });

@@ -51,9 +51,10 @@ body { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
 .options-content [data-slot="card-content"] { padding-inline: 28px; padding-bottom: 24px; }
 html:has(> .popup-body) { width: 392px; min-width: 392px; }
 .popup-body { width: 392px; min-width: 392px; }
-.popup-shell { padding: 22px; }
-.popup-group { padding: 20px; border-radius: var(--radius-xl); background: var(--card); }
+.popup-shell { padding: 16px; max-height: 600px; }
+.popup-group { padding: 4px 16px; border-radius: var(--radius-xl); background: var(--card); }
 .popup-card-row + .popup-card-row { border-top: 1px solid var(--border); }
+.popup-account-gap { height: 10px; border-top: 1px solid var(--border); }
 @media (max-width: 720px) {
   .options-layout { display: flex; flex-direction: column; gap: 24px; padding: 24px 16px; }
   .options-nav { position: static; flex-direction: row !important; justify-content: start; overflow-x: auto; }

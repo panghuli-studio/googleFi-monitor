@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Progress } from "@/components/ui/progress"
+import { UsageBar } from "@/components/usage-bar"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { StatusBadge } from "@/components/status-badge"
@@ -99,7 +99,7 @@ function AccountSection({ state, account, cards, daily, contactName, onEdit }: {
                   <span className="text-3xl font-semibold">{u.value}</span>
                   <span className="text-sm text-muted-foreground">{u.rest}</span>
                 </div>
-                <Progress value={Math.min(c.percent ?? 0, 100)} aria-label={`${c.displayName} 用量`} />
+                <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName} 用量`} />
                 <p className="text-xs text-muted-foreground">
                   提醒 {c.warningPercent}% · 联系人 {contactName(c.contact)}
                   {remaining(c) ? ` · ${remaining(c)}` : ""}
