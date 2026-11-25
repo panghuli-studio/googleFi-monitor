@@ -8,7 +8,7 @@ import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
 import { handleMessage } from "../src/bot.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
-import { bindChats, configuredDb, MAIN, variant, CYCLE_START, DATA_A, fakeFetcher, FIXTURE, freshDb, GiB, withUsage } from "./helpers.ts";
+import { ACCOUNT, bindChats, configuredDb, MAIN, variant, CYCLE_START, DATA_A, fakeFetcher, FIXTURE, freshDb, GiB, withUsage } from "./helpers.ts";
 
 beforeEach(() => {
   mock.timers.reset();
@@ -111,4 +111,20 @@ test("scan recognizes a replacement handset as the existing main card", async ()
   const scan = await response.json() as { cards: { role: string; configuredAs: string | null }[] };
   assert.equal(scan.cards.find((c) => c.role === "main")?.configuredAs, "main");
   assert.equal(currentVersion(db), version, "scan does not invalidate an open config editor");
+});
+
+test("scanning a page of an account that is not registered offers it as a new account and apply registers it", async () => {
+  const other = variant((t) => t.replaceAll(ACCOUNT, "200000000002").replaceAll("device-1000000000000000", "device-2000000000000000"));
+  const { call: call2, db: db2 } = setup([other]);
+  bindAccount(db2, ACCOUNT);
+  const scan = await call2("POST", "/api/scan", { authuser: 1 });
+  assert.equal(scan.status, 200);
+  const body = (await scan.json()) as { accountId: string; accountBound: boolean; cards: { fiDeviceId: string; name: string; role: "main" | "data_only" }[] };
+  assert.equal(body.accountId, "200000000002");
+  assert.equal(body.accountBound, false);
+  const applied = await call2("POST", "/api/scan/apply", { baseVersion: 0, accountId: body.accountId, authuser: 1, cards: body.cards });
+  assert.equal(applied.status, 200);
+  const rows = db2.prepare("SELECT id, authuser FROM accounts ORDER BY created_at, id").all();
+  assert.deepEqual(rows, [{ id: ACCOUNT, authuser: null }, { id: "200000000002", authuser: 1 }]);
+  assert.equal(loadConfig(db2).cards.filter((c) => c.accountId === "200000000002").length, 4);
 });
