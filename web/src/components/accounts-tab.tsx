@@ -2,101 +2,409 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { RotateCcw, UserPlus } from "lucide-react"
+import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Trash2, Unplug, User, UserCheck, Plus, Repeat } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
-import { api, fmtAgo, isExtensionRuntime, type AccountView, type AppState } from "@/lib/api"
+import { CardName } from "@/components/card-name"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { cn } from "cn"
+import { api, ApiError, isExtensionRuntime, saveConfig, type AccountView, type AppState, type CardView, type Invite } from "@/lib/api"
+import { removeCard } from "@/lib/card-actions"
+import { accountCards, accountName, setupDone, setupSteps, telegramIdOf } from "@/lib/usage-view"
+
+const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+const TONE = { ok: "bg-(--ok-bg) text-(--ok) hover:bg-(--ok-bg)", warn: "bg-(--warn-bg) text-(--warn) hover:bg-(--warn-bg)", off: "text-muted-foreground" }
+const BTN = "inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border px-4 font-medium hover:bg-secondary"
+const BTN_PRIMARY = "inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border border-primary bg-primary px-4 font-medium text-primary-foreground hover:brightness-110 disabled:opacity-50"
+const FIELD = "min-h-8 rounded-lg border bg-card px-2 tabular-nums"
 
 type Flag = "autoScan" | "detectContacts" | "openLogin"
 
-const SWITCHES: { key: Flag; label: string; extensionOnly?: boolean }[] = [
-  { key: "autoScan", label: "自动扫描新卡" },
-  { key: "detectContacts", label: "按卡名里的 tg-ID 识别联系人" },
-  { key: "openLogin", label: "登录失效时自动打开登录页", extensionOnly: true },
-]
-
-function accountTitle(state: AppState, account: AccountView) {
-  return state.cards.find((c) => c.accountId === account.id && c.role === "main")?.displayName ?? `账号 ${account.id.slice(-4)}`
-}
-
-export function AccountsTab({ state, refresh, addAccount }: { state: AppState; refresh: () => void; addAccount: () => void }) {
-  const [busy, setBusy] = useState<string | null>(null)
-  const setFlag = async (account: AccountView, key: Flag, value: boolean) => {
-    setBusy(`${account.id}:${key}`)
+function useFlag(refresh: () => void) {
+  return async (account: AccountView, key: Flag, value: boolean) => {
     try {
       await api(`/api/accounts/${account.id}`, { method: "PUT", body: { [key]: value } })
       refresh()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(null)
     }
   }
+}
+
+export function AccountsTab({ state, refresh, addAccount, collect, hideAdd }: { state: AppState; refresh: () => void; addAccount: () => void; collect: () => void; hideAdd?: boolean }) {
+  const running = setupDone(state)
+  return running ? <Running state={state} refresh={refresh} addAccount={addAccount} collect={collect} hideAdd={hideAdd} /> : <Checklist state={state} refresh={refresh} addAccount={addAccount} collect={collect} />
+}
+
+/* ---------- 账号块 ---------- */
+
+function LoginMenu({ account, refresh, relogin }: { account: AccountView; refresh: () => void; relogin: () => void }) {
+  const setFlag = useFlag(refresh)
+  const bad = account.loginOk === false
+  const label = bad ? "登录已失效，需要重新登录" : "已登录"
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<button type="button" className={cn(ICON_BTN, bad ? TONE.warn : TONE.ok)} aria-label={`${label}（登录失效时自动打开登录页：${account.openLogin ? "已开启" : "已关闭"}）`} title={label} />}>
+        {bad ? <ShieldAlert className="size-[18px]" /> : <ShieldCheck className="size-[18px]" />}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem onClick={relogin}><ShieldCheck /> 重新登录 Google Fi</DropdownMenuItem>
+        {isExtensionRuntime() && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuRadioGroup value={account.openLogin ? "on" : "off"} onValueChange={(v) => void setFlag(account, "openLogin", v === "on")}>
+              <DropdownMenuRadioItem value="off">登录失效时自动打开登录页：关闭</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="on">登录失效时自动打开登录页：开启</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function ScanMenu({ account, refresh, rescan }: { account: AccountView; refresh: () => void; rescan: () => void }) {
+  const setFlag = useFlag(refresh)
+  const st = account.autoScan ? "自动扫描已开启" : "自动扫描已关闭"
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<button type="button" className={cn(ICON_BTN, account.autoScan ? TONE.ok : TONE.off)} aria-label={`自动扫描新卡：${st}`} title={`自动扫描新卡：${st}`} />}>
+        <RefreshCw className="size-[18px]" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={rescan}><RefreshCw /> 立即扫描卡片</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuRadioGroup value={account.autoScan ? "on" : "off"} onValueChange={(v) => void setFlag(account, "autoScan", v === "on")}>
+          <DropdownMenuRadioItem value="off">自动扫描新卡：关闭</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="on">自动扫描新卡：开启（随检查频率）</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** A green check when the card's `tg-<id>` already maps to a contact; nothing otherwise (the server links and creates contacts). */
+function RecMark({ card, account }: { card: CardView; account: AccountView }) {
+  if (!account.detectContacts || card.role === "main" || !telegramIdOf(card.displayName)) return null
+  if (!card.contact) return null
+  return <span role="img" aria-label="已识别，在联系人列表里" title="已识别，在联系人列表里" className="ml-2 inline-flex text-(--ok)"><UserCheck className="size-[18px]" /></span>
+}
+
+function CardTable({ state, account, refresh }: { state: AppState; account: AccountView; refresh: () => void }) {
+  const cards = accountCards(state, account)
+  const [draft, setDraft] = useState<Record<string, { limit: string; warn: string; auto: boolean; contact: string | null }>>({})
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const value = (c: CardView) => draft[c.id] ?? { limit: String(c.limitGb), warn: String(c.warningPercent), auto: c.autoDisconnect, contact: c.contact }
+  const patch = (c: CardView, p: Partial<ReturnType<typeof value>>) => setDraft((d) => ({ ...d, [c.id]: { ...value(c), ...p } }))
+  const dirty = Object.keys(draft).length > 0
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      await saveConfig(state, (cfg) => {
+        for (const card of cfg.cards) {
+          const v = draft[card.id]
+          if (!v) continue
+          card.limitGb = v.limit.trim() === "" ? Number.NaN : Number(v.limit)
+          card.warningPercent = Number(v.warn)
+          card.autoDisconnect = v.auto
+          card.contact = v.contact
+        }
+      })
+      setDraft({})
+      setErrors({})
+      toast.success("已保存")
+      refresh()
+    } catch (e) {
+      if (e instanceof ApiError && e.fields) setErrors(e.fields)
+      toast.error(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const th = "px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground"
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse">
+        <thead>
+          <tr className="border-b">
+            <th className={cn(th, "min-w-[190px]")}><span className="sr-only">卡</span></th>
+            <th className={th}><span className="inline-flex items-center gap-1" title="限额（GB）"><Gauge className="size-4" />GB<span className="sr-only">限额（GB）</span></span></th>
+            <th className={th}><span className="inline-flex items-center gap-1" title="提醒（%）"><Bell className="size-4" />%<span className="sr-only">提醒（%）</span></span></th>
+            <th className={cn(th, "text-center")}><span title="达到限额后自动断开"><Unplug className="mx-auto size-4" /><span className="sr-only">达到限额后自动断开</span></span></th>
+            <th className={th}><span title="联系人"><User className="size-4" /><span className="sr-only">联系人</span></span></th>
+            <th className={cn(th, "text-center")}><span title="删除"><Trash2 className="mx-auto size-4" /><span className="sr-only">删除</span></span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {cards.map((c) => {
+            const v = value(c)
+            const idx = state.cards.findIndex((x) => x.id === c.id)
+            const err = (f: string) => errors[`cards.${idx}.${f}`]
+            return (
+              <tr key={c.id} className="border-b last:border-b-0">
+                <td className="whitespace-nowrap p-3 font-semibold"><CardName card={c} index={idx} /><RecMark card={c} account={account} /></td>
+                <td className="p-3"><input className={cn(FIELD, "w-[72px]")} type="number" min={1} value={v.limit} aria-label={`${c.displayName} 限额（GB）`} aria-invalid={!!err("limitGb")} onChange={(e) => patch(c, { limit: e.target.value })} /></td>
+                <td className="p-3"><input className={cn(FIELD, "w-16")} type="number" min={1} max={100} value={v.warn} aria-label={`${c.displayName} 提醒（%）`} aria-invalid={!!err("warningPercent")} onChange={(e) => patch(c, { warn: e.target.value })} /></td>
+                <td className="p-3 text-center">
+                  <button type="button" className={cn(ICON_BTN, v.auto ? TONE.warn : TONE.off)} aria-pressed={v.auto} aria-label={`达到限额后自动断开：${v.auto ? "已开启" : "已关闭"}`} title={`达到限额后自动断开：${v.auto ? "已开启" : "已关闭"}`} onClick={() => patch(c, { auto: !v.auto })}>
+                    <Unplug className="size-[18px]" />
+                  </button>
+                </td>
+                <td className="p-3">
+                  {c.role === "main" ? (
+                    <span>{state.contacts.find((x) => x.key === c.contact)?.name ?? "我"}</span>
+                  ) : (
+                    <select className={cn(FIELD, "max-w-[11rem]")} value={v.contact ?? ""} aria-label={`${c.displayName} 联系人`} aria-invalid={!!err("contact")} onChange={(e) => patch(c, { contact: e.target.value || null })}>
+                      <option value="">未设置联系人</option>
+                      {state.contacts.filter((x) => !x.isMain).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
+                    </select>
+                  )}
+                </td>
+                <td className="p-3 text-center">
+                  {c.role === "main" ? <span className="text-muted-foreground">—</span> : (
+                    <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.displayName}`} title="删除" onClick={() => void removeCard(state, c, refresh)}><Trash2 className="size-[18px]" /></button>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <button type="button" className="mt-3 inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground hover:brightness-110 disabled:opacity-50" aria-label="保存" title="保存" disabled={busy || !dirty} onClick={() => void save()}>
+        <Check className="size-[18px]" />
+      </button>
+    </div>
+  )
+}
+
+function Running({ state, refresh, addAccount, collect, hideAdd }: { state: AppState; refresh: () => void; addAccount: () => void; collect: () => void; hideAdd?: boolean }) {
+  const setFlag = useFlag(refresh)
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  return (
+    <div className="flex flex-col gap-6">
+      {!hideAdd && <div className="flex items-center justify-end">
+        <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border hover:bg-secondary disabled:opacity-50" aria-label="添加另一个 Fi 账号" title="添加另一个 Fi 账号" disabled={state.accounts.length >= 5} onClick={addAccount}>
+          <Plus className="size-[18px]" />
+        </button>
+      </div>}
+      <section className="flex flex-col rounded-[20px] bg-card p-6" aria-label="账号管理">
+        {state.accounts.map((account, i) => {
+          const cards = accountCards(state, account)
+          const isOpen = open.has(account.id)
+          return (
+            <div key={account.id} className={cn("flex flex-col gap-2 py-3", i > 0 && "border-t")}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span aria-hidden style={{ color: `var(--acct-${(i % 5) + 1})` }}>●</span>
+                  <b>{accountName(state, account)}</b>
+                </div>
+                <div className="flex items-center gap-1">
+                  <LoginMenu account={account} refresh={refresh} relogin={addAccount} />
+                  <button
+                    type="button"
+                    className={cn(ICON_BTN, account.detectContacts ? TONE.ok : TONE.off)}
+                    aria-pressed={account.detectContacts}
+                    aria-label={`从卡名识别联系人（名称 tg-{Telegram ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
+                    title={`从卡名识别联系人（名称 tg-{Telegram ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
+                    onClick={() => void setFlag(account, "detectContacts", !account.detectContacts)}
+                  >
+                    <ScanFace className="size-[18px]" />
+                  </button>
+                  <ScanMenu account={account} refresh={refresh} rescan={collect} />
+                </div>
+              </div>
+              <button type="button" className="flex min-h-10 items-center justify-between rounded-[14px] border px-3 font-medium hover:bg-secondary" aria-expanded={isOpen} onClick={() => toggle(account.id)}>
+                <span>{cards.length} 张卡</span>
+                <ChevronDown className={cn("size-[18px] text-muted-foreground transition-transform", isOpen && "rotate-180")} />
+              </button>
+              {isOpen && <CardTable state={state} account={account} refresh={refresh} />}
+            </div>
+          )
+        })}
+      </section>
+      <IgnoredList state={state} refresh={refresh} />
+    </div>
+  )
+}
+
+function IgnoredList({ state, refresh }: { state: AppState; refresh: () => void }) {
+  if (state.ignored.length === 0) return null
   const restore = async (fiDeviceId: string) => {
-    setBusy(fiDeviceId)
     try {
       await api(`/api/ignored/${encodeURIComponent(fiDeviceId)}/restore`, { method: "POST" })
       toast.success("已恢复，下次采集会重新加入")
       refresh()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 text-[0.8125rem] text-muted-foreground">
+      已删除 {state.ignored.length} 张：
+      {state.ignored.map((c) => (
+        <span key={c.fiDeviceId} className="inline-flex items-center gap-1">
+          {c.name}
+          <button type="button" className={ICON_BTN} aria-label={`恢复 ${c.name}`} title="恢复" onClick={() => void restore(c.fiDeviceId)}><Repeat className="size-4" /></button>
+        </span>
+      ))}
+    </p>
+  )
+}
+
+/* ---------- 开始使用 ---------- */
+
+function Step({ n, title, done, active, children }: { n: number; title: string; done: boolean; active: boolean; children: React.ReactNode }) {
+  const locked = !done && !active
+  return (
+    <li className="grid grid-cols-[32px_minmax(0,1fr)] gap-4 border-b py-4 last:border-b-0" aria-current={active ? "step" : undefined}>
+      <span aria-hidden className={cn("grid size-8 place-items-center rounded-full font-semibold", done ? "bg-(--ok-bg) text-(--ok)" : active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground")}>{done ? "✓" : n}</span>
+      <div className={cn("flex flex-col gap-3", locked && "opacity-60")}>
+        <h3 className="font-semibold">{title}</h3>
+        {!locked && children}
+      </div>
+    </li>
+  )
+}
+
+function Checklist({ state, refresh, addAccount, collect }: { state: AppState; refresh: () => void; addAccount: () => void; collect: () => void }) {
+  const steps = setupSteps(state)
+  const firstOpen = steps.findIndex((s) => !s)
+  return (
+    <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-labelledby="start">
+      <div className="flex items-center justify-between">
+        <h2 id="start" className="text-lg font-semibold">开始使用</h2>
+        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] text-muted-foreground">{steps.filter(Boolean).length} / 3</span>
+      </div>
+      <ol className="m-0 flex list-none flex-col p-0">
+        <Step n={1} title="连接 Google Fi" done={steps[0]} active={firstOpen === 0}>
+          {steps[0] ? (
+            state.accounts.map((a) => (
+              <div key={a.id} className="flex items-center justify-between py-2">
+                <b>{accountName(state, a)}</b>
+                <LoginMenu account={a} refresh={refresh} relogin={addAccount} />
+              </div>
+            ))
+          ) : (
+            <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={addAccount}>前往 Google Fi 登录 ↗</button>
+          )}
+        </Step>
+        <Step n={2} title="监控的卡" done={steps[1]} active={firstOpen === 1}>
+          <p className="flex items-center gap-2 text-muted-foreground">
+            已加入 {state.cards.length} 张卡
+            <button type="button" className={ICON_BTN} aria-label="重新扫描" title="重新扫描" onClick={collect}><RefreshCw className="size-[18px]" /></button>
+          </p>
+          {state.accounts.map((a) => (
+            <div key={a.id} className="flex flex-col rounded-[14px] border" role="group" aria-label={accountName(state, a)}>
+              {state.accounts.length > 1 && <div className="px-4 py-2 text-[0.8125rem] text-muted-foreground">{accountName(state, a)}</div>}
+              {accountCards(state, a).map((c) => (
+                <div key={c.id} className="flex items-center justify-between border-t px-4 py-2 first:border-t-0">
+                  <b><CardName card={c} index={state.cards.indexOf(c)} /></b>
+                  {c.role === "main" ? <span /> : <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.displayName}`} title="删除" onClick={() => void removeCard(state, c, refresh)}><Trash2 className="size-[18px]" /></button>}
+                </div>
+              ))}
+            </div>
+          ))}
+          <IgnoredList state={state} refresh={refresh} />
+        </Step>
+        <Step n={3} title="连接我的 Telegram" done={steps[2]} active={firstOpen === 2}>
+          <TelegramStep state={state} refresh={refresh} />
+        </Step>
+      </ol>
+    </section>
+  )
+}
+
+function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void }) {
+  const [token, setToken] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [bad, setBad] = useState(false)
+  const [replacing, setReplacing] = useState(false)
+  const bot = state.telegram.botUsername
+  const main = state.contacts.find((c) => c.isMain)
+
+  const save = async (value: string) => {
+    setBusy(true)
+    setBad(false)
+    try {
+      await api("/api/telegram/token", { method: "PUT", body: { token: value } })
+      setToken("")
+      setReplacing(false)
+      refresh()
+    } catch (e) {
+      setBad(true)
+      toast.error(e instanceof ApiError ? e.message : String(e))
     } finally {
-      setBusy(null)
+      setBusy(false)
+    }
+  }
+  const paste = async () => {
+    try {
+      const text = await navigator.clipboard.readText()
+      await save(text)
+    } catch {
+      toast.error("无法读取剪贴板，请在下面手动输入")
+    }
+  }
+  const connect = async () => {
+    try {
+      const invite = await api<Invite>("/api/contacts/main/invite", { method: "POST" })
+      window.open(invite.link, "_blank", "noopener")
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const test = async () => {
+    try {
+      await api("/api/telegram/test", { method: "POST", body: { contactKey: main?.key } })
+      toast.success("测试消息已发送")
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
     }
   }
 
+  if (!state.telegram.configured || replacing) {
+    return (
+      <>
+        <p className="text-muted-foreground">在 BotFather 创建机器人，复制 token 后点「粘贴 token」</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => void paste()}><ClipboardPaste className="size-[18px]" />粘贴 token</button>
+          <a className={BTN} href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">打开 BotFather ↗</a>
+        </div>
+        <details open={bad}>
+          <summary className="cursor-pointer text-[0.8125rem] text-muted-foreground">或手动输入</summary>
+          <form className="mt-3 flex items-start gap-3" onSubmit={(e) => { e.preventDefault(); void save(token) }}>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="tok" className="sr-only">机器人 token</label>
+              <input id="tok" type="password" autoComplete="off" placeholder="粘贴 BotFather 给你的 token" className="min-h-10 w-72 rounded-[14px] border bg-card px-3" value={token} aria-invalid={bad} aria-describedby={bad ? "tok-e" : undefined} onChange={(e) => setToken(e.target.value)} />
+              {bad && <span id="tok-e" className="text-[0.8125rem] text-(--bad)">这个 token 不对，请重新复制。</span>}
+            </div>
+            <button type="submit" className="inline-flex size-10 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground disabled:opacity-50" aria-label="保存并验证" title="保存并验证" disabled={busy || !token.trim()}><Check className="size-[18px]" /></button>
+          </form>
+        </details>
+      </>
+    )
+  }
+  if (!main?.connected) {
+    return (
+      <>
+        <p className="text-muted-foreground">机器人 @{bot} 已就绪</p>
+        {main?.invitePending ? (
+          <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p>等待你在 Telegram 里点「开始」…</p></div>
+        ) : (
+          <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={() => void connect()}>在 Telegram 里连接 ↗</button>
+        )}
+      </>
+    )
+  }
   return (
-    <div className="flex flex-col gap-6">
-      {state.accounts.map((account) => (
-        <Card key={account.id}>
-          <CardHeader>
-            <CardTitle className="text-base">{accountTitle(state, account)}</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {account.loginOk === false ? "登录已失效" : account.loginOk ? "登录有效" : "尚未校验"} · 最近采集 {fmtAgo(account.lastSuccessAt, state.now)}
-            </p>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {SWITCHES.filter((s) => !s.extensionOnly || isExtensionRuntime()).map((s) => (
-              <div key={s.key} className="flex items-center justify-between gap-4">
-                <Label htmlFor={`${account.id}-${s.key}`}>{s.label}</Label>
-                <Switch
-                  id={`${account.id}-${s.key}`}
-                  checked={account[s.key]}
-                  disabled={busy === `${account.id}:${s.key}`}
-                  onCheckedChange={(v) => void setFlag(account, s.key, v)}
-                />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      ))}
-      {state.accounts.length === 0 && <p className="text-sm text-muted-foreground">还没有账号。登录 Google 后会自动扫描并加入。</p>}
-      <div>
-        <Button variant="outline" onClick={addAccount} disabled={state.accounts.length >= 5}>
-          <UserPlus /> 添加账号
-        </Button>
-      </div>
-
-      {state.ignored.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">已忽略</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {state.ignored.map((c) => (
-              <div key={c.fiDeviceId} className="flex items-center justify-between gap-4">
-                <span className="text-sm">{c.name}</span>
-                <Button variant="ghost" size="icon" aria-label={`恢复 ${c.name}`} disabled={busy === c.fiDeviceId} onClick={() => void restore(c.fiDeviceId)}>
-                  <RotateCcw />
-                </Button>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-    </div>
+    <p className="flex items-center gap-1 text-muted-foreground">
+      已连接到 @{bot}。
+      <button type="button" className={ICON_BTN} aria-label="发送测试消息" title="发送测试消息" onClick={() => void test()}><Send className="size-[18px]" /></button>
+      <button type="button" className={ICON_BTN} aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><Repeat className="size-[18px]" /></button>
+    </p>
   )
 }
