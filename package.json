@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.json && npm --workspace extension run typecheck",
     "lint": "eslint server extension && npm --prefix web run lint",
     "test": "node --test --test-reporter=spec 'server/test/**/*.test.ts'",
+    "test:design": "npm run build:extension && node server/test/design-compare.mjs",
     "test:extension": "npm run build:extension && node server/test/extension-browser.mjs",
     "serve": "node server/src/cli.ts serve"
   },

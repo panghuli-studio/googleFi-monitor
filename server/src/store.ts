@@ -60,6 +60,8 @@ export const UNBOUND_ACCOUNT = "unbound";
 export interface AccountRow {
   id: string;
   authuser: number | null;
+  /** Chosen by the user; null falls back to a numbered default. */
+  name: string | null;
   loginOk: boolean | null;
   inventory: { lastSuccessAt: number; unconfigured: number } | null;
   /** New cards found by a scan are added automatically. */
@@ -73,6 +75,7 @@ export interface AccountRow {
 interface AccountDbRow {
   id: string;
   authuser: number | null;
+  name: string | null;
   login_ok: number | null;
   inventory_json: string | null;
   auto_scan: number;
@@ -83,6 +86,7 @@ interface AccountDbRow {
 const toAccount = (r: AccountDbRow): AccountRow => ({
   id: r.id,
   authuser: r.authuser,
+  name: r.name,
   loginOk: r.login_ok === null ? null : r.login_ok === 1,
   inventory: r.inventory_json ? (JSON.parse(r.inventory_json) as AccountRow["inventory"]) : null,
   autoScan: r.auto_scan === 1,

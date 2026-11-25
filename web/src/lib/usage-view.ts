@@ -12,6 +12,7 @@ export const bySeverity = (cards: CardView[]) =>
 
 /** The first account is "我的 Fi"; the others are numbered (Fi has no account name we can read). */
 export const accountName = (state: AppState, account: AccountView) => {
+  if (account.name) return account.name
   const i = state.accounts.findIndex((a) => a.id === account.id)
   return i <= 0 ? "我的 Fi" : `Fi 账号 ${i + 1}`
 }
