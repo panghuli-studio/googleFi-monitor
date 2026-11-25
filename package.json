@@ -3,18 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "extension"
+  ],
   "engines": {
     "node": ">=26"
   },
   "scripts": {
-    "build": "npm run typecheck && npm --prefix web run build",
-    "typecheck": "tsc -p tsconfig.json",
-    "lint": "eslint server && npm --prefix web run lint",
+    "build": "npm run typecheck && npm --prefix web run build && npm run build:extension",
+    "build:extension": "npm --workspace extension run build",
+    "typecheck": "tsc -p tsconfig.json && npm --workspace extension run typecheck",
+    "lint": "eslint server extension && npm --prefix web run lint",
     "test": "node --test --test-reporter=spec 'server/test/**/*.test.ts'",
+    "test:extension": "npm run build:extension && node server/test/extension-browser.mjs",
     "serve": "node server/src/cli.ts serve"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@noble/hashes": "^2.4.0",
     "async-mutex": "^0.5.0",
     "better-sqlite3": "^13.2.0",
     "grammy": "^1.46.0",
@@ -25,6 +31,7 @@
     "proper-lockfile": "^4.1.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.6",

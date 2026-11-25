@@ -5,3 +5,6 @@ node_modules/
 *.db-shm
 .env*
 .scratch/
+extension/.output/
+extension/.wxt/
+extension-spike/parser.js

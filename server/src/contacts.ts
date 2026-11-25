@@ -1,11 +1,12 @@
-import { createHash, randomBytes } from "node:crypto";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import type { DB } from "./db.ts";
 import { closeIncident } from "./events.ts";
 import { currentVersion, getSetting, loadConfig, now, saveConfig, type BusinessConfig } from "./store.ts";
 
 export const INVITE_TTL_SECONDS = 7 * 86400;
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+const hashToken = (token: string) => bytesToHex(sha256(new TextEncoder().encode(token)));
 
 export class ContactError extends Error {}
 
@@ -34,7 +35,7 @@ export interface Invite {
 export function issueInvite(db: DB, contactKey: string, nowSec = now()): Invite {
   const exists = db.prepare("SELECT 1 FROM contacts WHERE key = ?").get(contactKey);
   if (!exists) throw new ContactError("联系人不存在");
-  const token = randomBytes(18).toString("base64url");
+  const token = randomBytes(18).toBase64({ alphabet: "base64url", omitPadding: true });
   const expiresAt = nowSec + INVITE_TTL_SECONDS;
   db.transaction(() => {
     db.prepare("DELETE FROM invites WHERE contact_key = ?").run(contactKey);

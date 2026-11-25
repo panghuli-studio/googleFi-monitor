@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { LoginRequiredError, parseAccountHtml, StructureError } from "../src/parser.ts";
 import { CYCLE_END, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, variant, withUsage } from "./helpers.ts";
@@ -67,6 +68,96 @@ test("non-numeric usage values are rejected", () => {
 test("a missing cycle end is rejected", () => {
   const html = variant((t) => t.replace("Cycle ends", "Cycle stops"));
   assert.throws(() => parseAccountHtml(html), /Cycle ends/);
+});
+
+test("the family account uses device-bound raw usage records rather than the empty chart template", () => {
+  const html = readFileSync(new URL("./fixtures/account-family-2026-11.html", import.meta.url), "utf8");
+  const r = parseAccountHtml(html);
+  assert.equal(r.accountId, "100000000002");
+  assert.equal(r.cycleStart, 1792911600);
+  assert.equal(r.cycleEnd, 1795593600);
+  assert.deepEqual(r.cards.map((c) => [c.fiDeviceId, c.role, c.usageBytes, c.displayText]), [
+    ["device-sample-main", "main", 39159900, "0.04 GB"],
+    ["device-sample-data", "data_only", 138361312, "0.13 GB"],
+  ]);
+  assert.equal(r.cards[0].dayStarts.length, 31);
+  assert.equal(r.cards[0].dayStarts[8] - r.cards[0].dayStarts[7], 90000);
+  assert.equal(r.cards[0].deviceDaily[30], 39159900);
+  assert.equal(r.cards[0].tetheredDaily, null);
+  assert.equal(r.accountDaily, null);
+});
+
+test("raw usage is rejected when a nonzero card record is missing, identities conflict, or totals and dates disagree", () => {
+  const html = readFileSync(new URL("./fixtures/account-family-2026-11.html", import.meta.url), "utf8");
+  const mutations: ((records: unknown[][]) => void)[] = [
+    (records) => { records.pop(); },
+    (records) => { records[0][5] = "other-account"; },
+    (records) => { records[0][2] = [null, 1]; },
+    (records) => { records[0][20] = [138361312]; },
+    (records) => { records[0][11] = 1795680000; },
+    (records) => {
+      const conflicting = structuredClone(records[0]);
+      conflicting[2] = [null, 31];
+      conflicting[20] = Array(31).fill(1);
+      records.push(conflicting);
+    },
+  ];
+  for (const mutate of mutations) {
+    const changed = variant((text) => {
+      const data = JSON.parse(text);
+      mutate(data.records);
+      return JSON.stringify(data);
+    }, html);
+    assert.throws(() => parseAccountHtml(changed), StructureError);
+  }
+});
+
+test("identical raw records embedded in several page blocks are not counted twice", () => {
+  const html = readFileSync(new URL("./fixtures/account-family-2026-11.html", import.meta.url), "utf8");
+  const duplicated = variant((text) => {
+    const data = JSON.parse(text);
+    data.copy = structuredClone(data.records);
+    return JSON.stringify(data);
+  }, html);
+  assert.deepEqual(parseAccountHtml(duplicated), parseAccountHtml(html));
+});
+
+test("a newly activated SIM displaying zero has zero usage when Fi omits its raw record", () => {
+  const html = readFileSync(new URL("./fixtures/account-family-new-sim-2026-11.html", import.meta.url), "utf8");
+  const r = parseAccountHtml(html);
+  const unused = r.cards.find((c) => c.fiDeviceId === "device-sample-new");
+  assert.ok(unused);
+  assert.equal(unused.role, "data_only");
+  assert.equal(unused.usageBytes, 0);
+  assert.equal(unused.displayText, "0 GB");
+  assert.deepEqual(unused.dayStarts, r.cards[0].dayStarts);
+  assert.deepEqual(unused.deviceDaily, Array(31).fill(0));
+  assert.equal(r.cards[0].usageBytes, 39159900);
+  assert.equal(r.cards[1].usageBytes, 138361312);
+});
+
+test("an unused card can be first in the list without losing the verified account cycle", () => {
+  const html = readFileSync(new URL("./fixtures/account-family-new-sim-2026-11.html", import.meta.url), "utf8");
+  const reordered = variant((text) => {
+    const data = JSON.parse(text);
+    data.devices.unshift(data.devices.pop());
+    return JSON.stringify(data);
+  }, html);
+  const r = parseAccountHtml(reordered);
+  assert.equal(r.cards[0].fiDeviceId, "device-sample-new");
+  assert.equal(r.cards[0].usageBytes, 0);
+  assert.equal(r.cycleStart, 1792911600);
+  assert.equal(r.cycleEnd, 1795593600);
+});
+
+test("omitted usage cannot invent a billing cycle when no verified cycle exists", () => {
+  const html = readFileSync(new URL("./fixtures/account-family-new-sim-2026-11.html", import.meta.url), "utf8");
+  const noRecords = variant((text) => {
+    const data = JSON.parse(text);
+    data.records = [];
+    return JSON.stringify(data);
+  }, html);
+  assert.throws(() => parseAccountHtml(noRecords), /找不到账期终点/);
 });
 
 test("inconsistent account ids are rejected", () => {

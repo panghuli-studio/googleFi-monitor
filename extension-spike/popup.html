@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { font: 12px system-ui; width: 460px; margin: 8px; }
+  button { margin-right: 6px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  td, th { border-bottom: 1px solid #ccc; padding: 2px 4px; text-align: left; vertical-align: top; }
+  .bad { color: #b00020; }
+</style>
+<button id="run">立即采集</button>
+<button id="clear">清空记录</button>
+<label>间隔(分钟) <input id="period" type="number" min="1" value="1" style="width:48px"></label>
+<button id="set">设置</button>
+<label>authuser <input id="authuser" type="number" min="0" value="0" style="width:40px"></label>
+<button id="setAu">设置</button>
+<button id="dl">下载最近一次页面 HTML</button>
+<button id="dlNetwork">下载本机 Fi 数据响应</button>
+<div id="summary"></div>
+<table id="t"></table>
+<script src="popup.js" type="module"></script>

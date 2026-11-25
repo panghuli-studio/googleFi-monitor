@@ -123,7 +123,20 @@ export class ApiError extends Error {
   }
 }
 
+type ApiInit = { method?: string; body?: unknown }
+type ApiTransport = (path: string, init?: ApiInit) => Promise<unknown>
+let transport: ApiTransport | null = null
+let environment: "web" | "extension" = "web"
+
+export function setApiTransport(value: ApiTransport, kind: "web" | "extension") {
+  transport = value
+  environment = kind
+}
+
+export function isExtensionRuntime() { return environment === "extension" }
+
 export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  if (transport) return await transport(path, init) as T
   const res = await fetch(path, {
     method: init?.method ?? "GET",
     headers: init?.body === undefined ? undefined : { "content-type": "application/json" },

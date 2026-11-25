@@ -1,0 +1,66 @@
+# Chrome Web Store — Google Fi Monitor
+
+Last Updated: 2026-11-25
+
+## Store Listing
+
+Extension Name: Google Fi Monitor
+
+Short Description: 查看 Google Fi 每张卡的流量，管理联系人和 Telegram 用量提醒。
+
+Detailed Description: 在本机查看 Google Fi 主卡与副卡的账期用量、每日趋势及采集状态。为每张卡设置流量限额和提醒阈值，邀请联系人接收 Telegram 通知，查看事件和配置历史。弹窗快速查看，独立设置页管理全部配置，支持深浅主题。Chrome 运行时定时采集，Fi 页面无需保持打开。自动下线功能尚未上线。
+
+Category: Productivity
+
+Single Purpose: 本机 Google Fi 用量监控与联系人提醒。
+
+Primary Language: 中文
+
+## Graphics & Assets
+
+界面已改版，需要重新制作商店截图与图标。尚未准备正式商店素材，不发布。
+
+## Permissions Justification
+
+生产清单位于 `extension/wxt.config.ts`，构建产物 `extension/.output/chrome-mv3/manifest.json`。
+
+| Permission | Type | Justification |
+|---|---|---|
+| alarms | permissions | Schedule account usage collection and check incoming Telegram invitation messages while Chrome is running. |
+| https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. |
+| https://api.telegram.org/* | host_permissions | Validate the user-provided bot, receive contact invitation responses and usage commands, and deliver configured usage alerts to connected contacts. |
+
+不申请 tabs、cookies、下载或所有网站权限。打开设置与 Fi 页面不需要读取其他标签页。IndexedDB 不需要 storage 权限。
+
+`extension-spike/` 是单独的诊断扩展，额外使用 storage 保存样本，并声明 devtools_page 观察指定 Fi 数据响应。诊断工具不打包进本版，不作为生产权限申请理由。
+
+## Privacy & Data Use
+
+账户页仅在后台解析，不保存原始 HTML。配置、用量历史、联系人、邀请散列和机器人密钥仅保存在本扩展的本机数据库中。Google 登录由 Chrome 管理，扩展不导出或保存 Cookie。机器人密钥不在界面或配置导出中回显。
+
+向 Google Fi 发账户页读取请求；向 Telegram 验证机器人、接收联系人消息、发送用量提醒和配置机器人菜单。提醒及命令回复包含对应联系人有权查看的卡片名称、用量和事件信息。不使用分析、广告或追踪服务，不向其他服务上传数据。
+
+## Privacy Policy
+
+未发布，尚无公开隐私政策。正式提交前需补齐匹配上述行为的政策链接。
+
+## Distribution
+
+仅本地未打包开发版本。最低 Chrome 144。
+
+## Developer Info
+
+发布者信息尚未准备。
+
+## Version History
+
+| Version | Date | Changes | Status |
+|---|---|---|---|
+| 0.1.0 | 2026-11-25 | 完整本机监控、联系人、提醒、配置历史及新弹窗和设置页 | 本地开发，未发布 |
+| 0.0.1 | 2026-11-25 | 独立采样与诊断工具 | 诊断历史版本 |
+
+## Review Notes
+
+扩展只执行打包的本地代码。`wasm-unsafe-eval` 仅用于运行本地 SQLite WebAssembly，不允许普通 eval、远程代码或内联脚本。无需保持 Fi 页面打开；浏览器退出、休眠或网络中断会延后采集。
+
+真实账号最新三卡页面已在本地验证解析。完整扩展在用户 Chrome 中的现场采集及真实 Telegram 流程仍需验证；独立测试浏览器与脱敏样本不能代替这些步骤。正式发布前仍需素材、隐私政策及审核。
