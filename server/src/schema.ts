@@ -156,6 +156,42 @@ export const MIGRATIONS: string[] = [
   DROP TABLE cards;
   ALTER TABLE cards_new RENAME TO cards;
   `,
+  // Accounts become rows. The single-account settings move in; a login or cards without an identified
+  // account belong to the placeholder account 'unbound'. login_checked_at was written but never read.
+  `
+  CREATE TABLE accounts (
+    id TEXT PRIMARY KEY,
+    authuser INTEGER,
+    login_ok INTEGER,
+    inventory_json TEXT,
+    created_at INTEGER NOT NULL
+  );
+  INSERT INTO accounts (id, authuser, login_ok, inventory_json, created_at)
+    SELECT COALESCE((SELECT value FROM settings WHERE key = 'account_id'), 'unbound'),
+           (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'browser_authuser'),
+           (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'login_ok'),
+           (SELECT value FROM settings WHERE key = 'inventory'),
+           CAST(strftime('%s', 'now') AS INTEGER)
+    WHERE EXISTS (SELECT 1 FROM settings WHERE key IN ('account_id', 'browser_authuser', 'login_ok', 'inventory'))
+       OR EXISTS (SELECT 1 FROM cards);
+  CREATE TABLE cards_new (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    fi_device_id TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('main', 'data_only')),
+    limit_gb REAL NOT NULL,
+    warning_percent REAL NOT NULL,
+    contact TEXT,
+    first_configured_at INTEGER NOT NULL,
+    disconnected INTEGER NOT NULL DEFAULT 0
+  );
+  INSERT INTO cards_new (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at, disconnected)
+    SELECT id, (SELECT id FROM accounts ORDER BY created_at, id LIMIT 1), fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at, disconnected FROM cards;
+  DROP TABLE cards;
+  ALTER TABLE cards_new RENAME TO cards;
+  DELETE FROM settings WHERE key IN ('account_id', 'browser_authuser', 'login_ok', 'login_checked_at', 'inventory');
+  `,
 ];
 
 

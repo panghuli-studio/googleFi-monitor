@@ -5,7 +5,7 @@ import { BrowserMonitor } from "../../extension/src/service.ts";
 import { LoginFlow } from "../../extension/src/login-flow.ts";
 import { createApi } from "../src/api-core.ts";
 import { handleMessage } from "../src/bot.ts";
-import { getSetting, setSetting } from "../src/store.ts";
+import { boundAccountId, getSetting, primaryAccount, setSetting } from "../src/store.ts";
 import { fakeFetcher, FIXTURE } from "./helpers.ts";
 
 test("the extension reuses scan, contacts, invite redemption, thresholds and durable history", async () => {
@@ -34,7 +34,7 @@ test("the extension reuses scan, contacts, invite redemption, thresholds and dur
   assert.equal(result.ok, true);
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM samples").get() as { n: number }).n, 4);
   const restored = await openPortableDb(persisted);
-  assert.equal(getSetting(restored, "account_id"), scan.accountId);
+  assert.equal(boundAccountId(restored), scan.accountId);
   assert.equal((restored.prepare("SELECT COUNT(*) AS n FROM contacts").get() as { n: number }).n, 2);
   assert.ok((restored.prepare("SELECT COUNT(*) AS n FROM config_versions").get() as { n: number }).n >= 3);
   assert.equal((restored.prepare("SELECT COUNT(*) AS n FROM samples").get() as { n: number }).n, 4);
@@ -75,7 +75,7 @@ test("Google Fi login follows the chosen account and returns to settings after v
   assert.deepEqual(returned, [3]);
   assert.equal(svc.authuser(), 1);
   assert.equal(resumed.pending(), null);
-  assert.equal(getSetting(db, "login_ok"), "1");
+  assert.equal(primaryAccount(db)?.loginOk, true);
   db.close();
 });
 
@@ -91,6 +91,6 @@ test("an incomplete Fi login stays on the Google page and reports the next step"
   assert.equal(returned, false);
   assert.notEqual(flow.pending(), null);
   assert.match(getSetting(db, "browser_login_error")!, /完成登录/);
-  assert.equal(getSetting(db, "login_ok"), null);
+  assert.equal(primaryAccount(db)?.loginOk ?? null, null);
   db.close();
 });

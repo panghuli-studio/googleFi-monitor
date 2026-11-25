@@ -25,3 +25,43 @@ test("migrating twice is a no-op", () => {
   migrate(db);
   assert.equal(db.pragma("user_version", { simple: true }), MIGRATIONS.length);
 });
+
+test("accounts migration moves the single-account settings into one account row", () => {
+  const db = openDb(":memory:", 4);
+  db.prepare("INSERT INTO settings (key, value) VALUES ('account_id', '100000000001'), ('browser_authuser', '2'), ('login_ok', '1'), ('login_checked_at', '1800000000'), ('inventory', '{\"lastSuccessAt\":5,\"unconfigured\":1}')").run();
+  db.prepare(
+    `INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
+     VALUES ('main_01', 'd1', '主卡', 'main', 10, 90, 'admin', 0), ('data_01', 'd2', '副卡 A', 'data_only', 10, 90, NULL, 0)`,
+  ).run();
+  migrate(db);
+  assert.deepEqual(db.prepare("SELECT id, authuser, login_ok, inventory_json FROM accounts").all(), [
+    { id: "100000000001", authuser: 2, login_ok: 1, inventory_json: '{"lastSuccessAt":5,"unconfigured":1}' },
+  ]);
+  assert.deepEqual(db.prepare("SELECT id, account_id FROM cards ORDER BY id").all(), [
+    { id: "data_01", account_id: "100000000001" },
+    { id: "main_01", account_id: "100000000001" },
+  ]);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM settings WHERE key IN ('account_id','browser_authuser','login_ok','login_checked_at','inventory')").get() as { n: number }).n, 0);
+});
+
+test("a login with no identified account, and cards with no account, land on the placeholder", () => {
+  const login = openDb(":memory:", 4);
+  login.prepare("INSERT INTO settings (key, value) VALUES ('login_ok', '1')").run();
+  migrate(login);
+  assert.deepEqual(login.prepare("SELECT id, login_ok FROM accounts").all(), [{ id: "unbound", login_ok: 1 }]);
+
+  const cards = openDb(":memory:", 4);
+  cards.prepare(
+    `INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
+     VALUES ('main_01', 'd1', '主卡', 'main', 10, 90, NULL, 0)`,
+  ).run();
+  migrate(cards);
+  assert.deepEqual(cards.prepare("SELECT id FROM accounts").all(), [{ id: "unbound" }]);
+  assert.deepEqual(cards.prepare("SELECT account_id FROM cards").all(), [{ account_id: "unbound" }]);
+});
+
+test("an empty database gets no account row", () => {
+  const db = openDb(":memory:", 4);
+  migrate(db);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM accounts").get() as { n: number }).n, 0);
+});
