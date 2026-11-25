@@ -168,6 +168,19 @@ export function listAccounts(db: DB): AccountRow[] {
   return (db.prepare("SELECT * FROM accounts ORDER BY created_at, id").all() as AccountDbRow[]).map(toAccount);
 }
 
+/**
+ * Hands the stored bot token over (to the extension) and removes it here, so the server stops polling that bot:
+ * two pollers on one bot would steal each other's updates.
+ */
+export function takeTelegramToken(db: DB): string | null {
+  const token = getSetting(db, "telegram_token");
+  if (!token) return null;
+  setSetting(db, "telegram_token", null);
+  setSetting(db, "telegram_bot_username", null);
+  setSetting(db, "telegram_offset", null);
+  return token;
+}
+
 export function getNumberSetting(db: DB, key: string, fallback: number): number {
   const v = getSetting(db, key);
   return v === null ? fallback : Number(v);

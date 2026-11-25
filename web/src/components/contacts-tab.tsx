@@ -72,9 +72,12 @@ export function MainContactCard({ state, refresh }: { state: AppState; refresh: 
   const main = state.contacts.find((c) => c.isMain)
   const blocked = noBot(state) ?? (state.cards.some((c) => c.role === "main") ? null : "先扫描卡片。")
 
+  // The main contact is the user themself, so the link opens Telegram directly instead of being shown.
   const generate = async () => {
     const r = await run(() => api<Invite>("/api/contacts/main/invite", { method: "POST" }))
-    if (r) setInvite(r)
+    if (!r) return
+    setInvite(r)
+    window.open(r.link, "_blank", "noopener")
   }
 
   return (
@@ -89,10 +92,9 @@ export function MainContactCard({ state, refresh }: { state: AppState; refresh: 
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {invite && !main?.connected && <InviteLink invite={invite} />}
         <div className="flex flex-wrap gap-2">
           <Button variant={main?.connected ? "outline" : "default"} disabled={busy || !!blocked} onClick={generate}>
-            <Link2 /> {main?.connected ? "重新接通（生成新链接）" : invite ? "重新生成链接" : "生成邀请链接"}
+            <Link2 /> {main?.connected ? "重新连接" : invite ? "再次打开 Telegram" : "在 Telegram 里连接"}
           </Button>
           {main?.connected && (
             <Button variant="outline" disabled={busy} onClick={() => run(() => api("/api/telegram/test", { method: "POST", body: { contactKey: main.key } }), "测试消息已发送")}>
