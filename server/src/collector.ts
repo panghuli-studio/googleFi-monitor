@@ -3,9 +3,10 @@ import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident
 import type { FetchResult } from "./fetcher.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
 import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
-import { boundAccountId, currentVersion, ensureAccount, getSetting, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting } from "./store.ts";
+import { currentVersion, ensureAccount, getSetting, listAccounts, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting, UNBOUND_ACCOUNT, type AccountRow } from "./store.ts";
 
-export type PageFetcher = (state: StorageState, timeoutMs: number) => Promise<FetchResult>;
+/** `authuser` selects one of the Google accounts signed in to the same browser. */
+export type PageFetcher = (state: StorageState, timeoutMs: number, authuser?: number) => Promise<FetchResult>;
 
 export interface RoundResult {
   ok: boolean;
@@ -23,17 +24,17 @@ export function saveStorageState(db: DB, state: StorageState) {
 }
 
 /** Reads and parses the account page; does not write anything. */
-export async function readAccount(state: StorageState, fetcher: PageFetcher, timeoutMs: number): Promise<{ parsed: ParsedAccount; fetched: FetchResult }> {
-  const fetched = await fetcher(state, timeoutMs);
+export async function readAccount(state: StorageState, fetcher: PageFetcher, timeoutMs: number, authuser?: number): Promise<{ parsed: ParsedAccount; fetched: FetchResult }> {
+  const fetched = await fetcher(state, timeoutMs, authuser);
   if (fetched.status >= 400) throw new Error(`账户页返回 HTTP ${fetched.status}`);
   return { parsed: parseAccountHtml(fetched.html, fetched.finalUrl), fetched };
 }
 
-/** The bound member account has one logical main line; its handset ID can change. */
-export function mainDeviceReplacement(db: DB, parsed: ParsedAccount) {
-  if (boundAccountId(db) !== parsed.accountId) return null;
+/** A bound member account has one logical main line; its handset ID can change. */
+export function mainDeviceReplacement(db: DB, accountId: string | null, parsed: ParsedAccount) {
+  if (accountId === null || accountId !== parsed.accountId) return null;
   const cards = listCards(db);
-  const mains = cards.filter((c) => c.role === "main");
+  const mains = cards.filter((c) => c.accountId === accountId && c.role === "main");
   const candidates = parsed.cards.filter((c) => c.role === "main");
   if (mains.length !== 1 || candidates.length !== 1) return null;
   const card = mains[0];
@@ -43,9 +44,9 @@ export function mainDeviceReplacement(db: DB, parsed: ParsedAccount) {
   return { card, device };
 }
 
-function markCardsAttempt(db: DB, error: string) {
+function markCardsAttempt(db: DB, accountId: string, error: string) {
   const t = now();
-  for (const c of listCards(db)) {
+  for (const c of listCards(db).filter((card) => card.accountId === accountId)) {
     db.prepare(
       `INSERT INTO card_state (card_id, last_attempt_at, last_ok, last_error) VALUES (?, ?, 0, ?)
        ON CONFLICT(card_id) DO UPDATE SET last_attempt_at = excluded.last_attempt_at, last_ok = 0, last_error = excluded.last_error`,
@@ -54,36 +55,46 @@ function markCardsAttempt(db: DB, error: string) {
 }
 
 /**
- * One collection round. Samples, the threshold events they produce and admin incidents are
- * written in a single transaction (outbox); sending happens elsewhere.
+ * One collection round: every account is read in turn, each in its own round row and transaction, so one
+ * account failing never rolls back or blocks another. The result is ok only when all accounts were.
  */
 export async function collectRound(db: DB, fetcher: PageFetcher, state = loadStorageState(db)): Promise<RoundResult> {
-  const startedAt = now();
-  const roundId = Number(db.prepare("INSERT INTO rounds (started_at) VALUES (?)").run(startedAt).lastInsertRowid);
+  if (!state) {
+    const roundId = Number(db.prepare("INSERT INTO rounds (started_at) VALUES (?)").run(now()).lastInsertRowid);
+    db.prepare("UPDATE rounds SET finished_at = ?, ok = 0, error = ? WHERE id = ?").run(now(), "尚未登录 Google", roundId);
+    return { ok: false, error: "尚未登录 Google" };
+  }
+  const accounts = listAccounts(db);
+  if (!accounts.length) accounts.push(ensureAccount(db));
+  const results: RoundResult[] = [];
+  for (const account of accounts) results.push(await collectAccount(db, fetcher, state, account));
+  const failed = results.filter((r) => !r.ok);
+  return { ok: failed.length === 0, error: failed.length ? failed.map((r) => r.error).join("；") : undefined, cards: results.reduce((n, r) => n + (r.cards ?? 0), 0) };
+}
+
+/** Samples, the threshold events they produce and admin incidents are written in one transaction (outbox); sending happens elsewhere. */
+async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState, account: AccountRow): Promise<RoundResult> {
+  const accountId = account.id;
+  const roundId = Number(db.prepare("INSERT INTO rounds (started_at, account_id) VALUES (?, ?)").run(now(), accountId).lastInsertRowid);
   const finish = (ok: boolean, error?: string) =>
     db.prepare("UPDATE rounds SET finished_at = ?, ok = ?, error = ? WHERE id = ?").run(now(), ok ? 1 : 0, error ?? null, roundId);
 
-  if (!state) {
-    finish(false, "尚未登录 Google");
-    return { ok: false, error: "尚未登录 Google" };
-  }
   const cfg = loadConfig(db);
-  const accountId = ensureAccount(db).id;
   let result: { parsed: ParsedAccount; fetched: FetchResult };
   try {
-    result = await readAccount(state, fetcher, cfg.timeoutMinutes * 60_000);
+    result = await readAccount(state, fetcher, cfg.timeoutMinutes * 60_000, account.authuser ?? undefined);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     db.transaction(() => {
       if (err instanceof LoginRequiredError) {
-        setLoginOk(db, false);
+        setLoginOk(db, false, accountId);
         openIncident(db, "login", accountId, `${msg}。所有卡暂停更新，请在管理页面重新登录 Google。`);
       } else if (err instanceof StructureError) {
         openIncident(db, "inventory", accountId, `${msg}。本轮没有写入任何读数。`);
       } else {
         openIncident(db, "inventory", accountId, `读取账户页失败：${msg}`);
       }
-      markCardsAttempt(db, msg);
+      markCardsAttempt(db, accountId, msg);
       finish(false, msg);
     })();
     return { ok: false, error: msg };
@@ -93,26 +104,26 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
   const t = now();
   const outcome = db.transaction((): RoundResult => {
     saveStorageState(db, fetched.storageState);
-    setLoginOk(db, true);
+    setLoginOk(db, true, accountId);
     closeIncident(db, "login", accountId, "账户页已能正常读取。");
 
-    const bound = boundAccountId(db);
+    const bound = accountId === UNBOUND_ACCOUNT ? null : accountId;
     if (bound && bound !== parsed.accountId) {
       openIncident(db, "account_mismatch", accountId, "读到的 Google Fi 账号与绑定的账号不同，本轮不写入任何读数。");
-      markCardsAttempt(db, "账号与绑定不符");
+      markCardsAttempt(db, accountId, "账号与绑定不符");
       finish(false, "账号与绑定不符");
       return { ok: false, error: "账号与绑定不符" };
     }
     closeIncident(db, "account_mismatch", accountId, "账号与绑定一致。");
     closeIncident(db, "inventory", accountId, "完整卡列表核验成功。");
 
-    const replacement = mainDeviceReplacement(db, parsed);
+    const replacement = mainDeviceReplacement(db, bound, parsed);
     if (replacement) {
       const config = loadConfig(db);
       config.cards = config.cards.map((c) => c.id === replacement.card.id ? { ...c, fiDeviceId: replacement.device.fiDeviceId } : c);
       saveConfig(db, config, currentVersion(db), { allowIncomplete: true });
     }
-    const cards = listCards(db);
+    const cards = listCards(db).filter((c) => c.accountId === accountId);
     const configured = new Map(cards.map((c) => [c.fiDeviceId, c]));
     const seen = new Set(parsed.cards.map((c) => c.fiDeviceId));
     let unconfigured = 0;
@@ -124,14 +135,15 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
         "unconfigured",
         pc.fiDeviceId,
         `账号下有一张未配置的${pc.role === "main" ? "主卡" : "Data-only SIM"}「${pc.name}」，请在管理页面点“扫描卡片”后添加。`,
+        { accountId },
       );
     }
-    const openUnconfigured = db.prepare("SELECT scope FROM incidents WHERE type = 'unconfigured' AND open = 1").all() as { scope: string }[];
+    const openUnconfigured = db.prepare("SELECT scope FROM incidents WHERE type = 'unconfigured' AND open = 1 AND account_id = ?").all(accountId) as { scope: string }[];
     for (const { scope } of openUnconfigured) {
       if (configured.has(scope)) closeIncident(db, "unconfigured", scope, "该卡已加入配置。");
       else if (!seen.has(scope)) closeIncident(db, "unconfigured", scope, "该卡已不在账号的卡列表中。");
     }
-    setInventory(db, { lastSuccessAt: t, unconfigured });
+    setInventory(db, { lastSuccessAt: t, unconfigured }, accountId);
 
     const insSample = db.prepare(
       `INSERT INTO samples (round_id, card_id, collected_at, cycle_start, cycle_end, usage_bytes, tethered_bytes, display_text, day_starts, device_daily)
@@ -152,7 +164,7 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
           )
           .get(card.id, t, reason) as { consecutive_failures: number };
         if (row.consecutive_failures >= 2) {
-          openIncident(db, "card_failure", card.id, `${card.displayName} 连续 ${row.consecutive_failures} 轮无法读取：${reason}。`);
+          openIncident(db, "card_failure", card.id, `${card.displayName} 连续 ${row.consecutive_failures} 轮无法读取：${reason}。`, { accountId });
         }
         continue;
       }

@@ -212,8 +212,8 @@ test("main phone replacement preserves the logical card and resumes collection",
   const version = currentVersion(db);
   const replacement = "device-2000000000000000001";
   const page = variant((text) => text.replaceAll(MAIN, replacement));
-  openIncident(db, "card_failure", "main", "旧设备已不在列表");
-  openIncident(db, "unconfigured", replacement, "新主卡尚未关联");
+  openIncident(db, "card_failure", "main", "旧设备已不在列表", { accountId: ACCOUNT });
+  openIncident(db, "unconfigured", replacement, "新主卡尚未关联", { accountId: ACCOUNT });
   await collectRound(db, fakeFetcher([page]));
   await collectRound(db, fakeFetcher([page]));
   const after = loadConfig(db);
