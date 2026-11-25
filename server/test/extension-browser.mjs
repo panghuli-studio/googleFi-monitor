@@ -124,6 +124,18 @@ try {
     assert.deepEqual(popupAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => ({ target: node.target, detail: node.failureSummary })) })), [], `弹窗无障碍检查：${theme}`);
     await popup.close();
   }
+  await options.reload();
+  await options.getByRole("tab", { name: "用量概览", exact: true }).click();
+  await options.getByRole("button", { name: "副卡 C 操作" }).first().click();
+  await options.getByRole("menuitem", { name: "编辑限额与提醒" }).click();
+  await options.getByRole("button", { name: "删除 副卡 C" }).click();
+  await options.getByRole("alertdialog").getByRole("button", { name: "删除", exact: true }).click();
+  await options.getByText("已删除 副卡 C").waitFor();
+  await options.getByRole("tab", { name: "账号", exact: true }).click();
+  await options.getByRole("button", { name: "恢复 副卡 C" }).waitFor();
+  const afterDelete = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
+  assert.equal(afterDelete.data.cards.some((card) => card.id === "data_c"), false);
+  assert.deepEqual(afterDelete.data.ignored.map((card) => card.name), ["副卡 C"]);
   assert.deepEqual(errors, []);
   console.log("扩展浏览器验证通过：重启恢复、卡片用量、联系人、登录弹层、深浅主题、375px 布局和无障碍检查。");
   console.log(`截图保存到 ${output}`);
