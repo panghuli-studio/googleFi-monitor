@@ -192,6 +192,11 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE cards_new RENAME TO cards;
   DELETE FROM settings WHERE key IN ('account_id', 'browser_authuser', 'login_ok', 'login_checked_at', 'inventory');
   `,
+  // Per-card switch: disconnect the card once usage reaches the limit. Data-only SIMs default on, main lines off.
+  `
+  ALTER TABLE cards ADD COLUMN auto_disconnect INTEGER NOT NULL DEFAULT 0;
+  UPDATE cards SET auto_disconnect = 1 WHERE role = 'data_only';
+  `,
 ];
 
 

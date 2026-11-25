@@ -10,6 +10,7 @@ export interface CardConfig {
   role: Role
   limitGb: number
   warningPercent: number
+  autoDisconnect: boolean
   contact: string | null
 }
 
@@ -169,6 +170,7 @@ export function configFromState(s: AppState): BusinessConfig {
       role: c.role,
       limitGb: c.limitGb,
       warningPercent: c.warningPercent,
+      autoDisconnect: c.autoDisconnect,
       contact: c.contact,
     })),
   }

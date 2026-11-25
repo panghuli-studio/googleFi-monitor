@@ -65,3 +65,17 @@ test("an empty database gets no account row", () => {
   migrate(db);
   assert.equal((db.prepare("SELECT COUNT(*) n FROM accounts").get() as { n: number }).n, 0);
 });
+
+test("auto-disconnect migration: data-only SIMs on, main lines off, and new cards follow their type", () => {
+  const db = openDb(":memory:", 5);
+  db.prepare("INSERT INTO accounts (id, created_at) VALUES ('100000000001', 1)").run();
+  db.prepare(
+    `INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
+     VALUES ('main_01', '100000000001', 'd1', '主卡', 'main', 10, 90, NULL, 0), ('data_01', '100000000001', 'd2', '副卡 A', 'data_only', 10, 90, NULL, 0)`,
+  ).run();
+  migrate(db);
+  assert.deepEqual(db.prepare("SELECT id, auto_disconnect FROM cards ORDER BY id").all(), [
+    { id: "data_01", auto_disconnect: 1 },
+    { id: "main_01", auto_disconnect: 0 },
+  ]);
+});

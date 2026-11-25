@@ -88,10 +88,10 @@ export function configuredDb(overrides: (cfg: BusinessConfig) => void = () => {}
       { key: "c2", name: "联系人 2", chatId: "1003" },
     ],
     cards: [
-      { id: "main", fiDeviceId: MAIN, displayName: "主卡", role: "main", limitGb: 10, warningPercent: 90, contact: "admin" },
-      { id: "data_a", fiDeviceId: DATA_A, displayName: "副卡 A", role: "data_only", limitGb: 10, warningPercent: 90, contact: "c1" },
-      { id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, contact: "c2" },
-      { id: "data_c", fiDeviceId: DATA_C, displayName: "副卡 C", role: "data_only", limitGb: 10, warningPercent: 90, contact: "c2" },
+      { id: "main", fiDeviceId: MAIN, displayName: "主卡", role: "main", limitGb: 10, warningPercent: 90, autoDisconnect: false, contact: "admin" },
+      { id: "data_a", fiDeviceId: DATA_A, displayName: "副卡 A", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c1" },
+      { id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" },
+      { id: "data_c", fiDeviceId: DATA_C, displayName: "副卡 C", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" },
     ],
   };
   overrides(cfg);
