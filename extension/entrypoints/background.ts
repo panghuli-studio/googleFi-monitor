@@ -52,6 +52,14 @@ async function initialize() {
   });
   const app = createApi(svc, login, { contentType: "text/plain", async render() { return ""; } });
   app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: primaryAccount(db)?.loginOk === true }));
+  app.post("/api/browser/detect", async (c) => {
+    const tabs = await browser.tabs.query({ url: "https://fi.google.com/account*" });
+    try {
+      return c.json(await flow.detect(tabs.flatMap((tab) => tab.url ? [tab.url] : [])));
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : "无法校验 Google Fi 登录状态" }, 503);
+    }
+  });
   app.post("/api/browser/login", async (c) => {
     const { returnTabId } = await c.req.json<{ returnTabId?: number }>();
     await flow.begin(Number.isInteger(returnTabId) ? returnTabId! : null);

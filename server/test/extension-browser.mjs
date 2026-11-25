@@ -1,4 +1,4 @@
-/* global chrome, indexedDB, console, localStorage, document, innerWidth */
+/* global chrome, indexedDB, console, localStorage, document, innerWidth, Response */
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,7 +9,24 @@ import AxeBuilder from "@axe-core/playwright";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setAuthuser, setLoginOk, setSetting } from "../src/store.ts";
-import { ACCOUNT, bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_B, variant, withUsage } from "./helpers.ts";
+import { ACCOUNT, bindChats, configuredDb, fakeFetcher, FIXTURE, GiB, MAIN, DATA_A, DATA_B, variant, withUsage } from "./helpers.ts";
+
+async function mockFi(worker, pages) {
+  await worker.evaluate((pages) => {
+    globalThis.fiSessionReads = [];
+    globalThis.fiSessionExpired = false;
+    globalThis.fetch = async (input) => {
+      const url = new URL(String(input));
+      if (url.origin !== "https://fi.google.com") throw new Error("Unexpected external request in test");
+      const authuser = url.searchParams.get("authuser");
+      globalThis.fiSessionReads.push(authuser);
+      const response = new Response(pages[authuser] ?? "", { status: 200 });
+      Object.defineProperty(response, "url", { value: url.href });
+      if (globalThis.fiSessionExpired || !pages[authuser]) Object.defineProperty(response, "type", { value: "opaqueredirect" });
+      return response;
+    };
+  }, pages);
+}
 
 const output = resolve(".scratch/extension-visual");
 await mkdir(output, { recursive: true });
@@ -55,7 +72,25 @@ try {
     const response = await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" });
     return response?.status === 200;
   });
-  await page.evaluate(async (data) => {
+  await mockFi(worker, { "1": FIXTURE });
+  const fi = await context.newPage();
+  await fi.route("https://fi.google.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Fi test</title>" }));
+  await fi.goto("https://fi.google.com/account?authuser=1#plan");
+  const detectedPopup = await context.newPage();
+  await detectedPopup.goto(`chrome-extension://${id}/popup.html`);
+  await detectedPopup.getByRole("button", { name: "扫描卡片", exact: true }).waitFor();
+  assert.equal(await detectedPopup.getByRole("button", { name: "连接 Google Fi", exact: true }).count(), 0);
+  assert.deepEqual(await worker.evaluate(() => globalThis.fiSessionReads), ["1"]);
+  await detectedPopup.screenshot({ path: join(output, "popup-detected-session.png") });
+  await detectedPopup.close();
+  await worker.evaluate(() => { globalThis.fiSessionExpired = true; });
+  const expiredPopup = await context.newPage();
+  await expiredPopup.goto(`chrome-extension://${id}/popup.html`);
+  await expiredPopup.getByRole("button", { name: "连接 Google Fi", exact: true }).waitFor();
+  await expiredPopup.close();
+  await fi.close();
+  await page.close();
+  await worker.evaluate(async (data) => {
     await new Promise((resolve, reject) => {
       const request = indexedDB.open("keyval-store");
       request.onsuccess = () => {
@@ -70,6 +105,11 @@ try {
   }, bytes);
   await context.close();
   context = await launch();
+  const restoredWorker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  await mockFi(restoredWorker, {
+    "0": withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }),
+    "1": variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000")),
+  });
   const errors = [];
   const options = await context.newPage();
   options.on("pageerror", (error) => errors.push(error.message));

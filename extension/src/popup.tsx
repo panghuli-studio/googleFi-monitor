@@ -14,7 +14,7 @@ const openOptions = (hash = "") => void browser.tabs.create({ url: `${browser.ru
 
 /** The one action the popup offers, chosen from what is missing. */
 function primaryAction(state: AppState) {
-  if (!state.account.loginStored) return { label: "连接 Google Fi", run: () => openOptions("#connect") };
+  if (!state.accounts.some((account) => account.loginOk === true)) return { label: "连接 Google Fi", run: () => openOptions("#connect") };
   if (state.cards.length === 0) return { label: "扫描卡片", run: () => openOptions("#scan") };
   return null;
 }
