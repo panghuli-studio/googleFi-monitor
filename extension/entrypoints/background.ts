@@ -2,7 +2,7 @@ import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { get, set } from "idb-keyval";
 import { createApi, type LoginController } from "../../server/src/api-core.ts";
-import { getSetting } from "../../server/src/store.ts";
+import { getSetting, primaryAccount } from "../../server/src/store.ts";
 import { openPortableDb } from "../src/database.ts";
 import { BrowserMonitor } from "../src/service.ts";
 import { LoginFlow } from "../src/login-flow.ts";
@@ -40,7 +40,7 @@ async function initialize() {
     },
   });
   const app = createApi(svc, login, { contentType: "text/plain", async render() { return ""; } });
-  app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: getSetting(db, "login_ok") === "1" }));
+  app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: primaryAccount(db)?.loginOk === true }));
   app.post("/api/browser/login", async (c) => {
     const { returnTabId } = await c.req.json<{ returnTabId?: number }>();
     await flow.begin(Number.isInteger(returnTabId) ? returnTabId! : null);

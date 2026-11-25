@@ -35,6 +35,7 @@ export interface BusinessConfig {
 }
 
 export interface CardRow extends CardConfig {
+  accountId: string;
   firstConfiguredAt: number;
   disconnected: boolean;
 }
@@ -51,6 +52,74 @@ export function setSetting(db: DB, key: string, value: string | null) {
   else db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
 }
 
+/** Placeholder id while a login or cards exist but no Fi account has been identified yet. */
+export const UNBOUND_ACCOUNT = "unbound";
+
+export interface AccountRow {
+  id: string;
+  authuser: number | null;
+  loginOk: boolean | null;
+  inventory: { lastSuccessAt: number; unconfigured: number } | null;
+}
+
+interface AccountDbRow {
+  id: string;
+  authuser: number | null;
+  login_ok: number | null;
+  inventory_json: string | null;
+}
+
+const toAccount = (r: AccountDbRow): AccountRow => ({
+  id: r.id,
+  authuser: r.authuser,
+  loginOk: r.login_ok === null ? null : r.login_ok === 1,
+  inventory: r.inventory_json ? (JSON.parse(r.inventory_json) as AccountRow["inventory"]) : null,
+});
+
+/** One account is supported for now; this is the single row, whichever id it has. */
+export function primaryAccount(db: DB): AccountRow | null {
+  const r = db.prepare("SELECT * FROM accounts ORDER BY created_at, id LIMIT 1").get() as AccountDbRow | undefined;
+  return r ? toAccount(r) : null;
+}
+
+/** The identified Fi account id, or null while none is bound yet. */
+export function boundAccountId(db: DB): string | null {
+  const id = primaryAccount(db)?.id ?? null;
+  return id === UNBOUND_ACCOUNT ? null : id;
+}
+
+export function ensureAccount(db: DB): AccountRow {
+  const existing = primaryAccount(db);
+  if (existing) return existing;
+  db.prepare("INSERT INTO accounts (id, created_at) VALUES (?, ?)").run(UNBOUND_ACCOUNT, now());
+  return primaryAccount(db)!;
+}
+
+/** Identifies the account once; callers reject a different account before getting here. */
+export function bindAccount(db: DB, id: string) {
+  const current = primaryAccount(db);
+  if (!current) {
+    db.prepare("INSERT INTO accounts (id, created_at) VALUES (?, ?)").run(id, now());
+    return;
+  }
+  if (current.id === id) return;
+  if (current.id !== UNBOUND_ACCOUNT) throw new Error("已绑定另一个 Fi 账号");
+  db.prepare("UPDATE accounts SET id = ? WHERE id = ?").run(id, UNBOUND_ACCOUNT);
+  db.prepare("UPDATE cards SET account_id = ? WHERE account_id = ?").run(id, UNBOUND_ACCOUNT);
+}
+
+export function setLoginOk(db: DB, ok: boolean) {
+  db.prepare("UPDATE accounts SET login_ok = ? WHERE id = ?").run(ok ? 1 : 0, ensureAccount(db).id);
+}
+
+export function setAuthuser(db: DB, authuser: number) {
+  db.prepare("UPDATE accounts SET authuser = ? WHERE id = ?").run(authuser, ensureAccount(db).id);
+}
+
+export function setInventory(db: DB, inventory: { lastSuccessAt: number; unconfigured: number }) {
+  db.prepare("UPDATE accounts SET inventory_json = ? WHERE id = ?").run(JSON.stringify(inventory), ensureAccount(db).id);
+}
+
 export function getNumberSetting(db: DB, key: string, fallback: number): number {
   const v = getSetting(db, key);
   return v === null ? fallback : Number(v);
@@ -64,6 +133,7 @@ interface CardDbRow {
   limit_gb: number;
   warning_percent: number;
   contact: string | null;
+  account_id: string;
   first_configured_at: number;
   disconnected: number;
 }
@@ -77,6 +147,7 @@ export function listCards(db: DB): CardRow[] {
     limitGb: r.limit_gb,
     warningPercent: r.warning_percent,
     contact: r.contact,
+    accountId: r.account_id,
     firstConfiguredAt: r.first_configured_at,
     disconnected: r.disconnected === 1,
   }));
@@ -230,12 +301,13 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
     const keep = new Set(cfg.cards.map((c) => c.id));
     for (const c of before.cards) if (!keep.has(c.id)) db.prepare("DELETE FROM cards WHERE id = ?").run(c.id);
     const upsert = db.prepare(`
-      INSERT INTO cards (id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
-      VALUES (@id, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @contact, @t)
+      INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, contact, first_configured_at)
+      VALUES (@id, @accountId, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @contact, @t)
       ON CONFLICT(id) DO UPDATE SET fi_device_id = excluded.fi_device_id, display_name = excluded.display_name,
         role = excluded.role, limit_gb = excluded.limit_gb, warning_percent = excluded.warning_percent,
         contact = excluded.contact`);
-    for (const c of cfg.cards) upsert.run({ ...c, displayName: c.displayName.trim(), t });
+    const accountId = ensureAccount(db).id;
+    for (const c of cfg.cards) upsert.run({ ...c, displayName: c.displayName.trim(), t, accountId });
 
     setSetting(db, "admin_contact", null);
     setSetting(db, "interval_hours", String(cfg.intervalHours));
@@ -252,7 +324,7 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
 export function configReadiness(db: DB): { ready: boolean; missing: string[] } {
   const missing: string[] = [];
   if (!getSetting(db, "storage_state")) missing.push("尚未登录 Google");
-  if (!getSetting(db, "account_id")) missing.push("尚未扫描卡片（账号未绑定）");
+  if (!boundAccountId(db)) missing.push("尚未扫描卡片（账号未绑定）");
   const cfg = loadConfig(db);
   if (cfg.cards.length === 0) missing.push("没有卡");
   const errors = validateConfig(cfg);

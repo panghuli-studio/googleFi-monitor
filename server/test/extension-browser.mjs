@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
-import { currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
+import { bindAccount, currentVersion, loadConfig, saveConfig, setLoginOk, setSetting } from "../src/store.ts";
 import { bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_B, withUsage } from "./helpers.ts";
 
 const output = resolve(".scratch/extension-visual");
@@ -25,9 +25,9 @@ const config = loadConfig(source);
 saveConfig(db, config, currentVersion(db));
 bindChats(db, config.contacts);
 source.close();
-setSetting(db, "account_id", "100000000001");
+bindAccount(db, "100000000001");
 setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
-setSetting(db, "login_ok", "1");
+setLoginOk(db, true);
 setSetting(db, "telegram_bot_username", "sample_bot");
 const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
   fetcher: fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB })]),

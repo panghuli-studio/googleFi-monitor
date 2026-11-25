@@ -3,7 +3,7 @@ import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident
 import type { FetchResult } from "./fetcher.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
 import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
-import { currentVersion, getSetting, listCards, loadConfig, now, saveConfig, setSetting } from "./store.ts";
+import { boundAccountId, currentVersion, getSetting, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting } from "./store.ts";
 
 export type PageFetcher = (state: StorageState, timeoutMs: number) => Promise<FetchResult>;
 
@@ -31,7 +31,7 @@ export async function readAccount(state: StorageState, fetcher: PageFetcher, tim
 
 /** The bound member account has one logical main line; its handset ID can change. */
 export function mainDeviceReplacement(db: DB, parsed: ParsedAccount) {
-  if (getSetting(db, "account_id") !== parsed.accountId) return null;
+  if (boundAccountId(db) !== parsed.accountId) return null;
   const cards = listCards(db);
   const mains = cards.filter((c) => c.role === "main");
   const candidates = parsed.cards.filter((c) => c.role === "main");
@@ -75,7 +75,7 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
     const msg = err instanceof Error ? err.message : String(err);
     db.transaction(() => {
       if (err instanceof LoginRequiredError) {
-        setSetting(db, "login_ok", "0");
+        setLoginOk(db, false);
         openIncident(db, "login", "account", `${msg}。所有卡暂停更新，请在管理页面重新登录 Google。`);
       } else if (err instanceof StructureError) {
         openIncident(db, "inventory", "account", `${msg}。本轮没有写入任何读数。`);
@@ -92,11 +92,10 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
   const t = now();
   const outcome = db.transaction((): RoundResult => {
     saveStorageState(db, fetched.storageState);
-    setSetting(db, "login_ok", "1");
-    setSetting(db, "login_checked_at", String(t));
+    setLoginOk(db, true);
     closeIncident(db, "login", "account", "账户页已能正常读取。");
 
-    const bound = getSetting(db, "account_id");
+    const bound = boundAccountId(db);
     if (bound && bound !== parsed.accountId) {
       openIncident(db, "account_mismatch", "account", "读到的 Google Fi 账号与绑定的账号不同，本轮不写入任何读数。");
       markCardsAttempt(db, "账号与绑定不符");
@@ -131,9 +130,7 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
       if (configured.has(scope)) closeIncident(db, "unconfigured", scope, "该卡已加入配置。");
       else if (!seen.has(scope)) closeIncident(db, "unconfigured", scope, "该卡已不在账号的卡列表中。");
     }
-    db.prepare(
-      `INSERT INTO settings (key, value) VALUES ('inventory', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-    ).run(JSON.stringify({ lastSuccessAt: t, unconfigured }));
+    setInventory(db, { lastSuccessAt: t, unconfigured });
 
     const insSample = db.prepare(
       `INSERT INTO samples (round_id, card_id, collected_at, cycle_start, cycle_end, usage_bytes, tethered_bytes, display_text, day_starts, device_daily)

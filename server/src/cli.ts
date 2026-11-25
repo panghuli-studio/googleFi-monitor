@@ -10,7 +10,7 @@ import { openDataDb } from "./db.ts";
 import { parseStorageState } from "./fetcher.ts";
 import { createMetrics } from "./metrics.ts";
 import { Service } from "./service.ts";
-import { configReadiness, getSetting } from "./store.ts";
+import { boundAccountId, configReadiness, getSetting, primaryAccount } from "./store.ts";
 
 const DATA_DIR = process.env.DATA_DIR || "/data";
 const LISTEN_ADDR = process.env.LISTEN_ADDR || "127.0.0.1:8080";
@@ -91,9 +91,9 @@ function status() {
       {
         ready: r.ready,
         missing: r.missing,
-        accountBound: Boolean(getSetting(db, "account_id")),
+        accountBound: Boolean(boundAccountId(db)),
         loginStored: Boolean(getSetting(db, "storage_state")),
-        loginOk: getSetting(db, "login_ok"),
+        loginOk: primaryAccount(db)?.loginOk ?? null,
         lastRound: last ? { at: new Date(last.started_at * 1000).toISOString(), ok: last.ok === 1, error: last.error } : null,
       },
       null,

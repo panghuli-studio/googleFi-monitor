@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { openDb, type DB } from "../src/db.ts";
 import type { FetchResult, StorageState } from "../src/fetcher.ts";
-import { currentVersion, loadConfig, saveConfig, setSetting, type BusinessConfig } from "../src/store.ts";
+import { bindAccount, currentVersion, loadConfig, saveConfig, setSetting, UNBOUND_ACCOUNT, type BusinessConfig } from "../src/store.ts";
 
 export const FIXTURE = readFileSync(new URL("./fixtures/account-2026-11.html", import.meta.url), "utf8");
 export const MAIN = "device-1000000000000000001";
@@ -67,10 +67,17 @@ export function freshDb(): DB {
   return db;
 }
 
+/** Test-only: pretend the stored account is a different one (null = not identified yet). */
+export function setBoundAccount(db: DB, id: string | null) {
+  const to = id ?? UNBOUND_ACCOUNT;
+  db.prepare("UPDATE cards SET account_id = ?").run(to);
+  db.prepare("UPDATE accounts SET id = ?").run(to);
+}
+
 /** Account bound + four cards configured with contacts and an admin. */
 export function configuredDb(overrides: (cfg: BusinessConfig) => void = () => {}): DB {
   const db = freshDb();
-  setSetting(db, "account_id", "100000000001");
+  bindAccount(db, "100000000001");
   const cfg: BusinessConfig = {
     adminContact: "admin",
     intervalHours: 6,

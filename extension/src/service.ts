@@ -7,7 +7,7 @@ import { closeIncident, openIncident, reevaluateAll } from "../../server/src/eve
 import { flushOutbox, telegramSender, type Sender } from "../../server/src/notifier.ts";
 import { LoginRequiredError, parseAccountHtml } from "../../server/src/parser.ts";
 import { isStale } from "../../server/src/rules.ts";
-import { configReadiness, getSetting, listCards, loadConfig, now, setSetting } from "../../server/src/store.ts";
+import { boundAccountId, configReadiness, getSetting, listCards, loadConfig, now, primaryAccount, setAuthuser, setLoginOk, setSetting } from "../../server/src/store.ts";
 import type { PortableDatabase } from "./database.ts";
 import type { FetchResult } from "../../server/src/fetcher.ts";
 
@@ -40,7 +40,7 @@ export class BrowserMonitor implements ApiService {
     this.sender = deps.sender ?? telegramSender;
   }
 
-  authuser() { return Number(getSetting(this.db, "browser_authuser") ?? 0); }
+  authuser() { return primaryAccount(this.db)?.authuser ?? 0; }
 
   private async fetchPage(authuser: number, timeout: number) {
     const url = `https://fi.google.com/account?authuser=${authuser}`;
@@ -54,12 +54,12 @@ export class BrowserMonitor implements ApiService {
     if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw new Error("账号序号必须为 0–99 的整数");
     const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
     const parsed = parseAccountHtml(page.html, page.finalUrl);
-    const bound = getSetting(this.db, "account_id");
+    const bound = boundAccountId(this.db);
     if (bound && bound !== parsed.accountId) throw new Error("该账号与已绑定账号不同，请继续使用已绑定账号");
     await this.exclusive(async () => {
-      setSetting(this.db, "browser_authuser", String(authuser));
+      setAuthuser(this.db, authuser);
       setSetting(this.db, "storage_state", JSON.stringify(browserState));
-      setSetting(this.db, "login_ok", "1");
+      setLoginOk(this.db, true);
       closeIncident(this.db, "login", "account", "浏览器登录态校验成功。");
     });
     return { ok: true, cards: parsed.cards.length };
