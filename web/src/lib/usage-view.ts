@@ -1,0 +1,24 @@
+import type { AccountView, AppState, CardView } from "@/lib/api"
+
+export type Level = "ok" | "warn" | "bad"
+
+export const levelOf = (c: CardView): Level => (c.status === "action" ? "bad" : c.status === "warning" ? "warn" : "ok")
+export const LEVEL_TEXT: Record<Level, string> = { ok: "正常", warn: "接近限额", bad: "已达限额" }
+const SEVERITY: Record<Level, number> = { ok: 0, warn: 1, bad: 2 }
+
+/** Worst first, then the fullest. */
+export const bySeverity = (cards: CardView[]) =>
+  [...cards].sort((a, b) => SEVERITY[levelOf(b)] - SEVERITY[levelOf(a)] || (b.percent ?? 0) - (a.percent ?? 0))
+
+/** The first account is "我的 Fi"; the others are numbered (Fi has no account name we can read). */
+export const accountName = (state: AppState, account: AccountView) => {
+  const i = state.accounts.findIndex((a) => a.id === account.id)
+  return i <= 0 ? "我的 Fi" : `Fi 账号 ${i + 1}`
+}
+
+export const accountCards = (state: AppState, account: AccountView) => state.cards.filter((c) => c.accountId === account.id)
+export const totalGb = (cards: CardView[]) => cards.reduce((sum, c) => sum + (c.usageGb ?? 0), 0)
+
+export const daysLeft = (account: AccountView, now: number) => (account.cycle ? Math.max(0, Math.ceil((account.cycle.end - now) / 86400)) : null)
+
+export const cardsWithoutContact = (state: AppState) => state.cards.filter((c) => c.role === "data_only" && !c.contact)

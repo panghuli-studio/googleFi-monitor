@@ -126,13 +126,13 @@ export default function Page() {
         <Tabs value={tab} onValueChange={(v) => setTab(v as string)} className="gap-6">
           <TabsList>
             <TabsTrigger value="overview">概览</TabsTrigger>
-            <TabsTrigger value="accounts">账号</TabsTrigger>
+            <TabsTrigger value="accounts">账号管理</TabsTrigger>
             <TabsTrigger value="contacts">联系人</TabsTrigger>
-            <TabsTrigger value="events">事件</TabsTrigger>
+            <TabsTrigger value="events">提醒记录</TabsTrigger>
             <TabsTrigger value="settings">设置</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">
-            <Overview state={state} contactName={contactName} refresh={refresh} />
+            <Overview state={state} contactName={contactName} refresh={refresh} goTo={setTab} collect={collect} collecting={collecting} />
           </TabsContent>
           <TabsContent value="accounts">
             <AccountsTab state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} />

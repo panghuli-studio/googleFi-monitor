@@ -27,6 +27,7 @@ export interface CardView extends CardConfig {
   stale: boolean
   lastSuccessAt: number | null
   lastError: string | null
+  statusReason: string | null
 }
 
 export interface Contact {

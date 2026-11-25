@@ -71,6 +71,15 @@ function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
   return { cycle, daily };
 }
 
+/** Why a card shows "无法更新", so the page can say it instead of only showing the label. */
+function unavailableReason(x: { hasLogin: boolean; previousCycle: boolean; stale: boolean; lastError: string | null; staleHours: number }): string {
+  if (x.hasLogin) return "Google 登录失效或账号不符";
+  if (x.lastError) return `最近一次读取失败：${x.lastError}`;
+  if (x.previousCycle) return "最近的读数属于已结束的账期";
+  if (x.stale) return `超过 ${Math.round(x.staleHours)} 小时没有成功读取`;
+  return "没有可用的读数";
+}
+
 export function buildState(svc: ApiService) {
   const db = svc.db;
   const cfg = loadConfig(db);
@@ -104,6 +113,7 @@ export function buildState(svc: ApiService) {
       stale,
       lastSuccessAt: st?.last_success_at ?? null,
       lastError: st?.last_ok === 0 ? st.last_error : null,
+      statusReason: status !== "unavailable" ? null : unavailableReason({ hasLogin: brokenAccounts.has(card.accountId), previousCycle: Boolean(s && !current), stale, lastError: st?.last_ok === 0 ? st.last_error : null, staleHours: cfg.intervalHours * 2 + cfg.timeoutMinutes / 60 }),
     };
   });
 

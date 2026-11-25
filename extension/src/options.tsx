@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import useSWR from "swr";
-import { Activity, ChartNoAxesCombined, UserRound, ChevronRight, CircleHelp, Radio, RefreshCw, Settings2, Users } from "lucide-react";
+import { Activity, ChartNoAxesCombined, UserRound, ChevronRight, CircleHelp, Radio, Settings2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -16,15 +16,15 @@ import { EventsTab } from "@/components/events-tab";
 import { SettingsTab } from "@/components/settings-tab";
 import { SetupWizard } from "@/components/setup-wizard";
 import { ScanDialog } from "@/components/scan-dialog";
-import { api, fmtAgo, useAppState, type ScanResult } from "@/lib/api";
+import { api, useAppState, type ScanResult } from "@/lib/api";
 import { BrowserLogin } from "./login-dialog";
 import { useTheme, type Theme } from "./theme";
 
 const sections = [
-  { id: "overview", title: "用量概览", description: "每张卡的用量、阈值和每日变化。", icon: ChartNoAxesCombined },
-  { id: "accounts", title: "账号", description: "每个 Google Fi 账号的扫描、联系人识别和已忽略的卡。", icon: UserRound },
+  { id: "overview", title: "概览", description: "", icon: ChartNoAxesCombined },
+  { id: "accounts", title: "账号管理", description: "每个 Google Fi 账号的扫描、联系人识别和已忽略的卡。", icon: UserRound },
   { id: "contacts", title: "联系人", description: "管理主卡与副卡联系人，分配提醒接收人。", icon: Users },
-  { id: "events", title: "事件记录", description: "查看用量提醒、异常和通知发送情况。", icon: Activity },
+  { id: "events", title: "提醒记录", description: "查看用量提醒、异常和通知发送情况。", icon: Activity },
   { id: "settings", title: "基本设置", description: "管理 Google 账号、Telegram 与采集偏好。", icon: Settings2 },
 ];
 
@@ -35,7 +35,7 @@ export function Options() {
   const [tab, setTab] = useState(() => sections.find((section) => `#${section.id}` === location.hash)?.id ?? "overview");
   const [wizard, setWizard] = useState(false);
   const [login, setLogin] = useState(() => location.hash === "#connect");
-  const [scanning, setScanning] = useState(false);
+  const [, setScanning] = useState(false);
   const [collecting, setCollecting] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const refresh = useCallback(() => void mutate(), [mutate]);
@@ -76,7 +76,7 @@ export function Options() {
       </aside>
       <main className="options-content">
         <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-          <div><h1 className="text-[1.75rem] font-semibold tracking-tight">{current.title}</h1><p className="mt-2 text-sm text-muted-foreground">{current.description}</p></div>
+          <div><h1 className="text-[1.75rem] font-semibold tracking-tight">{current.title}</h1>{current.description && <p className="mt-2 text-sm text-muted-foreground">{current.description}</p>}</div>
           <Button variant="ghost" onClick={() => setWizard(true)} disabled={!state}>配置向导<ChevronRight /></Button>
         </div>
         {!state ? <div role="status">{error ? <Alert variant="destructive"><AlertTitle>无法读取本机监控数据</AlertTitle><AlertDescription>{error.message}<Button variant="outline" onClick={refresh}>重试</Button></AlertDescription></Alert> : <><Skeleton className="mb-4 h-28 w-full" /><Skeleton className="h-64 w-full" /><span className="sr-only">正在加载</span></>}</div> : <>
@@ -84,8 +84,7 @@ export function Options() {
           {state.incidents.map((incident) => <Alert key={incident.key} variant="destructive" className="mb-4"><AlertTitle>{incident.title}</AlertTitle><AlertDescription>{incident.detail}</AlertDescription></Alert>)}
           {browserStatus?.telegramError && <Alert variant="destructive" className="mb-4"><AlertTitle>Telegram 暂时无法连接</AlertTitle><AlertDescription>{browserStatus.telegramError}</AlertDescription></Alert>}
           <TabsContent value="overview">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">最近采集 {fmtAgo(state.lastSuccessAt, state.now)}</p><div className="flex gap-2"><Button variant="outline" disabled={scanning || !state.account.loginStored} onClick={() => void scan()}><RefreshCw className={scanning ? "animate-spin" : ""} />{scanning ? "扫描中…" : "扫描卡片"}</Button><Button disabled={collecting || !state.account.loginStored} onClick={() => void collect()}>{collecting ? "采集中…" : "立即采集"}</Button></div></div>
-            <Overview state={state} refresh={refresh} contactName={(key) => state.contacts.find((contact) => contact.key === key)?.name ?? "未选择"} />
+            <Overview state={state} refresh={refresh} goTo={setTab} collect={() => void collect()} collecting={collecting} contactName={(key) => state.contacts.find((contact) => contact.key === key)?.name ?? "未选择"} />
           </TabsContent>
           <TabsContent value="accounts"><AccountsTab state={state} refresh={refresh} addAccount={() => setLogin(true)} /></TabsContent>
           <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} /></TabsContent>
@@ -97,7 +96,7 @@ export function Options() {
           <SetupWizard open={wizard} onOpenChange={setWizard} state={state} refresh={refresh} openLogin={() => setLogin(true)} scan={() => void scan()} />
           <ScanDialog state={state} result={scanResult} onClose={() => setScanResult(null)} onApplied={refresh} />
         </>}
-        <BrowserLogin open={login} onOpenChange={setLogin} onDone={() => { refresh(); void collect(); }} />
+        <BrowserLogin open={login} onOpenChange={setLogin} onDone={refresh} />
       </main>
     </Tabs>
   </>;
