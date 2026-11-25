@@ -147,8 +147,8 @@ try {
   await options.getByRole("button", { name: "删除 副卡 C" }).first().waitFor();
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("tabpanel", { name: "联系人" }).getByRole("cell", { name: "联系人 1", exact: true }).waitFor();
-  await options.getByRole("tab", { name: "基本设置", exact: true }).click();
-  await options.getByRole("button", { name: "连接 Google Fi", exact: true }).click();
+  await options.getByRole("tab", { name: "账号管理", exact: true }).click();
+  await options.getByRole("button", { name: "添加另一个 Fi 账号", exact: true }).click();
   await options.getByRole("dialog").getByRole("button", { name: "前往 Google Fi 登录" }).waitFor();
   assert.equal(await options.getByRole("dialog").getByRole("spinbutton").count(), 0);
   await options.keyboard.press("Escape");
@@ -156,7 +156,7 @@ try {
     await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
     await options.reload();
     await options.getByRole("tab", { name: "基本设置", exact: true }).click();
-    await options.getByText("采集间隔（小时）", { exact: true }).waitFor();
+    await options.getByRole("heading", { name: "检查频率", exact: true }).waitFor();
     await options.screenshot({ path: join(output, `settings-${theme}-1280.png`), fullPage: true });
     const axe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(axe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `设置页无障碍检查：${theme}`);
@@ -171,6 +171,11 @@ try {
     await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
     const overviewAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(overviewAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `概览页无障碍检查：${theme}`);
+    await options.getByRole("tab", { name: "提醒记录", exact: true }).click();
+    await options.getByRole("region", { name: "提醒记录" }).waitFor();
+    await options.screenshot({ path: join(output, `events-${theme}-1280.png`), fullPage: true });
+    const eventsAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    assert.deepEqual(eventsAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `提醒记录页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "联系人", exact: true }).click();
     await options.screenshot({ path: join(output, `contacts-${theme}-1280.png`), fullPage: true });
     await options.setViewportSize({ width: 375, height: 812 });

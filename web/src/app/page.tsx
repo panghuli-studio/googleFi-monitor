@@ -94,12 +94,6 @@ export default function Page() {
       </header>
 
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
-        {state.incidents.map((i) => (
-          <Alert key={i.key} variant="destructive">
-            <AlertTitle>{i.title}</AlertTitle>
-            <AlertDescription>{i.detail}</AlertDescription>
-          </Alert>
-        ))}
         {!state.telegram.configured && state.pendingNotifications > 0 && (
           <Alert>
             <AlertTitle>有 {state.pendingNotifications} 条通知待发送</AlertTitle>
@@ -122,13 +116,13 @@ export default function Page() {
             <AccountsTab state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} collect={collect} />
           </TabsContent>
           <TabsContent value="contacts">
-            <ContactsTab state={state} refresh={refresh} />
+            <ContactsTab state={state} refresh={refresh} goTo={setTab} />
           </TabsContent>
           <TabsContent value="events">
             <EventsTab state={state} />
           </TabsContent>
           <TabsContent value="settings">
-            <SettingsTab state={state} refresh={refresh} openLogin={() => setLoginOpen(true)} />
+            <SettingsTab state={state} refresh={refresh} goTo={setTab} />
           </TabsContent>
         </Tabs>
       </main>
