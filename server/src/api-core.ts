@@ -27,6 +27,7 @@ import {
   saveConfig,
   setLoginOk,
   setSetting,
+  telegramEnabled,
   VersionConflictError,
   type BusinessConfig,
   type CardRow,
@@ -144,7 +145,7 @@ export function buildState(svc: ApiService) {
     accounts,
     ignored: listIgnored(db),
     account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
-    telegram: { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") },
+    telegram: { enabled: telegramEnabled(db), configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") },
     autoDisconnect: { available: false, enabled: false },
     intervalHours: cfg.intervalHours,
     timeoutMinutes: cfg.timeoutMinutes,
@@ -166,7 +167,7 @@ export function buildState(svc: ApiService) {
     cycle,
     lastRound: lastRound ?? null,
     lastSuccessAt: lastOk.t,
-    pendingNotifications: pending.n,
+    pendingNotifications: telegramEnabled(db) ? pending.n : 0,
     incidents,
     cards,
     daily,
@@ -332,6 +333,11 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
       return c.json({ error: errorMessage(err) }, 500);
     }
   });
+
+  // The bot belongs to the Chrome extension; a server database has Telegram switched off.
+  app.use("/api/telegram/*", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: "机器人只在 Chrome 扩展里使用" }, 409)));
+  app.use("/api/contacts/*", async (c, next) => (c.req.method === "GET" || telegramEnabled(db) ? next() : c.json({ error: "机器人只在 Chrome 扩展里使用" }, 409)));
+  app.post("/api/contacts", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: "机器人只在 Chrome 扩展里使用" }, 409)));
 
   app.put("/api/telegram/token", async (c) => {
     const b = await body<{ token: string }>(c);

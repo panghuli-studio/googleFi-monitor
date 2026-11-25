@@ -94,7 +94,7 @@ export default function Page() {
       </header>
 
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
-        {!state.telegram.configured && state.pendingNotifications > 0 && (
+        {state.telegram.enabled && !state.telegram.configured && state.pendingNotifications > 0 && (
           <Alert>
             <AlertTitle>有 {state.pendingNotifications} 条通知待发送</AlertTitle>
             <AlertDescription>还没有填写 Telegram bot token，通知会一直保留到填写后再发送。</AlertDescription>
@@ -105,7 +105,7 @@ export default function Page() {
           <TabsList>
             <TabsTrigger value="overview">概览</TabsTrigger>
             <TabsTrigger value="accounts">账号管理</TabsTrigger>
-            <TabsTrigger value="contacts">联系人</TabsTrigger>
+            {state.telegram.enabled && <TabsTrigger value="contacts">联系人</TabsTrigger>}
             <TabsTrigger value="events">提醒记录</TabsTrigger>
             <TabsTrigger value="settings">设置</TabsTrigger>
           </TabsList>
@@ -115,9 +115,11 @@ export default function Page() {
           <TabsContent value="accounts">
             <AccountsTab state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} collect={collect} />
           </TabsContent>
+          {state.telegram.enabled && (
           <TabsContent value="contacts">
             <ContactsTab state={state} refresh={refresh} goTo={setTab} />
           </TabsContent>
+          )}
           <TabsContent value="events">
             <EventsTab state={state} />
           </TabsContent>
