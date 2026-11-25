@@ -7,6 +7,7 @@ import type { DB } from "./db.ts";
 import { closeIncident, openIncident, reevaluateAll } from "./events.ts";
 import { fetchAccountPage, type StorageState } from "./fetcher.ts";
 import { BotRunner } from "./bot.ts";
+import { flushRelayMessages } from "./relay.ts";
 import { LoginSession } from "./login.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
 import { isStale } from "./rules.ts";
@@ -93,6 +94,7 @@ export class Service {
   async flush() {
     try {
       await flushOutbox(this.db, this.sender);
+      await flushRelayMessages(this.db, this.sender);
     } catch (err) {
       console.error("发送通知失败", err instanceof Error ? err.message : err);
     }

@@ -1,9 +1,24 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createApi, type ApiService, type LoginController } from "./api-core.ts";
+import { createRelayApi, issueRelayPairing } from "./relay.ts";
 export { buildState, type CardStatus, type LoginController } from "./api-core.ts";
 
 export function createApp(svc: ApiService, login: LoginController, metrics: { contentType: string; render(): Promise<string> }, staticRoot: string) {
   const app = createApi(svc, login, metrics);
+  app.post("/api/telegram/relay/pairing", (c) => {
+    const origin = c.req.header("origin");
+    if (!origin || !/^https?:\/\//.test(origin) || new URL(origin).host !== c.req.header("host")) return c.json({ error: "请在后台管理页面生成配对码" }, 403);
+    try { return c.json(issueRelayPairing(svc.db)); }
+    catch { return c.json({ error: "请先在后台设置 Telegram 机器人" }, 409); }
+  });
+  app.delete("/api/telegram/relay/clients/:id", (c) => {
+    const origin = c.req.header("origin");
+    if (!origin || !/^https?:\/\//.test(origin) || new URL(origin).host !== c.req.header("host")) return c.json({ error: "请在后台管理页面解除配对" }, 403);
+    svc.db.prepare("DELETE FROM relay_clients WHERE id = ?").run(c.req.param("id"));
+    void svc.bot.syncCommands();
+    return c.json({ ok: true });
+  });
+  app.route("/relay", createRelayApi(svc.db));
   app.use("/*", serveStatic({ root: staticRoot }));
   return app;
 }
