@@ -4,13 +4,11 @@ import { useState } from "react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { MoreHorizontal } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Progress } from "@/components/ui/progress"
-import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { StatusBadge } from "@/components/status-badge"
@@ -31,8 +29,7 @@ function remaining(c: CardView) {
 }
 
 function modeText(c: CardView) {
-  if (c.role === "main") return "主卡 · 只告警"
-  return c.onAction === "disconnect" ? "副卡 · 下线未上线，暂只通知" : "副卡 · 只通知"
+  return c.role === "main" ? "主卡 · 只告警" : "副卡 · 只通知"
 }
 
 export function Overview({ state, contactName, refresh }: { state: AppState; contactName: (k: string | null) => string; refresh: () => void }) {
@@ -63,7 +60,7 @@ export function Overview({ state, contactName, refresh }: { state: AppState; con
                 </div>
                 <Progress value={Math.min(c.percent ?? 0, 100)} aria-label={`${c.displayName} 用量`} />
                 <p className="text-xs text-muted-foreground">
-                  提醒 {c.warningPercent}% · 处理 {c.actionPercent}% · 联系人 {contactName(c.contact)}
+                  提醒 {c.warningPercent}% · 联系人 {contactName(c.contact)}
                   {remaining(c) ? ` · ${remaining(c)}` : ""}
                 </p>
                 {c.status === "unavailable" && (
@@ -78,24 +75,11 @@ export function Overview({ state, contactName, refresh }: { state: AppState; con
         })}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            自动下线 <Badge variant="outline">尚未上线</Badge>
-          </CardTitle>
-          <CardDescription>
-            打开后，副卡用量达到处理阈值时自动 Disconnect。下线功能要在测试副卡上实测后才会上线，在那之前开关不能打开，副卡到处理阈值只发通知。
-          </CardDescription>
-          <CardAction>
-            <Switch checked={false} disabled aria-label="自动下线（尚未上线）" />
-          </CardAction>
-        </CardHeader>
-      </Card>
 
       <Card>
         <CardHeader>
           <CardTitle className="text-base">卡片</CardTitle>
-          <CardDescription>限额、阈值、联系人都在这里改，保存后立即用最近一次采样重新判断。</CardDescription>
+          <CardDescription>限额、提醒、联系人都在这里改，保存后立即用最近一次采样重新判断。</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -103,7 +87,7 @@ export function Overview({ state, contactName, refresh }: { state: AppState; con
               <TableRow>
                 <TableHead>卡</TableHead>
                 <TableHead>用量</TableHead>
-                <TableHead className="hidden md:table-cell">阈值</TableHead>
+                <TableHead className="hidden md:table-cell">提醒</TableHead>
                 <TableHead className="hidden md:table-cell">联系人</TableHead>
                 <TableHead>状态</TableHead>
                 <TableHead className="w-10">
@@ -129,7 +113,7 @@ export function Overview({ state, contactName, refresh }: { state: AppState; con
                     {c.usageGb === null ? "—" : c.usageGb.toFixed(2)} / {c.limitGb} GB
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
-                    {c.warningPercent}% / {c.actionPercent}%
+                    {c.warningPercent}%
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{contactName(c.contact)}</TableCell>
                   <TableCell>
@@ -141,7 +125,7 @@ export function Overview({ state, contactName, refresh }: { state: AppState; con
                         <MoreHorizontal />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setEdit(c)}>编辑限额与阈值</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setEdit(c)}>编辑限额与提醒</DropdownMenuItem>
                         {c.role === "data_only" && (
                           <>
                             <DropdownMenuSeparator />

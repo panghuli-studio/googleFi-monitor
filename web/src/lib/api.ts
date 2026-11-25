@@ -10,8 +10,6 @@ export interface CardConfig {
   role: Role
   limitGb: number
   warningPercent: number
-  actionPercent: number
-  onAction: "disconnect" | "notify" | null
   contact: string | null
 }
 
@@ -171,8 +169,6 @@ export function configFromState(s: AppState): BusinessConfig {
       role: c.role,
       limitGb: c.limitGb,
       warningPercent: c.warningPercent,
-      actionPercent: c.actionPercent,
-      onAction: c.onAction,
       contact: c.contact,
     })),
   }

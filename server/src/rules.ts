@@ -8,7 +8,6 @@ export type Level = "none" | "warning" | "action";
 export interface Thresholds {
   limitGb: number;
   warningPercent: number;
-  actionPercent: number;
 }
 
 export function limitBytes(t: Thresholds): number {
@@ -17,7 +16,7 @@ export function limitBytes(t: Thresholds): number {
 
 export function levelFor(usageBytes: number, t: Thresholds): Level {
   const limit = t.limitGb * BYTES_PER_GB;
-  if (usageBytes >= (limit * t.actionPercent) / 100) return "action";
+  if (usageBytes >= limit) return "action";
   if (usageBytes >= (limit * t.warningPercent) / 100) return "warning";
   return "none";
 }
