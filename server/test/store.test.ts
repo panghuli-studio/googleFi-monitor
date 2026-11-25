@@ -10,6 +10,7 @@ test("invalid values are rejected and the stored config stays unchanged", () => 
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].limitGb = 0),
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].limitGb = Number.NaN),
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].warningPercent = 100),
+    (c: ReturnType<typeof loadConfig>) => ((c.cards[1] as { autoDisconnect: unknown }).autoDisconnect = "yes"),
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].contact = "nobody"),
     (c: ReturnType<typeof loadConfig>) => (c.cards[0].contact = null),
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].role = "main"),

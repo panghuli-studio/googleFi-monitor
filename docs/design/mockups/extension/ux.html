@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交互说明 · Google Fi Monitor</title><link rel="stylesheet" href="proto.css?v=56">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交互说明 · Google Fi Monitor</title><link rel="stylesheet" href="proto.css?v=60">
 <style>body{padding:var(--s5)} .doc{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s5)} .doc h2{margin-top:var(--s4)} .doc li{margin:4px 0} table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top} th{color:var(--fg-2);font-weight:500;font-size:var(--t-sm)} a{color:var(--brand-text)} code{background:var(--surface-2);padding:1px 6px;border-radius:6px;font-size:.9em} .tag{font-size:var(--t-sm);padding:1px 8px;border-radius:99px;background:var(--surface-2)}</style></head>
 <body><main class="doc">
 <header><h1>交互说明：流程重排</h1><p class="muted">2026-11-25 · 设计稿，不是正式代码。示例数据为虚构。下面每个链接都直达那个状态；页面右下（左下）的「原型控制」可切换进度、异常和颜色模式。</p>
@@ -23,7 +23,7 @@
 <tr><td>新增 <code>notifications</code> 权限；一键粘贴不加 <code>clipboardRead</code>（接受 Chrome 弹一次读取剪贴板确认）；卡名 <code>tg-{id}</code> 识别后对方仍要点一次「开始」（在点「使用」的确认弹窗里说明）</td><td>你说「其他都按建议」</td></tr>
 <tr><td>Google Fi 里<b>卡名可以自己改</b></td><td>你确认</td></tr>
 <tr><td>卡不写「主卡/副卡」，名字用 Google Fi 里的设备名，<b>每张卡一个设备类型图标（手机、平板、手表），用不同颜色区分</b>；账号不显示尾号</td><td>你</td></tr>
-<tr><td>每张卡只设「限额」和「提醒 %」。<b>达到限额默认断开</b>，不再有第二个百分比，也没有开关</td><td>你</td></tr></table></section>
+<tr><td>每张卡设「限额」「提醒 %」和一个<b>「达到限额后自动断开」开关</b>（副卡默认开、主卡默认关）；不再有第二个百分比</td><td>你</td></tr></table></section>
 
 <section class="stack"><h2>3. 你的 8 条要求，各落在哪里</h2>
 <table><tr><th>#</th><th>要求</th><th>设计</th><th>看</th></tr>

@@ -5,12 +5,12 @@ window.DATA = {
     { id: "a2", name: "家人 Fi", recog: false, auto: false, autologin: false, cycle: { range: "11月8日 – 12月7日", daysLeft: 12 } }
   ],
   cards: [
-    { id: "main", acct: "a1", name: "Pixel 9", kind: "smartphone", role: "main", used: 1.25, limit: 10, warn: 90, contact: "我" },
-    { id: "a", acct: "a1", name: "Galaxy A55", kind: "smartphone", fiName: "Galaxy A55 tg-48210377", role: "data", used: 3.4, limit: 10, warn: 90, contact: "联系人 1" },
-    { id: "b", acct: "a1", name: "iPad", kind: "tablet", role: "data", used: 9.1, limit: 10, warn: 90, contact: "联系人 2（我妈）" },
-    { id: "c", acct: "a1", name: "Moto G", kind: "smartphone", fiName: "Moto G tg-90177342", role: "data", used: 0, limit: 10, warn: 90, contact: null },
-    { id: "m2", acct: "a2", name: "iPhone 15", kind: "smartphone", role: "main", used: 6.8, limit: 10, warn: 90, contact: "我" },
-    { id: "d", acct: "a2", name: "Apple Watch", kind: "watch", role: "data", used: 2.1, limit: 10, warn: 90, contact: "联系人 1" }
+    { id: "main", acct: "a1", name: "Pixel 9", kind: "smartphone", role: "main", autoDisc: false, used: 1.25, limit: 10, warn: 90, contact: "我" },
+    { id: "a", acct: "a1", name: "Galaxy A55", kind: "smartphone", fiName: "Galaxy A55 tg-48210377", role: "data", autoDisc: true, used: 3.4, limit: 10, warn: 90, contact: "联系人 1" },
+    { id: "b", acct: "a1", name: "iPad", kind: "tablet", role: "data", autoDisc: true, used: 9.1, limit: 10, warn: 90, contact: "联系人 2（我妈）" },
+    { id: "c", acct: "a1", name: "Moto G", kind: "smartphone", fiName: "Moto G tg-90177342", role: "data", autoDisc: true, used: 0, limit: 10, warn: 90, contact: null },
+    { id: "m2", acct: "a2", name: "iPhone 15", kind: "smartphone", role: "main", autoDisc: false, used: 6.8, limit: 10, warn: 90, contact: "我" },
+    { id: "d", acct: "a2", name: "Apple Watch", kind: "watch", role: "data", autoDisc: true, used: 2.1, limit: 10, warn: 90, contact: "联系人 1" }
   ],
   removed: [],
   daily: {

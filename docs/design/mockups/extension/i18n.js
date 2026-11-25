@@ -163,6 +163,7 @@ window.I = {
   "login.on": "开启",
   "login.state.on": "已开启",
   "login.state.off": "已关闭",
+  "card.autodisc": "达到限额后自动断开",
   "rec.on": "已开启",
   "rec.off": "已关闭",
   "rec.in": "已识别，在联系人列表里",

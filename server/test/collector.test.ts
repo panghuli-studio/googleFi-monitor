@@ -5,7 +5,7 @@ import { collectRound } from "../src/collector.ts";
 import { openIncident, reevaluateAll } from "../src/events.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { checkStaleness } from "../src/service.ts";
-import { configReadiness, loadConfig, currentVersion, setSetting } from "../src/store.ts";
+import { configReadiness, loadConfig, currentVersion, setSetting, type BusinessConfig } from "../src/store.ts";
 import { configuredDb, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
 
 const DAY = 86400;
@@ -51,7 +51,7 @@ test("first sample already at the action level sends only the action message, to
   const o = outbox(db).filter((x) => x.card_id === "data_a");
   assert.deepEqual(o.map((x) => [x.contact_key, x.level]).sort(), [["admin", "action"], ["c1", "action"]]);
   const text = (db.prepare("SELECT text FROM outbox LIMIT 1").get() as { text: string }).text;
-  assert.match(text, /自动下线尚未上线/);
+  assert.match(text, /自动断开尚未上线/);
   assert.match(text, /延迟一天/);
 });
 
@@ -60,6 +60,18 @@ test("main card at the action level alerts its contact only and keeps using", as
   await collectRound(db, fakeFetcher([withUsage({ "device-1000000000000000001": 11 * GiB })]));
   const o = outbox(db);
   assert.deepEqual(o.map((x) => [x.contact_key, x.level]), [["c1", "action"]]);
+});
+
+test("the at-limit message says what the card's auto-disconnect switch means", async () => {
+  const text = async (override: (cfg: BusinessConfig) => void, usage: Record<string, number>) => {
+    const db = configuredDb(override);
+    await collectRound(db, fakeFetcher([withUsage(usage)]));
+    return (db.prepare("SELECT text FROM outbox ORDER BY id LIMIT 1").get() as { text: string }).text;
+  };
+  assert.match(await text(() => {}, { [DATA_A]: 11 * GiB }), /自动断开尚未上线，本次只通知/);
+  assert.match(await text((cfg) => (cfg.cards[1].autoDisconnect = false), { [DATA_A]: 11 * GiB }), /未开启自动断开/);
+  assert.match(await text(() => {}, { [MAIN]: 11 * GiB }), /未开启自动断开/);
+  assert.match(await text((cfg) => (cfg.cards[0].autoDisconnect = true), { [MAIN]: 11 * GiB }), /自动断开尚未上线，本次只通知/);
 });
 
 test("same recipient for contact and admin gets a single message", async () => {
@@ -167,7 +179,7 @@ test("an unconfigured card notifies the admin once, across rounds, and closes wh
   await collectRound(db, fakeFetcher([FIXTURE]));
   assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.contact_key}`), [`unconfigured:${DATA_B}:admin`]);
   updateConfig(db, (cfg) =>
-    cfg.cards.push({ id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, contact: "c2" }),
+    cfg.cards.push({ id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" }),
   );
   await collectRound(db, fakeFetcher([FIXTURE]));
   assert.equal(outbox(db).at(-1)?.kind, "incident_recover");
