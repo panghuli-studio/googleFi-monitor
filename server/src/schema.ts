@@ -234,6 +234,7 @@ export const MIGRATIONS: string[] = [
     ignored_at INTEGER NOT NULL
   );
   `,
+  `ALTER TABLE accounts ADD COLUMN name TEXT;`,
 ];
 
 

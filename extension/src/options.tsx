@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import useSWR from "swr";
-import { Activity, ChartNoAxesCombined, Plus, UserRound, CircleHelp, Radio, Settings2, Users } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -19,11 +19,11 @@ import { BrowserLogin } from "./login-dialog";
 import { useTheme, type Theme } from "./theme";
 
 const sections = [
-  { id: "overview", title: "概览", description: "", icon: ChartNoAxesCombined },
-  { id: "accounts", title: "账号管理", description: "", icon: UserRound },
-  { id: "contacts", title: "联系人", description: "", icon: Users },
-  { id: "events", title: "提醒记录", description: "", icon: Activity },
-  { id: "settings", title: "基本设置", description: "", icon: Settings2 },
+  { id: "overview", title: "概览", description: "" },
+  { id: "accounts", title: "账号管理", description: "" },
+  { id: "contacts", title: "联系人", description: "" },
+  { id: "events", title: "提醒记录", description: "" },
+  { id: "settings", title: "基本设置", description: "" },
 ];
 
 /** The dot on a nav item: set-up unfinished or the Google login expired (accounts), Telegram unreachable (settings). */
@@ -56,20 +56,18 @@ export function Options() {
   const current = sections.find((item) => item.id === tab)!;
   return <>
     <Toaster theme={theme} />
-    <header className="flex items-center justify-between gap-4 border-b px-6 py-5 sm:px-10">
-      <div className="flex items-center gap-3"><span className="brand-icon flex size-10 items-center justify-center rounded-xl"><Radio className="size-6" /></span><div><span className="text-lg font-semibold">Google Fi Monitor</span><span className="ml-3 text-xs text-muted-foreground">0.1.0</span></div></div>
-      <span className="hidden text-sm text-muted-foreground sm:block">你的用量与提醒，都在这里</span>
+    <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
+      <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong><span className="text-[0.8125rem] text-muted-foreground">0.1.0</span></div>
     </header>
     <Tabs orientation="vertical" value={tab} onValueChange={(value) => setTab(String(value))} className="options-layout">
       <aside className="options-aside">
         <TabsList aria-label="监控设置导航" className="options-nav">
-          {sections.map(({ id, title, icon: Icon }) => <TabsTrigger key={id} value={id}><Icon className="mr-2 size-4" />{title}{state && needsAttention(id, state, browserStatus?.telegramError) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
+          {sections.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state, browserStatus?.telegramError) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
         </TabsList>
-        <div className="mt-8 hidden border-t px-4 pt-6 text-xs leading-6 text-muted-foreground md:block"><CircleHelp className="mb-2 size-4" />Chrome 运行时自动采集。<br />Google Fi 页面可以关闭。</div>
       </aside>
       <main className="options-content">
-        <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-          <h1 className="text-[1.75rem] font-semibold tracking-tight">{current.title}</h1>
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <h1 className="text-[1.75rem] font-semibold tracking-[-0.01em]">{current.title}</h1>
           {tab === "accounts" && state && setupDone(state) && <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border hover:bg-secondary disabled:opacity-50" aria-label="添加另一个 Fi 账号" title="添加另一个 Fi 账号" disabled={state.accounts.length >= 5} onClick={() => setLogin(true)}><Plus className="size-[18px]" /></button>}
         </div>
         {!state ? <div role="status">{error ? <Alert variant="destructive"><AlertTitle>无法读取本机监控数据</AlertTitle><AlertDescription>{error.message}<Button variant="outline" onClick={refresh}>重试</Button></AlertDescription></Alert> : <><Skeleton className="mb-4 h-28 w-full" /><Skeleton className="h-64 w-full" /><span className="sr-only">正在加载</span></>}</div> : <>
