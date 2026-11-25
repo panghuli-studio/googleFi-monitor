@@ -14,8 +14,9 @@ export interface FetchResult {
 /**
  * Loads the account page once with a headless Firefox. Only the top-level document is allowed;
  * every sub-request is aborted so no page script runs and nothing else is sent to Google.
+ * `authuser` picks one of the Google accounts signed in to the same browser; without it Google uses the default.
  */
-export async function fetchAccountPage(storageState: StorageState, timeoutMs: number): Promise<FetchResult> {
+export async function fetchAccountPage(storageState: StorageState, timeoutMs: number, authuser?: number): Promise<FetchResult> {
   const browser = await firefox.launch({ headless: true, timeout: timeoutMs });
   try {
     const context = await browser.newContext({ storageState, locale: "en-US", timezoneId: "America/Los_Angeles" });
@@ -25,7 +26,7 @@ export async function fetchAccountPage(storageState: StorageState, timeoutMs: nu
       if (req.isNavigationRequest() && req.frame() === page.mainFrame()) return route.continue();
       return route.abort();
     });
-    const resp = await page.goto(ACCOUNT_URL, { waitUntil: "commit", timeout: timeoutMs });
+    const resp = await page.goto(authuser === undefined ? ACCOUNT_URL : `${ACCOUNT_URL}?authuser=${authuser}`, { waitUntil: "commit", timeout: timeoutMs });
     if (!resp) throw new Error("账户页没有响应");
     const html = await resp.text();
     return { html, finalUrl: resp.url(), status: resp.status(), storageState: await context.storageState() };

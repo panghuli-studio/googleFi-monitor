@@ -36,7 +36,7 @@ export class BrowserMonitor implements ApiService {
     this.db = db;
     this.host = host;
     this.accountFetcher = deps.accountFetcher ?? ((authuser, timeout) => this.fetchPage(authuser, timeout));
-    this.fetcher = deps.fetcher ?? ((_state, timeout) => this.accountFetcher(this.authuser(), timeout));
+    this.fetcher = deps.fetcher ?? ((_state, timeout, authuser) => this.accountFetcher(authuser ?? this.authuser(), timeout));
     this.sender = deps.sender ?? telegramSender;
   }
 

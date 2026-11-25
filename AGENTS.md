@@ -5,7 +5,7 @@
 - 通用能力用成熟库（HTTP：Hono；SQLite：better-sqlite3；指标：prom-client；Telegram：grammY；浏览器：Playwright；锁：async-mutex / proper-lockfile）。
 - 测试：`node:test`，放 `server/test/`。解析器只用 `server/test/fixtures/` 里脱敏过的样本；真实账户页含个人信息，不进仓库。新增夹具前替换姓名、设备标识、SIM ID、邮箱、手机号、账号标识。
 - 下线（Disconnect）功能未上线：不写任何发送 Disconnect 请求的代码，相关接口固定返回“尚未上线”。
-- 采集只对 `https://fi.google.com/account` 发一次 GET，拦掉页面的其他请求；不点击、不提交表单。
+- 采集每个账号只对 `https://fi.google.com/account` 发一次 GET（带该账号的 `authuser`），拦掉页面的其他请求；不点击、不提交表单。
 - 日志和页面不输出 Cookie、bot token、完整 SIM ID、手机号。
 - 提交前：`npm run lint && npm run typecheck && npm test && npm run build`。
 - 注释只写“为什么”和不写就会被改错的约束。

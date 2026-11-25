@@ -110,6 +110,8 @@ export function bindAccount(db: DB, id: string) {
   db.prepare("UPDATE cards SET account_id = ? WHERE account_id = ?").run(id, UNBOUND_ACCOUNT);
   // Account-level incidents are scoped by the account id; follow the rename.
   db.prepare("UPDATE incidents SET scope = ?, key = type || ':' || ? WHERE scope = ?").run(id, id, UNBOUND_ACCOUNT);
+  db.prepare("UPDATE incidents SET account_id = ? WHERE account_id = ?").run(id, UNBOUND_ACCOUNT);
+  db.prepare("UPDATE rounds SET account_id = ? WHERE account_id = ?").run(id, UNBOUND_ACCOUNT);
   db.prepare("UPDATE events SET incident_key = substr(incident_key, 1, length(incident_key) - ?) || ? WHERE incident_key LIKE ?").run(
     UNBOUND_ACCOUNT.length + 1,
     `:${id}`,
@@ -117,16 +119,21 @@ export function bindAccount(db: DB, id: string) {
   );
 }
 
-export function setLoginOk(db: DB, ok: boolean) {
-  db.prepare("UPDATE accounts SET login_ok = ? WHERE id = ?").run(ok ? 1 : 0, ensureAccount(db).id);
+/** Without an account id these act on the primary account (the only one while a login has no account yet). */
+export function setLoginOk(db: DB, ok: boolean, accountId: string = ensureAccount(db).id) {
+  db.prepare("UPDATE accounts SET login_ok = ? WHERE id = ?").run(ok ? 1 : 0, accountId);
 }
 
-export function setAuthuser(db: DB, authuser: number) {
-  db.prepare("UPDATE accounts SET authuser = ? WHERE id = ?").run(authuser, ensureAccount(db).id);
+export function setAuthuser(db: DB, authuser: number, accountId: string = ensureAccount(db).id) {
+  db.prepare("UPDATE accounts SET authuser = ? WHERE id = ?").run(authuser, accountId);
 }
 
-export function setInventory(db: DB, inventory: { lastSuccessAt: number; unconfigured: number }) {
-  db.prepare("UPDATE accounts SET inventory_json = ? WHERE id = ?").run(JSON.stringify(inventory), ensureAccount(db).id);
+export function setInventory(db: DB, inventory: { lastSuccessAt: number; unconfigured: number }, accountId: string = ensureAccount(db).id) {
+  db.prepare("UPDATE accounts SET inventory_json = ? WHERE id = ?").run(JSON.stringify(inventory), accountId);
+}
+
+export function listAccounts(db: DB): AccountRow[] {
+  return (db.prepare("SELECT * FROM accounts ORDER BY created_at, id").all() as AccountDbRow[]).map(toAccount);
 }
 
 export function getNumberSetting(db: DB, key: string, fallback: number): number {

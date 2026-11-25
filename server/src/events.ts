@@ -79,42 +79,43 @@ export function isIncidentOpen(db: DB, key: string): boolean {
 }
 
 /** Opens an admin incident; does nothing while it is already open (no repeat notifications). */
-export function openIncident(db: DB, type: IncidentType, scope: string, detail: string, opts: { notifyAdmin?: boolean } = {}) {
+/** `accountId` ties the incident to an account (its admin is told, and only that account's collection closes it). */
+export function openIncident(db: DB, type: IncidentType, scope: string, detail: string, opts: { notifyAdmin?: boolean; accountId?: string } = {}) {
   const key = `${type}:${scope}`;
   if (isIncidentOpen(db, key)) return;
   const t = now();
+  const accountId = opts.accountId ?? (db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(scope) ? scope : null);
   const { seq } = db
     .prepare(
-      `INSERT INTO incidents (key, type, scope, open, seq, opened_at, closed_at, detail) VALUES (?, ?, ?, 1, 1, ?, NULL, ?)
-       ON CONFLICT(key) DO UPDATE SET open = 1, seq = seq + 1, opened_at = excluded.opened_at, closed_at = NULL, detail = excluded.detail
+      `INSERT INTO incidents (key, type, scope, open, seq, opened_at, closed_at, detail, account_id) VALUES (?, ?, ?, 1, 1, ?, NULL, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET open = 1, seq = seq + 1, opened_at = excluded.opened_at, closed_at = NULL, detail = excluded.detail,
+         account_id = excluded.account_id
        RETURNING seq`,
     )
-    .get(key, type, scope, t, detail) as { seq: number };
+    .get(key, type, scope, t, detail, accountId) as { seq: number };
   const title = INCIDENT_TITLES[type];
   const id = insertEvent(db, { kind: "incident_open", title, detail, incidentKey: key, dedupKey: `incident:${key}:${seq}:open` });
   if (id !== null && opts.notifyAdmin !== false) {
-    for (const admin of adminsFor(db, scope)) enqueue(db, id, "admin", admin, `【告警】${title}\n${detail}`, `incident:${key}:${seq}:open:${admin}`);
+    for (const admin of adminsFor(db, accountId)) enqueue(db, id, "admin", admin, `【告警】${title}\n${detail}`, `incident:${key}:${seq}:open:${admin}`);
   }
 }
 
-/** An account-level incident goes to that account's admin; anything else goes to every admin. */
-function adminsFor(db: DB, scope: string): string[] {
-  if (db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(scope)) {
-    const admin = adminContact(db, scope);
-    return admin ? [admin] : [];
-  }
-  return allAdminContacts(db);
+/** An incident tied to an account goes to that account's admin; anything else goes to every admin. */
+function adminsFor(db: DB, accountId: string | null): string[] {
+  if (accountId === null) return allAdminContacts(db);
+  const admin = adminContact(db, accountId);
+  return admin ? [admin] : [];
 }
 
 export function closeIncident(db: DB, type: IncidentType, scope: string, detail: string) {
   const key = `${type}:${scope}`;
-  const row = db.prepare("SELECT open, seq FROM incidents WHERE key = ?").get(key) as { open: number; seq: number } | undefined;
+  const row = db.prepare("SELECT open, seq, account_id FROM incidents WHERE key = ?").get(key) as { open: number; seq: number; account_id: string | null } | undefined;
   if (row?.open !== 1) return;
   db.prepare("UPDATE incidents SET open = 0, closed_at = ? WHERE key = ?").run(now(), key);
   const title = `已恢复：${INCIDENT_TITLES[type]}`;
   const id = insertEvent(db, { kind: "incident_recover", title, detail, incidentKey: key, dedupKey: `incident:${key}:${row.seq}:recover` });
   if (id !== null) {
-    for (const admin of adminsFor(db, scope)) enqueue(db, id, "admin", admin, `【恢复】${title}\n${detail}`, `incident:${key}:${row.seq}:recover:${admin}`);
+    for (const admin of adminsFor(db, row.account_id)) enqueue(db, id, "admin", admin, `【恢复】${title}\n${detail}`, `incident:${key}:${row.seq}:recover:${admin}`);
   }
 }
 
