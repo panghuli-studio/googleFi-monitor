@@ -3,13 +3,16 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { Trash2 } from "lucide-react"
+
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ApiError, saveConfig, type AppState, type CardView } from "@/lib/api"
+import { api, ApiError, saveConfig, type AppState, type BusinessConfig, type CardConfig, type CardView } from "@/lib/api"
 
 export function CardEditDialog({ state, card, onClose, onSaved }: { state: AppState; card: CardView | null; onClose: () => void; onSaved: () => void }) {
   return (
@@ -52,6 +55,33 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
       setSaving(false)
+    }
+  }
+
+  /** Removes the card; it becomes ignored (scans do not add it back) and the toast offers to undo it for a few seconds. */
+  const remove = async () => {
+    const removed: CardConfig = { id: card.id, accountId: card.accountId, fiDeviceId: card.fiDeviceId, displayName: card.displayName, role: card.role, limitGb: card.limitGb, warningPercent: card.warningPercent, autoDisconnect: card.autoDisconnect, contact: card.contact }
+    try {
+      await saveConfig(state, (cfg) => { cfg.cards = cfg.cards.filter((c) => c.id !== card.id) })
+      onSaved()
+      onClose()
+      toast(`已删除 ${card.displayName}`, {
+        duration: 5000,
+        action: {
+          label: "撤销",
+          onClick: async () => {
+            try {
+              const current = await api<{ version: number; config: BusinessConfig }>("/api/config/export")
+              await api("/api/config", { method: "PUT", body: { baseVersion: current.version, config: { ...current.config, cards: [...current.config.cards, removed] } } })
+              onSaved()
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : String(e))
+            }
+          },
+        },
+      })
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
     }
   }
 
@@ -100,6 +130,23 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
         </Field>
       </FieldGroup>
       <DialogFooter>
+        {card.role === "data_only" && (
+          <AlertDialog>
+            <AlertDialogTrigger render={<Button variant="ghost" size="icon" className="mr-auto hover:text-destructive" aria-label={`删除 ${card.displayName}`} />}>
+              <Trash2 />
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>删除 {card.displayName}？</AlertDialogTitle>
+                <AlertDialogDescription>不再监控这张卡，之后的扫描也不会加回，可以在账号页恢复。</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>取消</AlertDialogCancel>
+                <AlertDialogAction variant="destructive" onClick={() => void remove()}>删除</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
         <Button variant="outline" onClick={onClose}>
           取消
         </Button>
