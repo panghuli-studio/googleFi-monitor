@@ -12,7 +12,7 @@ import { Progress } from "@/components/ui/progress"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { StatusBadge } from "@/components/status-badge"
-import { fmtAgo, type AppState, type CardView } from "@/lib/api"
+import { fmtAgo, fmtDay, type AccountView, type AppState, type CardView } from "@/lib/api"
 
 const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]
 
@@ -35,15 +35,55 @@ function modeText(c: CardView) {
 
 export function Overview({ state, contactName, refresh }: { state: AppState; contactName: (k: string | null) => string; refresh: () => void }) {
   const [edit, setEdit] = useState<CardView | null>(null)
-  const chartConfig = Object.fromEntries(
-    state.cards.map((c, i) => [c.id, { label: c.displayName, color: CHART_COLORS[i % CHART_COLORS.length] }]),
-  ) satisfies ChartConfig
-  const chartCards = state.cards.filter((c) => state.daily.some((d) => c.id in d))
+  const sections: { account: AccountView | null; cards: CardView[]; daily: AppState["daily"] }[] = state.accounts.length
+    ? state.accounts.map((a) => ({ account: a, cards: state.cards.filter((c) => c.accountId === a.id), daily: a.daily }))
+    : [{ account: null, cards: state.cards, daily: state.daily }]
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-10">
+      {sections.map((sec) => (
+        <AccountSection
+          key={sec.account?.id ?? "none"}
+          state={state}
+          account={state.accounts.length > 1 ? sec.account : null}
+          cards={sec.cards}
+          daily={sec.daily}
+          contactName={contactName}
+          onEdit={setEdit}
+        />
+      ))}
+      <CardEditDialog state={state} card={edit} onClose={() => setEdit(null)} onSaved={refresh} />
+    </div>
+  )
+}
+
+/** One Fi account: its cards, their table and the daily chart for that account's own billing cycle. */
+function AccountSection({ state, account, cards, daily, contactName, onEdit }: {
+  state: AppState
+  account: AccountView | null
+  cards: CardView[]
+  daily: AppState["daily"]
+  contactName: (k: string | null) => string
+  onEdit: (c: CardView) => void
+}) {
+  const chartConfig = Object.fromEntries(
+    cards.map((c, i) => [c.id, { label: c.displayName, color: CHART_COLORS[i % CHART_COLORS.length] }]),
+  ) satisfies ChartConfig
+  const chartCards = cards.filter((c) => daily.some((d) => c.id in d))
+
+  return (
+    <section className="flex flex-col gap-6" aria-label={account ? `账号 ${cards.find((c) => c.role === "main")?.displayName ?? account.id.slice(-4)}` : undefined}>
+      {account && (
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">{cards.find((c) => c.role === "main")?.displayName ?? `账号 ${account.id.slice(-4)}`}</h2>
+          <p className="text-sm text-muted-foreground">
+            {account.loginOk === false ? "登录已失效 · " : ""}
+            {account.cycle ? `账期 ${fmtDay(account.cycle.start)} – ${fmtDay(account.cycle.end - 1)}` : "还没有本账期的读数"}
+          </p>
+        </div>
+      )}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {state.cards.map((c) => {
+        {cards.map((c) => {
           const u = usageLine(c)
           return (
             <Card key={c.id} className={c.status === "disconnected" ? "opacity-80" : ""}>
@@ -97,14 +137,14 @@ export function Overview({ state, contactName, refresh }: { state: AppState; con
               </TableRow>
             </TableHeader>
             <TableBody>
-              {state.cards.length === 0 && (
+              {cards.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center text-muted-foreground">
                     还没有卡。先登录 Google，再点右上角“扫描卡片”。
                   </TableCell>
                 </TableRow>
               )}
-              {state.cards.map((c) => (
+              {cards.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell>
                     <div className="font-medium">{c.displayName}</div>
@@ -126,7 +166,7 @@ export function Overview({ state, contactName, refresh }: { state: AppState; con
                         <MoreHorizontal />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setEdit(c)}>编辑限额与提醒</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => onEdit(c)}>编辑限额与提醒</DropdownMenuItem>
                         {c.role === "data_only" && (
                           <>
                             <DropdownMenuSeparator />
@@ -149,11 +189,11 @@ export function Overview({ state, contactName, refresh }: { state: AppState; con
           <CardDescription>本账期，按卡堆叠。Google Fi 上报约延迟一天，最近一两天的数字还会变。</CardDescription>
         </CardHeader>
         <CardContent>
-          {state.daily.length === 0 ? (
+          {daily.length === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">还没有本账期的读数</p>
           ) : (
             <ChartContainer config={chartConfig} className="h-64 w-full">
-              <BarChart data={state.daily} accessibilityLayer>
+              <BarChart data={daily} accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} />
                 <YAxis tickLine={false} axisLine={false} width={40} />
@@ -173,8 +213,6 @@ export function Overview({ state, contactName, refresh }: { state: AppState; con
           )}
         </CardContent>
       </Card>
-
-      <CardEditDialog state={state} card={edit} onClose={() => setEdit(null)} onSaved={refresh} />
-    </div>
+    </section>
   )
 }
