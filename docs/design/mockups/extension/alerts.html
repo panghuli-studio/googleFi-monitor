@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>告警设计 · Google Fi Monitor</title><link rel="stylesheet" href="proto.css?v=56">
+<style>body{padding:var(--s5)} .doc{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s5)} table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:middle} th{color:var(--fg-2);font-weight:500;font-size:var(--t-sm)} .toolbar{margin:0;width:auto;justify-content:center;display:inline-flex} a{color:var(--brand-text)}</style></head>
+<body><main class="doc">
+<header><h1>告警：三条出口</h1><p class="muted">同一次「用量越线」，扩展同时从三个地方告诉人：工具栏角标（不用点开就看到）、Chrome 桌面通知（当下提醒你自己）、Telegram 消息（发给卡的联系人）。示例数据为虚构。<a href="ux.html">回到交互说明</a></p></header>
+
+<section class="stack"><h2>1. 工具栏角标</h2><p class="muted">不需要新增权限。颜色之外一定带数字或「!」，不靠颜色单独表达。</p>
+<table><tr><th>状态</th><th>图标</th><th>说明</th></tr>
+<tr><td>一切正常</td><td><span class="toolbar"><span class="ext-icon">◉</span></span></td><td>没有角标</td></tr>
+<tr><td>N 张卡达到提醒阈值</td><td><span class="toolbar"><span class="ext-icon">◉<span class="ext-badge warn">2</span></span></span></td><td>琥珀色，数字是卡数</td></tr>
+<tr><td>N 张卡达到限额</td><td><span class="toolbar"><span class="ext-icon">◉<span class="ext-badge bad">1</span></span></span></td><td>红色，优先于琥珀色</td></tr>
+<tr><td>Google 登录失效 / Telegram 连不上 / 没配置完</td><td><span class="toolbar"><span class="ext-icon">◉<span class="ext-badge bad">!</span></span></span></td><td>红色「!」，点开弹窗有唯一的修复按钮</td></tr></table></section>
+
+<section class="stack"><h2>2. Chrome 桌面通知</h2><p class="muted">给你自己看的。同一张卡、同一账期、同一级别只弹一次，不会每次更新都弹。</p>
+<div class="notif"><span class="brand-icon" aria-hidden="true">◉</span><div><b>iPad 已用 91%</b><p class="sm muted">9.10 / 10 GB，接近限额。联系人 2 还没接通，暂时送不到。</p><p class="sm muted">Google Fi Monitor</p></div></div>
+<div class="notif"><span class="brand-icon" aria-hidden="true" style="background:var(--bad-solid)">▲</span><div><b>iPad 已达限额</b><p class="sm muted">10.00 / 10 GB。Disconnect 尚未上线，目前只发通知。</p><p class="sm muted">Google Fi Monitor</p></div></div>
+<div class="notif"><span class="brand-icon" aria-hidden="true" style="background:var(--bad-solid)">!</span><div><b>Google Fi 登录已失效</b><p class="sm muted">点击重新登录，已有数据不会丢。</p><p class="sm muted">Google Fi Monitor</p></div></div></section>
+
+<section class="stack"><h2>3. Telegram 消息（发给卡的联系人）</h2><p class="muted">由扩展直接调用你的机器人发送，不经过任何服务器。示例文案，最终以代码里现有的消息模板为准。</p>
+<div class="tg"><b>▲ iPad 接近限额</b>
+本账期已用 9.10 / 10 GB（91%）
+账期到 12月19日 结束</div>
+<div class="tg"><b>▲ iPad 已达限额</b>
+本账期已用 10.00 / 10 GB
+管理员已收到抄送</div></section>
+
+<section class="stack"><h2>4. 规则</h2>
+<table><tr><th>规则</th><th>来源</th></tr>
+<tr><td>两个节点：提醒（默认用到限额的 90%，每张卡可改）和达到限额；限额也是每张卡可改</td><td>已有（<code>events.ts</code>）</td></tr>
+<tr><td>达到限额默认自动断开，不再提供开关和第二个百分比；Disconnect 上线前只发通知</td><td><b>提议</b>（现在有开关和「处理阈值」，要删）</td></tr>
+<tr><td>每张卡、每个账期、每个级别只通知一次，重复采集不重复通知</td><td>已有（<code>evaluateCard</code> 的去重键）</td></tr>
+<tr><td>提醒发给该卡的联系人；达到限额时另外抄送你</td><td>已有（同上）</td></tr>
+<tr><td>在这台电脑弹桌面通知、点亮工具栏角标</td><td><b>提议</b>，需要新增 <code>notifications</code> 权限（角标不需要权限）</td></tr>
+<tr><td>数据读不到（登录失效、更新失败）时，显示的是旧数据，必须写明上次更新时间，不当成最新值告警</td><td><b>提议</b></td></tr></table></section>
+</main></body></html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交互说明 · Google Fi Monitor</title><link rel="stylesheet" href="proto.css?v=56">
+<style>body{padding:var(--s5)} .doc{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s5)} .doc h2{margin-top:var(--s4)} .doc li{margin:4px 0} table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top} th{color:var(--fg-2);font-weight:500;font-size:var(--t-sm)} a{color:var(--brand-text)} code{background:var(--surface-2);padding:1px 6px;border-radius:6px;font-size:.9em} .tag{font-size:var(--t-sm);padding:1px 8px;border-radius:99px;background:var(--surface-2)}</style></head>
+<body><main class="doc">
+<header><h1>交互说明：流程重排</h1><p class="muted">2026-11-25 · 设计稿，不是正式代码。示例数据为虚构。下面每个链接都直达那个状态；页面右下（左下）的「原型控制」可切换进度、异常和颜色模式。</p>
+<p style="margin-top:var(--s3)"><a class="btn primary" href="popup.html?set=setup:done">看弹窗</a> <a class="btn" href="options.html?set=setup:fresh#/accounts">从头走一遍设置</a> <a class="btn" href="options.html?set=setup:done#/usage">看概览（两个账号）</a> <a class="btn" href="alerts.html">看告警</a></p></header>
+
+<section class="stack"><h2>1. 现在为什么不顺手</h2>
+<p class="muted">依据：读了现有组件源码，并看了测试脚本生成的截图（<code>.scratch/extension-visual/</code>）。</p>
+<table><tr><th>问题</th><th>证据</th></tr>
+<tr><td><b>设置入口有 4 处，没有一条主线。</b>弹窗按钮、用量页右上「配置向导」、用量页顶部「继续配置」提示、基本设置页，各自通向不同地方。</td><td><code>popup.tsx</code>、<code>options.tsx</code></td></tr>
+<tr><td><b>向导是弹窗，弹窗里再开弹窗。</b>登录是一个对话框，扫描结果是另一个，Telegram 步骤把整张卡片塞进向导。做到一半关掉，要重新找入口。</td><td><code>setup-wizard.tsx</code>、<code>login-dialog.tsx</code>、<code>scan-dialog.tsx</code></td></tr>
+<tr><td><b>顺序反了。</b>联系人页要求「先设置 bot token」才能用，但 token 在另一页「基本设置」里，用户先撞墙再找路。</td><td><code>contacts-tab.tsx</code> 的 <code>noBot</code></td></tr>
+<tr><td><b>主卡联系人其实是你自己，却走「生成邀请链接、转发」。</b>像在邀请别人。</td><td><code>contacts-tab.tsx</code> 的 <code>MainContactCard</code></td></tr>
+<tr><td><b>用量页一件事说两遍。</b>上面 4 张用量卡，下面表格再列一遍；还有一张永远关着的「自动下线（尚未上线）」。</td><td><code>overview.tsx</code></td></tr>
+<tr><td><b>设置页是工程师口吻。</b>「token 只写不回显」「调用 getMe 校验」「采集超时」「超过 2×间隔+超时判为过期」，配置历史表格占了半屏。</td><td><code>settings-tab.tsx</code>、<code>telegram-token-card.tsx</code></td></tr></table></section>
+
+<section class="stack"><h2>2. 已定的决定</h2>
+<table><tr><th>决定</th><th>来源</th></tr>
+<tr><td>扫描到的卡<b>自动加入，不再确认</b>；加错的用户自己删除</td><td>你</td></tr>
+<tr><td>支持监控<b>多个 Fi 账号</b>（每个账号各自的主卡和副卡）</td><td>你</td></tr>
+<tr><td>概览有<b>立即更新</b>，也有 Disconnect；弹窗也有立即更新</td><td>你</td></tr>
+<tr><td>新增 <code>notifications</code> 权限；一键粘贴不加 <code>clipboardRead</code>（接受 Chrome 弹一次读取剪贴板确认）；卡名 <code>tg-{id}</code> 识别后对方仍要点一次「开始」（在点「使用」的确认弹窗里说明）</td><td>你说「其他都按建议」</td></tr>
+<tr><td>Google Fi 里<b>卡名可以自己改</b></td><td>你确认</td></tr>
+<tr><td>卡不写「主卡/副卡」，名字用 Google Fi 里的设备名，<b>每张卡一个设备类型图标（手机、平板、手表），用不同颜色区分</b>；账号不显示尾号</td><td>你</td></tr>
+<tr><td>每张卡只设「限额」和「提醒 %」。<b>达到限额默认断开</b>，不再有第二个百分比，也没有开关</td><td>你</td></tr></table></section>
+
+<section class="stack"><h2>3. 你的 8 条要求，各落在哪里</h2>
+<table><tr><th>#</th><th>要求</th><th>设计</th><th>看</th></tr>
+<tr><td>1</td><td>插件自己产生告警或提示</td><td>工具栏角标（无需新权限）+ Chrome 桌面通知（新增 <code>notifications</code>）；同一卡、账期、级别只提示一次</td><td><a href="alerts.html">告警页</a></td></tr>
+<tr><td>2</td><td>点开看到所有卡，越线有特别颜色或警示</td><td>弹窗按严重程度排序；越线整行变色，加 ▲ 和「接近限额 91%」文字；顶部横幅写明已通知了谁；多账号时按账号分组、各自显示账期和合计</td><td><a href="popup.html?set=setup:done">弹窗</a></td></tr>
+<tr><td>3</td><td>插件直接用 bot 给卡的联系人发告警</td><td>已有机制；弹窗横幅和提醒记录写「已通过 Telegram 通知 联系人 2」</td><td><a href="alerts.html">消息示例</a></td></tr>
+<tr><td>4</td><td>概览：展示 + Disconnect</td><td>概览右上「立即更新」；每张副卡一个断开图标，<b>点击先弹确认框</b>：写明是哪张卡，红色「断开」按钮，默认焦点在「取消」，Esc 取消。确认后该行变「已断开」。仓库约定未实测前不实现 Disconnect，所以正式代码里这个按钮先置灰（悬停写「尚未上线」），设计稿默认画成可点。限额、阈值、联系人、删除卡的编辑放「基本设置 → 卡片与阈值」</td><td><a href="options.html?set=setup:done#/usage">带确认框</a> · <a href="options.html?set=setup:done,dc:off#/usage">置灰（现状）</a></td></tr>
+<tr><td>5</td><td>进度条等图形</td><td>每张卡一条进度条，<b>绿→黄→红渐变</b>：渐变铺在整条轨道上，用得少只露出绿色，到提醒阈值附近变黄，到达限额变红；另有一道刻度线标出提醒阈值。概览每日用量柱图用同一套渐变（越高越红），多账号时可切换账号</td><td>弹窗、概览</td></tr>
+<tr><td>6</td><td>先检测登录；没登录引导；登录后自动检测并扫描卡</td><td>弹窗先显示「正在检查登录状态」；登录回来后自动「检测登录 → 读取卡片 → <b>直接加入</b>」，不停下来确认</td><td><a href="popup.html?set=setup:checking">检测中</a> · <a href="options.html?set=setup:fresh,accts:1#/accounts">走一遍</a></td></tr>
+<tr><td>7</td><td>提醒添加联系人 / 从卡信息提取 <code>tg-{id}</code></td><td>两处提醒（概览、弹窗黄条）；账号管理里每个账号一个「识别」图标按钮：开启绿色、关闭灰色。开启后每张卡的名字后面出现状态图标：卡名带 <code>tg-{id}</code> 且已在联系人列表里的显示勾，不在列表里的显示「添加联系人」图标，点一下，确认后即建联系人。识别后对方仍要点一次「开始」，在确认框里说明</td><td><a href="options.html?set=setup:done,accts:1#/accounts">账号管理（展开卡列表）</a></td></tr>
+<tr><td>8</td><td>更方便复制 bot token</td><td>「粘贴 token」读取剪贴板并自动验证，通过后直接进入下一步；「打开 BotFather」直达；手动输入收进折叠区</td><td><a href="options.html?set=setup:token,accts:1#/accounts">token 步骤</a></td></tr></table></section>
+
+<section class="stack"><h2>4. 新的主线</h2>
+<p>首次使用的 3 步都在「账号管理」里发生，每一步在原地完成，不弹窗。<b>每件事只在一个地方做：</b>联系人只在联系人页改，卡的限额阈值只在设置里改，测试消息只在设置的 Telegram 行发。</p>
+<ol><li><b>连接 Google Fi</b>：先检测登录；没登录点一个按钮去官网登录，看到用量页后自动回来。不出现 authuser。</li><li><b>监控的卡</b>：回来后自动扫描并<b>直接加入</b>。列表里每张卡有删除按钮，加错了就删，删除后有 5 秒撤销。</li><li><b>连接我的 Telegram</b>：粘贴 token（一次），再点「在 Telegram 里连接」，点「开始」后自动变为已连接。</li></ol>
+<p>3 步完成，监控就开始：清单变成各账号的卡片列表，Telegram 转到「基本设置 → 告警设置」。副卡联系人不在设置里：联系人页统一管理，没联系人时概览和弹窗会提醒。<br>
+<a href="options.html?set=setup:checking,accts:1#/accounts">检测登录</a> · <a href="options.html?set=setup:fresh,accts:1#/accounts">未登录</a> · <a href="options.html?set=setup:waiting,accts:1#/accounts">等待登录</a> · <a href="options.html?set=setup:failed,accts:1#/accounts">没读到用量</a> · <a href="options.html?set=setup:scanning,accts:1#/accounts">扫描并加入</a> · <a href="options.html?set=setup:token,accts:1#/accounts">填 token</a> · <a href="options.html?set=setup:tg,accts:1#/accounts">点开始</a> · <a href="options.html?set=setup:done#/accounts">账号管理（两个账号）</a></p></section>
+
+<section class="stack"><h2>5. 多个 Fi 账号</h2>
+<ul><li><b>添加</b>：账号管理右上的「+」，走同一条流程（去官网登录另一个账号 → 自动回来 → 自动扫描并加入）。已有账号不受影响。</li><li><b>怎么区分</b>：每个账号只显示名称（不显示邮箱和尾号），在弹窗、概览、账号管理里按账号分组。每个账号有自己的账期，不把不同账期的用量加在一起。</li><li><b>联系人</b>：「我（管理员）」只有一个，收所有账号的提醒；联系人可以跨账号负责卡，选卡时带上账号名。</li><li><b>移除账号</b>：同时移除它名下的卡记录；至少保留一个账号。</li><li><b>删除卡</b>：删除后记为「已忽略」，重新扫描不再加回来，可在列表下方「恢复」。</li></ul>
+<p><a href="options.html?set=setup:done,accts:2#/usage">两个账号的概览</a> · <a href="popup.html?set=setup:done,accts:2">弹窗</a> · <a href="options.html?set=setup:done,accts:2#/accounts">设置</a> · <a href="options.html?set=setup:done,accts:1#/usage">只有一个账号</a></p>
+<p class="muted">注意：现有代码只绑定一个账号（<code>account_id</code>、<code>browser_authuser</code>，换账号会报「与已绑定账号不同」）。多账号是<b>数据模型的新增</b>：卡、读数、账期、登录序号都要按账号存，不只是改界面。</p></section>
+
+<section class="stack"><h2>6. 界面地图</h2>
+<table><tr><th>界面</th><th>用来做什么</th><th>变化</th></tr>
+<tr><td>工具栏角标 / 桌面通知</td><td>不点开也知道出事了</td><td><b>新增</b></td></tr>
+<tr><td>弹窗</td><td>一眼看所有卡；出问题给<b>一个</b>对应动作；立即更新</td><td>按严重程度排序、越线整行变色、告警横幅、「没联系人」黄条、多账号分组</td></tr>
+<tr><td>概览</td><td>展示、立即更新、Disconnect</td><td>去掉配置向导、继续配置、编辑菜单；Disconnect 置灰；未配置时只有一个「开始设置」，指向账号管理</td></tr>
+<tr><td>联系人</td><td>只管副卡使用者</td><td>不再有「我（管理员）」一块（连接状态在设置的告警设置里，不说两遍）；没连接 Telegram 时顶部才出现一条提示；「负责的卡」由卡上的联系人反推；识别联系人已搬到账号管理</td></tr>
+<tr><td>提醒记录</td><td>提醒和异常的历史</td><td>仅改名，内容不动</td></tr>
+<tr><td>账号管理</td><td>Fi 账号和它们名下的卡</td><td><b>新增独立 tab，与联系人平级</b>；每个账号一行带「识别」图标按钮、扫描（参考 Grafana 的刷新控件：一个圆形图标，点开菜单选「立即扫描」或「自动扫描：关闭 / 开启」；自动开启时图标变绿并有脉冲光环、定时转一圈）、重新登录、删除；首次使用清单也在这里；之后每个 Fi 账号一块，下面折叠着它的卡（限额、提醒、删除）；右上「+」添加账号</td></tr>
+<tr><td>基本设置</td><td>其余设置</td><td>告警设置（Telegram 机器人）、检查频率、外观。<b>不提供</b>「检查超时」「导出配置」「配置历史」：超时固定用默认值，另两项没有使用场景</td></tr></table>
+<p>导航红点：没配置完或 Google 登录失效，点亮「账号管理」；Telegram 连不上，点亮「基本设置」。</p></section>
+
+<section class="stack"><h2>7. 异常怎么处理（弹窗、角标、概览同一套）</h2>
+<table><tr><th>状态</th><th>弹窗主按钮</th><th>角标</th><th>看</th></tr>
+<tr><td>一切正常</td><td>立即更新</td><td>无</td><td><a href="popup.html?set=setup:done,health:ok">弹窗</a></td></tr>
+<tr><td>Google 登录失效</td><td>重新登录 Google Fi</td><td>红「!」</td><td><a href="popup.html?set=setup:done,health:login">弹窗</a></td></tr>
+<tr><td>最近几次更新失败</td><td>重试</td><td>无（显示「上次更新 6 小时前」）</td><td><a href="popup.html?set=setup:done,health:collect">弹窗</a></td></tr>
+<tr><td>Telegram 连不上</td><td>检查 Telegram</td><td>红「!」</td><td><a href="popup.html?set=setup:done,health:telegram">弹窗</a></td></tr>
+<tr><td>设置到一半</td><td>继续设置</td><td>红「!」</td><td><a href="popup.html?set=setup:token,accts:1">弹窗</a></td></tr></table>
+<p>异常时仍显示最后一次的数据并写明上次更新时间，不把过期数据当最新值。多账号时，登录失效只标在出问题的那个账号上。</p></section>
+
+<section class="stack"><h2>8. 已有功能与提议</h2>
+<table><tr><th>类别</th><th>内容</th></tr>
+<tr><td>已有，只换位置或说法</td><td>Google 连接与扫描、bot token、联系人邀请、限额与阈值、每日用量图、提醒记录、检查频率、外观、Telegram 直发、去重通知</td></tr>
+<tr><td><span class="tag">提议</span> 新增</td><td>工具栏角标；桌面通知（<code>notifications</code>）；弹窗阈值刻度、告警横幅、严重度排序；「账号管理」页（含各账号的卡与阈值）、设置页「告警设置」；导航红点；<b>多 Fi 账号</b>；<b>扫描自动加入 + 删除 + 已忽略</b></td></tr>
+<tr><td><span class="tag">提议</span> 改行为</td><td>主卡联系人用「在 Telegram 里连接」，不展示邀请链接；从卡名 <code>tg-{id}</code> 识别联系人；一键粘贴 token</td></tr>
+<tr><td>从界面拿掉</td><td>检查超时（固定用默认 10 分钟）、导出配置、配置历史；副卡联系人在设置里的重复入口</td></tr>
+<tr><td><span class="tag">提议</span> 新增</td><td>账号行右侧的登录状态盾牌图标：绿色＝已登录，黄色＝需要重新登录；点开菜单选「重新登录 Google Fi」，或「登录失效时自动打开登录页：关闭 / 开启」（默认关）。扩展只用 Chrome 里已登录的 Google 会话读取，<b>不保存、也不代填 Google 密码</b>；失效时只负责打开登录页，登录仍由你在页面里完成</td></tr>
+<tr><td>明确不做</td><td>真正的「自动登录」（保存 Google 密码代为登录）：安全风险大，且 Google 常要求二次验证或通行密钥；Google Fi Disconnect 的实际执行（按钮只置灰）；任何需要用户理解 authuser 的入口</td></tr></table>
+<p class="muted">新增的 <code>notifications</code> 权限要写进 <code>CHROMEWEBSTORE.md</code> 的申请理由。</p></section>
+
+<section class="stack"><h2>9. 这份设计稿没验证的地方</h2>
+<ul><li><b>卡名改成 <code>名称 tg-{id}</code> 后，扩展读到的 <code>name</code> 字段是否原样带着这段</b>：你确认能改名，但改名后在 Fi 页面数据里的呈现我没测，要在真实账号上验证。</li><li>多账号：同一个浏览器里 <code>authuser</code> 序号会随登录顺序变化，如何稳定识别「同一个账号」（用账号标识而不是序号）未验证。</li><li>登录后自动回到扩展、点「开始」后自动识别已连接：原型是定时模拟的，真实 Chrome 里的完整往返没验收。</li><li>桌面通知、角标、一键粘贴的真实表现：只是示意。</li><li><b>Google 会话在扩展这种读取方式下能撑多久</b>没测过（之前记的「7 天保持」也是未验证）。「登录失效时自动打开登录页」值不值得做，取决于它；要用真实账号放几天才知道。</li><li>未做 Safari/Firefox 检查（扩展只面向 Chrome）。示例数据为虚构；窄屏只看了设置页和概览。</li><li>token 找回、与旧服务的更新冲突，这份稿不涉及，另行处理。</li></ul></section>
+</main></body></html>
