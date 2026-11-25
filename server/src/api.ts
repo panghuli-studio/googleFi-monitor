@@ -11,6 +11,7 @@ export function createApp(svc: ApiService, login: LoginController, metrics: { co
     try { return c.json(issueRelayPairing(svc.db)); }
     catch { return c.json({ error: "请先在后台设置 Telegram 机器人" }, 409); }
   });
+  app.get("/api/telegram/relay/clients", (c) => c.json(svc.db.prepare("SELECT id, name, last_synced_at AS lastSyncedAt FROM relay_clients ORDER BY name, id").all()));
   app.delete("/api/telegram/relay/clients/:id", (c) => {
     const origin = c.req.header("origin");
     if (!origin || !/^https?:\/\//.test(origin) || new URL(origin).host !== c.req.header("host")) return c.json({ error: "请在后台管理页面解除配对" }, 403);

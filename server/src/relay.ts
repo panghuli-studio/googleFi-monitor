@@ -123,6 +123,12 @@ export function createRelayApi(db: DB) {
     if (!prior) db.prepare("INSERT INTO relay_messages (client_id, contact_key, chat_id, dedup_key, text, next_attempt_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, body.contactKey, contact.chat_id, body.dedupKey, body.text, now());
     return c.json({ ok: true, status: prior?.status === "sent" ? "sent" : "queued" });
   });
+  app.get("/messages", (c) => {
+    const key = c.req.query("dedupKey");
+    if (!str(key, 200)) return c.json({ error: "通知标识不正确" }, 400);
+    const row = db.prepare("SELECT status FROM relay_messages WHERE client_id = ? AND dedup_key = ?").get(c.get("clientId"), key) as { status: string } | undefined;
+    return row ? c.json(row) : c.json({ error: "通知不存在" }, 404);
+  });
   return app;
 }
 
