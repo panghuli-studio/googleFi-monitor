@@ -2,251 +2,207 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Copy, Link2, Pencil, Send, Trash2, UserPlus } from "lucide-react"
+import { Activity, Check, CardSim, Copy, Link2, Pencil, Plus, Send, Trash2, User, X } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { api, fmtTime, type AppState, type ContactView, type Invite } from "@/lib/api"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { CardName } from "@/components/card-name"
+import { cn } from "cn"
+import { api, type AppState, type ContactView, type Invite } from "@/lib/api"
+import { accountName } from "@/lib/usage-view"
 
-function useRunner(refresh: () => void) {
-  const [busy, setBusy] = useState(false)
-  const run = async <T,>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> => {
-    setBusy(true)
-    try {
-      const r = await fn()
-      if (ok) toast.success(ok)
-      return r
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-      refresh()
-    }
+const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+const BTN = "inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border px-4 font-medium hover:bg-secondary"
+const BTN_PRIMARY = "inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border border-primary bg-primary px-4 font-medium text-primary-foreground hover:brightness-110 disabled:opacity-50"
+
+async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> {
+  try {
+    const out = await fn()
+    if (ok) toast.success(ok)
+    return out
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : String(e))
+    return undefined
   }
-  return { busy, run }
 }
 
-export function ConnectionBadge({ contact }: { contact: ContactView | undefined }) {
-  if (!contact) return <Badge variant="outline">未邀请</Badge>
-  if (contact.connected) return <Badge variant="secondary">已接通</Badge>
-  if (contact.invitePending) return <Badge variant="outline">等待接通</Badge>
-  return <Badge variant="destructive">未接通</Badge>
+/** "账号 · 卡名" for every data-only card the contact is responsible for. */
+function cardLabels(state: AppState, contact: ContactView) {
+  return contact.cardIds.map((id) => {
+    const card = state.cards.find((c) => c.id === id)
+    const account = state.accounts.find((a) => a.id === card?.accountId)
+    return card ? `${account ? accountName(state, account) : ""} · ${card.displayName}` : id
+  })
 }
 
-function InviteLink({ invite }: { invite: Invite }) {
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(invite.link)
-      toast.success("已复制邀请链接")
-    } catch {
-      toast.error("复制失败，请手动选中链接复制")
-    }
-  }
-  return (
-    <Field>
-      <FieldLabel htmlFor={`inv-${invite.contactKey}`}>邀请链接（一次性）</FieldLabel>
-      <div className="flex gap-2">
-        <Input id={`inv-${invite.contactKey}`} readOnly value={invite.link} onFocus={(e) => e.currentTarget.select()} />
-        <Button variant="outline" size="icon" aria-label="复制邀请链接" onClick={copy}>
-          <Copy />
-        </Button>
-      </div>
-      <FieldDescription>
-        在手机上打开链接并点 Start，机器人会回复确认消息，这里随即显示“已接通”。{fmtTime(invite.expiresAt)} 前有效，只能用一次。
-      </FieldDescription>
-    </Field>
-  )
+function Status({ contact }: { contact: ContactView }) {
+  if (contact.connected) return <span className="rounded-full bg-(--ok-bg) px-2.5 py-0.5 text-[0.8125rem] text-(--ok)">已接通</span>
+  if (contact.invitePending) return <span className="rounded-full bg-(--warn-bg) px-2.5 py-0.5 text-[0.8125rem] text-(--warn)" title="接通前收不到提醒；用量达到限额时仍会抄送给你">等待对方点开始</span>
+  return <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] text-muted-foreground">还没邀请</span>
 }
 
-const noBot = (s: AppState) => (!s.telegram.botUsername ? "先设置 Telegram bot token，才能生成邀请链接。" : null)
+export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh: () => void; goTo: (tab: string) => void }) {
+  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<ContactView | null>(null)
+  const [invite, setInvite] = useState<{ name: string; link: string } | null>(null)
+  const subs = state.contacts.filter((c) => !c.isMain)
+  const meOk = state.contacts.some((c) => c.isMain && c.connected)
+  const th = "px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground"
 
-export function MainContactCard({ state, refresh }: { state: AppState; refresh: () => void }) {
-  const { busy, run } = useRunner(refresh)
-  const [invite, setInvite] = useState<Invite | null>(null)
-  const main = state.contacts.find((c) => c.isMain)
-  const blocked = noBot(state) ?? (state.cards.some((c) => c.role === "main") ? null : "先扫描卡片。")
-
-  // The main contact is the user themself, so the link opens Telegram directly instead of being shown.
-  const generate = async () => {
-    const r = await run(() => api<Invite>("/api/contacts/main/invite", { method: "POST" }))
-    if (!r) return
-    setInvite(r)
-    window.open(r.link, "_blank", "noopener")
+  const reinvite = async (c: ContactView) => {
+    const r = await run(() => api<Invite>(`/api/contacts/${c.key}/invite`, { method: "POST" }))
+    if (r) { setInvite({ name: c.name, link: r.link }); refresh() }
   }
+  const test = (c: ContactView) => void run(() => api("/api/telegram/test", { method: "POST", body: { contactKey: c.key } }), "测试消息已发送")
+  const remove = async (c: ContactView) => { if (await run(() => api(`/api/contacts/${c.key}`, { method: "DELETE" }))) refresh() }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          主卡联系人 <ConnectionBadge contact={main} />
-        </CardTitle>
-        <CardDescription>
-          主卡联系人就是管理员：收到登录失效、采集失败等管理通知，可以用 /usage 查看所有卡。
-          {main?.connected && main.connectedAt ? ` 已于 ${fmtTime(main.connectedAt)} 接通。` : ""}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
-          <Button variant={main?.connected ? "outline" : "default"} disabled={busy || !!blocked} onClick={generate}>
-            <Link2 /> {main?.connected ? "重新连接" : invite ? "再次打开 Telegram" : "在 Telegram 里连接"}
-          </Button>
-          {main?.connected && (
-            <Button variant="outline" disabled={busy} onClick={() => run(() => api("/api/telegram/test", { method: "POST", body: { contactKey: main.key } }), "测试消息已发送")}>
-              <Send /> 发送测试消息
-            </Button>
-          )}
+    <div className="flex flex-col gap-6">
+      {!meOk && (
+        <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]">
+          <span aria-hidden className="text-(--warn)">i</span>
+          <span className="grow">先连接你的 Telegram</span>
+          <button type="button" className="inline-flex text-(--brand-text)" aria-label="去连接" title="去连接" onClick={() => goTo("accounts")}><Link2 className="size-[18px]" /></button>
         </div>
-        {blocked && <FieldDescription>{blocked}</FieldDescription>}
-      </CardContent>
-    </Card>
+      )}
+      <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label="联系人">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">联系人</h2>
+          <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground hover:brightness-110 disabled:opacity-50" aria-label="添加联系人" title={meOk ? "添加联系人" : "先连接你的 Telegram"} disabled={!meOk} onClick={() => setAdding(true)}>
+            <Plus className="size-[18px]" />
+          </button>
+        </div>
+        {subs.length === 0 ? (
+          <p className="text-muted-foreground">还没有联系人</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="border-b">
+                  <th className={th}><span title="名称"><User className="size-4" /><span className="sr-only">名称</span></span></th>
+                  <th className={th}><span title="状态"><Activity className="size-4" /><span className="sr-only">状态</span></span></th>
+                  <th className={cn(th, "hidden md:table-cell")}><span title="负责的卡"><CardSim className="size-4" /><span className="sr-only">负责的卡</span></span></th>
+                  <th className={th}><span className="sr-only">操作</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {subs.map((c) => (
+                  <tr key={c.key} className="border-b last:border-b-0">
+                    <td className="p-3"><b>{c.name}</b></td>
+                    <td className="p-3"><Status contact={c} /></td>
+                    <td className="hidden p-3 md:table-cell"><span className="inline-flex flex-wrap gap-x-3 gap-y-1">{cardLabels(state, c).map((l) => <span key={l} className="whitespace-nowrap">{l}</span>)}</span></td>
+                    <td className="whitespace-nowrap p-3 text-right">
+                      {c.connected
+                        ? <button type="button" className={ICON_BTN} aria-label={`发测试消息给 ${c.name}`} title="发测试消息" onClick={() => test(c)}><Send className="size-[18px]" /></button>
+                        : <button type="button" className={ICON_BTN} aria-label={`重新邀请 ${c.name}`} title="重新邀请" onClick={() => void reinvite(c)}><Link2 className="size-[18px]" /></button>}
+                      <button type="button" className={ICON_BTN} aria-label={`编辑 ${c.name}`} title="编辑" onClick={() => setEditing(c)}><Pencil className="size-[18px]" /></button>
+                      <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.name}`} title="删除" onClick={() => void remove(c)}><Trash2 className="size-[18px]" /></button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <ContactDialog open={adding} onOpenChange={setAdding} state={state} onSaved={(inv) => { refresh(); if (inv) setInvite(inv) }} />
+      <ContactDialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} state={state} contact={editing ?? undefined} onSaved={() => refresh()} />
+      <InviteDialog invite={invite} onClose={() => setInvite(null)} />
+    </div>
   )
 }
 
-function EditContactDialog({ contact, onClose, refresh }: { contact: ContactView; onClose: () => void; refresh: () => void }) {
-  const { busy, run } = useRunner(refresh)
-  const [name, setName] = useState(contact.name)
-  const save = async () => {
-    const ok = await run(() => api(`/api/contacts/${contact.key}`, { method: "PUT", body: { name } }), "已保存")
-    if (ok) onClose()
-  }
+/** Add (name + the cards the contact looks after, then an invite link) or edit (same fields, no new link). */
+function ContactDialog({ open, onOpenChange, state, contact, onSaved }: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  state: AppState
+  contact?: ContactView
+  onSaved: (invite?: { name: string; link: string }) => void
+}) {
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>编辑联系人</DialogTitle>
-          <DialogDescription>改名称；Telegram 接通状态不变。卡关联在卡的编辑里选联系人。</DialogDescription>
-        </DialogHeader>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="ec-name">名称</FieldLabel>
-            <Input id="ec-name" value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-        </FieldGroup>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            取消
-          </Button>
-          <Button disabled={busy || !name.trim()} onClick={save}>
-            保存
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>{open && <ContactForm key={contact?.key ?? "new"} state={state} contact={contact} onClose={() => onOpenChange(false)} onSaved={onSaved} />}</DialogContent>
     </Dialog>
   )
 }
 
-export function SubContactsCard({ state, refresh }: { state: AppState; refresh: () => void }) {
-  const { busy, run } = useRunner(refresh)
-  const [name, setName] = useState("")
-  const [invites, setInvites] = useState<Record<string, Invite>>({})
-  const [editing, setEditing] = useState<ContactView | null>(null)
-  const subs = state.contacts.filter((c) => !c.isMain)
-  const blocked = noBot(state)
-  const remember = (r: Invite | undefined) => r && setInvites((m) => ({ ...m, [r.contactKey]: r }))
+function ContactForm({ state, contact, onClose, onSaved }: { state: AppState; contact?: ContactView; onClose: () => void; onSaved: (invite?: { name: string; link: string }) => void }) {
+  const [name, setName] = useState(contact?.name ?? "")
+  const [picked, setPicked] = useState<Set<string>>(new Set(contact?.cardIds ?? []))
+  const [busy, setBusy] = useState(false)
+  const dataCards = state.cards.filter((c) => c.role === "data_only")
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
-  const add = async () => {
-    const r = await run(() => api<Invite>("/api/contacts", { method: "POST", body: { name, cardIds: [] } }), "已添加，把邀请链接发给对方")
-    if (r) {
-      remember(r)
-      setName("")
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    const body = { name: name.trim(), cardIds: [...picked] }
+    if (contact) {
+      if (await run(() => api(`/api/contacts/${contact.key}`, { method: "PUT", body }), "已保存")) { onSaved(); onClose() }
+    } else {
+      const inv = await run(() => api<Invite>("/api/contacts", { method: "POST", body }))
+      if (inv) { onSaved({ name: body.name, link: inv.link }); onClose() }
     }
+    setBusy(false)
   }
 
-  const pendingInvites = subs.filter((c) => !c.connected && invites[c.key])
-
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">副卡联系人</CardTitle>
-        <CardDescription>每个联系人一条专属邀请链接，对方点开按 Start 后接通。未接通的联系人收不到任何通知；接通后可用 /usage 查看自己关联的卡。</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>名称</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead className="hidden md:table-cell">关联的卡</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {subs.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground">
-                  还没有副卡联系人
-                </TableCell>
-              </TableRow>
-            )}
-            {subs.map((p) => (
-              <TableRow key={p.key}>
-                <TableCell className="font-medium">{p.name}</TableCell>
-                <TableCell>
-                  <ConnectionBadge contact={p} />
-                  {!p.connected && <span className="ml-2 text-xs text-muted-foreground">不接收通知</span>}
-                </TableCell>
-                <TableCell className="hidden md:table-cell">
-                  {p.cardIds.map((id) => state.cards.find((c) => c.id === id)?.displayName ?? id).join("、") || "—"}
-                </TableCell>
-                <TableCell className="text-right whitespace-nowrap">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy || !!blocked}
-                    onClick={async () => remember(await run(() => api<Invite>(`/api/contacts/${p.key}/invite`, { method: "POST" }), "已生成新链接，旧链接作废"))}
-                  >
-                    <Link2 /> {p.connected ? "重新接通" : "邀请链接"}
-                  </Button>
-                  {p.connected && (
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => api("/api/telegram/test", { method: "POST", body: { contactKey: p.key } }), `测试消息已发送给 ${p.name}`)}>
-                      <Send /> 测试
-                    </Button>
-                  )}
-                  <Button size="icon" variant="ghost" aria-label={`编辑 ${p.name}`} disabled={busy} onClick={() => setEditing(p)}>
-                    <Pencil />
-                  </Button>
-                  <Button size="icon" variant="ghost" aria-label={`删除 ${p.name}`} disabled={busy} onClick={() => run(() => api(`/api/contacts/${p.key}`, { method: "DELETE" }), "已删除联系人")}>
-                    <Trash2 />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-
-        {pendingInvites.map((c) => (
-          <div key={c.key} className="flex flex-col gap-2">
-            <p className="text-sm font-medium">{c.name}</p>
-            <InviteLink invite={invites[c.key]} />
-          </div>
-        ))}
-
-        <FieldGroup className="max-w-md">
-          <Field>
-            <FieldLabel htmlFor="nc-name">新联系人名称</FieldLabel>
-            <Input id="nc-name" value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-          <Button className="w-fit" disabled={busy || !!blocked || !name.trim()} onClick={add}>
-            <UserPlus /> 添加并生成邀请链接
-          </Button>
-          {blocked && <FieldDescription>{blocked}</FieldDescription>}
-        </FieldGroup>
-      </CardContent>
-      {editing && <EditContactDialog contact={editing} onClose={() => setEditing(null)} refresh={refresh} />}
-    </Card>
+    <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
+      <DialogHeader><DialogTitle>{contact ? "编辑联系人" : "添加联系人"}</DialogTitle></DialogHeader>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="contact-name">名称</label>
+        <input id="contact-name" required className="min-h-10 rounded-[14px] border bg-card px-3" value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+        <legend className="p-0 text-[0.8125rem] text-muted-foreground">负责的卡</legend>
+        <div className="flex flex-col rounded-[14px] border">
+          {dataCards.map((c) => (
+            <label key={c.id} className="flex items-center gap-3 border-t px-4 py-3 first:border-t-0">
+              <input type="checkbox" checked={picked.has(c.id)} onChange={() => toggle(c.id)} />
+              <span className="inline-flex min-w-0 items-center gap-1">
+                {state.accounts.length > 1 && <span className="text-muted-foreground">{accountName(state, state.accounts.find((a) => a.id === c.accountId)!)} ·</span>}
+                <CardName card={c} index={state.cards.indexOf(c)} keySlot={false} />
+              </span>
+            </label>
+          ))}
+          {dataCards.length === 0 && <p className="px-4 py-3 text-[0.8125rem] text-muted-foreground">没有副卡</p>}
+        </div>
+      </fieldset>
+      <div className="flex justify-end gap-3">
+        <button type="button" className={BTN} onClick={onClose}>取消</button>
+        <button type="submit" className={BTN_PRIMARY} disabled={busy || !name.trim()}>{contact ? "保存" : "添加并生成邀请链接"}</button>
+      </div>
+    </form>
   )
 }
 
-export function ContactsTab({ state, refresh }: { state: AppState; refresh: () => void }) {
+function InviteDialog({ invite, onClose }: { invite: { name: string; link: string } | null; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    if (!invite) return
+    try {
+      await navigator.clipboard.writeText(invite.link)
+      setCopied(true)
+    } catch {
+      toast.error("无法复制，请手动选中链接")
+    }
+  }
   return (
-    <div className="flex flex-col gap-6">
-      <MainContactCard state={state} refresh={refresh} />
-      <SubContactsCard state={state} refresh={refresh} />
-    </div>
+    <Dialog open={!!invite} onOpenChange={(o) => { if (!o) { setCopied(false); onClose() } }}>
+      <DialogContent>
+        {invite && (
+          <div className="flex flex-col gap-4">
+            <DialogHeader><DialogTitle>邀请 {invite.name}</DialogTitle></DialogHeader>
+            <p className="text-muted-foreground">把链接发给对方，对方点「开始」后自动接通。24 小时内有效，仅限一次。</p>
+            <div className="flex items-center gap-3">
+              <input readOnly value={invite.link} aria-label="邀请链接" className="min-h-10 grow rounded-[14px] border bg-background px-3" onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" className={cn(ICON_BTN, "border-border")} aria-label="复制" title={copied ? "已复制" : "复制"} onClick={() => void copy()}>{copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />}</button>
+            </div>
+            <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p className="text-[0.8125rem] text-muted-foreground">等待对方点「开始」…</p></div>
+            <div className="flex justify-end"><button type="button" className={cn(ICON_BTN, "border-border")} aria-label="关闭" title="关闭" onClick={onClose}><X className="size-[18px]" /></button></div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }
