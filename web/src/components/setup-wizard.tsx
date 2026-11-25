@@ -68,7 +68,7 @@ export function SetupWizard({
           {step === 3 && <MainContactCard state={state} refresh={refresh} />}
           {step === 4 && (
             <>
-              <p>给每张副卡指定联系人。联系人未接通时，这张卡的提醒不发给任何人；到处理阈值时仍会抄送主卡联系人。</p>
+              <p>给每张副卡指定联系人。联系人未接通时，这张卡的提醒不发给任何人；达到限额时仍会抄送主卡联系人。</p>
               <SubContactsCard state={state} refresh={refresh} />
             </>
           )}

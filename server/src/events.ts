@@ -32,7 +32,6 @@ interface NewEvent {
   usageBytes?: number;
   limitBytes?: number;
   warningPercent?: number;
-  actionPercent?: number;
   incidentKey?: string;
 }
 
@@ -41,8 +40,8 @@ export function insertEvent(db: DB, e: NewEvent): number | null {
   const info = db
     .prepare(
       `INSERT OR IGNORE INTO events (created_at, kind, card_id, level, cycle_start, usage_bytes, limit_bytes,
-        warning_percent, action_percent, config_version, incident_key, title, detail, dedup_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        warning_percent, config_version, incident_key, title, detail, dedup_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       now(),
@@ -53,7 +52,6 @@ export function insertEvent(db: DB, e: NewEvent): number | null {
       e.usageBytes ?? null,
       e.limitBytes ?? null,
       e.warningPercent ?? null,
-      e.actionPercent ?? null,
       currentVersion(db),
       e.incidentKey ?? null,
       e.title,
@@ -151,7 +149,7 @@ function cardMessage(card: CardRow, s: SampleRow, level: Exclude<Level, "none">)
   const head =
     level === "warning"
       ? `【提醒】${card.displayName}（${role}）用量已达提醒阈值 ${card.warningPercent}%`
-      : `【处理】${card.displayName}（${role}）用量已达处理阈值 ${card.actionPercent}%`;
+      : `【限额】${card.displayName}（${role}）用量已达限额`;
   const tail =
     level === "warning"
       ? ""
@@ -187,7 +185,7 @@ export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
     existing ??
     insertEvent(db, {
       kind: level === "warning" ? "card_warning" : "card_action",
-      title: level === "warning" ? "达到提醒阈值" : "达到处理阈值",
+      title: level === "warning" ? "达到提醒阈值" : "达到限额",
       detail:
         `${card.displayName} 用量 ${formatGb(s.usage_bytes)} / ${card.limitGb} GB（${pct}%）` +
         (level === "action" && card.role === "data_only" ? "，自动下线尚未上线，只通知" : ""),
@@ -198,7 +196,6 @@ export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
       usageBytes: s.usage_bytes,
       limitBytes: limitBytes(card),
       warningPercent: card.warningPercent,
-      actionPercent: card.actionPercent,
     });
   if (eventId === null) return;
   const text = cardMessage(card, s, level);

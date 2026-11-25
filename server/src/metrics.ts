@@ -15,7 +15,6 @@ export function createMetrics(db: DB) {
   const usage = g("googlefi_usage_bytes", "本账期最近有效用量（字节）");
   const limit = g("googlefi_limit_bytes", "该卡限额（字节）");
   const warning = g("googlefi_warning_ratio", "提醒阈值比例");
-  const action = g("googlefi_action_ratio", "处理阈值比例");
   const lastSuccess = g("googlefi_last_success_timestamp_seconds", "该卡最近成功采集时间");
   const success = g("googlefi_collection_success", "该卡最近一轮是否成功");
   const cycleStart = g("googlefi_cycle_start_timestamp_seconds", "当前账期起点");
@@ -32,7 +31,7 @@ export function createMetrics(db: DB) {
     if (value !== null) new Gauge({ name, help, registers: [registry] }).set(value);
   };
 
-  const perCard = [usage, limit, warning, action, lastSuccess, success, cycleStart, disconnected, actionState];
+  const perCard = [usage, limit, warning, lastSuccess, success, cycleStart, disconnected, actionState];
 
   const refresh = () => {
       for (const m of perCard) m.reset();
@@ -41,7 +40,6 @@ export function createMetrics(db: DB) {
         const labels = { card_id: card.id, role: card.role };
         limit.set(labels, limitBytes(card));
         warning.set(labels, card.warningPercent / 100);
-        action.set(labels, card.actionPercent / 100);
         disconnected.set(labels, card.disconnected ? 1 : 0);
         for (const s of ACTION_STATES) actionState.set({ ...labels, state: s }, s === "none" ? 1 : 0);
         const st = db.prepare("SELECT last_success_at, last_ok FROM card_state WHERE card_id = ?").get(card.id) as

@@ -167,7 +167,7 @@ test("an unconfigured card notifies the admin once, across rounds, and closes wh
   await collectRound(db, fakeFetcher([FIXTURE]));
   assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.contact_key}`), [`unconfigured:${DATA_B}:admin`]);
   updateConfig(db, (cfg) =>
-    cfg.cards.push({ id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, actionPercent: 100, onAction: "notify", contact: "c2" }),
+    cfg.cards.push({ id: "data_b", fiDeviceId: DATA_B, displayName: "副卡 B", role: "data_only", limitGb: 10, warningPercent: 90, contact: "c2" }),
   );
   await collectRound(db, fakeFetcher([FIXTURE]));
   assert.equal(outbox(db).at(-1)?.kind, "incident_recover");
@@ -189,8 +189,8 @@ test("staleness: a never-collected card goes stale from its configuration time a
 test("every event stores the config version and thresholds in force when it fired", async () => {
   const db = configuredDb();
   await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
-  const e = db.prepare("SELECT config_version, limit_bytes, warning_percent, action_percent, usage_bytes FROM events WHERE kind = 'card_warning'").get();
-  assert.deepEqual({ ...(e as object) }, { config_version: 1, limit_bytes: 10 * GiB, warning_percent: 90, action_percent: 100, usage_bytes: Math.round(9.5 * GiB) });
+  const e = db.prepare("SELECT config_version, limit_bytes, warning_percent, usage_bytes FROM events WHERE kind = 'card_warning'").get();
+  assert.deepEqual({ ...(e as object) }, { config_version: 1, limit_bytes: 10 * GiB, warning_percent: 90, usage_bytes: Math.round(9.5 * GiB) });
 });
 
 test("main phone replacement preserves the logical card and resumes collection", async () => {

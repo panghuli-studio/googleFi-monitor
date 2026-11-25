@@ -8,7 +8,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { ApiError, saveConfig, type AppState, type CardView } from "@/lib/api"
 
 export function CardEditDialog({ state, card, onClose, onSaved }: { state: AppState; card: CardView | null; onClose: () => void; onSaved: () => void }) {
@@ -24,9 +23,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
     displayName: card.displayName,
     limitGb: String(card.limitGb),
     warningPercent: String(card.warningPercent),
-    actionPercent: String(card.actionPercent),
     contact: card.contact,
-    onAction: card.onAction,
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -42,9 +39,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
         c.displayName = draft.displayName
         c.limitGb = draft.limitGb.trim() === "" ? Number.NaN : Number(draft.limitGb)
         c.warningPercent = Number(draft.warningPercent)
-        c.actionPercent = Number(draft.actionPercent)
         c.contact = draft.contact
-        c.onAction = c.role === "data_only" ? draft.onAction : null
       })
       toast.success("已保存，已用最近一次采样重新判断")
       onSaved()
@@ -74,16 +69,10 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
           <Input id="lim" type="number" min={0} step="0.1" value={draft.limitGb} onChange={(e) => setDraft({ ...draft, limitGb: e.target.value })} />
           <FieldError>{err("limitGb")}</FieldError>
         </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field data-invalid={!!err("warningPercent")}>
-            <FieldLabel htmlFor="w">提醒阈值 %</FieldLabel>
-            <Input id="w" type="number" value={draft.warningPercent} onChange={(e) => setDraft({ ...draft, warningPercent: e.target.value })} />
-          </Field>
-          <Field data-invalid={!!err("warningPercent")}>
-            <FieldLabel htmlFor="a">处理阈值 %</FieldLabel>
-            <Input id="a" type="number" value={draft.actionPercent} onChange={(e) => setDraft({ ...draft, actionPercent: e.target.value })} />
-          </Field>
-        </div>
+        <Field data-invalid={!!err("warningPercent")}>
+          <FieldLabel htmlFor="w">提醒 %</FieldLabel>
+          <Input id="w" type="number" value={draft.warningPercent} onChange={(e) => setDraft({ ...draft, warningPercent: e.target.value })} />
+        </Field>
         {err("warningPercent") && <FieldError>{err("warningPercent")}</FieldError>}
         <Field data-invalid={!!err("contact")}>
           <FieldLabel>联系人</FieldLabel>
@@ -102,15 +91,6 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
           {card.role === "main" && <FieldDescription>主卡的联系人就是管理员，同时接收登录失效、采集失败等管理通知。</FieldDescription>}
           <FieldError>{err("contact")}</FieldError>
         </Field>
-        {card.role === "data_only" && (
-          <Field orientation="horizontal">
-            <Switch id="ad" checked={draft.onAction === "disconnect"} onCheckedChange={(v) => setDraft({ ...draft, onAction: v ? "disconnect" : "notify" })} />
-            <div>
-              <FieldLabel htmlFor="ad">这张卡到处理阈值时自动下线</FieldLabel>
-              <FieldDescription>自动下线功能尚未上线，目前到处理阈值只通知该卡联系人和管理员。</FieldDescription>
-            </div>
-          </Field>
-        )}
       </FieldGroup>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BYTES_PER_GB, isStale, levelFor, staleAfterSeconds } from "../src/rules.ts";
 
-const t = (limitGb: number, warningPercent: number, actionPercent: number) => ({ limitGb, warningPercent, actionPercent });
+const t = (limitGb: number, warningPercent: number) => ({ limitGb, warningPercent });
 
-test("default 90/100 thresholds: below, equal and above", () => {
-  const th = t(10, 90, 100);
+test("default 90% warning, limit is the second level: below, equal and above", () => {
+  const th = t(10, 90);
   assert.equal(levelFor(9 * BYTES_PER_GB - 1, th), "none");
   assert.equal(levelFor(9 * BYTES_PER_GB, th), "warning");
   assert.equal(levelFor(10 * BYTES_PER_GB - 1, th), "warning");
@@ -13,11 +13,12 @@ test("default 90/100 thresholds: below, equal and above", () => {
   assert.equal(levelFor(12 * BYTES_PER_GB, th), "action");
 });
 
-test("non-default 80/95 thresholds", () => {
-  const th = t(5, 80, 95);
+test("non-default 80% warning: only the limit makes it the second level", () => {
+  const th = t(5, 80);
   assert.equal(levelFor(4 * BYTES_PER_GB - 1, th), "none");
   assert.equal(levelFor(4 * BYTES_PER_GB, th), "warning");
-  assert.equal(levelFor(4.75 * BYTES_PER_GB, th), "action");
+  assert.equal(levelFor(4.75 * BYTES_PER_GB, th), "warning");
+  assert.equal(levelFor(5 * BYTES_PER_GB, th), "action");
 });
 
 test("a GB is 1024^3 bytes, matching how the Fi page displays totals", () => {
