@@ -5,7 +5,7 @@ import { collectRound } from "../src/collector.ts";
 import { openIncident, reevaluateAll } from "../src/events.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { checkStaleness } from "../src/service.ts";
-import { configReadiness, loadConfig, currentVersion, setSetting, type BusinessConfig } from "../src/store.ts";
+import { boundAccountId, configReadiness, loadConfig, currentVersion, setSetting, type BusinessConfig } from "../src/store.ts";
 import { ACCOUNT, configuredDb, manualScan, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
 
 const DAY = 86400;
@@ -17,13 +17,14 @@ beforeEach(() => {
 });
 const advance = (sec: number) => mock.timers.tick(sec * 1000);
 
-test("first round on an unconfigured install stores nothing and reports unconfigured cards without notifying", async () => {
+test("first round on a fresh install identifies the account and adds its cards without notifying", async () => {
   const db = freshDb();
   const r = await collectRound(db, fakeFetcher([FIXTURE]));
   assert.equal(r.ok, true);
   assert.equal(outbox(db).length, 0);
-  const open = db.prepare("SELECT key FROM incidents WHERE open = 1").all();
-  assert.equal(open.length, 4);
+  assert.equal(boundAccountId(db), ACCOUNT);
+  assert.equal(loadConfig(db).cards.length, 4);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM incidents WHERE open = 1").get() as { n: number }).n, 0);
   assert.equal(configReadiness(db).ready, false);
 });
 
@@ -226,7 +227,7 @@ test("main phone replacement preserves the logical card and resumes collection",
 });
 
 test("replacement never crosses an account binding or changes data-only bindings", async () => {
-  for (const bound of ["someone-else", null, "100000000001"]) {
+  for (const bound of ["someone-else", "100000000001"]) {
     const db = configuredDb();
     manualScan(db);
     setBoundAccount(db, bound);
@@ -247,8 +248,8 @@ test("an ambiguous main inventory does not rebind the configured main", async ()
   assert.equal((db.prepare("SELECT last_ok FROM card_state WHERE card_id = 'main'").get() as { last_ok: number }).last_ok, 0);
 });
 
-test("a main replacement from an unbound or different account is never adopted", async () => {
-  for (const bound of ["someone-else", null]) {
+test("a main replacement from a different account is never adopted", async () => {
+  for (const bound of ["someone-else"]) {
     const db = configuredDb();
     setBoundAccount(db, bound);
     const before = loadConfig(db);
