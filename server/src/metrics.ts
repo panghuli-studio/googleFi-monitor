@@ -2,7 +2,7 @@ import { Gauge, Registry } from "prom-client";
 import type { DB } from "./db.ts";
 import { latestSample } from "./events.ts";
 import { limitBytes } from "./rules.ts";
-import { listCards, now, primaryAccount } from "./store.ts";
+import { listAccounts, listCards, now } from "./store.ts";
 
 const ACTION_STATES = ["none", "pending", "submitted", "confirmed", "failed", "unknown"] as const;
 
@@ -25,10 +25,13 @@ export function createMetrics(db: DB) {
     labelNames: ["card_id", "role", "state"] as const,
     registers: [registry],
   });
-  // Unlabelled prom-client gauges always export 0 after reset, so these are registered only once known.
-  const optionalGauge = (name: string, help: string, value: number | null) => {
+  // Account-level values carry an `account` label (the last 4 characters of the account id, never the full id).
+  // A gauge is registered only once some account has a value, so unknown never exports as 0.
+  const accountGauge = (name: string, help: string, values: [string, number][]) => {
     registry.removeSingleMetric(name);
-    if (value !== null) new Gauge({ name, help, registers: [registry] }).set(value);
+    if (!values.length) return;
+    const gauge = new Gauge({ name, help, labelNames: ["account"] as const, registers: [registry] });
+    for (const [account, value] of values) gauge.set({ account }, value);
   };
 
   const perCard = [usage, limit, warning, lastSuccess, success, cycleStart, disconnected, actionState];
@@ -53,11 +56,10 @@ export function createMetrics(db: DB) {
           cycleStart.set(labels, s.cycle_start);
         }
       }
-      const account = primaryAccount(db);
-      const v = account?.inventory ?? null;
-      optionalGauge("googlefi_unconfigured_cards", "最近一次完整列表核验的未配置卡数", v?.unconfigured ?? null);
-      optionalGauge("googlefi_inventory_last_success_timestamp_seconds", "最近完整列表核验时间", v?.lastSuccessAt ?? null);
-      optionalGauge("googlefi_login_ok", "账号登录态是否有效", account?.loginOk == null ? null : Number(account.loginOk));
+      const accounts = listAccounts(db).map((a) => ({ label: a.id.slice(-4), inventory: a.inventory, loginOk: a.loginOk }));
+      accountGauge("googlefi_unconfigured_cards", "最近一次完整列表核验的未配置卡数", accounts.filter((a) => a.inventory).map((a) => [a.label, a.inventory!.unconfigured]));
+      accountGauge("googlefi_inventory_last_success_timestamp_seconds", "最近完整列表核验时间", accounts.filter((a) => a.inventory).map((a) => [a.label, a.inventory!.lastSuccessAt]));
+      accountGauge("googlefi_login_ok", "账号登录态是否有效", accounts.filter((a) => a.loginOk !== null).map((a) => [a.label, Number(a.loginOk)]));
   };
 
   return {

@@ -13,8 +13,8 @@ test("before the first successful round no usage or login value is exported", as
   const db = configuredDb();
   const text = await createMetrics(db).render();
   assert.doesNotMatch(text, /^googlefi_usage_bytes\{/m);
-  assert.doesNotMatch(text, /^googlefi_login_ok /m);
-  assert.doesNotMatch(text, /^googlefi_unconfigured_cards /m);
+  assert.doesNotMatch(text, /^googlefi_login_ok\{/m);
+  assert.doesNotMatch(text, /^googlefi_unconfigured_cards\{/m);
   assert.match(text, /^googlefi_limit_bytes\{card_id="data_a",role="data_only"\} 10737418240$/m);
   assert.match(text, /^googlefi_action_state\{card_id="data_a",role="data_only",state="none"\} 1$/m);
 });
@@ -28,8 +28,8 @@ test("after a round the per-card series match the stored sample", async () => {
   assert.match(text, /^googlefi_warning_ratio\{card_id="data_a",role="data_only"\} 0.9$/m);
   assert.match(text, new RegExp(`^googlefi_cycle_start_timestamp_seconds\\{card_id="main",role="main"\\} ${CYCLE_START}$`, "m"));
   assert.match(text, /^googlefi_collection_success\{card_id="main",role="main"\} 1$/m);
-  assert.match(text, /^googlefi_login_ok 1$/m);
-  assert.match(text, /^googlefi_unconfigured_cards 0$/m);
+  assert.match(text, /^googlefi_login_ok\{account="0001"\} 1$/m);
+  assert.match(text, /^googlefi_unconfigured_cards\{account="0001"\} 0$/m);
   assert.doesNotMatch(text, /SID|device-|chat/i);
   assert.equal(await m.render(), text, "rendering twice gives the same output");
 });

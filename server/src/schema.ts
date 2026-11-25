@@ -210,6 +210,16 @@ export const MIGRATIONS: string[] = [
         scope = (SELECT id FROM accounts ORDER BY created_at, id LIMIT 1)
     WHERE scope = 'account';
   `,
+  // Incidents and collection rounds remember which account they belong to, so admins are routed and rounds
+  // are read per account. Card-scoped incidents take the account of their card.
+  `
+  ALTER TABLE incidents ADD COLUMN account_id TEXT;
+  UPDATE incidents SET account_id = scope WHERE scope IN (SELECT id FROM accounts);
+  UPDATE incidents SET account_id = (SELECT account_id FROM cards WHERE id = incidents.scope) WHERE type = 'card_failure';
+  UPDATE incidents SET account_id = (SELECT id FROM accounts ORDER BY created_at, id LIMIT 1) WHERE type = 'unconfigured';
+  ALTER TABLE rounds ADD COLUMN account_id TEXT;
+  UPDATE rounds SET account_id = (SELECT id FROM accounts ORDER BY created_at, id LIMIT 1);
+  `,
 ];
 
 

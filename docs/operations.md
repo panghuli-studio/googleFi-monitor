@@ -101,13 +101,13 @@ kubectl exec <pod> -- rm /data/backup.db
 | `googlefi_last_success_timestamp_seconds` | 该卡最近成功采集时间 |
 | `googlefi_collection_success` | 该卡最近一轮是否成功 |
 | `googlefi_cycle_start_timestamp_seconds` | 当前账期起点 |
-| `googlefi_unconfigured_cards` | 最近一次完整列表核验的未配置卡数 |
-| `googlefi_inventory_last_success_timestamp_seconds` | 最近完整列表核验时间 |
+| `googlefi_unconfigured_cards{account}` | 该账号最近一次完整列表核验的未配置卡数；`account` 是账号 ID 末 4 位 |
+| `googlefi_inventory_last_success_timestamp_seconds{account}` | 该账号最近完整列表核验时间 |
 | `googlefi_disconnected` | 已确认下线（当前版本恒为 0） |
 | `googlefi_action_state{state}` | 下线动作状态（当前版本恒为 `none`） |
-| `googlefi_login_ok` | 登录态是否有效 |
+| `googlefi_login_ok{account}` | 该账号登录态是否有效 |
 
-建议的运行告警（在 Grafana 或 Prometheus 规则里配）：抓取端点不可达；`time() - googlefi_inventory_last_success_timestamp_seconds` 超过 2 × 采集间隔 + 超时。
+建议的运行告警（在 Grafana 或 Prometheus 规则里配）：抓取端点不可达；`time() - googlefi_inventory_last_success_timestamp_seconds`（每个账号各一条）超过 2 × 采集间隔 + 超时。
 
 
 ## 主卡换手机

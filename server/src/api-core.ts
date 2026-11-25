@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { DB } from "./db.ts";
 import { mainDeviceReplacement, readAccount, saveStorageState } from "./collector.ts";
 import { closeIncident, latestSample, openIncidents, reevaluateAll } from "./events.ts";
 import type { LoginSession } from "./login.ts";
@@ -15,6 +16,7 @@ import {
   currentVersion,
   DEFAULTS,
   getSetting,
+  listAccounts,
   listCards,
   loadConfig,
   now,
@@ -25,6 +27,7 @@ import {
   VersionConflictError,
   type BusinessConfig,
   type CardConfig,
+  type CardRow,
 } from "./store.ts";
 
 export type CardStatus = "ok" | "warning" | "action" | "disconnected" | "unavailable" | "no_data";
@@ -40,43 +43,9 @@ const tz = "America/Los_Angeles";
 
 export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { bot: Pick<Service["bot"], "syncCommands"> };
 
-export function buildState(svc: ApiService) {
-  const db = svc.db;
-  const cfg = loadConfig(db);
-  const t = now();
-  const incidents = openIncidents(db);
-  const loginBroken = incidents.some((i) => i.type === "login" || i.type === "account_mismatch");
-  const token = getSetting(db, "telegram_token");
-  const cards = listCards(db).map((card) => {
-    const s = latestSample(db, card.id);
-    const st = db.prepare("SELECT last_success_at, last_attempt_at, last_ok, last_error FROM card_state WHERE card_id = ?").get(card.id) as
-      | { last_success_at: number | null; last_attempt_at: number | null; last_ok: number | null; last_error: string | null }
-      | undefined;
-    const stale = isStale(st?.last_success_at ?? null, card.firstConfiguredAt, t, cfg.intervalHours, cfg.timeoutMinutes);
-    const current = s && s.cycle_end > t ? s : null;
-    let status: CardStatus;
-    if (card.disconnected) status = "disconnected";
-    else if (!s) status = stale || st?.last_ok === 0 ? "unavailable" : "no_data";
-    else if (!current || stale || loginBroken || st?.last_ok === 0) status = "unavailable";
-    else {
-      const level = levelFor(current.usage_bytes, card);
-      status = level === "none" ? "ok" : level;
-    }
-    return {
-      ...card,
-      usageBytes: current?.usage_bytes ?? s?.usage_bytes ?? null,
-      usageGb: s ? Number(formatGb(current?.usage_bytes ?? s.usage_bytes)) : null,
-      percent: s ? percentOf(current?.usage_bytes ?? s.usage_bytes, card.limitGb) : null,
-      displayText: s?.display_text ?? null,
-      sampleFromPreviousCycle: Boolean(s && !current),
-      status,
-      stale,
-      lastSuccessAt: st?.last_success_at ?? null,
-      lastError: st?.last_ok === 0 ? st.last_error : null,
-    };
-  });
-
-  const samples = listCards(db)
+/** One account's current billing cycle and its per-day usage, one column per card. Accounts have different cycles, so never mix them. */
+function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
+  const samples = accountCards
     .map((c) => ({ card: c, s: latestSample(db, c.id) }))
     .filter((x) => x.s && x.s.cycle_end > t);
   const cycle = samples[0]?.s ? { start: samples[0].s.cycle_start, end: samples[0].s.cycle_end } : null;
@@ -97,6 +66,55 @@ export function buildState(svc: ApiService) {
       }
     });
   }
+  return { cycle, daily };
+}
+
+export function buildState(svc: ApiService) {
+  const db = svc.db;
+  const cfg = loadConfig(db);
+  const t = now();
+  const incidents = openIncidents(db);
+  const brokenAccounts = new Set(incidents.filter((i) => i.type === "login" || i.type === "account_mismatch").map((i) => i.scope));
+  const token = getSetting(db, "telegram_token");
+  const cards = listCards(db).map((card) => {
+    const s = latestSample(db, card.id);
+    const st = db.prepare("SELECT last_success_at, last_attempt_at, last_ok, last_error FROM card_state WHERE card_id = ?").get(card.id) as
+      | { last_success_at: number | null; last_attempt_at: number | null; last_ok: number | null; last_error: string | null }
+      | undefined;
+    const stale = isStale(st?.last_success_at ?? null, card.firstConfiguredAt, t, cfg.intervalHours, cfg.timeoutMinutes);
+    const current = s && s.cycle_end > t ? s : null;
+    let status: CardStatus;
+    if (card.disconnected) status = "disconnected";
+    else if (!s) status = stale || st?.last_ok === 0 ? "unavailable" : "no_data";
+    else if (!current || stale || brokenAccounts.has(card.accountId) || st?.last_ok === 0) status = "unavailable";
+    else {
+      const level = levelFor(current.usage_bytes, card);
+      status = level === "none" ? "ok" : level;
+    }
+    return {
+      ...card,
+      usageBytes: current?.usage_bytes ?? s?.usage_bytes ?? null,
+      usageGb: s ? Number(formatGb(current?.usage_bytes ?? s.usage_bytes)) : null,
+      percent: s ? percentOf(current?.usage_bytes ?? s.usage_bytes, card.limitGb) : null,
+      displayText: s?.display_text ?? null,
+      sampleFromPreviousCycle: Boolean(s && !current),
+      status,
+      stale,
+      lastSuccessAt: st?.last_success_at ?? null,
+      lastError: st?.last_ok === 0 ? st.last_error : null,
+    };
+  });
+
+  const accounts = listAccounts(db).map((account) => ({
+    id: account.id,
+    authuser: account.authuser,
+    loginOk: account.loginOk,
+    cardIds: cards.filter((c) => c.accountId === account.id).map((c) => c.id),
+    ...cycleAndDaily(db, listCards(db).filter((c) => c.accountId === account.id), t),
+    lastSuccessAt: (db.prepare("SELECT MAX(finished_at) AS t FROM rounds WHERE ok = 1 AND account_id = ?").get(account.id) as { t: number | null }).t,
+  }));
+  // Top-level cycle and daily stay for clients that still show a single account: the first account that has one.
+  const { cycle, daily } = accounts.find((a) => a.cycle) ?? { cycle: null, daily: [] as Record<string, number | string>[] };
   const lastRound = db.prepare("SELECT started_at, finished_at, ok, error FROM rounds ORDER BY id DESC LIMIT 1").get() as
     | { started_at: number; finished_at: number | null; ok: number; error: string | null }
     | undefined;
@@ -108,6 +126,7 @@ export function buildState(svc: ApiService) {
     now: t,
     configVersion: currentVersion(db),
     readiness,
+    accounts,
     account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
     telegram: { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") },
     autoDisconnect: { available: false, enabled: false },
@@ -225,7 +244,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
       const bound = boundAccountId(db);
       if (bound && bound !== result.parsed.accountId) return c.json({ error: "读到的账号与已绑定的账号不同，扫描结果已拒绝" }, 409);
       const known = new Map(listCards(db).map((x) => [x.fiDeviceId, x]));
-      const replacement = mainDeviceReplacement(db, result.parsed);
+      const replacement = mainDeviceReplacement(db, bound, result.parsed);
       if (replacement) known.set(replacement.device.fiDeviceId, replacement.card);
       return c.json({
         accountId: result.parsed.accountId,
