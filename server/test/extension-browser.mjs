@@ -89,7 +89,7 @@ db.close();
   await worker.evaluate(() => { globalThis.fiSessionExpired = true; });
   const expiredPopup = await context.newPage();
   await expiredPopup.goto(`chrome-extension://${id}/popup.html`);
-  await expiredPopup.getByRole("button", { name: "连接 Google Fi", exact: true }).waitFor();
+  await expiredPopup.getByRole("button", { name: "开始设置", exact: true }).waitFor();
   await expiredPopup.close();
   await fi.close();
   } finally {
@@ -133,14 +133,14 @@ try {
   const options = await context.newPage();
   options.on("pageerror", (error) => errors.push(error.message));
   await options.goto(`chrome-extension://${id}/options.html`);
-  await options.getByRole("cell", { name: "副卡 A Data-only SIM", exact: true }).waitFor();
+  await options.getByRole("button", { name: "编辑 副卡 A", exact: true }).waitFor();
   const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(state.data.cards.length, 8);
   assert.equal(state.data.accounts.length, 2);
   assert.equal(state.data.contacts.length, 3);
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
-  await options.getByRole("heading", { name: "第二主卡" }).waitFor();
-  await options.getByRole("tab", { name: "账号", exact: true }).click();
+  await options.getByRole("heading", { name: /Fi 账号 2/ }).waitFor();
+  await options.getByRole("tab", { name: "账号管理", exact: true }).click();
   await options.getByRole("switch", { name: "自动扫描新卡" }).first().waitFor();
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("cell", { name: "联系人 1", exact: true }).waitFor();
@@ -157,12 +157,12 @@ try {
     await options.screenshot({ path: join(output, `settings-${theme}-1280.png`), fullPage: true });
     const axe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(axe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `设置页无障碍检查：${theme}`);
-    await options.getByRole("tab", { name: "账号", exact: true }).click();
+    await options.getByRole("tab", { name: "账号管理", exact: true }).click();
     await options.getByRole("switch", { name: "自动扫描新卡" }).first().waitFor();
     await options.screenshot({ path: join(output, `accounts-${theme}-1280.png`), fullPage: true });
     const accountsAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(accountsAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `账号页无障碍检查：${theme}`);
-    await options.getByRole("tab", { name: "用量概览", exact: true }).click();
+    await options.getByRole("tab", { name: "概览", exact: true }).click();
     await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
     const overviewAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(overviewAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `概览页无障碍检查：${theme}`);
@@ -184,13 +184,12 @@ try {
     await popup.close();
   }
   await options.reload();
-  await options.getByRole("tab", { name: "用量概览", exact: true }).click();
-  await options.getByRole("button", { name: "副卡 C 操作" }).first().click();
-  await options.getByRole("menuitem", { name: "编辑限额与提醒" }).click();
+  await options.getByRole("tab", { name: "概览", exact: true }).click();
+  await options.getByRole("button", { name: "编辑 副卡 C" }).first().click();
   await options.getByRole("button", { name: "删除 副卡 C" }).click();
   await options.getByRole("alertdialog").getByRole("button", { name: "删除", exact: true }).click();
   await options.getByText("已删除 副卡 C").waitFor();
-  await options.getByRole("tab", { name: "账号", exact: true }).click();
+  await options.getByRole("tab", { name: "账号管理", exact: true }).click();
   await options.getByRole("button", { name: "恢复 副卡 C" }).waitFor();
   const afterDelete = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(afterDelete.data.cards.some((card) => card.id === "data_c"), false);

@@ -4,6 +4,26 @@
 
 :root {
   color-scheme: light dark;
+  --ok: light-dark(#17703f, #6fd69b);
+  --warn: light-dark(#8a5a00, #f2c260);
+  --bad: light-dark(#b3261e, #ff8f87);
+  --ok-bg: light-dark(#e6f4ec, #1c3a2b);
+  --warn-bg: light-dark(#fbf0d9, #3b3018);
+  --bad-bg: light-dark(#fbe6e4, #3d2224);
+  --bar-g: light-dark(#1f8f4e, #4cc38a);
+  --bar-y: light-dark(#d29a00, #f2c260);
+  --bar-r: light-dark(#d32f2f, #ff6b63);
+  --acct-1: light-dark(#2563a8, #6cb0ff);
+  --acct-2: light-dark(#7a46b0, #c39bff);
+  --acct-3: light-dark(#0e7c86, #4fd1d9);
+  --acct-4: light-dark(#c2410c, #fb923c);
+  --acct-5: light-dark(#475569, #cbd5e1);
+  --sim-1: light-dark(#0e7c86, #4fd1d9);
+  --sim-2: light-dark(#c2410c, #fb923c);
+  --sim-3: light-dark(#4f46e5, #a5b4fc);
+  --sim-4: light-dark(#7c5e10, #e0c36a);
+  --sim-5: light-dark(#475569, #cbd5e1);
+  --sim-6: light-dark(#0369a1, #7dd3fc);
   --background: light-dark(#f8f9fb, #11171d);
   --foreground: light-dark(#202833, #e5eaf0);
   --card: light-dark(#ffffff, #1b232b);
@@ -28,6 +48,7 @@
 }
 /* Shared shadcn components use .dark for non-color variants; semantic tokens follow color-scheme. */
 :root.dark {
+  --ok: #6fd69b; --warn: #f2c260; --bad: #ff8f87; --ok-bg: #1c3a2b; --warn-bg: #3b3018; --bad-bg: #3d2224; --bar-g: #4cc38a; --bar-y: #f2c260; --bar-r: #ff6b63; --acct-1: #6cb0ff; --acct-2: #c39bff; --acct-3: #4fd1d9; --acct-4: #fb923c; --acct-5: #cbd5e1; --sim-1: #4fd1d9; --sim-2: #fb923c; --sim-3: #a5b4fc; --sim-4: #e0c36a; --sim-5: #cbd5e1; --sim-6: #7dd3fc; --background: #11171d; --foreground: #e5eaf0; --card: #1b232b; --secondary: #26313c; --muted-foreground: #a5b0bd; --border: #36414c; --ring: #ff82b7;
   --background: #11171d; --foreground: #e5eaf0;
   --card: #1b232b; --card-foreground: var(--foreground);
   --popover: var(--card); --popover-foreground: var(--foreground);
@@ -51,7 +72,7 @@ body { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
 .options-content [data-slot="card-content"] { padding-inline: 28px; padding-bottom: 24px; }
 html:has(> .popup-body) { width: 392px; min-width: 392px; }
 .popup-body { width: 392px; min-width: 392px; }
-.popup-shell { padding: 16px; max-height: 600px; }
+.popup-shell { padding: 14px 16px; max-height: 600px; overflow-y: auto; }
 .popup-group { padding: 4px 16px; border-radius: var(--radius-xl); background: var(--card); }
 .popup-card-row + .popup-card-row { border-top: 1px solid var(--border); }
 .popup-account-gap { height: 10px; border-top: 1px solid var(--border); }
@@ -64,3 +85,5 @@ html:has(> .popup-body) { width: 392px; min-width: 392px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+:root.light { --ok: #17703f; --warn: #8a5a00; --bad: #b3261e; --ok-bg: #e6f4ec; --warn-bg: #fbf0d9; --bad-bg: #fbe6e4; --bar-g: #1f8f4e; --bar-y: #d29a00; --bar-r: #d32f2f; --acct-1: #2563a8; --acct-2: #7a46b0; --acct-3: #0e7c86; --acct-4: #c2410c; --acct-5: #475569; --sim-1: #0e7c86; --sim-2: #c2410c; --sim-3: #4f46e5; --sim-4: #7c5e10; --sim-5: #475569; --sim-6: #0369a1; --background: #f8f9fb; --foreground: #202833; --card: #ffffff; --secondary: #edf0f5; --muted-foreground: #596575; --border: #dce1e8; --ring: #b91c60; }
