@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
+import { LoaderCircle, Plug, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -25,11 +26,10 @@ export function TelegramRelayConnection({ refresh, initialUrl = "" }: { refresh:
     finally { setBusy(false) }
   }
   return <form className="flex max-w-lg flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void connect() }}>
-    <p className="text-muted-foreground">使用网页版已有的机器人。在网页版「基本设置」生成配对码，再粘贴到这里。</p>
-    <div className="flex flex-col gap-2"><Label htmlFor="relay-url">网页版地址</Label><Input id="relay-url" type="url" autoComplete="url" placeholder="https://你的网页版地址" required value={url} onChange={(e) => setUrl(e.target.value)} /></div>
+    <div className="flex flex-col gap-2"><Label htmlFor="relay-url">网页版地址</Label><Input id="relay-url" type="url" autoComplete="url" placeholder="https://" required value={url} onChange={(e) => setUrl(e.target.value)} /></div>
     <div className="flex flex-col gap-2"><Label htmlFor="relay-code">配对码</Label><Input id="relay-code" type="password" autoComplete="off" required value={code} onChange={(e) => setCode(e.target.value)} /></div>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <Button type="submit" className="w-fit" disabled={busy || !code.trim() || !url.trim()}>{busy ? "正在连接…" : "连接后台"}</Button>
+    {error && <p role="alert" className="flex items-center gap-1 text-sm text-destructive"><TriangleAlert className="size-4 shrink-0" />{error}</p>}
+    <Button type="submit" className="w-fit" disabled={busy || !code.trim() || !url.trim()} aria-busy={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Plug />}连接</Button>
   </form>
 }
 

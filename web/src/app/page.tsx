@@ -101,11 +101,14 @@ export default function Page() {
       <Toaster />
       <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
         <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong></div>
-        {state && (
-          <Button variant="ghost" size="icon" aria-label="扫描卡片" title="扫描卡片" disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan}>
-            <ScanSearch />
-          </Button>
-        )}
+        <div className="flex items-center gap-1">
+          {state && (
+            <Button variant="ghost" size="icon" aria-label="扫描卡片" title="扫描卡片" disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan}>
+              <ScanSearch />
+            </Button>
+          )}
+          <Appearance />
+        </div>
       </header>
       <Tabs orientation="vertical" value={current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">
         <aside className="options-aside">
@@ -120,9 +123,7 @@ export default function Page() {
               <AlertDescription>还没有填写 Telegram bot token，通知会一直保留到填写后再发送。</AlertDescription>
             </Alert>
           )}
-          {(current.id !== "overview" || !state) && <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <h1 className="text-[1.75rem] font-semibold tracking-[-0.01em]">{current.title}</h1>
-          </div>}
+          <h1 className="sr-only">{current.title}</h1>
           {!state ? (
             <div role="status">
               {failure ? (
@@ -137,13 +138,13 @@ export default function Page() {
           ) : (
             <>
               <TabsContent value="overview">
-                <Overview title={sections[0].title} state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
+                <Overview state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
               </TabsContent>
               {state.telegram.enabled && (
                 <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={goTo} /></TabsContent>
               )}
               <TabsContent value="events"><EventsTab state={state} /></TabsContent>
-              <TabsContent value="settings"><SettingsTab state={state} refresh={refresh} appearance={<Appearance />} /></TabsContent>
+              <TabsContent value="settings"><SettingsTab state={state} refresh={refresh} relogin={() => setLoginOpen(true)} /></TabsContent>
             </>
           )}
         </main>

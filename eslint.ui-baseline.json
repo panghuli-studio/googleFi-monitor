@@ -1,8 +1,5 @@
 {
-  "extension/src/popup.tsx": 7,
   "web/src/components/account-controls.tsx": 10,
   "web/src/components/card-connection-status.tsx": 1,
-  "web/src/components/overview.tsx": 5,
-  "web/src/components/settings-tab.tsx": 1,
-  "web/src/components/telegram-step.tsx": 7
+  "web/src/components/overview.tsx": 2
 }
