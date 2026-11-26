@@ -112,7 +112,7 @@ function ScanMenu({ account, refresh, rescan }: { account: AccountView; refresh:
   )
 }
 
-/** A green check when the card's `tg-<id>` already maps to a contact; nothing otherwise (the server links and creates contacts). */
+/** A green check when the card's `tg-<id 或用户名>` already maps to a contact; nothing otherwise (the server links and creates contacts). */
 function RecMark({ card, account }: { card: CardView; account: AccountView }) {
   if (!account.detectContacts || card.role === "main" || !telegramIdOf(card.displayName)) return null
   if (!card.contact) return null
@@ -239,8 +239,8 @@ function Running({ state, refresh, addAccount, collect, hideAdd }: { state: AppS
                     type="button"
                     className={cn(ICON_BTN, account.detectContacts ? TONE.ok : TONE.off)}
                     aria-pressed={account.detectContacts}
-                    aria-label={`从卡名识别联系人（名称 tg-{Telegram ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
-                    title={`从卡名识别联系人（名称 tg-{Telegram ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
+                    aria-label={`从卡名识别联系人（名称 tg-{Telegram 用户名或 ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
+                    title={`从卡名识别联系人（名称 tg-{Telegram 用户名或 ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
                     onClick={() => void setFlag(account, "detectContacts", !account.detectContacts)}
                   >
                     <ScanFace className="size-[18px]" />
