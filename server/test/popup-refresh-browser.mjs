@@ -1,0 +1,133 @@
+/* global chrome, Response, console, setTimeout */
+import assert from "node:assert/strict";
+import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { URL } from "node:url";
+import { performance } from "node:perf_hooks";
+import { chromium } from "playwright";
+
+const html = await readFile(new URL("./fixtures/account-2026-11.html", import.meta.url), "utf8");
+const names = ["Main Phone", "Data SIM A", "Data SIM B", "Data SIM C"];
+const extension = resolve("extension/dist/chrome-mv3");
+
+async function harness() {
+  const profile = await mkdtemp(join(tmpdir(), "fi-popup-refresh-"));
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: "chromium", headless: true,
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+  });
+  context.setDefaultTimeout(5000);
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  const id = new URL(worker.url()).host;
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${id}/options.html`);
+  await options.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
+  await options.close();
+  await worker.evaluate((html) => {
+    const original = globalThis.fetch;
+    globalThis.popupFi = { html, holding: false, fail: false, reads: 0, completed: 0, waiting: [] };
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if (url.protocol === "chrome-extension:") return original(input, init);
+      if (url.origin !== "https://fi.google.com" || url.pathname !== "/account") throw new Error("测试禁止访问其他外部地址");
+      const state = globalThis.popupFi;
+      state.reads++;
+      if (state.holding) await new Promise((release) => state.waiting.push(release));
+      state.completed++;
+      if (state.fail) throw new TypeError("模拟 Google Fi 网络中断");
+      const response = new Response(state.html, { status: 200 });
+      Object.defineProperty(response, "url", { value: url.href });
+      return response;
+    };
+  }, html);
+  const fi = await context.newPage();
+  await fi.route("https://fi.google.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>脱敏 Fi 测试页</title>" }));
+  await fi.goto("https://fi.google.com/account?authuser=1");
+  const open = async () => {
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${id}/popup.html`);
+    return popup;
+  };
+  const hold = () => worker.evaluate(() => { globalThis.popupFi.holding = true; globalThis.popupFi.fail = false; });
+  const release = (fail = false) => worker.evaluate((fail) => {
+    const state = globalThis.popupFi;
+    state.holding = false;
+    state.fail = fail;
+    for (const resolve of state.waiting.splice(0)) resolve();
+  }, fail);
+  const waitHeld = () => worker.evaluate(async () => {
+    const deadline = Date.now() + 5000;
+    while (!globalThis.popupFi.waiting.length) {
+      if (Date.now() > deadline) throw new Error("弹窗没有在后台发起登录检测");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  });
+  const cachedCards = async (popup) => {
+    for (const name of names) await popup.getByText(name, { exact: true }).waitFor();
+  };
+  return { worker, open, hold, release, waitHeld, cachedCards, async close() {
+    await release();
+    await context.close();
+    await rm(profile, { recursive: true, force: true });
+  } };
+}
+
+const cached = await harness();
+try {
+  const first = await cached.open();
+  await cached.cachedCards(first);
+  await first.close();
+  await cached.hold();
+  const started = performance.now();
+  const popup = await cached.open();
+  await cached.waitHeld();
+  const stateStarted = performance.now();
+  const local = await popup.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
+  assert.equal(local.status, 200);
+  assert.equal(local.data.cards.length, 4);
+  console.log(`本地缓存可直接读取：${Math.round(performance.now() - stateStarted)} ms，4 张卡；Fi 响应仍被拦住。`);
+  await cached.cachedCards(popup);
+  await popup.getByText("正在更新…", { exact: true }).waitFor();
+  const cacheVisibleMs = Math.round(performance.now() - started);
+  assert.equal(await cached.worker.evaluate(() => globalThis.popupFi.holding && globalThis.popupFi.waiting.length > 0), true,
+    "Google Fi 响应仍被闸门拦住时，缓存的四张卡就必须可见");
+  await cached.release();
+  await popup.getByText("正在更新…", { exact: true }).waitFor({ state: "hidden" });
+  await popup.getByRole("status").filter({ hasText: /上次更新|用量已更新/ }).waitFor();
+  await cached.cachedCards(popup);
+  await popup.close();
+
+  await cached.hold();
+  const failing = await cached.open();
+  await cached.waitHeld();
+  await cached.cachedCards(failing);
+  await cached.release(true);
+  await failing.getByRole("alert").filter({ hasText: "刷新失败" }).waitFor();
+  await cached.cachedCards(failing);
+  await failing.getByRole("button", { name: "重试", exact: true }).waitFor();
+  await cached.worker.evaluate(() => { globalThis.popupFi.fail = false; });
+  await failing.getByRole("button", { name: "重试", exact: true }).click();
+  await failing.getByRole("alert").filter({ hasText: "刷新失败" }).waitFor({ state: "hidden" });
+  await cached.cachedCards(failing);
+  console.log(`弹窗缓存回归通过：Fi 响应未放行即显示四张卡（${cacheVisibleMs} ms，仅记录耗时），失败保留卡片并可重试。`);
+} finally {
+  await cached.close();
+}
+
+const empty = await harness();
+try {
+  await empty.hold();
+  const popup = await empty.open();
+  await empty.waitHeld();
+  await popup.getByText("正在检查已有的 Google Fi 登录状态…", { exact: true }).waitFor();
+  assert.equal(await popup.getByText("还没有连接 Google Fi", { exact: true }).count(), 0);
+  assert.equal(await popup.getByRole("button", { name: "开始设置", exact: true }).count(), 0);
+  assert.equal(await empty.worker.evaluate(() => globalThis.popupFi.waiting.length > 0), true);
+  await empty.release();
+  await empty.cachedCards(popup);
+  await popup.getByText("正在检查已有的 Google Fi 登录状态…", { exact: true }).waitFor({ state: "hidden" });
+  console.log("首次打开回归通过：无缓存时显示检测进度，检测完成后自动出现四张卡。");
+} finally {
+  await empty.close();
+}
