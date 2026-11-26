@@ -45,7 +45,8 @@ function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; la
   )
 }
 
-export function Overview({ state, contactName, goTo, collect, collecting, refresh }: {
+export function Overview({ state, contactName, goTo, collect, collecting, refresh, title }: {
+  title?: string
   state: AppState
   contactName: (k: string | null) => string
   goTo: (tab: string) => void
@@ -64,7 +65,10 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted-foreground">{accounts.length > 1 ? `${accounts.length} 个 Fi 账号 · ` : ""}{state.cards.length} 张卡</p>
+        <div>
+          {title && <h1 className="text-[1.75rem] font-semibold tracking-[-0.01em]">{title}</h1>}
+          <p className="text-muted-foreground">{accounts.length > 1 ? `${accounts.length} 个 Fi 账号 · ${state.cards.length} 张卡` : ""}</p>
+        </div>
         <div className="flex items-center gap-3">
           <span className="text-[0.8125rem] text-muted-foreground">上次更新 {fmtAgo(state.lastSuccessAt, state.now)}</span>
           <button

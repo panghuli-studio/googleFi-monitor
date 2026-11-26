@@ -199,30 +199,69 @@ interface DeviceUsageRecord {
   deviceDaily: number[];
 }
 
-function parseUsageRecords(root: Node, accountId: string, deviceIds: string[]): Map<string, DeviceUsageRecord> | null {
+function historicalUsageMatches(rows: Node[][], display: string | null, cycleStart: number): boolean {
+  const shown = display?.match(/^(\d+(?:\.\d{1,6})?)\s*(GB|MB|KB|B)$/);
+  if (!shown || !rows.length) return false;
+  const periods = new Map<string, { start: number; end: number; total: number; values: string }>();
+  for (const row of rows) {
+    const start = row[10] as number, end = row[11] as number;
+    const values = row[20], total = at(row, 2, 1);
+    if (end > cycleStart || !isNumArray(values) || values.length < 27 || values.length > 32
+      || typeof total !== "number" || sum(values) !== total) return false;
+    const midnight = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles");
+    if (midnight.hour !== 0 || midnight.minute !== 0 || midnight.second !== 0
+      || midnight.add({ days: values.length }).epochMilliseconds / 1000 !== end) return false;
+    const key = `${start}/${end}`, encoded = JSON.stringify(values);
+    const prior = periods.get(key);
+    if (prior && prior.values !== encoded) return false;
+    periods.set(key, { start, end, total, values: encoded });
+  }
+  const ordered = [...periods.values()].sort((a, b) => a.start - b.start);
+  if (ordered.some((period, i) => i > 0 && ordered[i - 1].end > period.start)) return false;
+  const total = ordered.reduce((sum, period) => sum + period.total, 0);
+  const divisor = 1024 ** ["B", "KB", "MB", "GB"].indexOf(shown[2]);
+  const decimals = shown[1].split(".")[1]?.length ?? 0;
+  return Number((total / divisor).toFixed(decimals)) === Number(shown[1]);
+}
+
+function parseUsageRecords(root: Node, accountId: string, deviceIds: string[], details: Map<string, Node>): Map<string, DeviceUsageRecord> | null {
   const records = new Map<string, DeviceUsageRecord>();
+  const candidates: Node[][] = [];
   for (const arr of walk(root)) {
     if (arr[0] !== 1 || typeof arr[6] !== "string" || !deviceIds.includes(`device-${arr[6]}`)) continue;
     if (arr[5] !== accountId) throw new StructureError("原始用量记录的账号与设备列表不一致");
     const start = arr[10];
     const end = arr[11];
+    if (typeof start !== "number" || typeof end !== "number" || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+      || start <= 0 || end <= start || end > 9999999999) {
+      throw new StructureError("原始用量记录的账期边界不正确");
+    }
+    candidates.push(arr);
+  }
+  if (!candidates.length) return null;
+  // The page keeps historical records alongside this cycle; never combine their usage.
+  const latestStart = Math.max(...candidates.map((arr) => arr[10] as number));
+  for (const arr of candidates.filter((arr) => arr[10] === latestStart)) {
+    const start = arr[10] as number;
+    const end = arr[11] as number;
     const values = arr[20];
     const total = at(arr, 2, 1);
-    if (typeof start !== "number" || typeof end !== "number" || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)
-      || start <= 0 || end <= start || end > 9999999999 || !isNumArray(values) || values.length < 27 || values.length > 32
+    if (!isNumArray(values) || values.length < 1 || values.length > 32
       || typeof total !== "number" || sum(values) !== total) {
       throw new StructureError("原始用量记录的账期、每日数组或总量不一致");
     }
     const midnight = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles");
+    const cycleDays = [27, 28, 29, 30, 31, 32].find((days) => midnight.add({ days }).epochMilliseconds / 1000 === end);
     if (midnight.hour !== 0 || midnight.minute !== 0 || midnight.second !== 0
-      || midnight.add({ days: values.length }).epochMilliseconds / 1000 !== end) {
+      || cycleDays === undefined || values.length > cycleDays) {
       throw new StructureError("原始每日用量的天数与太平洋时间账期边界不一致");
     }
+    // An active cycle only contains days reported so far, without future zero placeholders.
     const dayStarts = values.map((_, i) => midnight.add({ days: i }).epochMilliseconds / 1000);
     const id = `device-${arr[6]}`;
     const previous = records.get(id);
     if (previous && (previous.cycleStart !== start || previous.cycleEnd !== end
-      || previous.deviceDaily.some((value, i) => value !== values[i]))) {
+      || previous.deviceDaily.length !== values.length || previous.deviceDaily.some((value, i) => value !== values[i]))) {
       throw new StructureError("同一设备存在冲突的原始用量记录");
     }
     records.set(id, { cycleStart: start, cycleEnd: end, dayStarts, deviceDaily: values });
@@ -230,6 +269,16 @@ function parseUsageRecords(root: Node, accountId: string, deviceIds: string[]): 
   if (records.size === 0) return null;
   if (new Set([...records.values()].map((r) => `${r.cycleStart}/${r.cycleEnd}`)).size !== 1) {
     throw new StructureError("各卡原始用量记录的账期不一致");
+  }
+  // Fi's displayed total can span cycles. A fully explained historical total is not current usage.
+  const current = records.values().next().value!;
+  for (const id of deviceIds) {
+    if (records.has(id)) continue;
+    const history = candidates.filter((row) => `device-${row[6]}` === id && (row[10] as number) < latestStart);
+    if (historicalUsageMatches(history, findDisplayText(details.get(id), "Device"), latestStart)) {
+      records.set(id, { cycleStart: current.cycleStart, cycleEnd: current.cycleEnd,
+        dayStarts: current.dayStarts, deviceDaily: current.dayStarts.map(() => 0) });
+    }
   }
   return records;
 }
@@ -258,7 +307,7 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
   const accountId = [...accountIds][0] as string;
 
   const details = parseDetails(data);
-  const usageRecords = parseUsageRecords(data, accountId, deviceEntries.map((e) => e.fiDeviceId));
+  const usageRecords = parseUsageRecords(data, accountId, deviceEntries.map((e) => e.fiDeviceId), details);
   const firstRecord = usageRecords?.values().next().value;
   const cycleEnd = firstRecord ? firstRecord.cycleEnd : findCycleEnd(data);
 
