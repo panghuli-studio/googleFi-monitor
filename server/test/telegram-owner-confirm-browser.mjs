@@ -142,7 +142,10 @@ try {
   const panel = page.getByRole("tabpanel", { name: "联系人" });
   const mainRow = panel.getByRole("row").filter({ hasText: "管理员" });
   await mainRow.waitFor();
-  assert.equal(await mainRow.getByRole("button", { name: /^删除 / }).count(), 0, "主卡联系人不可删除");
+  const mainDelete = mainRow.getByRole("button", { name: /^删除 管理员/ });
+  assert.equal(await mainDelete.getAttribute("aria-disabled"), "true", "主卡联系人删除是置灰图标");
+  await mainDelete.click({ force: true });
+  assert.equal(await mainRow.count(), 1, "点置灰的删除不会删掉主卡联系人");
   assert.equal(await mainRow.getByRole("button", { name: /^邀请 / }).count(), 0, "主卡联系人不显示邀请");
   assert.equal(await panel.getByRole("columnheader", { name: "昵称", exact: true }).count(), 1);
   assert.equal(await panel.getByRole("columnheader", { name: "Telegram", exact: true }).count(), 1);
@@ -154,7 +157,7 @@ try {
     document.body.append(probe);
     const ok = getComputedStyle(probe).color;
     probe.remove();
-    return { own: getComputedStyle(el).color, ok, name: getComputedStyle(el.closest("tr").querySelector("b")).color };
+    return { own: getComputedStyle(el).color, ok, name: getComputedStyle(el.closest("tr").querySelector("td span.font-semibold")).color };
   });
   assert.equal(colors.own, colors.ok, "已联通用户名为绿色");
   assert.notEqual(colors.own, colors.name, "已联通与未联通颜色不同");
@@ -172,7 +175,7 @@ try {
   const replies = await page.evaluate(() => Promise.all(globalThis.__testReplies));
   assert.deepEqual(replies.map((r) => [r.path, r.method]), [["/api/telegram/test", "POST"]], "点击已联通用户名发出测试消息请求");
   const cardsBefore = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-  await mainRow.getByRole("button", { name: "编辑昵称 管理员", exact: true }).click();
+  await mainRow.getByRole("button", { name: "编辑 管理员", exact: true }).click();
   const edit = page.getByRole("dialog");
   assert.equal(await edit.getByText("负责的卡", { exact: true }).count(), 0, "编辑只改昵称");
   await edit.getByLabel("昵称", { exact: true }).fill("本人");

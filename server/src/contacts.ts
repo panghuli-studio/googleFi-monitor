@@ -92,14 +92,41 @@ export function createContact(db: DB, name: string, cardIds: string[]): string {
   return key;
 }
 
-export function updateContact(db: DB, key: string, name: string, cardIds: string[] | undefined) {
+export const TELEGRAM_USERNAME_HINT = "用户名需为 5–32 位字母、数字或下划线";
+
+/**
+ * Sets the username a user typed. It only labels the contact (chat binding, and so who may act, still comes from the
+ * invite), so it is marked 'manual' and a username Telegram verified can never be replaced or cleared this way.
+ * An empty value clears a manual or card-name username.
+ */
+function setManualTelegramUsername(db: DB, key: string, raw: string) {
+  const row = db.prepare("SELECT tg_id, tg_source FROM contacts WHERE key = ?").get(key) as { tg_id: string | null; tg_source: string | null };
+  const name = raw.replace(/[@\s]/g, "").toLowerCase();
+  if (row.tg_source === "verified") {
+    if (name === row.tg_id) return;
+    throw new ContactError("用户名已由 Telegram 验证，不能修改");
+  }
+  if (!name) {
+    db.prepare("UPDATE contacts SET tg_id = NULL, tg_source = NULL WHERE key = ?").run(key);
+    return;
+  }
+  // All-digit ids are chat ids, which the state never shows as a username.
+  if (!/^[a-z0-9_]{5,32}$/.test(name) || /^\d+$/.test(name)) throw new ContactError(TELEGRAM_USERNAME_HINT);
+  if (db.prepare("SELECT 1 FROM contacts WHERE tg_id = ? AND key <> ?").get(name, key)) throw new ContactError("该用户名已属于另一个联系人");
+  db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'manual' WHERE key = ?").run(name, key);
+}
+
+export function updateContact(db: DB, key: string, name: string, cardIds: string[] | undefined, telegramUsername?: string) {
   if (!name.trim()) throw new ContactError("名称不能为空");
-  save(db, (cfg) => {
-    const c = cfg.contacts.find((x) => x.key === key);
-    if (!c) throw new ContactError("联系人不存在");
-    c.name = name.trim();
-    if (cardIds) assignCards(cfg, key, cardIds);
-  });
+  db.transaction(() => {
+    save(db, (cfg) => {
+      const c = cfg.contacts.find((x) => x.key === key);
+      if (!c) throw new ContactError("联系人不存在");
+      c.name = name.trim();
+      if (cardIds) assignCards(cfg, key, cardIds);
+    });
+    if (telegramUsername !== undefined) setManualTelegramUsername(db, key, telegramUsername);
+  })();
 }
 
 export function deleteContact(db: DB, key: string) {
@@ -133,7 +160,7 @@ export function redeemInvite(db: DB, token: string, chatId: string, nowSec = now
     db.prepare("UPDATE invites SET used_at = ? WHERE token_hash = ?").run(nowSec, hashToken(token));
     db.prepare("UPDATE contacts SET chat_id = ?, connected_at = ? WHERE key = ?").run(chatId, nowSec, row.contact_key);
     const tgId = verifiedTelegramUsername(username);
-    if (tgId) db.prepare("UPDATE contacts SET tg_id = ? WHERE key = ?").run(tgId, row.contact_key);
+    if (tgId) db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'verified' WHERE key = ?").run(tgId, row.contact_key);
     closeIncident(db, "notify_failed", row.contact_key, `${contact.name} 已通过邀请链接重新接通。`);
     return { ok: true, contactKey: row.contact_key, name: contact.name };
   })();
