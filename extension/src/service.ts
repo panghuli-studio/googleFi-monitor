@@ -146,7 +146,7 @@ export class BrowserMonitor implements ApiService {
       await task();
       setSetting(this.db, "telegram_error", null);
     } catch (error) {
-      setSetting(this.db, "telegram_error", error instanceof Error ? error.message : "无法连接网页版后台，请检查网络和后台运行状态");
+      setSetting(this.db, "telegram_error", error instanceof TypeError ? "无法连接网页版后台，请检查浏览器网络和后台地址" : error instanceof Error ? error.message : "无法连接网页版后台，请检查网络和后台运行状态");
     }
     await this.host.persist();
   }
