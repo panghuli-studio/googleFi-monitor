@@ -1,8 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import { Activity, Gauge, Plus, RefreshCw, Smartphone, Unplug, User } from "lucide-react"
+import { Activity, Gauge, Plus, RefreshCw, Smartphone, Plug, User } from "lucide-react"
 
+import { CardConnectionStatus } from "@/components/card-connection-status"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { CardName } from "@/components/card-name"
 import { UsageBar } from "@/components/usage-bar"
@@ -114,7 +115,7 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
       )}
 
       {accounts.map((account, i) => (
-        <AccountGroup key={account.id} state={state} account={account} index={i} contactName={contactName} onEdit={setEdit} />
+        <AccountGroup key={account.id} state={state} account={account} index={i} contactName={contactName} onEdit={setEdit} refresh={refresh} />
       ))}
 
       {chosen && <DailyChart state={state} account={chosen} accounts={accounts} onPick={setChartAccount} />}
@@ -123,12 +124,13 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
   )
 }
 
-function AccountGroup({ state, account, index, contactName, onEdit }: {
+function AccountGroup({ state, account, index, contactName, onEdit, refresh }: {
   state: AppState
   account: AccountView
   index: number
   contactName: (k: string | null) => string
   onEdit: (c: CardView) => void
+  refresh: () => void
 }) {
   const cards = accountCards(state, account)
   const left = daysLeft(account, state.now)
@@ -158,7 +160,7 @@ function AccountGroup({ state, account, index, contactName, onEdit }: {
               <IconTh icon={Gauge} label="用量" className="w-[34%]" />
               {state.telegram.enabled && <IconTh icon={User} label="联系人" className="hidden md:table-cell" />}
               <IconTh icon={Activity} label="状态" />
-              <IconTh icon={Unplug} label="Disconnect" className="text-center" />
+              <IconTh icon={Plug} label="连接状态" className="text-center" />
             </tr>
           </thead>
           <tbody>
@@ -184,13 +186,7 @@ function AccountGroup({ state, account, index, contactName, onEdit }: {
                 )}
                 <td className="p-3"><StatusChip card={c} /></td>
                 <td className="p-3 text-center">
-                  {c.role === "main" ? (
-                    <span className="text-muted-foreground">—</span>
-                  ) : (
-                    <button type="button" disabled className="inline-flex size-9 items-center justify-center rounded-full border opacity-50" aria-label={`Disconnect ${c.displayName}（尚未上线）`} title="尚未上线">
-                      <Unplug className="size-[18px]" />
-                    </button>
-                  )}
+                  <CardConnectionStatus card={c} refresh={refresh} />
                 </td>
               </tr>
             ))}
