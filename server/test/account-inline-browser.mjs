@@ -19,6 +19,8 @@ bindAccount(db, "100000000001");
 setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
 setLoginOk(db, true);
 db.prepare("UPDATE cards SET disconnected = 1 WHERE id = ?").run("data_b");
+db.prepare("INSERT INTO contacts (key, name) VALUES ('c9', '未接通联系人')").run();
+db.prepare("UPDATE contacts SET tg_id = 'owner_main' WHERE key = 'admin'").run();
 setSetting(db, "telegram_bot_username", "sample_bot");
 setSetting(db, "telegram_relay_url", "https://relay.example.test");
 setSetting(db, "telegram_relay_token", "test-client-credential");
@@ -61,7 +63,7 @@ try {
       if (url.protocol === "chrome-extension:") return original(input, init);
       if (url.origin === "https://relay.example.test" && url.pathname === "/relay/snapshot") {
         const { contacts } = JSON.parse(init.body);
-        return Response.json({ botUsername: "sample_bot", lastSyncedAt: Math.floor(Date.now() / 1000), contacts: contacts.map((c, i) => ({ key: c.key, chatId: String(1001 + i), connectedAt: 1, invitePending: false, inviteExpiresAt: null })) });
+        return Response.json({ botUsername: "sample_bot", lastSyncedAt: Math.floor(Date.now() / 1000), contacts: contacts.map((c, i) => ({ key: c.key, chatId: c.key === "c9" ? null : String(1001 + i), connectedAt: c.key === "c9" ? null : 1, invitePending: false, inviteExpiresAt: null })) });
       }
       if (url.origin === "https://relay.example.test" && url.pathname === "/relay/messages") return Response.json({ status: "queued" });
       throw new Error("测试禁止访问真实 Google Fi 或 Telegram");
@@ -139,7 +141,6 @@ try {
   assert.equal((await state()).cards.find((c) => c.id === "data_a").contact, null);
   const inline = table.getByRole("combobox", { name: "联系人 副卡 A", exact: true });
   await inline.waitFor();
-  assert.equal(await table.getByRole("combobox", { name: /^联系人 主卡/ }).count(), 0, "主卡行联系人只读，没有下拉");
   assert.equal((await inline.innerText()).trim(), "未设置联系人");
   await inline.click();
   await page.getByRole("option").first().waitFor();
@@ -165,6 +166,44 @@ try {
   await table.getByRole("combobox", { name: "联系人 副卡 A", exact: true }).filter({ hasText: "未设置联系人" }).waitFor();
   const cleared = await (async () => { for (let i = 0; i < 50; i++) { const c = (await state()).cards.find((x) => x.id === "data_a").contact; if (c === null) return true; await page.waitForTimeout(100); } return false; })();
   assert.equal(cleared, true, "选未设置联系人可清空");
+  const mainSelect = table.getByRole("combobox", { name: "联系人 主卡", exact: true });
+  await mainSelect.waitFor();
+  assert.equal((await mainSelect.innerText()).trim(), mainContact.name, "主卡行联系人是可选下拉，显示当前联系人");
+  await mainSelect.click();
+  await page.getByRole("option").first().waitFor();
+  const mainOptions = await page.getByRole("option").allInnerTexts();
+  assert.ok(!mainOptions.includes("未设置联系人"), "主卡下拉没有未设置联系人");
+  const unconnected = before.contacts.find((c) => !c.connected);
+  assert.equal(unconnected.name, "未接通联系人");
+  const unconnectedOption = page.getByRole("option", { name: unconnected.name, exact: true });
+  assert.equal(await unconnectedOption.getAttribute("aria-disabled"), "true", "未接通联系人置灰");
+  assert.equal(await unconnectedOption.getAttribute("title"), "需先接通 Telegram");
+  for (const c of before.contacts.filter((c) => c.connected)) assert.equal(await page.getByRole("option", { name: c.name, exact: true }).getAttribute("aria-disabled"), null, `${c.name} 可选`);
+  await page.keyboard.press("Escape");
+  const putDone = () => page.evaluate(() => new Promise((resolve) => {
+    const original = chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage = async (message) => {
+      const response = await original.call(chrome.runtime, message);
+      if (message.path === "/api/config" && message.method === "PUT") { chrome.runtime.sendMessage = original; resolve(response.status); }
+      return response;
+    };
+  }));
+  const other = before.contacts.find((c) => c.connected && !c.isMain);
+  const mainSaved = putDone();
+  await mainSelect.click();
+  await page.getByRole("option", { name: other.name, exact: true }).click();
+  assert.equal(await mainSaved, 200, "改主卡联系人 PUT /api/config 返回 200");
+  await mainSelect.filter({ hasText: other.name }).waitFor();
+  await page.locator("[role=combobox][aria-label='联系人 主卡'][aria-busy=false]").waitFor();
+  const moved = await state();
+  assert.deepEqual(moved.adminContacts, [other.key], "管理员随主卡联系人变化");
+  assert.equal(moved.readiness.ready, true);
+  const mainRestored = putDone();
+  await mainSelect.click();
+  await page.getByRole("option", { name: mainContact.name, exact: true }).click();
+  assert.equal(await mainRestored, 200);
+  await mainSelect.filter({ hasText: mainContact.name }).waitFor();
+  assert.deepEqual((await state()).adminContacts, [mainContact.key]);
   const renameGroup = panel.getByRole("region", { name: "我的 Fi", exact: true });
   assert.ok(await panel.getByRole("button", { name: /^重命名 / }).count() >= 1, "账号分组有改名");
   await renameGroup.getByRole("button", { name: /^重命名 / }).click();
@@ -236,6 +275,21 @@ try {
   await page.screenshot({ path: join(output, "overview-dark.png"), fullPage: true });
   const darkAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   assert.deepEqual(darkAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), []);
+  const putMain = (patch) => page.evaluate(async (patch) => {
+    const { data } = await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/config/export" });
+    Object.assign(data.config.cards.find((c) => c.id === "main"), patch);
+    return (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/config", method: "PUT", body: { baseVersion: data.version, config: data.config } })).status;
+  }, patch);
+  const mainRow = () => table.locator("tbody tr", { has: page.getByRole("button", { name: /^编辑 主卡/ }) });
+  assert.equal(await putMain({ displayName: "主卡 tg-owner_main" }), 200);
+  await page.reload();
+  await mainRow().getByRole("img", { name: "已识别，在联系人列表里", exact: true }).waitFor();
+  assert.equal(await mainRow().getByRole("button", { name: /识别到 tg-/ }).count(), 0);
+  assert.equal(await putMain({ contact: other.key }), 200);
+  await page.reload();
+  await mainRow().getByRole("combobox", { name: /^联系人 主卡/ }).filter({ hasText: other.name }).waitFor();
+  assert.equal(await mainRow().getByRole("img", { name: "已识别，在联系人列表里", exact: true }).count(), 0, "卡名 handle 与联系人不一致不显示已识别");
+  assert.equal(await mainRow().getByRole("button", { name: /识别到 tg-/ }).count(), 0, "主卡不显示添加联系人按钮");
   assert.deepEqual(errors, []);
   console.log("概览合并账号管理回归通过：无账号管理标签、#accounts 落到概览、卡弹窗改限额与提醒、校验失败保留弹窗、保存中不重复提交、账号分组改名与账号级操作、删除列移除且卡数不变、绿悬停红、取消不请求、主卡行无连接按钮、副卡待实现提示且无断开请求。");
 } finally {

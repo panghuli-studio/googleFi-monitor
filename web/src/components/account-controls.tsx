@@ -102,10 +102,13 @@ export function ScanMenu({ account, refresh, rescan }: { account: AccountView; r
 }
 
 /** Shows whether a card's `tg-<id 或用户名>` name is already a contact (check) or still waits to be added (plus button). */
-export function RecMark({ card, account, refresh }: { card: CardView; account: AccountView; refresh: () => void }) {
+export function RecMark({ state, card, account, refresh }: { state: AppState; card: CardView; account: AccountView; refresh: () => void }) {
   const tg = telegramIdOf(card.displayName)
-  if (!account.detectContacts || card.role === "main" || !tg) return null
-  if (card.contact) return <span role="img" aria-label="已识别，在联系人列表里" title="已识别，在联系人列表里" className="ml-2 inline-flex text-(--ok)"><UserCheck className="size-[18px]" /></span>
+  if (!account.detectContacts || !tg) return null
+  const recognized = <span role="img" aria-label="已识别，在联系人列表里" title="已识别，在联系人列表里" className="ml-2 inline-flex text-(--ok)"><UserCheck className="size-[18px]" /></span>
+  // 主卡联系人即管理员，不自动创建；只在联系人已验证的用户名与卡名一致时显示已识别
+  if (card.role === "main") return state.contacts.find((c) => c.key === card.contact)?.telegramUsername === tg ? recognized : null
+  if (card.contact) return recognized
   const label = `识别到 tg-${tg}，不在联系人列表，点击添加`
   const add = async () => {
     try {
