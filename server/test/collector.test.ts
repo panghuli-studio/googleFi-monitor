@@ -288,3 +288,27 @@ test("upgrade seeds the old handset from the last stored sample before replaceme
   const sample = db.prepare("SELECT usage_bytes FROM samples WHERE card_id = 'main' ORDER BY id DESC LIMIT 1").get() as { usage_bytes: number };
   assert.equal(sample.usage_bytes, 2 * GiB);
 });
+
+test("a sub card without a contact does not stop collection and only skips its own reminders", async () => {
+  const db = configuredDb();
+  db.prepare("UPDATE cards SET contact = NULL WHERE id = 'data_c'").run();
+  assert.deepEqual(configReadiness(db), { ready: true, missing: [] });
+  const r = await collectRound(db, fakeFetcher([withUsage({ [DATA_C]: 9.5 * GiB })]));
+  assert.equal(r.ok, true);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM samples").get() as { n: number }).n, 4);
+  assert.deepEqual(outbox(db), []);
+});
+
+test("collection that stops after a success opens a visible incident and recovers when ready again", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  db.prepare("UPDATE cards SET contact = NULL WHERE role = 'main'").run();
+  checkStaleness(db);
+  checkStaleness(db);
+  const open = db.prepare("SELECT key, detail FROM incidents WHERE open = 1").all() as { key: string; detail: string }[];
+  assert.deepEqual(open.map((i) => i.key), ["not_ready:config"]);
+  assert.match(open[0].detail, /主卡必须选择联系人/);
+  db.prepare("UPDATE cards SET contact = 'admin' WHERE role = 'main'").run();
+  checkStaleness(db);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM incidents WHERE open = 1").get() as { n: number }).n, 0);
+});

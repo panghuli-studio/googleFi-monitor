@@ -433,7 +433,6 @@ export function configReadiness(db: DB): { ready: boolean; missing: string[] } {
     if (errors.adminContact) missing.push(errors.adminContact);
     const admins = cfg.contacts.filter((c) => cfg.adminContacts.includes(c.key));
     if (admins.some((a) => !a.chatId)) missing.push("主卡联系人尚未通过邀请链接接通 Telegram");
-    if (Object.keys(errors).some((k) => k.endsWith(".contact"))) missing.push("有卡未选择联系人");
   }
   if (Object.keys(errors).some((k) => k !== "adminContact" && !k.endsWith(".contact"))) missing.push("配置存在无效字段");
   return { ready: missing.length === 0, missing };
