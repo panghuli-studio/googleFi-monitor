@@ -72,6 +72,9 @@ const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async
   ),
 });
 assert.equal((await svc.collectNow()).ok, true);
+const readyConfig = loadConfig(db);
+for (const card of readyConfig.cards) card.contact ??= "c2";
+saveConfig(db, readyConfig, currentVersion(db));
 setSetting(db, "telegram_relay_url", "https://relay.example.test");
 setSetting(db, "telegram_relay_token", "test-client-credential");
 const bytes = Array.from(db.export());
@@ -178,6 +181,31 @@ try {
   await options.getByRole("dialog").getByRole("button", { name: "前往 Google Fi 登录" }).waitFor();
   assert.equal(await options.getByRole("dialog").getByRole("spinbutton").count(), 0);
   await options.keyboard.press("Escape");
+  await options.getByRole("tab", { name: "基本设置", exact: true }).click();
+  const intervalInput = options.getByRole("spinbutton", { name: "更新间隔（分钟）", exact: true });
+  for (const [minutes, enter] of [[7, true], [90, false], [1, true]]) {
+    await intervalInput.fill(String(minutes));
+    if (enter) await intervalInput.press("Enter");
+    else await options.getByRole("button", { name: "保存", exact: true }).click();
+    await options.waitForFunction(async (minutes) => {
+      const response = await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" });
+      const alarm = await chrome.alarms.get("monitor:collect");
+      return response?.data.intervalHours === minutes / 60 && alarm?.periodInMinutes === minutes;
+    }, minutes);
+    const alarm = await restoredWorker.evaluate(() => chrome.alarms.get("monitor:collect"));
+    assert.equal(alarm.periodInMinutes, minutes, "保存后更新真实 Chrome 流量采集定时器");
+  }
+  const savedInterval = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
+  for (const invalid of ["", "0", "1.5", "1441", "1e20"]) {
+    await intervalInput.fill(invalid);
+    await options.getByRole("button", { name: "保存", exact: true }).click();
+    await options.getByText("请输入 1–1440 分钟的整数间隔", { exact: true }).waitFor();
+    assert.equal(await intervalInput.getAttribute("aria-invalid"), "true");
+    const unchanged = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
+    assert.equal(unchanged.data.intervalHours, savedInterval.data.intervalHours, "非法分钟数不能覆盖已有间隔");
+    assert.equal(unchanged.data.configVersion, savedInterval.data.configVersion, "非法分钟数不提交配置");
+  }
+  await intervalInput.fill("1");
   for (const theme of ["light", "dark"]) {
     await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
     await options.reload();
