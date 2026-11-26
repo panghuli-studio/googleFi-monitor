@@ -1,4 +1,4 @@
-const { hasData, contactOf, meOk, isConn, cname, cchips, cardByName, th, ic, ibtn, esc, cardBar, total, level, levelText, pct, healthBanner, control, flow, noContact, sorted, cards, accounts, D } = P;
+const { hasData, contactOf, meOk, isConn, cname, cchips, cardByName, th, ic, ibtn, esc, cardBar, level, levelText, pct, healthBanner, control, flow, noContact, sorted, cards, accounts, D } = P;
 const app = document.getElementById("app");
 const navRoutes = ["usage", "contacts", "events", "settings"];
 const routes = [...navRoutes, "faq"];
@@ -95,8 +95,7 @@ function acctGroup(a, i) {
   const fold = `<button class="btn icon ghost" data-act="fold" data-k="${a.id}" aria-expanded="${open}" aria-controls="${tid}" aria-label="${open ? t("fold") : t("unfold")} ${esc(a.name)}" title="${open ? t("fold") : t("unfold")}"><span class="chev ${open ? "" : "shut"}">${ic("chevron")}</span></button>`;
   const cnt = `<span class="meta" role="img" aria-label="${t("pop.cards", { n: cs.length })}" data-tip-id="cards_n" data-tip-v="${cs.length}">${ic("sim")}${cs.length}</span>`;
   const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${scanMenu(a)}</div>`;
-  const tot = `<p class="num total ht">${total(a.id)}<span class="muted sm"> GB</span></p>`;
-  const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot" data-tip-id="acct" style="--acct:var(--acct-${i + 1})" aria-hidden="true">●</span>${nameBlock}${cnt}</div><div class="hc">${periodBar(a, cs)}</div>${icons}${tot}</div>`;
+  const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot" data-tip-id="acct" style="--acct:var(--acct-${i + 1})" aria-hidden="true">●</span>${nameBlock}${cnt}</div><div class="hc">${periodBar(a, cs)}</div>${icons}</div>`;
   const rows = cs.map((c) => `<tr data-card="${c.id}"><td class="nm"><button class="cardlink" data-act="edit-card" data-k="${c.id}" aria-label="${t("edit")} ${esc(c.name)}"><b>${cname(c)}</b></button>${unavailable(c) ? `<span class="warnic" role="img" aria-label="${t("card.unavail")}" data-tip-id="unavail">${ic("alert")}</span>` : ""}${recMark(c, a)}</td>
     <td><div class="row between sm num"><span>${c.used.toFixed(2)} / ${c.limit} GB</span><span class="muted">${pct(c)}%</span></div>${cardBar(c)}${unavailable(c) ? `<p class="sm muted">${t("card.unavail.why")}</p>` : ""}</td>
     <td class="hide-sm">${contactCell(c)}</td><td class="cn"><span class="cg">${bellBtn(c)}${connCell(c) || '<span class="cslot"></span>'}</span></td></tr>`).join("");

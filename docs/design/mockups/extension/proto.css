@@ -247,7 +247,6 @@ details.foldbox[open] > summary.fold { margin-bottom: var(--s3); }
 .chev.shut { transform: rotate(-90deg); }
 .ghead { flex-wrap: wrap; align-items: flex-start; }
 .ghead .acts { margin-left: auto; align-items: center; }
-.total { font-size: var(--t-xl); font-weight: 600; line-height: 1.1; margin-left: var(--s3); white-space: nowrap; }
 .table td.nm { white-space: nowrap; }
 .cardlink { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; max-width: 100%; border-radius: 6px; }
 .cardlink:hover { text-decoration: underline; }
@@ -283,7 +282,6 @@ dialog .num { text-align: left; }
   .ghead .acts { width: 100%; justify-content: flex-end; }
   .menupanel { position: fixed; left: var(--s4); right: var(--s4); top: auto; bottom: var(--s4); min-width: 0; white-space: normal; }
   .menupanel button { white-space: normal; padding-block: var(--s2); }
-  .total { font-size: var(--t-lg); }
   .ivgrid { grid-template-columns: 1fr 1fr; }
   .ivgrid .btn { grid-column: span 2; }
 }
@@ -328,7 +326,6 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 .meta { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
 .meta svg { width: 16px; height: 16px; }
 .ghead .subline { gap: var(--s4); padding-left: 44px; margin-top: -2px; }
-.ghead .total { margin-left: var(--s2); }
 
 /* 折线图悬停 */
 .chart .ln { stroke-width: calc(var(--w) * 1px); transition: opacity var(--dur); }
@@ -347,16 +344,15 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 .selic svg { width: 16px; height: 16px; }
 @media (max-width: 760px) { .chart-head .chartsel { flex-basis: 100%; } .chartsel .ctsel { max-width: 100%; } }
 
-/* 账号头：网格，宽屏 A 单行、B 两行；窄屏两行（名称 + 总用量 / 账期 + 图标按钮） */
+/* 账号头：网格，宽屏单行；窄屏三行（名称 / 周期用量进度条 / 图标按钮） */
 .ghead { display: grid; align-items: center; gap: var(--s1) var(--s3); }
-.ghead.ha { grid-template-columns: auto 1fr auto auto; grid-template-areas: "n c i t"; }
+.ghead.ha { grid-template-columns: auto 1fr auto; grid-template-areas: "n c i"; }
 .ghead .hn { grid-area: n; min-width: 0; flex-wrap: nowrap; gap: var(--s2); }
 .ghead .hn h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ghead .hc { grid-area: c; gap: var(--s4); white-space: nowrap; }
 .ghead .hi { grid-area: i; justify-self: end; }
-.ghead .ht { grid-area: t; justify-self: end; }
 @media (max-width: 760px) {
-  .ghead.ha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n t" "c i"; }
+  .ghead.ha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n n" "c i"; }
   .ghead .hc { padding-left: 0; }
   .table.cards td.nm { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .table.cards td.nm .cardlink { min-width: 0; flex: 0 1 auto; overflow: hidden; }
@@ -449,7 +445,7 @@ tr:hover .tghover .btn.faint, .tghover .btn.faint:focus-visible { opacity: 1; }
 .tipbox .ptip { gap: 4px; font-size: var(--t-sm); }
 .tipbox .ptip svg { width: 14px; height: 14px; }
 @media (max-width: 760px) {
-  .ghead.ha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n t" "c c" "i i"; }
+  .ghead.ha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n n" "c c" "i i"; }
   .ghead .hc { grid-column: 1 / -1; }
   .pbar { width: 100%; }
 }
