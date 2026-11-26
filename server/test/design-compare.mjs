@@ -86,9 +86,10 @@ const SCREENS = [
     ["提醒记录", "events", "提醒记录"],
     ["基本设置", "settings", "基本设置"],
   ].map(([label, route, tab]) => ({
-    name: `运行中 · ${label}`, seed: seedRunning, mock: `#/${route}`, real: tab, wait: null,
+    name: `运行中 · ${label}`, seed: seedRunning, mock: `#/${route}`, set: ["contacts", "events"].includes(route) ? "setup:done" : "setup:token", real: tab, wait: null,
     pairs: [
-      ...(route === "settings" ? [["Telegram 行", ".group .row.between[style*=border-bottom]", "section .border-b.py-3", true], ["Telegram 行名称", ".group .row.between b", "section .border-b.py-3 b", true], ["Telegram 行徽章", ".group .row.between .badge", "section .border-b.py-3 span.rounded-full", true]] : []),
+      ...(route === "settings" ? [["Telegram 行", ".group .row.between[style*=border-bottom]", "section .border-b.py-3", true], ["Telegram 行名称", ".group .row.between b", "section .border-b.py-3 b", true], ["Telegram 行状态按钮", ".group .row.between .tgstate", "section .border-b.py-3 button.rounded-full", true]] : []),
+      ...(route === "usage" ? [["账号名", ".ghead h2", "main section h2"]] : []),
       ["内容卡片", ".main > .group", "main section.bg-card"],
       ["表头", ".table th", "main th"],
       ["表格行", ".table tbody tr", "main tbody tr"],
@@ -141,7 +142,7 @@ for (const [index, screen] of SCREENS.entries()) {
     const slug = `${index}`;
     const a = await context.newPage();
     await a.setViewportSize({ width: 1100, height: 900 });
-    await a.goto(`${mock}${screen.mock}`);
+    await a.goto(`${mock}?set=${screen.set},accts:2${screen.mock}`);
     await a.waitForSelector(".layout");
     await a.screenshot({ path: join(output, `mock-${slug}.png`) });
     const b = await context.newPage();

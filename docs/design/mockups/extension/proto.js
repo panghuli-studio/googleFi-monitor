@@ -34,6 +34,8 @@
     clipboard: ["M15 2H9a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1Z", "M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"],
     settings: ["M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
     swap: ["M8 3 4 7l4 4", "M4 7h16", "m16 21 4-4-4-4", "M20 17H4"],
+    plug: ["M12 22v-5", "M9 8V2", "M15 8V2", "M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"],
+    alert: ["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"],
     unplug: ["m19 5 3-3", "m2 22 3-3", "M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z", "M7.5 13.5 10 11", "M10.5 16.5 13 14", "m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"]
   };
   const ic = (n) => `<svg class="i-${n}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n].map((d) => `<path d="${d}"/>`).join("")}</svg>`;
@@ -44,7 +46,11 @@
   const cardByName = (n) => D.cards.find((c) => c.name === n);
   const cname = (c, slot = true) => `<span class="cardname" style="--sim:var(--sim-${simN(c)})">${c.role === "main" ? `<span class="keyicon" role="img" aria-label="主卡" title="主卡">${ic("key")}</span>` : slot ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("key")}</span>` : ""}${ic(c.kind ?? "sim")}<span class="t">${esc(c.name)}</span></span>`;
   const cchips = (names) => `<span class="chips">${names.map((n) => { const c = cardByName(n); if (!c) return esc(n); const a = D.accounts.find((x) => x.id === c.acct); return `<span class="chip">${esc(a.name)} · ${esc(c.name)}</span>`; }).join("")}</span>`;
-  const vis = () => (S.running() && S.get("accts") === "2" ? ["a1", "a2"] : ["a1"]);
+  const contactOf = (c) => D.contacts.find((x) => x.key === c.contact) ?? null;
+  const meOk = () => S.get("setup") === "done";
+  const isConn = (ct) => meOk() && ct.connected;
+  const hasData = () => ["token", "tg", "done"].includes(S.get("setup"));
+  const vis = () => (hasData() && S.get("accts") === "2" ? ["a1", "a2"] : ["a1"]);
   const accounts = () => D.accounts.filter((a) => vis().includes(a.id));
   const cards = (acct) => D.cards.filter((c) => vis().includes(c.acct) && !D.removed.includes(c.id) && (!acct || c.acct === acct));
   const total = (acct) => cards(acct).reduce((s, c) => s + c.used, 0).toFixed(2);
@@ -69,7 +75,7 @@
   const stepsLeft = () => ({ checking: 3, fresh: 3, waiting: 3, failed: 3, scanning: 2, token: 1, tg: 1 })[S.get("setup")] ?? 0;
 
   const setups = ["checking", "fresh", "waiting", "failed", "scanning", "token", "tg", "done"];
-  const setupLabels = { checking: "0 正在检测登录", scanning: "2 正在扫描并加入卡", fresh: "1 未连接 Google Fi", waiting: "1 等待登录", failed: "1 登录没读到用量", token: "3 待填机器人 token", tg: "3 待在 Telegram 点开始", done: "全部完成" };
+  const setupLabels = { checking: "0 正在检测登录", scanning: "2 正在扫描并加入卡", fresh: "1 未连接 Google Fi", waiting: "1 等待登录", failed: "1 登录没读到用量", token: "3 未连接后台", tg: "3 待 Telegram 确认", done: "全部完成" };
   function control() {
     const el = document.createElement("details");
     el.id = "ctl"; el.open = false;
@@ -77,7 +83,7 @@
     el.innerHTML = `<summary>原型控制</summary>` +
       sel(["setup", "设置进度"], setups.map((s) => [s, setupLabels[s]])) +
       sel(["health", "运行异常"], [["ok", "无异常"], ["login", "Google 登录失效"], ["collect", "更新失败"], ["telegram", "Telegram 连不上"]]) +
-      sel(["dc", "Disconnect 按钮"], [["on", "可点（设计稿）"], ["off", "置灰：尚未上线（现状）"]]) +
+      sel(["host", "运行环境"], [["ext", "Chrome 插件"], ["web", "网页版"]]) +
       sel(["clip", "剪贴板里有 token"], [["on", "有"], ["off", "没有"]]) +
       sel(["accts", "Fi 账号数量"], [["1", "1 个"], ["2", "2 个"]]) +
       sel(["theme", "颜色模式"], [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]]) +
@@ -97,5 +103,5 @@
     saveToken(v) { if (!v.trim() || /bad/i.test(v)) return false; S.set({ setup: "tg", busy: "0" }); return true; },
     connectTg() { S.set({ busy: "1" }); later(2500, () => S.set({ setup: "done", busy: "0" })); },
   };
-  window.P = { cname, cchips, cardByName, th, ic, ibtn, ilink, pct, level, levelText, total, esc, cardBar, sorted, noContact, badge, cards, accounts, healthBanner, stepsLeft, control, flow, D };
+  window.P = { hasData, contactOf, meOk, isConn, cname, cchips, cardByName, th, ic, ibtn, ilink, pct, level, levelText, total, esc, cardBar, sorted, noContact, badge, cards, accounts, healthBanner, stepsLeft, control, flow, D };
 })();
