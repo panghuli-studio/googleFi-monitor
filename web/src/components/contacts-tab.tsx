@@ -86,7 +86,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b">
-                  <th className={th}>联系人昵称</th>
+                  <th className={th}>昵称</th>
                   <th className={th}>Telegram 用户名</th>
                   <th className={th}><span title="状态"><Activity className="size-4" /><span className="sr-only">状态</span></span></th>
                   <th className={cn(th, "hidden md:table-cell")}><span title="负责的卡"><CardSim className="size-4" /><span className="sr-only">负责的卡</span></span></th>
@@ -96,13 +96,12 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
               <tbody>
                 {listed.map((c) => (
                   <tr key={c.key} className="border-b last:border-b-0">
-                    <td className="p-3"><b>{c.name}</b></td>
+                    <td className="p-3"><span className="inline-flex items-center gap-1"><b>{c.name}</b><button type="button" className={ICON_BTN} aria-label={`编辑昵称 ${c.name}`} title="编辑昵称" onClick={() => setEditing(c)}><Pencil className="size-[18px]" /></button></span></td>
                     <td className="p-3">{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</td>
                     <td className="p-3">{c.isMain && !c.connected ? <button type="button" className={ICON_BTN} aria-label="确认本人身份" title="在基本设置确认本人身份" onClick={() => goTo("settings")}><Link2 className="size-[18px]" /></button> : <Status contact={c} onInvite={() => state.telegram.configured ? void reinvite(c) : goTo("settings")} busy={inviting === c.key} configured={state.telegram.configured} />}</td>
                     <td className="hidden p-3 md:table-cell"><span className="inline-flex flex-wrap gap-x-3 gap-y-1">{cardLabels(state, c).map((l) => <span key={l} className="whitespace-nowrap">{l}</span>)}</span></td>
                     <td className="whitespace-nowrap p-3 text-right">
                       {c.connected && <button type="button" className={ICON_BTN} aria-label={`发测试消息给 ${c.name}`} title="发测试消息" onClick={() => void test(c)}><Send className="size-[18px]" /></button>}
-                      <button type="button" className={ICON_BTN} aria-label={`编辑 ${c.name}`} title="编辑" onClick={() => setEditing(c)}><Pencil className="size-[18px]" /></button>
                       {!c.isMain && <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.name}`} title="删除" onClick={() => void remove(c)}><Trash2 className="size-[18px]" /></button>}
                     </td>
                   </tr>
@@ -144,7 +143,7 @@ function ContactForm({ state, contact, onClose, onSaved }: { state: AppState; co
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true)
-    const body = contact?.isMain ? { name: name.trim() } : { name: name.trim(), cardIds: [...picked] }
+    const body = contact ? { name: name.trim() } : { name: name.trim(), cardIds: [...picked] }
     if (contact) {
       if (await run(() => api(`/api/contacts/${contact.key}`, { method: "PUT", body }), "已保存")) { onSaved(); onClose() }
     } else {
@@ -156,12 +155,12 @@ function ContactForm({ state, contact, onClose, onSaved }: { state: AppState; co
 
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
-      <DialogHeader><DialogTitle>{contact ? "编辑联系人" : "添加联系人"}</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>{contact ? "编辑昵称" : "添加联系人"}</DialogTitle></DialogHeader>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="contact-name">联系人昵称</label>
+        <label htmlFor="contact-name">昵称</label>
         <input id="contact-name" required className="min-h-10 rounded-[14px] border bg-card px-3" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
-      {!contact?.isMain && <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+      {!contact && <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
         <legend className="p-0 text-[0.8125rem] text-muted-foreground">负责的卡</legend>
         <div className="flex flex-col rounded-[14px] border">
           {dataCards.map((c) => (
