@@ -16,6 +16,7 @@ import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
 import { SettingsTab } from "@/components/settings-tab"
 import { api, useAppState, type AppState, type ScanResult } from "@/lib/api"
+import type { CardFocus, GoTo } from "@/lib/usage-view"
 import { Appearance } from "./appearance"
 import { useHashTab } from "./hash-tab"
 
@@ -39,6 +40,11 @@ const needsAttention = (id: string, state: AppState) =>
 export default function Page() {
   const { data: state, error, mutate } = useAppState()
   const [tab, selectTab] = useHashTab()
+  const [focus, setFocus] = useState<CardFocus | null>(null)
+  const goTo: GoTo = (id, opts) => {
+    selectTab(id)
+    if (opts?.cardId) setFocus({ cardId: opts.cardId, nonce: Date.now() })
+  }
   const [loginOpen, setLoginOpen] = useState(false)
   const [scanResult, setScanResult] = useState<ScanResult | null>(null)
   const [scanning, setScanning] = useState(false)
@@ -131,10 +137,10 @@ export default function Page() {
           ) : (
             <>
               <TabsContent value="overview">
-                <Overview title={sections[0].title} state={state} refresh={refresh} goTo={selectTab} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
+                <Overview title={sections[0].title} state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
               </TabsContent>
               {state.telegram.enabled && (
-                <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={selectTab} /></TabsContent>
+                <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={goTo} /></TabsContent>
               )}
               <TabsContent value="events"><EventsTab state={state} /></TabsContent>
               <TabsContent value="settings"><SettingsTab state={state} refresh={refresh} appearance={<Appearance />} /></TabsContent>
