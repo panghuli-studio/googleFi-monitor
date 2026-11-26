@@ -7,7 +7,7 @@ import { ACCOUNT, bindChats, configuredDb } from "./helpers.ts";
 
 test("custom usage intervals accept whole minutes and reject invalid values without saving", () => {
   const db = configuredDb();
-  for (const minutes of [1, 7, 90]) {
+  for (const minutes of [1, 7, 31, 90, 1440]) {
     const cfg = loadConfig(db);
     cfg.intervalHours = minutes / 60;
     saveConfig(db, cfg, currentVersion(db));
@@ -15,7 +15,7 @@ test("custom usage intervals accept whole minutes and reject invalid values with
   }
   const saved = loadConfig(db).intervalHours;
   const version = currentVersion(db);
-  for (const hours of [0, -1, 0.5 / 60, Number.NaN, Number.POSITIVE_INFINITY]) {
+  for (const hours of [0, -1, 0.5 / 60, 1.5 / 60, 1441 / 60, 1e20, Number.NaN, Number.POSITIVE_INFINITY]) {
     const cfg = loadConfig(db);
     cfg.intervalHours = hours;
     assert.throws(() => saveConfig(db, cfg, currentVersion(db)), ConfigError);
