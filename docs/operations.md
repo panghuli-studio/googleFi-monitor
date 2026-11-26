@@ -105,7 +105,11 @@ kubectl cp <pod>:/data/backup.db ./googlefi-monitor-$(date +%F).db
 kubectl exec <pod> -- rm /data/backup.db
 ```
 
-备份文件要送到节点之外保存，同节点的副本不算备份。
+备份文件要送到节点之外保存，同节点的副本不算备份。校验时用 `immutable=1` 打开已完成、脱离运行环境的备份文件，避免 SQLite 尝试打开原数据库的预写日志（WAL）文件。
+
+```bash
+sqlite3 "file:./googlefi-monitor-$(date +%F).db?immutable=1" 'PRAGMA integrity_check; PRAGMA user_version;'
+```
 
 恢复：
 
