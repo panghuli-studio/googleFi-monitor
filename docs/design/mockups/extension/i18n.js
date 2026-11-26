@@ -259,6 +259,9 @@ window.TIPS = {
     rename: { icon: "pencil", tip: "重命名", desc: "改账号名称" },
     edit_nick: { icon: "pencil", tip: "编辑昵称", desc: "只能改昵称" },
     edit_tg: { icon: "pencil", tip: "编辑用户名", desc: "手动填写 Telegram 用户名", faq: "tgsrc" },
+    tg_verified: { icon: "lock", tip: "已验证，不可改", desc: "对方点开始时由机器人记录的用户名", faq: "tgsrc" },
+    add_contact: { icon: "plus", tip: "添加联系人", desc: "添加联系人，随后生成邀请链接" },
+    add_blocked: { icon: "plus", tip: "先连接 Telegram", desc: "连接 Telegram 后才能添加联系人" },
     del: { icon: "trash", tip: "删除", desc: "删除，不可撤销的会再确认" },
     tg_none: { icon: "send", tip: "未连接，点击设置", desc: "灰色：还没连接 Telegram", faq: "tgcolor" },
     tg_pending: { icon: "send", tip: "待确认，点击设置", desc: "黄色：等你在 Telegram 里确认", faq: "tgcolor" },
@@ -329,5 +332,6 @@ Object.assign(window.I, {
   "host.on": "开启托管",
   "host.last": "最近采集 {n}",
   "host.clients": "已配对插件 {n} 个",
-  "tip.hosted": "托管中"
+  "tip.hosted": "托管中",
+  "tip.verified": "已验证，不可改"
 });

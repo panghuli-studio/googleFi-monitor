@@ -5,7 +5,7 @@
   const CAND = "button.btn.icon, a.btn.icon, a.link, .thi, .meta, .rec, .warnic, .alertoff, .pend, .connoff, .keyicon, .badge.evb, .selic, .ghead .acct-dot, .selwrap .acct-dot, .strip .ico, .sevic, .footicon, [data-tip-id]";
   const ACT = {
     "rename-start": "rename", "rename-cancel": "close", "update": "update", "add-acct": "add_acct", "add-tg": "rec_add", "dc": "conn_on",
-    "restore": "restore", "add": "add", "edit-contact": "edit_nick", "edit-tg": "edit_tg", "confirm-me": "confirm_me", "test": "test", "del": "del",
+    "restore": "restore", "add": "add", "edit-contact": "edit_nick", "edit-tg": "edit_tg", "edit-contact-full": "edit", "confirm-me": "confirm_me", "test": "test", "del": "del",
     "tg-settings": "tg_settings", "del-card": "del", "paste-token": "paste"
   };
   const ICON = { copy: "copy", x: "close", check: "save", undo: "undo", clipboard: "paste", send: "test", plus: "add", pencil: "edit", trash: "del", refresh: "generic_refresh", link: "confirm_me", userplus: "rec_add", usercheck: "rec_ok", settings: "open_overview", alert: "ico_alert", shieldcheck: "login_ok", shieldalert: "login_bad", unplug: "conn_off", plug: "conn_on", user: "th_user", sim: "th_sim", smartphone: "th_smartphone", gauge: "th_gauge", key: "main", wrench: "th_wrench", swap: "tg_settings", circlehelp: "faq", bell: "alert_on", belloff: "alert_off", scanface: "rec_on", calendar: "period", hourglass: "left", server: "hosted", chevron: "fold_open" };

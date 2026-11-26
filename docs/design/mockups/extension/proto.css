@@ -431,3 +431,11 @@ details.faqitem p { margin-top: var(--s2); }
 .hostrows { gap: var(--s4); flex-wrap: wrap; }
 .btn.dis, .sw.dis, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 @media (max-width: 760px) { .tab.faqlink { margin-top: 0; flex: none; } }
+
+/* 联系人页：编辑入口变体 B，Telegram 铅笔只在行悬停或聚焦时显示 */
+.tghover .btn.faint { opacity: 0; }
+tr:hover .tghover .btn.faint, .tghover .btn.faint:focus-visible { opacity: 1; }
+
+/* 联系人表尾的添加行：+ 与操作列图标同一垂直轴线 */
+.addrow { display: flex; justify-content: flex-end; padding: var(--s2) var(--s3) 0; border-top: 1px solid var(--line); }
+.addrow .btn.icon { border-radius: 50%; }
