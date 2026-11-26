@@ -78,7 +78,8 @@ async function snapshot(page, name) {
   await page.setViewportSize({ width: 392, height: 600 });
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    await page.screenshot({ path: `.scratch/popup-refresh/${name}-${colorScheme}.png` });
+    assert.equal(await page.locator("main.popup-shell").count(), 1);
+    await page.locator("main.popup-shell").screenshot({ path: `.scratch/popup-refresh/${name}-${colorScheme}.png` });
   }
 }
 
