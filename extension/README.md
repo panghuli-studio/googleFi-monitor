@@ -45,3 +45,12 @@ node server/test/extension-rollover-browser.mjs
 ```
 
 验证新账期仅上报一天、摘要包含历史用量、主卡本期无记录时仍能识别登录并自动同步，且只发一次账户页 GET。2026-11-26 已另行在用户 Chrome 验证真实四卡恢复采集。
+
+弹窗加载回归：
+
+```bash
+npm run build:extension
+node server/test/popup-refresh-browser.mjs
+```
+
+弹窗先显示本机已有用量，再后台检查登录并采集；更新期间保留卡片与上次更新时间，失败提供重试。测试将 Fi 响应保持未完成，验证卡片已经出现，不以固定延迟阈值代替行为断言。
