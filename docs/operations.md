@@ -6,6 +6,7 @@
 |---|---|---|
 | `DATA_DIR` | `/data` | SQLite（`googlefi-monitor.db`）和采集锁文件所在目录 |
 | `LISTEN_ADDR` | `127.0.0.1:8080` | 监听地址；镜像内设为 `0.0.0.0:8080` |
+| `METRICS_ADDR` | 未设置 | 设置后 `/healthz` 与 `/metrics` 只在这个地址提供，`LISTEN_ADDR` 上不再响应；用于让它们只在集群内可达，见「监控」 |
 
 没有其他配置项。镜像内部另设 `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`（浏览器安装位置），不用改。
 
@@ -121,25 +122,75 @@ sqlite3 "file:./googlefi-monitor-$(date +%F).db?immutable=1" 'PRAGMA integrity_c
 
 ## 监控
 
-- Prometheus 抓 `/metrics`。指标见下表；标签只有 `card_id`、`role`，动作状态另有 `state`。从未成功采集的卡不导出用量，不导出假 0。
-- Grafana 看板：`deploy/grafana/googlefi-monitor.json`，数据源用变量 `datasource`，导入时选 Prometheus。
+每个环境各自对接自己的 Prometheus 和 Grafana：测试环境（Tailscale 内网的 `home-lab-test` 集群）和生产环境（prod-node 上的生产集群，公网域名 `googlefi.panghuli.tech`）互不抓取、互不共用看板。
+
+### 暴露方式
+
+- `/metrics` 和 `/healthz` 只应在集群内可达，不经 Ingress 或隧道。设置 `METRICS_ADDR`（例如 `[::]:9464`）后，它们只在这个端口提供，`LISTEN_ADDR` 对应的端口不再响应这两个路径；Service 增加同名 `metrics` 端口给 Prometheus，Ingress 只指向 80 端口。不设置时保持旧行为：两个路径仍在 `LISTEN_ADDR` 上。
+- 每次抓取都从 SQLite 重新生成，不访问 Fi。账号级指标的 `account` 标签是账号 ID 末 4 位；没有任何指标带 Cookie、token、完整 SIM、手机号或邮箱。从未成功采集的卡不导出用量，不导出假 0。
+- 计数器（`*_total`）同样从 SQLite 重建，进程重启不清零，`collect` 命令跑的轮次也计入；库里的行被清理时表现为计数器重置，`rate()` / `increase()` 能容忍。
+
+### 指标
+
+标签：`card_id`、`role`（卡级）；`account`（账号级）；`state`、`result`、`status`、`type`（枚举）。另有 prom-client 默认的 `process_*`、`nodejs_*`。
 
 | 指标 | 含义 |
 |---|---|
 | `googlefi_usage_bytes` | 本账期最近有效用量 |
 | `googlefi_limit_bytes` | 限额 |
-| `googlefi_warning_ratio` / `googlefi_action_ratio` | 阈值比例 |
+| `googlefi_warning_ratio` | 提醒阈值比例（下线阈值就是限额本身，没有单独指标） |
 | `googlefi_last_success_timestamp_seconds` | 该卡最近成功采集时间 |
 | `googlefi_collection_success` | 该卡最近一轮是否成功 |
 | `googlefi_cycle_start_timestamp_seconds` | 当前账期起点 |
-| `googlefi_unconfigured_cards{account}` | 该账号最近一次完整列表核验的未配置卡数；`account` 是账号 ID 末 4 位 |
+| `googlefi_card_consecutive_failures` | 该卡连续采集失败的轮数 |
+| `googlefi_card_stale` | 该卡是否超过过期时限没有成功采集 |
+| `googlefi_unconfigured_cards{account}` | 该账号最近一次完整列表核验的未配置卡数 |
 | `googlefi_inventory_last_success_timestamp_seconds{account}` | 该账号最近完整列表核验时间 |
-| `googlefi_disconnected` | 已确认下线（当前版本恒为 0） |
-| `googlefi_action_state{state}` | 下线动作状态（当前版本恒为 `none`） |
 | `googlefi_login_ok{account}` | 该账号登录态是否有效 |
+| `googlefi_collection_last_round_ok{account}` / `_duration_seconds` / `_timestamp_seconds` | 该账号最近一轮采集的结果、耗时（整秒）、结束时间 |
+| `googlefi_collection_rounds_total{account,result}` | 已结束的采集轮次，`result` 为 `ok` / `failed` |
+| `googlefi_collection_duration_seconds_total{account}` | 已结束轮次的累计耗时；与上一行相除得平均时延 |
+| `googlefi_config_ready` | 配置是否就绪；0 表示采集已暂停 |
+| `googlefi_hosting_enabled` | 后台托管登录是否开启 |
+| `googlefi_collection_interval_seconds` / `_timeout_seconds` / `googlefi_stale_after_seconds` | 配置的间隔、超时，以及过期时限 2 × 间隔 + 超时 |
+| `googlefi_outbox_pending_messages` | 待发送的 Telegram 通知数（含等待重试） |
+| `googlefi_outbox_oldest_due_age_seconds` | 已到发送时间仍未发出的最早一条已等待的秒数；没有积压为 0 |
+| `googlefi_outbox_messages_total{status}` / `googlefi_relay_messages_total{status}` | 通知发件箱、插件中继消息按状态统计 |
+| `googlefi_incidents_open{type}` | 未关闭的事件数，按事件类型 |
+| `googlefi_disconnected` / `googlefi_action_state{state}` | 下线功能未上线：前者恒为 0，后者恒为 `none` |
 
-建议的运行告警（在 Grafana 或 Prometheus 规则里配）：抓取端点不可达；`time() - googlefi_inventory_last_success_timestamp_seconds`（每个账号各一条）超过 2 × 采集间隔 + 超时。
+没有登录会话或失败登录计数：服务本身没有账号体系，登录态只有 `googlefi_login_ok`。
 
+### 告警
+
+`deploy/kubernetes/prometheusrule.yaml` 给出规则：
+
+| 规则 | 条件 | 级别 |
+|---|---|---|
+| `GoogleFiMonitorDown` | 抓取失败 5 分钟 | critical |
+| `GoogleFiInventoryStale` | 某账号完整列表核验超过 `googlefi_stale_after_seconds` | warning |
+| `GoogleFiLoginInvalid` | 某账号登录态失效 10 分钟 | warning |
+| `GoogleFiCollectionPaused` | 配置未就绪 30 分钟 | warning |
+| `GoogleFiCollectionFailing` | 某账号最近一轮失败持续 2 小时 | warning |
+| `GoogleFiCardStale` | 某卡过期 10 分钟 | warning |
+| `GoogleFiNotificationBacklog` | 到期通知超过 15 分钟没发出 | warning |
+| `GoogleFiNotificationFailed` | 1 小时内有通知被永久拒绝 | warning |
+
+抓取目标整个消失（Deployment 被删）时 `up` 没有序列，这些规则不会触发；是否加 `absent()` 规则取决于该环境是否一定部署了本服务。
+
+### 各环境怎么套用
+
+`deploy/` 是示例，不绑定任何集群：`kubectl kustomize deploy` 渲染出 ServiceMonitor、PrometheusRule 和仪表盘 ConfigMap（`grafana_dashboard: "1"`，Grafana sidecar 按这个标签加载）。`deploy/kubernetes/deployment-ops-port.yaml` 是 Deployment / Service 增加 `metrics` 端口的写法。各环境按下表调整后放进自己的 GitOps 仓库：
+
+| 项 | 测试环境 | 生产环境 |
+|---|---|---|
+| Prometheus 发现 | 不要求标签，抓取所有命名空间的 ServiceMonitor、PrometheusRule | 同左 |
+| 告警级别 | `severity` 改成 `info`，Alertmanager 丢弃，只在 Prometheus / Grafana 里看 | 保持 `warning` / `critical`，走既有路由 |
+| 看板 | 放进 `monitoring` 命名空间，sidecar 加载 | 同左，用生产自己的 Grafana |
+
+Grafana 看板：`deploy/grafana/googlefi-monitor.json`，数据源用变量 `datasource`，导入时选该环境的 Prometheus。面板：服务可用、采集运行、各账号登录态、完整列表核验、各卡用量占比与累计、采集成功率与时延、各卡状态、通知队列与失败、未关闭事件、进程内存 / CPU / 事件循环。
+
+校验：`kubectl kustomize deploy` 渲染；规则用 `promtool check rules`（先取出 `spec.groups` 另存为规则文件）。
 
 ## 主卡换手机
 
