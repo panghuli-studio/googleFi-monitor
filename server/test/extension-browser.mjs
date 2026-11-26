@@ -1,4 +1,4 @@
-/* global chrome, indexedDB, console, localStorage, document, innerWidth, Response */
+/* global chrome, indexedDB, console, localStorage, document, innerWidth, Response, getComputedStyle */
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -47,7 +47,7 @@ await mkdir(output, { recursive: true });
 const profile = await mkdtemp(join(tmpdir(), "googlefi-extension-test-"));
 const extension = resolve("extension/dist/chrome-mv3");
 const launch = (profilePath = profile) => chromium.launchPersistentContext(profilePath, {
-  channel: "chromium", headless: true, reducedMotion: "reduce",
+  channel: "chromium", headless: true, reducedMotion: "reduce", hasTouch: true,
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
 const source = configuredDb();
@@ -207,6 +207,92 @@ try {
   await groups[0].getByRole("table").waitFor({ state: "visible" });
   assert.equal(await options.getByRole("button", { name: "删除 Data SIM C", exact: true }).count(), 0);
   {
+    const periodState = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
+    const tip = options.locator("[data-slot=tooltip-content]");
+    const bars = options.getByTestId("period-bar");
+    assert.equal(await bars.count(), periodState.accounts.filter((a) => a.cycle).length, "每个有账期的账号一条周期用量进度条");
+    for (const [i, account] of periodState.accounts.entries()) {
+      const cards = periodState.cards.filter((c) => c.accountId === account.id);
+      const cents = cards.reduce((sum, c) => sum + Math.round((c.usageGb ?? 0) * 100), 0);
+      const limit = cards.reduce((sum, c) => sum + c.limitGb, 0);
+      const used = (cents / 100).toFixed(2);
+      const pct = Math.round(cents / 100 / limit * 100);
+      const left = Math.max(0, Math.ceil((account.cycle.end - periodState.now) / 86400));
+      const bar = bars.nth(i);
+      assert.equal(await bar.getAttribute("role"), "progressbar");
+      assert.equal(await bar.getAttribute("aria-valuenow"), String(Math.min(pct, 100)));
+      assert.equal(await bar.getAttribute("aria-label"), `周期用量 ${used} / ${limit} GB，${pct}%，剩余 ${left} 天`);
+      await bar.hover();
+      await tip.filter({ hasText: `${used} / ${limit} GB（${pct}%）` }).waitFor();
+      const lines = (await tip.innerText()).split("\n").map((t) => t.trim()).filter(Boolean);
+      assert.equal(lines[0], `${used} / ${limit} GB（${pct}%）`, "tooltip 第一行：用量 / 限额（百分比）");
+      assert.match(lines.slice(1).join(" "), new RegExp(`^\\d{1,2}/\\d{1,2}–\\d{1,2}/\\d{1,2} · ${left} 天$`), "tooltip 第二行：日期范围 · 剩余天数");
+      assert.equal(await tip.locator("svg.lucide-calendar-days").count() + await tip.locator("svg.lucide-hourglass").count(), 2, "日历与沙漏图标");
+      await options.mouse.move(0, 0);
+      await tip.waitFor({ state: "hidden" });
+      await groups[i].getByRole("button", { name: /^重命名 / }).focus();
+      await options.keyboard.press("Tab");
+      await bar.and(options.locator(":focus")).waitFor();
+      await tip.filter({ hasText: `${used} / ${limit} GB（${pct}%）` }).waitFor();
+      await options.keyboard.press("Escape");
+      await tip.waitFor({ state: "hidden" });
+      const box = await bar.boundingBox();
+      console.log(`周期用量进度条（1280）账号 ${i + 1}：${Math.round(box.width)}x${Math.round(box.height)}，${used} / ${limit} GB，${pct}%，剩余 ${left} 天`);
+      assert.ok(box.width >= 160 && box.width <= 240, `进度条宽度 160–240px：${box.width}`);
+    }
+    const groupsNow = await options.getByRole("tabpanel", { name: "概览", exact: true }).locator("section").filter({ has: options.getByRole("button", { name: /^重命名 / }) }).all();
+    assert.equal(await groupsNow[0].getByText(/本账期|还剩/).count(), 0, "头部不再有账期与剩余天数文字");
+    const header = await groupsNow[0].evaluate((el) => {
+      const r = (node) => { const b = node.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+      return { name: r(el.querySelector("h2")), bar: r(el.querySelector("[data-testid=period-bar]")), login: r(el.querySelector("button[aria-label^='已登录'],button[aria-label^='登录已失效']")) };
+    });
+    assert.ok(Math.abs((header.name.y + header.name.h / 2) - (header.bar.y + header.bar.h / 2)) < 12, `1280px 进度条与账号名同一行：${JSON.stringify(header)}`);
+    assert.ok(header.bar.x + header.bar.w <= header.login.x, "1280px 进度条在图标按钮左边");
+    const columns = await options.locator("table").evaluateAll((tables) => tables.map((t) => [...t.querySelectorAll("th")].map((th) => Math.round(th.getBoundingClientRect().x))));
+    assert.deepEqual(columns[1], columns[0], `多个账号的卡表列上下对齐：${JSON.stringify(columns)}`);
+    await options.setViewportSize({ width: 375, height: 812 });
+    await options.waitForFunction(() => getComputedStyle(document.querySelector("tbody tr")).display === "grid");
+    await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+    const narrow = await groupsNow[0].evaluate((el) => {
+      const r = (node) => { const b = node.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+      return { section: r(el), name: r(el.querySelector("h2")), bar: r(el.querySelector("[data-testid=period-bar]")), login: r(el.querySelector("button[aria-label^='已登录'],button[aria-label^='登录已失效']")), scroll: document.documentElement.scrollWidth };
+    });
+    console.log(`周期用量进度条（375）：${JSON.stringify(narrow)}`);
+    assert.ok(narrow.bar.y >= narrow.name.y + narrow.name.h, "375px 进度条独占头部第二行");
+    assert.ok(narrow.login.y >= narrow.bar.y + narrow.bar.h - 1, "375px 图标按钮在进度条下一行");
+    assert.ok(narrow.bar.w >= narrow.section.w - 48 - 2, `375px 进度条占满宽度：${narrow.bar.w} vs ${narrow.section.w - 48}`);
+    assert.ok(narrow.scroll <= 375, "375px 无横向溢出");
+    await options.screenshot({ path: join(output, "period-bar-375.png"), fullPage: true });
+    const reading = /^\d+\.\d{2} \/ \d+ GB（\d+%）/;
+    await bars.nth(0).tap();
+    await tip.filter({ hasText: reading }).waitFor();
+    await bars.nth(0).tap();
+    await tip.waitFor({ state: "hidden" });
+    await bars.nth(0).tap();
+    await tip.filter({ hasText: reading }).waitFor();
+    await options.screenshot({ path: join(output, "period-bar-375-tip.png") });
+    await options.touchscreen.tap(8, 400);
+    await tip.waitFor({ state: "hidden" });
+    await options.setViewportSize({ width: 1280, height: 800 });
+    await options.waitForFunction(() => getComputedStyle(document.querySelector("tbody tr")).display !== "grid");
+  }
+  {
+    const tip = options.locator("[data-slot=tooltip-content]");
+    const strip = options.getByRole("region", { name: "状态", exact: true });
+    await strip.getByText(/Data SIM B 已用/).waitFor();
+    const alertState = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
+    await options.getByTestId("alert-toggle-data_b").click();
+    await options.locator("[data-testid=alert-toggle-data_b][aria-pressed=false]").waitFor();
+    assert.equal((await alertState()).cards.find((c) => c.id === "data_b").status, "ok", "关闭告警的卡不再有警示状态");
+    await strip.getByText("一切正常").waitFor();
+    assert.equal(await strip.getByText(/Data SIM B/).count(), 0, "关闭告警的卡不进顶部提醒条");
+    await options.getByTestId("alert-toggle-data_b").click();
+    await options.locator("[data-testid=alert-toggle-data_b][aria-pressed=true]").waitFor();
+    await strip.getByText(/Data SIM B 已用/).waitFor();
+    await options.mouse.move(0, 0);
+    await tip.waitFor({ state: "hidden" });
+  }
+  {
     const dailyState = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
     const first = dailyState.accounts.find((a) => a.daily.length);
     const firstCards = dailyState.cards.filter((c) => c.accountId === first.id);
@@ -274,7 +360,7 @@ try {
     await dialog.getByLabel("提醒 %", { exact: true }).fill("85.5");
     await dialog.getByRole("combobox", { name: "联系人", exact: true }).click();
     await options.getByRole("option", { name: "管理员", exact: true }).waitFor();
-    assert.deepEqual(await options.getByRole("option").allTextContents(), ["管理员", "联系人 1", "联系人 2", "未设置联系人"], "副卡联系人下拉优先列出主卡联系人，并允许清空");
+    assert.deepEqual(await options.getByRole("option").allTextContents(), ["管理员", "联系人 1", "联系人 2", "未知"], "副卡联系人下拉优先列出主卡联系人，并允许清空");
     await options.getByRole("option", { name: "管理员", exact: true }).click();
     await dialog.getByRole("button", { name: "保存", exact: true }).click();
     const saved = await waitCard((card) => card.contact === "admin" && card.limitGb === 12.5 && card.warningPercent === 85.5);
