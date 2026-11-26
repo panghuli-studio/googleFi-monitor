@@ -199,7 +199,32 @@ interface DeviceUsageRecord {
   deviceDaily: number[];
 }
 
-function parseUsageRecords(root: Node, accountId: string, deviceIds: string[]): Map<string, DeviceUsageRecord> | null {
+function historicalUsageMatches(rows: Node[][], display: string | null, cycleStart: number): boolean {
+  const shown = display?.match(/^(\d+(?:\.\d{1,6})?)\s*(GB|MB|KB|B)$/);
+  if (!shown || !rows.length) return false;
+  const periods = new Map<string, { start: number; end: number; total: number; values: string }>();
+  for (const row of rows) {
+    const start = row[10] as number, end = row[11] as number;
+    const values = row[20], total = at(row, 2, 1);
+    if (end > cycleStart || !isNumArray(values) || values.length < 27 || values.length > 32
+      || typeof total !== "number" || sum(values) !== total) return false;
+    const midnight = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles");
+    if (midnight.hour !== 0 || midnight.minute !== 0 || midnight.second !== 0
+      || midnight.add({ days: values.length }).epochMilliseconds / 1000 !== end) return false;
+    const key = `${start}/${end}`, encoded = JSON.stringify(values);
+    const prior = periods.get(key);
+    if (prior && prior.values !== encoded) return false;
+    periods.set(key, { start, end, total, values: encoded });
+  }
+  const ordered = [...periods.values()].sort((a, b) => a.start - b.start);
+  if (ordered.some((period, i) => i > 0 && ordered[i - 1].end > period.start)) return false;
+  const total = ordered.reduce((sum, period) => sum + period.total, 0);
+  const divisor = 1024 ** ["B", "KB", "MB", "GB"].indexOf(shown[2]);
+  const decimals = shown[1].split(".")[1]?.length ?? 0;
+  return Number((total / divisor).toFixed(decimals)) === Number(shown[1]);
+}
+
+function parseUsageRecords(root: Node, accountId: string, deviceIds: string[], details: Map<string, Node>): Map<string, DeviceUsageRecord> | null {
   const records = new Map<string, DeviceUsageRecord>();
   const candidates: Node[][] = [];
   for (const arr of walk(root)) {
@@ -245,6 +270,16 @@ function parseUsageRecords(root: Node, accountId: string, deviceIds: string[]): 
   if (new Set([...records.values()].map((r) => `${r.cycleStart}/${r.cycleEnd}`)).size !== 1) {
     throw new StructureError("各卡原始用量记录的账期不一致");
   }
+  // Fi's displayed total can span cycles. A fully explained historical total is not current usage.
+  const current = records.values().next().value!;
+  for (const id of deviceIds) {
+    if (records.has(id)) continue;
+    const history = candidates.filter((row) => `device-${row[6]}` === id && (row[10] as number) < latestStart);
+    if (historicalUsageMatches(history, findDisplayText(details.get(id), "Device"), latestStart)) {
+      records.set(id, { cycleStart: current.cycleStart, cycleEnd: current.cycleEnd,
+        dayStarts: current.dayStarts, deviceDaily: current.dayStarts.map(() => 0) });
+    }
+  }
   return records;
 }
 
@@ -272,7 +307,7 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
   const accountId = [...accountIds][0] as string;
 
   const details = parseDetails(data);
-  const usageRecords = parseUsageRecords(data, accountId, deviceEntries.map((e) => e.fiDeviceId));
+  const usageRecords = parseUsageRecords(data, accountId, deviceEntries.map((e) => e.fiDeviceId), details);
   const firstRecord = usageRecords?.values().next().value;
   const cycleEnd = firstRecord ? firstRecord.cycleEnd : findCycleEnd(data);
 

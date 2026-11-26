@@ -228,13 +228,58 @@ test("a page containing previous and new billing cycles selects the new cycle re
   }
 });
 
-test("the newest cycle cannot borrow an older nonzero card record when its current record is missing", () => {
+test("a cumulative summary explained entirely by historical records means no usage in the newest cycle", () => {
   const html = rawRecords((records) => {
     const currentMain = structuredClone(records[1]);
     setRawRecord(currentMain, NEW_START, NEW_END, [22]);
     records.push(currentMain);
   });
-  assert.throws(() => parseAccountHtml(html), /缺少原始用量记录/);
+  const parsed = parseAccountHtml(html);
+  const unused = parsed.cards.find((c) => c.fiDeviceId === "device-sample-data")!;
+  assert.equal(unused.usageBytes, 0);
+  assert.equal(unused.displayText, "0.13 GB");
+  assert.deepEqual(unused.deviceDaily, [0]);
+  assert.deepEqual(unused.dayStarts, [NEW_START]);
+  const duplicated = variant((text) => {
+    const data = JSON.parse(text);
+    data.records.push(structuredClone(data.records[0]));
+    return JSON.stringify(data);
+  }, html);
+  assert.equal(parseAccountHtml(duplicated).cards.find((c) => c.fiDeviceId === unused.fiDeviceId)?.usageBytes, 0);
+  const unexplained = variant((text) => text.replace("0.13", "0.54"), html);
+  assert.throws(() => parseAccountHtml(unexplained), /缺少原始用量记录/);
+});
+
+test("a missing current record cannot be inferred from corrupt or conflicting historical totals", () => {
+  for (const conflict of [false, true]) {
+    const html = rawRecords((records) => {
+      const currentMain = structuredClone(records[1]);
+      setRawRecord(currentMain, NEW_START, NEW_END, [22]);
+      records.push(currentMain);
+      if (conflict) {
+        const other = structuredClone(records[0]);
+        setRawRecord(other, 1792911600, NEW_START, Array(31).fill(1));
+        records.push(other);
+      } else records[0][2] = [null, 1];
+    });
+    assert.throws(() => parseAccountHtml(html), /缺少原始用量记录/);
+  }
+});
+
+test("overlapping historical cycles cannot be added together to explain a cumulative summary", () => {
+  for (const startOffset of [0, 86400]) {
+    const html = rawRecords((records) => {
+      const currentMain = structuredClone(records[1]);
+      setRawRecord(currentMain, NEW_START, NEW_END, [22]);
+      const overlapping = structuredClone(records[0]);
+      const start = 1792911600 + startOffset;
+      const end = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles").add({ days: 30 }).epochMilliseconds / 1000;
+      setRawRecord(overlapping, start, end, [138361312, ...Array(29).fill(0)]);
+      records.push(overlapping, currentMain);
+    });
+    const doubled = variant((text) => text.replace("0.13", "0.26"), html);
+    assert.throws(() => parseAccountHtml(doubled), /缺少原始用量记录/);
+  }
 });
 
 test("identical current prefixes are deduplicated but conflicting records for the same device and cycle fail", () => {
