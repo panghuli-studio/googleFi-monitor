@@ -1,4 +1,4 @@
-import type { AccountView, AppState, CardView } from "@/lib/api"
+import type { AccountView, AppState, CardView, ContactView } from "@/lib/api"
 
 export type Level = "ok" | "warn" | "bad"
 
@@ -35,3 +35,14 @@ export const setupDone = (state: AppState) => setupSteps(state).every(Boolean)
 
 /** The Telegram id or username written into a card name as `tg-<handle>`, as the server reads it. */
 export const telegramIdOf = (name: string) => /\btg-([A-Za-z0-9_]{5,32})\b/i.exec(name)?.[1].toLowerCase() ?? null
+
+/** Display-only handle for a connected contact: the verified username, else a `tg-<handle>` card name (never stored, never an identity). Digit-only handles are chat ids, not usernames. */
+export function connectedHandle(state: AppState, contact: ContactView) {
+  if (contact.telegramUsername) return contact.telegramUsername
+  const cards = state.cards.filter((c) => (contact.isMain ? c.role === "main" && c.contact === contact.key : contact.cardIds.includes(c.id)))
+  for (const card of cards) {
+    const handle = telegramIdOf(card.displayName)
+    if (handle && !/^\d+$/.test(handle)) return handle
+  }
+  return null
+}

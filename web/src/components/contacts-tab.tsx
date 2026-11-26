@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { CardName } from "@/components/card-name"
 import { cn } from "cn"
 import { api, type AppState, type ContactView, type Invite } from "@/lib/api"
-import { accountName } from "@/lib/usage-view"
+import { accountName, connectedHandle } from "@/lib/usage-view"
 
 const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
 const BTN = "inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border px-4 font-medium hover:bg-secondary"
@@ -98,7 +98,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     <td className="p-3"><span className="inline-flex items-center gap-1"><b>{c.name}</b><button type="button" className={ICON_BTN} aria-label={`编辑昵称 ${c.name}`} title="编辑昵称" onClick={() => setEditing(c)}><Pencil className="size-[18px]" /></button></span></td>
                     <td className="p-3">
                       {c.connected
-                        ? <button type="button" className="rounded-md font-medium text-(--ok) hover:underline" aria-label={`发测试消息给 ${c.name}`} title="已接通，点击发送测试消息" onClick={() => void test(c)}>{c.telegramUsername ? `@${c.telegramUsername}` : "已接通"}</button>
+                        ? <button type="button" className="rounded-md font-medium text-(--ok) hover:underline" aria-label={`发测试消息给 ${c.name}`} title="已接通，点击发送测试消息" onClick={() => void test(c)}>{connectedHandle(state, c) ? `@${connectedHandle(state, c)}` : "—"}</button>
                         : <span title={c.invitePending ? "等待对方点开始；接通前收不到提醒，用量达到限额时仍会抄送给你" : undefined}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</span>}
                     </td>
                     <td className="hidden p-3 text-center md:table-cell"><span className="inline-flex flex-wrap justify-center gap-x-3 gap-y-1">{cardLabels(state, c).map((l) => <span key={l} className="whitespace-nowrap">{l}</span>)}</span></td>
