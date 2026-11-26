@@ -87,8 +87,8 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
               <thead>
                 <tr className="border-b">
                   <th className={th}>昵称</th>
-                  <th className={th}>Telegram 用户名</th>
-                  <th className={cn(th, "hidden md:table-cell")}><span title="负责的卡"><CardSim className="size-4" /><span className="sr-only">负责的卡</span></span></th>
+                  <th className={th}>Telegram</th>
+                  <th className={cn(th, "hidden text-center md:table-cell")}><span title="负责的卡"><CardSim className="size-4" /><span className="sr-only">负责的卡</span></span></th>
                   <th className={th}><span className="sr-only">操作</span></th>
                 </tr>
               </thead>
@@ -101,7 +101,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                         ? <button type="button" className="rounded-md font-medium text-(--ok) hover:underline" aria-label={`发测试消息给 ${c.name}`} title="已接通，点击发送测试消息" onClick={() => void test(c)}>{c.telegramUsername ? `@${c.telegramUsername}` : "已接通"}</button>
                         : <span title={c.invitePending ? "等待对方点开始；接通前收不到提醒，用量达到限额时仍会抄送给你" : undefined}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</span>}
                     </td>
-                    <td className="hidden p-3 md:table-cell"><span className="inline-flex flex-wrap gap-x-3 gap-y-1">{cardLabels(state, c).map((l) => <span key={l} className="whitespace-nowrap">{l}</span>)}</span></td>
+                    <td className="hidden p-3 text-center md:table-cell"><span className="inline-flex flex-wrap justify-center gap-x-3 gap-y-1">{cardLabels(state, c).map((l) => <span key={l} className="whitespace-nowrap">{l}</span>)}</span></td>
                     <td className="whitespace-nowrap p-3 text-right">
                       {c.isMain && !c.connected
                         ? <button type="button" className={ICON_BTN} aria-label="确认本人身份" title="在基本设置确认本人身份" onClick={() => goTo("settings")}><Link2 className="size-[18px]" /></button>
