@@ -36,6 +36,8 @@ node server/src/cli.ts import-storage-state <文件>     # 导入登录态，见
 | `/api/login/vnc` | 登录时的 WebSocket，反向代理需放行 WebSocket 升级 |
 | `/api/telegram/relay/pairing` | 受控管理页面生成一次性插件配对码；不可跨来源调用 |
 | `/relay/*` | 插件配对及同步；配对后的请求必须携带独立客户端凭据 |
+| `/api/hosting` | 管理页开关托管状态接口（`GET` 读、`PUT {"enabled":true}` 写），默认关闭；设计见 [托管功能设计](hosting.md) |
+| `/relay/hosting` | 托管状态只读接口，需客户端凭据；开关关闭时返回 404 |
 
 ## 镜像与容器
 

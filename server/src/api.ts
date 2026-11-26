@@ -1,5 +1,6 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createApi, type ApiService, type LoginController } from "./api-core.ts";
+import { hostingEnabled, setHostingEnabled } from "./hosting.ts";
 import { createRelayApi, issueRelayPairing } from "./relay.ts";
 export { buildState, type CardStatus, type LoginController } from "./api-core.ts";
 
@@ -18,6 +19,13 @@ export function createApp(svc: ApiService, login: LoginController, metrics: { co
     svc.db.prepare("DELETE FROM relay_clients WHERE id = ?").run(c.req.param("id"));
     void svc.bot.syncCommands();
     return c.json({ ok: true });
+  });
+  app.get("/api/hosting", (c) => c.json({ enabled: hostingEnabled(svc.db) }));
+  app.put("/api/hosting", async (c) => {
+    const body = await c.req.json().catch(() => null) as { enabled?: unknown } | null;
+    if (typeof body?.enabled !== "boolean") return c.json({ error: "enabled 必须是布尔值" }, 400);
+    setHostingEnabled(svc.db, body.enabled);
+    return c.json({ enabled: body.enabled });
   });
   app.route("/relay", createRelayApi(svc.db, () => svc.bot.syncCommands()));
   app.use("/*", serveStatic({ root: staticRoot }));
