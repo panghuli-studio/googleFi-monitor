@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: lint / typecheck / test / build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: web
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  browser:
+    name: playwright 浏览器脚本
+    runs-on: ubuntu-latest
+    # 还没在 runner 上证明稳定；稳定后去掉 continue-on-error 并设为必需检查
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+      - run: npm --prefix web run build
+      - run: npm run build:extension
+      - name: 浏览器脚本
+        run: |
+          status=0
+          for f in extension account-inline telegram-owner-confirm telegram-status-actions popup-refresh web-shell; do
+            echo "::group::$f"
+            node "server/test/$f-browser.mjs" || { echo "::error::$f-browser.mjs 失败"; status=1; }
+            echo "::endgroup::"
+          done
+          exit $status

@@ -1,0 +1,44 @@
+# 原型元素到 shadcn 组件的对照
+
+设计稿（`docs/design/mockups/extension`）是静态 HTML，只表达视觉与交互。实现时按本表映射到 shadcn 组件，不照抄设计稿的 HTML 标记（`<button class="btn">`、`<details class="foldbox">`、手写 `<svg>` 等）。组件目录是 `web/src/components/ui/`，缺的用 `npx shadcn@latest add <名称>` 加（先在 `web/` 下执行，再检查扩展是否也用到）。
+
+`npm run lint` 会拦截 `web/src`、`extension/src` 里 `components/ui` 之外手写的 `<button>`、`<input>`、`<select>`、`<textarea>`、`<table>`、`<label>`、`<svg>`；存量记在 `eslint.ui-baseline.json`，只许变少，见文末「检查」。
+
+状态列写的是该控件交付前必须能看到的状态；通用的九种状态（默认、悬停、键盘聚焦、按下、选中、禁用、加载中、空、出错）里没列出的不用做。
+
+| 原型元素 | shadcn 组件 | 何时用 | 何时不用 | 必备状态 |
+|---|---|---|---|---|
+| 主/次按钮（`.btn`、`.btn.primary`） | `Button`（`variant` 默认 / `secondary` / `outline`） | 提交、确认、主流程动作 | 纯导航跳转用 `Button` 的 `render={<a/>}`，不要 `onClick` 改地址；图标按钮见下一行 | 悬停、聚焦、禁用、加载中（异步动作期间禁用并保留文字） |
+| 图标按钮（`.btn.icon`、`.ghost`） | `Button` `size="icon"` + `lucide-react` 图标 | 行内操作、工具栏、页头；操作按钮默认用图标 | 含义不自明的动作保留文字；不手写 `<svg>` | 必须有 `aria-label` 和 `title`；禁用、`aria-pressed`（开关型） |
+| 文本输入框 | `Input`，配 `Label`、`Field` | 昵称、邀请链接（只读）、令牌（`type="password"`） | 多行文本用 `Textarea`（缺则 `shadcn add textarea`） | 聚焦、出错（`aria-invalid` + 文案）、禁用、只读 |
+| 数值加单位（限额 GB、提醒百分比） | `Input type="number"` + 单位文字放在 `Field` 的描述或后缀 | 有范围的整数或小数 | 离散选项用 `Select` | 越界时出错；`min`/`max` 与服务端校验一致 |
+| 下拉（采集间隔、联系人） | `Select` | 选项固定、4 个以上 | 2 到 3 个互斥选项用 `Tabs` 或单选；不手写 `<select>` | 聚焦、禁用、已选值显示 |
+| 开关（自动登录、识别联系人） | `Switch`，配 `Label` | 立即生效的二选一设置 | 需要提交才生效的用 `Checkbox` | 聚焦、禁用、加载中（保存期间禁用） |
+| 勾选（联系人多选） | `Checkbox`，配 `Label` | 多选列表、同意项 | 立即生效的设置用 `Switch` | 选中、半选、禁用 |
+| 标签页（设置页导航） | `Tabs`（`TabsList`、`TabsTrigger`、`TabsContent`） | 同级内容切换，网址哈希同步 | 步骤流程不用标签页 | 选中、聚焦、角标（红点用 `Badge`） |
+| 对话框（登录、编辑卡片、Telegram 连接） | `Dialog` | 需要填写或多步操作 | 只需确认或取消用 `AlertDialog`；不手写 `role="dialog"` | 打开焦点落入、`Esc` 关闭、关闭后焦点回到触发器、提交中禁用关闭 |
+| 确认框（删除、断开） | `AlertDialog` | 破坏性或不可撤销操作，写清后果 | 可撤销的操作直接执行加 `sonner` 提示 | 默认焦点在取消；确认按钮用危险色 |
+| 提示框（横幅、警示条） | `Alert` | 页面内常驻的状态：未登录、无联系人、结构错误 | 一次性结果用 `sonner` | 对应 `variant`；有操作时带 `Button` |
+| 一次性提示（已复制、已保存） | `sonner`（`toast`） | 短暂的成功或失败反馈 | 需要用户处理的错误用 `Alert` | 失败原因要写出来 |
+| 徽标（状态、版本、红点） | `Badge` | 短状态标签；计数红点 | 不用颜色单独传达含义，要带文字或图标 | 各状态 `variant` |
+| 进度条（用量条） | `Progress`，外层业务组件 `usage-bar.tsx` | 已用占限额比例 | 无确定进度的等待用 `Skeleton` 或图标转圈 | 接近限额、达到限额的颜色加百分比文字 |
+| 表格（概览卡表、联系人、事件） | `Table`（`TableHeader`、`TableRow`、`TableCell` 等） | 同构记录的多列对比 | 少于 2 列的列表用普通列表；不手写 `<table>` | 空、加载（`Skeleton` 行）、出错；数字右对齐 |
+| 卡片/分组（账号分组、设置分组） | `Card`（`CardHeader`、`CardContent`） | 一块相对独立的内容 | 卡片里不再套卡片；纯排版分隔用 `Separator` | 空、加载、出错 |
+| 折叠（账号块、令牌说明） | `Collapsible`（缺则 `shadcn add collapsible`） | 默认收起的次要内容 | 重要内容不折叠；多项互斥用 `Accordion` | 展开/收起、`aria-expanded`、键盘 |
+| 菜单（登录、扫描、更多） | `DropdownMenu`（`DropdownMenuItem`、`DropdownMenuCheckboxItem`、`DropdownMenuSeparator`） | 一个图标收纳 2 个以上相关动作；可勾选项用 `CheckboxItem` | 单个动作直接放按钮；不手写 `role="menu"` | 聚焦、方向键、禁用项、选中 |
+| 折线图（每日用量） | `components/ui/chart`（`ChartContainer`、`ChartTooltip`、`ChartLegend`，底层 Recharts） | 多序列随时间的用量 | 不手写 `<svg>` 画图；单个数字用文字 | 空、加载、悬停提示含日期和每条线数值、图例可切换显示 |
+| 图标提示（title 悬停说明） | `Tooltip` | 图标按钮的补充说明 | 不承载唯一信息（触屏看不到），仍要 `aria-label` | 聚焦时也显示 |
+| 加载占位 | `Skeleton` | 首次加载、无缓存时 | 已有缓存时保留旧数据并显示更新中 | 与真实布局同尺寸，避免跳动 |
+
+## 通用规则
+
+- 控件的外观用组件的 `variant`、`size` 表达；缺变体就改 `components/ui/` 里的组件，不在页面里用 `className` 覆写外观。
+- 颜色只用 `web/src/app/shell.css` 里的设计变量（见 `DESIGN.md`），不写色值。
+- 页面里没有设计稿对应的元素（说明段落、旧入口）不保留；设计稿没有而实现需要的，登记到 `docs/design/deviations.md`。
+
+## 检查
+
+- `npm run lint`：规则 `no-restricted-syntax`（标记 `[ui-guard]`）拦截上述原生元素；`web/src/components/ui/**` 不受限。
+- 存量违规记在仓库根 `eslint.ui-baseline.json`（文件到违规数）：基线内的文件为警告，数量不许增加，新文件一处都不许有。
+- 清理存量后运行 `npm run lint:baseline -- --update` 收紧基线（只会变少），把更新后的文件一起提交；基线清空后删除文件和相关配置。
+- 例外只在确实无法用组件表达时才有，写进 `docs/design/deviations.md`，不要为通过检查加进基线。
