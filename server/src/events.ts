@@ -183,10 +183,9 @@ function cardMessage(card: CardRow, s: SampleRow, level: Exclude<Level, "none">)
 /**
  * A reminder that has nobody to reach is recorded (never sent): once per card, cycle and level, under its own
  * dedup key, so it is independent of the `card:` event that a later-set contact would produce.
- * `alertsEnabled` comes from the per-card mute; a missing field means on.
  */
 function recordBlockedReminder(db: DB, card: CardRow, s: SampleRow, level: Exclude<Level, "none">, recipients: Map<string, unknown>) {
-  if ((card as { alertsEnabled?: boolean }).alertsEnabled === false || !telegramEnabled(db)) return;
+  if (!telegramEnabled(db)) return;
   const chat = db.prepare("SELECT chat_id FROM contacts WHERE key = ?");
   const reachable = [...recipients.keys()].some((key) => (chat.get(key) as { chat_id: string | null } | undefined)?.chat_id);
   if (reachable) return;
@@ -224,7 +223,7 @@ export function recordCycleStart(db: DB, accountId: string, cycleStart: number) 
  * card + cycle start + level (+ recipient for the outbox), so re-running never re-notifies.
  */
 export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
-  if (card.disconnected) return;
+  if (card.disconnected || !card.alertsEnabled) return;
   const level = levelFor(s.usage_bytes, card);
   if (level === "none") return;
   const recipients = new Map<string, "contact" | "admin">();

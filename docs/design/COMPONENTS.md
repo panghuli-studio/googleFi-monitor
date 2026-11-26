@@ -28,6 +28,8 @@
 | 菜单（登录、扫描、更多） | `DropdownMenu`（`DropdownMenuItem`、`DropdownMenuCheckboxItem`、`DropdownMenuSeparator`） | 一个图标收纳 2 个以上相关动作；可勾选项用 `CheckboxItem` | 单个动作直接放按钮；不手写 `role="menu"` | 聚焦、方向键、禁用项、选中 |
 | 折线图（用量统计） | `components/ui/chart`（`ChartContainer`，底层 Recharts）；提示框是同样式的普通 `div`，因为要按悬停的线和键盘位置自行定位 | 多序列随时间的用量 | 不手写 `<svg>` 画图；单个数字用文字；不放图例，靠颜色加线型区分 | 空、加载、悬停折线加粗并提示被悬停的线、日期和当天各线数值，键盘左右键换日期、上下键换折线 |
 | 图标提示（title 悬停说明） | `Tooltip` | 图标按钮的补充说明 | 不承载唯一信息（触屏看不到），仍要 `aria-label` | 聚焦时也显示 |
+| 周期用量进度条（账号头部） | 业务组件 `account-period-bar.tsx`：`Tooltip` + `usage-bar.tsx`（装饰条）；触发器是带 `role=progressbar`、`tabIndex=0` 的 div | 账号本周期已用 ÷ 各卡限额之和；详情放 tooltip | 不在条上写数字；无本账期读数时不显示 | 悬停、键盘聚焦、触屏点按开关（再点或点外部关闭）、`aria-label` 含用量与剩余天数 |
+| 卡告警开关（卡行铃铛） | 业务组件 `card-alert-toggle.tsx`：`Button`（`ghost`、`icon-lg`）+ `Tooltip`，图标 lucide `Bell` / `BellOff` | 每张卡立即生效的开关，关闭后该卡完全静音 | 不加确认框；不放进编辑弹窗 | `aria-pressed`、`aria-label` 告警、tooltip 写当前状态、命中区 36px、保存失败回滚并提示 |
 | 加载占位 | `Skeleton` | 首次加载、无缓存时 | 已有缓存时保留旧数据并显示更新中 | 与真实布局同尺寸，避免跳动 |
 
 ## 通用规则

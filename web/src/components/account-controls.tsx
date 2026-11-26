@@ -9,7 +9,7 @@ import { cn } from "cn"
 import { api, isExtensionRuntime, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { accountName, telegramIdOf } from "@/lib/usage-view"
 
-export const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+export const ICON_BTN = "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-transparent text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
 const MENU = "w-auto min-w-40 whitespace-nowrap"
 const TONE ={ ok: "text-(--ok)", bad: "text-(--bad)", off: "text-muted-foreground" }
 
@@ -41,7 +41,7 @@ export function AccountName({ state, account, refresh }: { state: AppState; acco
   if (!editing) {
     return (
       <div className="flex items-center gap-1">
-        <h2 className="min-w-0 break-words font-semibold">{accountName(state, account)}</h2>
+        <h2 className="min-w-0 truncate font-semibold" title={accountName(state, account)}>{accountName(state, account)}</h2>
         <button type="button" className={cn(ICON_BTN, "text-muted-foreground opacity-60 hover:opacity-100 focus-visible:opacity-100")} aria-label={`重命名 ${accountName(state, account)}`} title="重命名" onClick={() => { setValue(accountName(state, account)); setEditing(true) }}><Pencil className="size-[18px]" /></button>
       </div>
     )
@@ -99,8 +99,11 @@ export function RecMark({ state, card, account, refresh }: { state: AppState; ca
   const tg = telegramIdOf(card.displayName)
   if (!account.detectContacts || !tg) return null
   const recognized = <span role="img" aria-label="已识别，在联系人列表里" title="已识别，在联系人列表里" className="ml-2 inline-flex text-(--ok)"><UserCheck className="size-[18px]" /></span>
-  // 主卡联系人即管理员，不自动创建；只在联系人已验证的用户名与卡名一致时显示已识别
-  if (card.role === "main") return state.contacts.find((c) => c.key === card.contact)?.telegramUsername === tg ? recognized : null
+  // 主卡联系人即管理员，不自动创建；手填的用户名不算数，只在来源为 verified 或 name 且与卡名一致时显示已识别
+  if (card.role === "main") {
+    const owner = state.contacts.find((c) => c.key === card.contact)
+    return owner?.telegramUsername === tg && owner.telegramSource !== "manual" ? recognized : null
+  }
   if (card.contact) return recognized
   const label = `识别到 tg-${tg}，不在联系人列表，点击添加`
   const add = async () => {

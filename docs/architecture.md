@@ -113,7 +113,7 @@
 | `cycle_start` | 新账期开始（标题带账号名，说明「所有卡用量归零」） | `cycle:<账号>:<账期起点>`，每账号每账期一条 | 不发 Telegram，不弹桌面通知 |
 | `notify_blocked` | 提醒发不出去：卡达到阈值或限额，但联系人未知（卡没有联系人，且没有可替代的管理员）或未接通（接收人都没有 chat） | `blocked:<卡>:<账期起点>:<级别>`，与 `card:` 键相互独立 | 不发任何通知，只是记录 |
 
-`cycle_start` 在采集写入新读数前，用该账号各卡已有读数里最大的账期起点与新读数比较，新账期起点更大才写；账号的第一次读数不写。`notify_blocked` 只在启用 Telegram 时记录（关闭 Telegram 即不发提醒，不算发不出去）；卡的 `alertsEnabled` 为 false 时不记录（字段缺失按开启处理）。联系人之后补上或接通，仍会按原规则生成 `card_warning`/`card_action` 并发送，之前的 `notify_blocked` 保留为历史。
+`cycle_start` 在采集写入新读数前，用该账号各卡已有读数里最大的账期起点与新读数比较，新账期起点更大才写；账号的第一次读数不写。`notify_blocked` 只在启用 Telegram 时记录（关闭 Telegram 即不发提醒，不算发不出去）；卡的 `alertsEnabled` 为 false 时 `evaluateCard` 整体跳过，不记录（取消静音后按当前账期重新评估）。联系人之后补上或接通，仍会按原规则生成 `card_warning`/`card_action` 并发送，之前的 `notify_blocked` 保留为历史。
 
 Telegram 临时错误（网络、429、5xx）按 30 秒起、翻倍、最长 1 小时退避重试。没有 token 时不发送，通知保持“待发送”，页面提示。
 
@@ -140,6 +140,7 @@ Telegram 临时错误（网络、429、5xx）按 30 秒起、翻倍、最长 1 �
 - 联系人在页面上创建（名称 + 关联的副卡），`chat_id` 只能由邀请链接写入：页面生成 `https://t.me/<机器人>?start=<令牌>`，对方点开按 Start，机器人收到 `/start <令牌>` 后把该会话绑定到联系人并回复确认。页面在有邀请等待时每 3 秒刷新状态。
 - 令牌 7 天内有效、只能用一次；每个联系人同时只有一条有效链接，重新生成即作废旧链接。库里只存令牌的 SHA-256。
 - 未接通的联系人不接收任何通知；主卡联系人未接通时“待配置”，不启动定时采集。
+- 联系人的 Telegram 用户名存在 `contacts.tg_id`，来源记在 `contacts.tg_source`：`verified`（邀请兑换或中心同步时由 Telegram 返回，只能被新的验证结果覆盖）、`manual`（用户在联系人页手填，`PUT /api/contacts/:key` 的 `telegramUsername`，去掉 `@` 与空格并小写，5–32 位字母、数字、下划线、不能全是数字，不能与其他联系人重复，空串清空）、`name`（由卡名 `tg-<用户名>` 识别，保存时同样当作未验证）。`verified` 的用户名不能被手动修改或清空。用户名只用来显示和把卡名关联到联系人；谁能收通知、谁是管理员只看 `chat_id`（邀请链接绑定），不看 `tg_id`。`GET /api/state` 的联系人带 `telegramUsername` 与 `telegramSource`（有用户名时为 `verified`、`manual` 或 `name`）；联系人页只有已接通且来源为 `verified`（或没有用户名）的显示绿色。迁移把已有联系人中有 `chat_id` 且 `tg_id` 非纯数字的标为 `verified`，其余有 `tg_id` 的标为 `name`，无法区分的保守当作未验证。
 - 机器人由 `serve` 进程用 grammY 长轮询常驻接收消息，是该 token 唯一的 `getUpdates` 使用者；替换 token 后自动重启，轮询中断（例如滚动发布时旧进程还在轮询，Telegram 返回 409）30 秒后重试。
 
 | 命令 | 主卡联系人 | 副卡联系人 | 未接通的会话 |

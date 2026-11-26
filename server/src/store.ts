@@ -17,6 +17,8 @@ export interface CardConfig {
   limitGb: number;
   warningPercent: number;
   autoDisconnect: boolean;
+  /** Off silences the card completely: no threshold or limit events, so no Telegram, desktop notification or alert strip. */
+  alertsEnabled: boolean;
   contact: string | null;
 }
 
@@ -202,6 +204,7 @@ interface CardDbRow {
   limit_gb: number;
   warning_percent: number;
   auto_disconnect: number;
+  alerts_enabled: number;
   contact: string | null;
   account_id: string;
   first_configured_at: number;
@@ -217,6 +220,7 @@ export function listCards(db: DB): CardRow[] {
     limitGb: r.limit_gb,
     warningPercent: r.warning_percent,
     autoDisconnect: r.auto_disconnect === 1,
+    alertsEnabled: r.alerts_enabled === 1,
     contact: r.contact,
     accountId: r.account_id,
     firstConfiguredAt: r.first_configured_at,
@@ -277,6 +281,7 @@ export function loadConfig(db: DB): BusinessConfig {
       limitGb: r.limitGb,
       warningPercent: r.warningPercent,
       autoDisconnect: r.autoDisconnect,
+      alertsEnabled: r.alertsEnabled,
       contact: r.contact,
     })),
   };
@@ -330,6 +335,7 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
       errors[`${p}.warningPercent`] = "提醒须大于 0 且小于 100";
     }
     if (typeof c.autoDisconnect !== "boolean") errors[`${p}.autoDisconnect`] = "自动断开须为开或关";
+    if (c.alertsEnabled !== undefined && typeof c.alertsEnabled !== "boolean") errors[`${p}.alertsEnabled`] = "告警须为开或关";
     if (!c.contact) errors[`${p}.contact`] = "必须选择联系人";
     else if (!contactKeys.has(c.contact)) errors[`${p}.contact`] = "联系人不存在";
   });
@@ -362,6 +368,7 @@ function summarize(before: BusinessConfig, after: BusinessConfig): string {
     if (o.limitGb !== c.limitGb) diff.push(`限额 ${o.limitGb}→${c.limitGb} GB`);
     if (o.warningPercent !== c.warningPercent) diff.push(`提醒 ${o.warningPercent}→${c.warningPercent}%`);
     if (o.autoDisconnect !== c.autoDisconnect) diff.push(`自动断开→${c.autoDisconnect ? "开" : "关"}`);
+    if (o.alertsEnabled !== c.alertsEnabled) diff.push(`告警→${c.alertsEnabled ? "开" : "关"}`);
     if (o.contact !== c.contact) diff.push("联系人");
     if (diff.length) parts.push(`${c.displayName}：${diff.join("，")}`);
     oldCards.delete(c.id);
@@ -381,14 +388,17 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
     if (Object.keys(errors).length) throw new ConfigError(errors);
     const before = loadConfig(db);
     const t = now();
+    // Clients from before the switch existed omit it; they must not turn a silenced card back on.
+    const wasOn = new Map(before.cards.map((c) => [c.id, c.alertsEnabled]));
+    for (const c of cfg.cards) c.alertsEnabled ??= wasOn.get(c.id) ?? true;
 
     // Chat bindings come only from invites, so a stale page can't overwrite or forge them.
     const bound = new Map(
-      (db.prepare("SELECT key, chat_id, connected_at, tg_id FROM contacts").all() as { key: string; chat_id: string | null; connected_at: number | null; tg_id: string | null }[]).map((r) => [r.key, r]),
+      (db.prepare("SELECT key, chat_id, connected_at, tg_id, tg_source FROM contacts").all() as { key: string; chat_id: string | null; connected_at: number | null; tg_id: string | null; tg_source: string | null }[]).map((r) => [r.key, r]),
     );
     db.prepare("DELETE FROM contacts").run();
-    const insContact = db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at, tg_id) VALUES (?, ?, ?, ?, ?)");
-    for (const c of cfg.contacts) insContact.run(c.key, c.name.trim(), bound.get(c.key)?.chat_id ?? null, bound.get(c.key)?.connected_at ?? null, bound.get(c.key)?.tg_id ?? null);
+    const insContact = db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at, tg_id, tg_source) VALUES (?, ?, ?, ?, ?, ?)");
+    for (const c of cfg.contacts) insContact.run(c.key, c.name.trim(), bound.get(c.key)?.chat_id ?? null, bound.get(c.key)?.connected_at ?? null, bound.get(c.key)?.tg_id ?? null, bound.get(c.key)?.tg_source ?? null);
     const keepContacts = new Set(cfg.contacts.map((c) => c.key));
     for (const k of bound.keys()) if (!keepContacts.has(k)) db.prepare("DELETE FROM invites WHERE contact_key = ?").run(k);
 
@@ -401,14 +411,14 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
     }
     for (const c of cfg.cards) db.prepare("DELETE FROM ignored_cards WHERE fi_device_id = ?").run(c.fiDeviceId);
     const upsert = db.prepare(`
-      INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, auto_disconnect, contact, first_configured_at)
-      VALUES (@id, @accountId, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @autoDisconnect, @contact, @t)
+      INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, auto_disconnect, alerts_enabled, contact, first_configured_at)
+      VALUES (@id, @accountId, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @autoDisconnect, @alertsEnabled, @contact, @t)
       ON CONFLICT(id) DO UPDATE SET fi_device_id = excluded.fi_device_id, display_name = excluded.display_name,
         role = excluded.role, limit_gb = excluded.limit_gb, warning_percent = excluded.warning_percent,
-        auto_disconnect = excluded.auto_disconnect, contact = excluded.contact`);
+        auto_disconnect = excluded.auto_disconnect, alerts_enabled = excluded.alerts_enabled, contact = excluded.contact`);
     const addAccount = db.prepare("INSERT OR IGNORE INTO accounts (id, created_at) VALUES (?, ?)");
     for (const id of new Set(cfg.cards.map((c) => c.accountId))) addAccount.run(id, t);
-    for (const c of cfg.cards) upsert.run({ ...c, autoDisconnect: c.autoDisconnect ? 1 : 0, displayName: c.displayName.trim(), t });
+    for (const c of cfg.cards) upsert.run({ ...c, autoDisconnect: c.autoDisconnect ? 1 : 0, alertsEnabled: c.alertsEnabled ? 1 : 0, displayName: c.displayName.trim(), t });
 
     setSetting(db, "admin_contact", null);
     setSetting(db, "interval_hours", String(cfg.intervalHours));

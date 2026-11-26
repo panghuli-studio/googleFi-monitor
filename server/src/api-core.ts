@@ -4,7 +4,7 @@ import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } fro
 import { mainDeviceReplacement, readAccount, saveStorageState } from "./collector.ts";
 import { closeIncident, EVENT_KINDS, latestSample, openIncidents, reevaluateAll } from "./events.ts";
 import type { LoginSession } from "./login.ts";
-import { ContactError, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
+import { ContactError, TELEGRAM_USERNAME_HINT, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
 import { sendTestMessage, verifyToken } from "./notifier.ts";
 import { formatGb, isStale, levelFor, percentOf } from "./rules.ts";
 import type { Service } from "./service.ts";
@@ -107,13 +107,14 @@ export function buildState(svc: ApiService) {
     else if (!current || stale || brokenAccounts.has(card.accountId) || st?.last_ok === 0) status = "unavailable";
     else {
       const level = levelFor(current.usage_bytes, card);
-      status = level === "none" ? "ok" : level;
+      status = level === "none" || !card.alertsEnabled ? "ok" : level;
     }
     return {
       ...card,
-      usageBytes: current?.usage_bytes ?? s?.usage_bytes ?? null,
-      usageGb: s ? Number(formatGb(current?.usage_bytes ?? s.usage_bytes)) : null,
-      percent: s ? percentOf(current?.usage_bytes ?? s.usage_bytes, card.limitGb) : null,
+      // A reading from an ended cycle is not this cycle's usage: it counts toward neither the card nor the account total.
+      usageBytes: current?.usage_bytes ?? null,
+      usageGb: current ? Number(formatGb(current.usage_bytes)) : null,
+      percent: current ? percentOf(current.usage_bytes, card.limitGb) : null,
       displayText: s?.display_text ?? null,
       sampleFromPreviousCycle: Boolean(s && !current),
       status,
@@ -158,7 +159,7 @@ export function buildState(svc: ApiService) {
     timeoutMinutes: cfg.timeoutMinutes,
     adminContacts: cfg.adminContacts,
     contacts: cfg.contacts.map((ct) => {
-      const row = db.prepare("SELECT connected_at, tg_id FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null; tg_id: string | null } | undefined;
+      const row = db.prepare("SELECT connected_at, tg_id, tg_source FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null; tg_id: string | null; tg_source: string | null } | undefined;
       const invite = svc.telegram?.inviteStatus(ct.key) ?? inviteStatus(db, ct.key, t);
       return {
         key: ct.key,
@@ -166,6 +167,7 @@ export function buildState(svc: ApiService) {
         connected: Boolean(ct.chatId),
         connectedAt: row?.connected_at ?? null,
         telegramUsername: row?.tg_id && !/^\d+$/.test(row.tg_id) ? row.tg_id : null,
+        telegramSource: row?.tg_id && !/^\d+$/.test(row.tg_id) ? (row.tg_source ?? "name") : null,
         isMain: cfg.adminContacts.includes(ct.key),
         cardIds: cfg.cards.filter((card) => card.contact === ct.key).map((card) => card.id),
         invitePending: invite.pending,
@@ -419,8 +421,11 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     });
   });
   app.put("/api/contacts/:key", async (c) => {
-    const b = await body<{ name: string; cardIds?: string[] }>(c);
-    return contactRoute(c, () => updateContact(db, c.req.param("key"), String(b.name ?? ""), b.cardIds));
+    const b = await body<{ name: string; cardIds?: string[]; telegramUsername?: unknown }>(c);
+    return contactRoute(c, () => {
+      if (b.telegramUsername !== undefined && typeof b.telegramUsername !== "string") throw new ContactError(TELEGRAM_USERNAME_HINT);
+      updateContact(db, c.req.param("key"), String(b.name ?? ""), b.cardIds, b.telegramUsername);
+    });
   });
   app.delete("/api/contacts/:key", (c) => contactRoute(c, () => deleteContact(db, c.req.param("key"))));
   app.post("/api/contacts/:key/invite", (c) => contactRoute(c, () => svc.telegram ? svc.telegram.invite(c.req.param("key")) : inviteBody(issueInvite(db, c.req.param("key")))));

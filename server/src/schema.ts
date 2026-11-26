@@ -286,6 +286,13 @@ export const MIGRATIONS: string[] = [
   `,
   `ALTER TABLE relay_contacts ADD COLUMN telegram_username TEXT;`,
   `UPDATE contacts SET name = substr(name, 4) WHERE tg_id IS NOT NULL AND lower(name) = 'tg-' || tg_id;`,
+  `ALTER TABLE cards ADD COLUMN alerts_enabled INTEGER NOT NULL DEFAULT 1;`,
+  // Where tg_id came from: 'verified' (Telegram, via an invite), 'manual' (typed by the user), 'name' (read from a card name).
+  // Only a chat-bound contact with a non-numeric id can have got it from an invite; everything else is not trusted.
+  `
+  ALTER TABLE contacts ADD COLUMN tg_source TEXT;
+  UPDATE contacts SET tg_source = CASE WHEN chat_id IS NOT NULL AND tg_id GLOB '*[^0-9]*' THEN 'verified' ELSE 'name' END WHERE tg_id IS NOT NULL;
+  `,
 ];
 
 

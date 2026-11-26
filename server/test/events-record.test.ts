@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, beforeEach, mock, test } from "node:test";
 import { createApp } from "../src/api.ts";
 import { collectRound } from "../src/collector.ts";
-import { evaluateCard, latestSample } from "../src/events.ts";
+import { evaluateCard, latestSample, reevaluateAll } from "../src/events.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
 import { listCards, setSetting } from "../src/store.ts";
@@ -86,21 +86,30 @@ test("notify_blocked: a new level or a new cycle writes another record", async (
   assert.equal(events(db, "notify_blocked").length, 3);
 });
 
-test("notify_blocked: nothing is recorded when Telegram is off or the card has alerts muted", async () => {
+test("notify_blocked: nothing is recorded when Telegram is off", async () => {
   const db = configuredDb();
   db.prepare("UPDATE cards SET contact = NULL WHERE id = 'data_a'").run();
   await collectRound(db, fakeFetcher([FIXTURE]));
   const card = listCards(db).find((c) => c.id === "data_a")!;
-  const s = latestSample(db, "data_a")!;
-  const hot = { ...s, usage_bytes: 9.2 * GiB };
-  evaluateCard(db, { ...card, alertsEnabled: false } as typeof card, hot);
-  assert.deepEqual(events(db, "notify_blocked"), []);
+  const hot = { ...latestSample(db, "data_a")!, usage_bytes: 9.2 * GiB };
   setSetting(db, "telegram_enabled", "0");
   evaluateCard(db, card, hot);
   assert.deepEqual(events(db, "notify_blocked"), []);
   setSetting(db, "telegram_enabled", "1");
   evaluateCard(db, card, hot);
   assert.equal(events(db, "notify_blocked").length, 1);
+});
+
+test("notify_blocked: a card with alerts muted produces neither notify_blocked nor any other event", async () => {
+  const db = configuredDb();
+  db.prepare("UPDATE cards SET contact = NULL, alerts_enabled = 0 WHERE id = 'data_a'").run();
+  db.prepare("UPDATE contacts SET chat_id = NULL WHERE key = 'admin'").run();
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 10.5 * GiB })]));
+  assert.deepEqual(events(db, "notify_blocked"), []);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM events WHERE card_id = 'data_a'").get() as { n: number }).n, 0);
+  db.prepare("UPDATE cards SET alerts_enabled = 1 WHERE id = 'data_a'").run();
+  reevaluateAll(db);
+  assert.equal(events(db, "notify_blocked").length, 1, "unmuting records the blocked reminder for the current cycle");
 });
 
 test("GET /api/events lists only anomalies, recoveries, new cycles and blocked reminders", async () => {

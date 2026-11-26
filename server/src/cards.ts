@@ -17,6 +17,7 @@ export function newCardConfig(cfg: BusinessConfig, accountId: string, pc: { fiDe
     limitGb: DEFAULTS.limitGb,
     warningPercent: DEFAULTS.warningPercent,
     autoDisconnect: pc.role === "data_only",
+    alertsEnabled: true,
     contact: null,
   };
 }
@@ -73,7 +74,7 @@ export function linkContactsFromNames(db: DB, accountId: string) {
     card.contact = key;
   }
   saveConfig(db, cfg, currentVersion(db), { allowIncomplete: true });
-  const mark = db.prepare("UPDATE contacts SET tg_id = ? WHERE key = ? AND tg_id IS NULL");
+  const mark = db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'name' WHERE key = ? AND tg_id IS NULL");
   for (const [tg, key] of created) mark.run(tg, key);
 }
 
