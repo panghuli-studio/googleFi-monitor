@@ -107,13 +107,14 @@ export function buildState(svc: ApiService) {
     else if (!current || stale || brokenAccounts.has(card.accountId) || st?.last_ok === 0) status = "unavailable";
     else {
       const level = levelFor(current.usage_bytes, card);
-      status = level === "none" ? "ok" : level;
+      status = level === "none" || !card.alertsEnabled ? "ok" : level;
     }
     return {
       ...card,
-      usageBytes: current?.usage_bytes ?? s?.usage_bytes ?? null,
-      usageGb: s ? Number(formatGb(current?.usage_bytes ?? s.usage_bytes)) : null,
-      percent: s ? percentOf(current?.usage_bytes ?? s.usage_bytes, card.limitGb) : null,
+      // A reading from an ended cycle is not this cycle's usage: it counts toward neither the card nor the account total.
+      usageBytes: current?.usage_bytes ?? null,
+      usageGb: current ? Number(formatGb(current.usage_bytes)) : null,
+      percent: current ? percentOf(current.usage_bytes, card.limitGb) : null,
       displayText: s?.display_text ?? null,
       sampleFromPreviousCycle: Boolean(s && !current),
       status,

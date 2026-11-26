@@ -17,6 +17,7 @@ export function newCardConfig(cfg: BusinessConfig, accountId: string, pc: { fiDe
     limitGb: DEFAULTS.limitGb,
     warningPercent: DEFAULTS.warningPercent,
     autoDisconnect: pc.role === "data_only",
+    alertsEnabled: true,
     contact: null,
   };
 }

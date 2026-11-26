@@ -12,6 +12,7 @@ export interface CardConfig {
   limitGb: number
   warningPercent: number
   autoDisconnect: boolean
+  alertsEnabled: boolean
   contact: string | null
 }
 
@@ -200,6 +201,7 @@ export function configFromState(s: AppState): BusinessConfig {
       limitGb: c.limitGb,
       warningPercent: c.warningPercent,
       autoDisconnect: c.autoDisconnect,
+      alertsEnabled: c.alertsEnabled,
       contact: c.contact,
     })),
   }

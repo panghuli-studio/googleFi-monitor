@@ -182,7 +182,7 @@ function cardMessage(card: CardRow, s: SampleRow, level: Exclude<Level, "none">)
  * card + cycle start + level (+ recipient for the outbox), so re-running never re-notifies.
  */
 export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
-  if (card.disconnected) return;
+  if (card.disconnected || !card.alertsEnabled) return;
   const level = levelFor(s.usage_bytes, card);
   if (level === "none") return;
   const recipients = new Map<string, "contact" | "admin">();
