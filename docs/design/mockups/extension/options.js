@@ -313,7 +313,7 @@ function scanDialog(a) {
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok" && extra) { D.cards.push({ ...extra }); scanned.add(a.id); setTimeout(render, 0); toastMsg(t("scan.added", { n: 1 })); } });
 }
 function loginDialog() {
-  const d = openDialog(`<form method="dialog" class="stack"><h2>${t("login.dlg.t")}</h2><p class="muted sm">${t("login.dlg.b")}</p><div class="remote" role="img" aria-label="${t("login.dlg.screen")}">${t("login.dlg.screen")}</div>${footer(t("cancel"), t("login.dlg.done"))}</form>`);
+  const d = openDialog(`<form method="dialog" class="stack"><h2>${t("login.dlg.t")}</h2><div class="remote" role="img" aria-label="${t("login.dlg.screen")}">${t("login.dlg.screen")}</div><div class="row" style="justify-content:flex-end"><button class="btn icon" value="cancel" aria-label="${t("cancel")}">${ic("x")}</button><button class="btn icon primary" value="ok" aria-label="${t("login.dlg.done")}">${ic("check")}</button></div></form>`);
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") { setTimeout(() => { S.set({ accts: "2" }); toastMsg(t("login.dlg.ok")); }, 0); } });
 }
 function relogin() { if (isWeb()) loginDialog(); else toastMsg(t("login.opened")); }
@@ -378,16 +378,19 @@ function inviteDialog(c) {
 /* ---------- Telegram 连接弹窗（只含 Telegram） ---------- */
 function tgHtml() {
   const st = tgState();
-  const relay = `<form class="stack" data-tg="relay" style="gap:var(--s3)"><p class="muted">${t("tg.relay.lead")}</p><div class="field"><label for="ru">${t("tg.url")}</label><input id="ru" type="url" autocomplete="url" placeholder="https://" required></div><div class="field"><label for="rc">${t("tg.code")}</label><input id="rc" type="password" autocomplete="off" required></div>${tokenErr ? `<p class="err" role="alert">${t("tg.relay.bad")}</p>` : ""}<button class="btn primary" style="width:fit-content">${t("tg.relay.go")}</button></form>`;
+  const relay = `<form class="stack" data-tg="relay" style="gap:var(--s3)"><div class="field"><label for="ru">${t("tg.url")}</label><input id="ru" type="url" autocomplete="url" placeholder="https://" required></div><div class="field"><label for="rc">${t("tg.code")}</label><input id="rc" type="password" autocomplete="off" required></div>${tokenErr ? `<p class="err row" role="alert" style="gap:var(--s1)">${ic("alert")}${t("tg.relay.bad")}</p>` : ""}<button class="btn primary" style="width:fit-content">${ic("plug")}${t("tg.relay.go")}</button></form>`;
   const token = () => {
     const state = tokState === "verifying" ? `<div class="row" role="status"><span class="spin"></span><p>${t("set.s3.verifying")}</p></div>` : "";
-    return `<div class="stack" style="gap:var(--s3)"><p class="muted">${t("set.s3.howto")}</p><div class="row" style="flex-wrap:wrap"><button class="btn primary" data-tg="paste" ${tokState === "idle" ? "" : "disabled"}>${ic("clipboard")}${t("set.s3.paste")}</button><a class="btn" href="https://t.me/BotFather" target="_blank" rel="noopener">${t("set.s3.openbf")} ↗</a></div>${state}</div>`;
+    return `<div class="stack" style="gap:var(--s3)"><div class="row" style="flex-wrap:wrap"><button class="btn primary" data-tg="paste" ${tokState === "idle" ? "" : "disabled"}>${ic("clipboard")}${t("set.s3.paste")}</button><a class="btn" href="https://t.me/BotFather" target="_blank" rel="noopener">${t("set.s3.openbf")} ↗</a></div><p class="muted sm">${t("set.s3.howto")}</p>${state}</div>`;
   };
+  const pending = () => S.get("tglink") === "fail"
+    ? `<div class="row" role="alert" style="gap:var(--s2)"><span class="alertic">${ic("alert")}</span><span>${t("tg.linkfail")}</span><button class="btn icon" data-tg="retry" aria-label="${t("tg.regen")}">${ic("refresh")}</button></div>`
+    : `<div class="stack" style="gap:var(--s3)"><div class="row" style="flex-wrap:wrap"><a class="btn primary" data-tg="confirm" href="https://t.me/${BOT}?start=Xk3f9aQ2" target="_blank" rel="noopener">${ic("send")}${t("tg.confirm")}</a><button class="btn icon" data-tg="copy" aria-label="${t("copy")}">${ic("copy")}</button><button class="btn icon" data-tg="regen" aria-label="${t("tg.regen")}">${ic("refresh")}</button></div><p class="row muted sm" role="status" style="gap:var(--s1)">${ic("hourglass")}${t("tg.pending.wait")}</p></div>`;
   let body;
   if (st === "none" || replacing) body = isWeb() ? token() : relay;
-  else if (st === "pending") body = `<div class="stack" style="gap:var(--s3)"><p class="muted">${t("tg.pending.lead", { bot: BOT })}</p><div class="row" style="flex-wrap:wrap"><a class="btn primary" data-tg="confirm" href="https://t.me/${BOT}?start=Xk3f9aQ2" target="_blank" rel="noopener">${t("tg.confirm")}</a><button class="btn" data-tg="copy">${t("copy")}</button><button class="btn" data-tg="regen">${t("tg.regen")}</button></div><p class="muted" role="status">${t("tg.pending.wait")}</p></div>`;
-  else body = `<p class="row muted" style="gap:var(--s1)">${t("set.s3.done", { bot: BOT })}${ibtn("send", t("set.s3.test"), "test-main")}${ibtn("swap", t("set.s3.replace"), "replace-bot")}</p>`;
-  return `<div class="stack"><div class="row between"><h2>${t("tg.dlg")}</h2><button class="btn icon ghost" data-tg="close" aria-label="${t("close")}" title="${t("close")}">${ic("x")}</button></div>${body}</div>`;
+  else if (st === "pending") body = pending();
+  else body = `<p class="row" style="gap:var(--s1)"><span class="okic">${ic("check")}</span><b>@${BOT}</b>${ibtn("send", t("set.s3.test"), "test-main")}${ibtn("swap", t("set.s3.replace"), "replace-bot")}</p>`;
+  return `<div class="stack"><div class="row between"><h2>${t("tg.dlg")}</h2><button class="btn icon ghost" data-tg="close" aria-label="${t("close")}">${ic("x")}</button></div>${body}</div>`;
 }
 function tgDialog() {
   const d = openDialog(tgHtml(), () => { tgOpen = false; replacing = false; });
@@ -399,6 +402,7 @@ function tgDialog() {
     else if (k === "paste") { tokState = "verifying"; tgDialog(); setTimeout(() => { tokState = "idle"; replacing = false; S.set({ setup: "tg" }); }, 900); }
     else if (k === "copy") toastMsg(t("tg.linkCopied"));
     else if (k === "regen") toastMsg(t("tg.regenDone"));
+    else if (k === "retry") S.set({ tglink: "ok" });
     else if (k === "confirm") { e.preventDefault(); setTimeout(() => S.set({ setup: "done" }), 1500); }
     else if (a === "test-main") toastMsg(t("tg.testSent"));
     else if (a === "replace-bot") { replacing = true; tgDialog(); }

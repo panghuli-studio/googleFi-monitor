@@ -96,6 +96,7 @@
       sel(["setup", "设置进度"], setups.map((s) => [s, setupLabels[s]])) +
       sel(["health", "运行异常"], [["ok", "无异常"], ["login", "Google 登录失效"], ["collect", "更新失败"], ["telegram", "Telegram 连不上"]]) +
       sel(["edit", "联系人编辑入口"], [["col", "操作列（默认）"], ["hover", "昵称铅笔 + 悬停显示"]]) +
+      sel(["tglink", "确认链接"], [["ok", "可用"], ["fail", "生成失败"]]) +
       sel(["hosting", "托管"], [["off", "关闭"], ["on", "开启"]]) +
       sel(["host", "运行环境"], [["ext", "Chrome 插件"], ["web", "网页版"]]) +
       sel(["clip", "剪贴板里有 token"], [["on", "有"], ["off", "没有"]]) +

@@ -413,7 +413,7 @@ td.cn { text-align: right; }
 @media (max-width: 760px) { .table th.c-cn .thi { margin-right: 0; } }
 
 /* 统一 tooltip */
-.tipbox { position: fixed; z-index: 30; max-width: 240px; padding: 4px 10px; border-radius: 8px; background: var(--fg); color: var(--bg); font-size: var(--t-sm); line-height: 1.5; display: flex; gap: var(--s2); align-items: center; box-shadow: 0 4px 14px rgb(0 0 0 / .25); pointer-events: none; }
+.tipbox { position: fixed; width: max-content; z-index: 30; max-width: 240px; padding: 4px 10px; border-radius: 8px; background: var(--fg); color: var(--bg); font-size: var(--t-sm); line-height: 1.5; display: flex; gap: var(--s2); align-items: center; box-shadow: 0 4px 14px rgb(0 0 0 / .25); pointer-events: none; }
 .tipbox[hidden] { display: none; }
 .tipbox:has(.tiplink) { pointer-events: auto; }
 .tiplink { display: inline-flex; color: inherit; opacity: .8; }
@@ -453,3 +453,10 @@ tr:hover .tghover .btn.faint, .tghover .btn.faint:focus-visible { opacity: 1; }
   .ghead .hc { grid-column: 1 / -1; }
   .pbar { width: 100%; }
 }
+
+.okic { display: inline-flex; color: var(--ok); }
+.alertic { display: inline-flex; color: var(--bad); }
+
+@media (max-width: 760px) { .nav { gap: var(--s1); } .tab { padding: 0 var(--s3); } .tab.faqlink { padding: 0 var(--s2); } }
+
+@media (max-width: 760px) { .tab { padding: 0 var(--s2); gap: var(--s1); font-size: var(--t-sm); } }

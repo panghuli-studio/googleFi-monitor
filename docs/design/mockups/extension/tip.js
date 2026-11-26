@@ -16,6 +16,9 @@
     const act = el.dataset.act;
     if (act === "fold") return el.getAttribute("aria-expanded") === "true" ? "fold_open" : "fold_shut";
     if (act && ACT[act]) return ACT[act];
+    if (el.dataset.tg === "copy") return "copy";
+    if (el.dataset.tg === "regen" || el.dataset.tg === "retry") return "regen_link";
+    if (el.dataset.tg === "close") return "close";
     if (el.hasAttribute("data-copy")) return "copy";
     if (el.hasAttribute("data-close")) return "close";
     const name = el.querySelector("svg[class^='i-']")?.getAttribute("class").slice(2);
@@ -48,7 +51,7 @@
     const href = /popup\.html$/.test(location.pathname) ? `options.html${location.search}#/faq` : "#/faq";
     box.classList.toggle("rich", !!el.dataset.tipHtml);
     box.innerHTML = `${el.dataset.tipHtml ? el.dataset.tipHtml : `<span>${esc(el.dataset.tip)}</span>`}${faq ? `<a class="tiplink" href="${href}" data-faq="${faq}" aria-label="${t("faq.more")}">${ic("info")}</a>` : ""}`;
-    box.hidden = false;
+    box.hidden = false; box.style.left = "0px"; box.style.top = "0px";
     const r = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
     let top = r.bottom + 8;
     if (top + bh > innerHeight - 8) top = Math.max(8, r.top - 8 - bh);
@@ -66,7 +69,8 @@
     } else if (e.target.closest?.(".tipbox")) clearTimeout(hideTimer);
     else if (!box.hidden || timer) scheduleHide();
   });
-  document.addEventListener("focusin", (e) => { const el = hostOf(e.target); if (el) show(el); });
+  document.addEventListener("focusin", (e) => { const el = hostOf(e.target); if (el && el.matches(":focus-visible")) show(el); });
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".tipbox")) hide(); }, true);
   document.addEventListener("focusout", (e) => { if (hostOf(e.target)) hide(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
   document.addEventListener("scroll", hide, true);

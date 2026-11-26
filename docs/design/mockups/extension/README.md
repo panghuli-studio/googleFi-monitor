@@ -5,3 +5,4 @@
 本地打开：`python3 -m http.server 8791 --bind 127.0.0.1`（在 `docs/design/mockups/` 下），访问 `/extension/options.html`。
 示例数据为虚构，文案只在 `i18n.js`。
 2026-11-26 起设计稿与当前实现对齐，改了什么见 `CHANGELOG-vs-implementation.md`；与实现仍有的差异见 `docs/design/deviations.md`。
+最终设计与待确认项见 `FINAL-CHECKLIST.md`。

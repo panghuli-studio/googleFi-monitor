@@ -62,8 +62,12 @@ function strips() {
   const nPart = nc.length ? `<a class="nclink" href="${goto("#/contacts")}" title="${t("pop.nocontact", { n: nc.length })} · ${t("pop.nocontact.cta")}"><span class="ico" data-tip-id="ico_info" aria-hidden="true">i</span> ${t("pop.nocontact", { n: nc.length })} ${ic("plus")}</a>` : "";
   return `<div class="strip ${lv === "bad" ? "bad" : ""}">${aPart}${aPart && nPart ? '<span aria-hidden="true">·</span>' : ""}${nPart}</div>`;
 }
+function cycleRange(a) {
+  const f = (i) => { const d = new Date(2026, a.cycle.start[0] - 1, a.cycle.start[1] + i); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  return `${f(0)}–${f(a.cycle.days - 1)}`;
+}
 function runView() {
-  const groups = P.accounts().map((a, i) => `<section class="group acct" style="--acct:var(--acct-${i + 1})" aria-label="${esc(a.name)}"><div class="acct-head"><span><b>${esc(a.name)}</b> <span class="sm muted">${a.cycle.range}</span></span><span class="num"><b>${total(a.id)}</b> <span class="sm muted">GB</span></span></div>${cardRows(sorted(a.id))}</section>`).join("");
+  const groups = P.accounts().map((a, i) => `<section class="group acct" style="--acct:var(--acct-${i + 1})" aria-label="${esc(a.name)}"><div class="acct-head"><span><b>${esc(a.name)}</b> <span class="sm muted">${cycleRange(a)}</span></span><span class="num"><b>${total(a.id)}</b> <span class="sm muted">GB</span></span></div>${cardRows(sorted(a.id))}</section>`).join("");
   return `${healthBanner()}${strips()}${groups}`;
 }
 function render() {
