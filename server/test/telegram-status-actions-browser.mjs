@@ -97,7 +97,7 @@ try {
   await connected.getByRole("button", { name: "发测试消息给 已连接联系人", exact: true }).click();
   await page.getByText("测试消息已提交发送", { exact: true }).waitFor();
   queued = false;
-  await page.getByRole("tab", { name: "设置", exact: true }).click();
+  await page.getByRole("tab", { name: /^基本设置/ }).click();
   const testButton = page.getByRole("button", { name: "发送测试消息", exact: true });
   await testButton.waitFor();
   assert.equal(await testButton.getByText("已连接", { exact: true }).count(), 1);
@@ -116,7 +116,7 @@ try {
     main.connected = configured ? false : true;
     main.invitePending = invitePending;
     await page.reload();
-    await page.getByRole("tab", { name: "设置", exact: true }).click();
+    await page.getByRole("tab", { name: /^基本设置/ }).click();
     const connectButton = page.getByRole("button", { name: "连接设置", exact: true });
     await connectButton.getByText(text, { exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "发送测试消息", exact: true }).count(), 0);
@@ -132,7 +132,7 @@ try {
     assert.equal(requests.length, before);
     await page.keyboard.press("Escape");
   }
-  await page.getByRole("tab", { name: "设置", exact: true }).click();
+  await page.getByRole("tab", { name: /^基本设置/ }).click();
   await page.setViewportSize({ width: 375, height: 812 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.screenshot({ path: join(output, "settings-375.png"), fullPage: true });
