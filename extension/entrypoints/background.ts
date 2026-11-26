@@ -59,7 +59,7 @@ async function initialize() {
       const result = await svc.telegram.pair(url, code);
       await svc.schedule();
       return c.json({ ok: true, ...result });
-    } catch (error) { return c.json({ error: error instanceof Error ? error.message : "无法连接后台" }, 400); }
+    } catch (error) { return c.json({ error: error instanceof TypeError ? "无法连接后台，请检查网页版地址和浏览器网络" : error instanceof Error ? error.message : "无法连接后台" }, 400); }
   });
   app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: primaryAccount(db)?.loginOk === true }));
   app.post("/api/browser/detect", async (c) => {

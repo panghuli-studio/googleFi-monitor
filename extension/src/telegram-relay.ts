@@ -75,7 +75,7 @@ export class TelegramRelay implements TelegramBridge {
     const token = getSetting(this.db, "telegram_relay_token");
     if (!url || !token) throw new Error("请先连接网页版后台");
     const response = await this.request(`${url}${path}`, { method: init.method ?? "GET", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
-    const data = await response.json() as { error?: string };
+    const data = await response.json().catch(() => { throw new Error("后台返回的内容无法识别，请确认网页版地址"); }) as { error?: string };
     if (!response.ok) throw new RelayHttpError(response.status, data.error ?? `后台返回 HTTP ${response.status}`);
     return data as T;
   }
@@ -83,7 +83,7 @@ export class TelegramRelay implements TelegramBridge {
   async pair(value: string, code: string) {
     const url = relayOrigin(value);
     const response = await this.request(`${url}/relay/pair`, { method: "POST", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { "content-type": "application/json" }, body: JSON.stringify({ code: code.trim(), name: "Chrome 插件" }) });
-    const data = await response.json() as RelayPairResponse & { error?: string };
+    const data = await response.json().catch(() => { throw new Error("后台返回的内容无法识别，请确认网页版地址"); }) as RelayPairResponse & { error?: string };
     if (!response.ok) throw new Error(data.error ?? "无法连接后台，请重新生成配对码");
     if (!data.clientId || !data.token || !data.botUsername) throw new Error("后台返回的连接信息不完整");
     await this.syncing?.catch(() => undefined);
