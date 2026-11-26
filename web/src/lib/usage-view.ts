@@ -46,3 +46,6 @@ export function connectedHandle(state: AppState, contact: ContactView) {
   }
   return null
 }
+
+export type CardFocus = { cardId: string; nonce: number }
+export type GoTo = (tab: string, opts?: { cardId?: string }) => void
