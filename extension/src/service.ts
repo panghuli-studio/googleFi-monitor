@@ -36,6 +36,7 @@ export function telegramErrorText(err: unknown): string {
 export class BrowserMonitor implements ApiService {
   readonly lock = new Mutex();
   private readonly notifications = new Mutex();
+  private readonly scheduling = new Mutex();
   readonly loginSession = null;
   readonly bot = { syncCommands: () => this.telegramTask(() => this.telegram.sync()) };
   readonly telegram: TelegramRelay;
@@ -99,9 +100,11 @@ export class BrowserMonitor implements ApiService {
   }
 
   async schedule() {
-    if (configReadiness(this.db).ready) await this.host.alarm("monitor:collect", loadConfig(this.db).intervalHours * 60);
-    else await this.host.clearAlarm("monitor:collect");
-    await this.host.alarm("monitor:maintenance", 0.5);
+    await this.scheduling.runExclusive(async () => {
+      if (configReadiness(this.db).ready) await this.host.alarm("monitor:collect", loadConfig(this.db).intervalHours * 60);
+      else await this.host.clearAlarm("monitor:collect");
+      await this.host.alarm("monitor:maintenance", 0.5);
+    });
   }
 
   async flush() {

@@ -50,5 +50,22 @@ test("the extension reschedules its collection alarm using the configured minute
     assert.equal(alarms.get("monitor:collect"), minutes);
     assert.equal(alarms.get("monitor:maintenance"), 0.5);
   }
+  let release!: () => void;
+  let entered!: () => void;
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  const writingOldInterval = new Promise<void>((resolve) => { entered = resolve; });
+  monitor.host.alarm = async (name, minutes) => {
+    if (name === "monitor:collect" && minutes === 90) { entered(); await blocked; }
+    alarms.set(name, minutes);
+  };
+  const oldSchedule = monitor.schedule();
+  await writingOldInterval;
+  const latestConfig = loadConfig(db);
+  latestConfig.intervalHours = 1 / 60;
+  saveConfig(db, latestConfig, currentVersion(db));
+  const latestSchedule = monitor.schedule();
+  release();
+  await Promise.all([oldSchedule, latestSchedule]);
+  assert.equal(alarms.get("monitor:collect"), 1, "延迟完成的旧计划不能覆盖最后保存的更新间隔");
   db.close();
 });
