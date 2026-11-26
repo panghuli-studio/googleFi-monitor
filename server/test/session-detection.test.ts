@@ -1,21 +1,22 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { LoginFlow } from "../../extension/src/login-flow.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { buildState } from "../src/api-core.ts";
-import { FIXTURE } from "./helpers.ts";
+import { FIXTURE, variant } from "./helpers.ts";
 import { currentVersion, loadConfig, registerAccount, saveConfig } from "../src/store.ts";
 
-async function setup(read: (authuser: number) => void = () => {}) {
+async function setup(read: (authuser: number) => void = () => {}, html = FIXTURE) {
   const db = await openPortableDb();
   const calls: number[] = [];
   const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
     async accountFetcher(authuser) {
       calls.push(authuser);
       read(authuser);
-      return { html: FIXTURE, finalUrl: "https://fi.google.com/account", status: 200, storageState: { cookies: [], origins: [] } };
+      return { html, finalUrl: "https://fi.google.com/account", status: 200, storageState: { cookies: [], origins: [] } };
     },
   });
   const flow = new LoginFlow(svc, { async open() { assert.fail("detection must not open a login tab"); }, async returnTo() { assert.fail("detection must not switch tabs"); } });
@@ -33,6 +34,32 @@ test("opening the popup detects an already signed-in Fi account without a pendin
   assert.equal(svc.authuser(), 1);
   assert.equal(flow.pending(), null);
   db.close();
+});
+
+test("session detection synchronizes a signed-in account on the first day of a new billing cycle", async () => {
+  const fixture = readFileSync(new URL("./fixtures/account-family-2026-11.html", import.meta.url), "utf8");
+  const html = variant((text) => {
+    const data = JSON.parse(text);
+    data.history = structuredClone(data.records);
+    for (const record of data.records) {
+      record[10] = 1795593600;
+      record[11] = 1798185600;
+      record[20] = [record[2][1]];
+    }
+    return JSON.stringify(data);
+  }, fixture);
+  const { db, svc, flow, calls } = await setup(() => {}, html);
+  try {
+    assert.deepEqual(await flow.detect(["https://fi.google.com/account?authuser=1"]), { connected: true });
+    assert.deepEqual(calls, [1]);
+    const state = buildState(svc);
+    assert.equal(state.account.loginOk, true);
+    assert.equal(state.cards.length, 2);
+    assert.ok(state.cards.every((card) => card.status !== "unavailable"));
+    assert.equal(state.accounts[0].cycle?.start, 1795593600);
+    assert.equal(state.accounts[0].cycle?.end, 1798185600);
+    assert.equal(state.accounts[0].daily.length, 1);
+  } finally { db.close(); }
 });
 
 test("automatic detection respects disabled auto-scan and does not restore manually deleted cards", async () => {

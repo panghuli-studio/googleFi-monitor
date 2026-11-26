@@ -201,28 +201,42 @@ interface DeviceUsageRecord {
 
 function parseUsageRecords(root: Node, accountId: string, deviceIds: string[]): Map<string, DeviceUsageRecord> | null {
   const records = new Map<string, DeviceUsageRecord>();
+  const candidates: Node[][] = [];
   for (const arr of walk(root)) {
     if (arr[0] !== 1 || typeof arr[6] !== "string" || !deviceIds.includes(`device-${arr[6]}`)) continue;
     if (arr[5] !== accountId) throw new StructureError("原始用量记录的账号与设备列表不一致");
     const start = arr[10];
     const end = arr[11];
+    if (typeof start !== "number" || typeof end !== "number" || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+      || start <= 0 || end <= start || end > 9999999999) {
+      throw new StructureError("原始用量记录的账期边界不正确");
+    }
+    candidates.push(arr);
+  }
+  if (!candidates.length) return null;
+  // The page keeps historical records alongside this cycle; never combine their usage.
+  const latestStart = Math.max(...candidates.map((arr) => arr[10] as number));
+  for (const arr of candidates.filter((arr) => arr[10] === latestStart)) {
+    const start = arr[10] as number;
+    const end = arr[11] as number;
     const values = arr[20];
     const total = at(arr, 2, 1);
-    if (typeof start !== "number" || typeof end !== "number" || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)
-      || start <= 0 || end <= start || end > 9999999999 || !isNumArray(values) || values.length < 27 || values.length > 32
+    if (!isNumArray(values) || values.length < 1 || values.length > 32
       || typeof total !== "number" || sum(values) !== total) {
       throw new StructureError("原始用量记录的账期、每日数组或总量不一致");
     }
     const midnight = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles");
+    const cycleDays = [27, 28, 29, 30, 31, 32].find((days) => midnight.add({ days }).epochMilliseconds / 1000 === end);
     if (midnight.hour !== 0 || midnight.minute !== 0 || midnight.second !== 0
-      || midnight.add({ days: values.length }).epochMilliseconds / 1000 !== end) {
+      || cycleDays === undefined || values.length > cycleDays) {
       throw new StructureError("原始每日用量的天数与太平洋时间账期边界不一致");
     }
+    // An active cycle only contains days reported so far, without future zero placeholders.
     const dayStarts = values.map((_, i) => midnight.add({ days: i }).epochMilliseconds / 1000);
     const id = `device-${arr[6]}`;
     const previous = records.get(id);
     if (previous && (previous.cycleStart !== start || previous.cycleEnd !== end
-      || previous.deviceDaily.some((value, i) => value !== values[i]))) {
+      || previous.deviceDaily.length !== values.length || previous.deviceDaily.some((value, i) => value !== values[i]))) {
       throw new StructureError("同一设备存在冲突的原始用量记录");
     }
     records.set(id, { cycleStart: start, cycleEnd: end, dayStarts, deviceDaily: values });
