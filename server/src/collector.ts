@@ -1,6 +1,6 @@
 import type { DB } from "./db.ts";
 import { addNewCards, linkContactsFromNames, listIgnored } from "./cards.ts";
-import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident } from "./events.ts";
+import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident, recordCycleStart } from "./events.ts";
 import type { FetchResult } from "./fetcher.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
 import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
@@ -184,6 +184,8 @@ export async function collectAccount(db: DB, fetcher: PageFetcher, state: Storag
       `INSERT INTO samples (round_id, card_id, collected_at, cycle_start, cycle_end, usage_bytes, tethered_bytes, display_text, day_starts, device_daily)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
+    const previous = db.prepare("SELECT MAX(s.cycle_start) AS cycle FROM samples s JOIN cards c ON c.id = s.card_id WHERE c.account_id = ?").get(accountId) as { cycle: number | null };
+    if (previous.cycle !== null && parsed.cycleStart > previous.cycle) recordCycleStart(db, accountId, parsed.cycleStart);
     const parsedById = new Map(parsed.cards.map((c) => [c.fiDeviceId, c]));
     for (const card of cards) {
       if (card.disconnected) continue;

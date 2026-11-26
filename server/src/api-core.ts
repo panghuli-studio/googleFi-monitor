@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { DB } from "./db.ts";
 import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
 import { mainDeviceReplacement, readAccount, saveStorageState } from "./collector.ts";
-import { closeIncident, latestSample, openIncidents, reevaluateAll } from "./events.ts";
+import { closeIncident, EVENT_KINDS, latestSample, openIncidents, reevaluateAll } from "./events.ts";
 import type { LoginSession } from "./login.ts";
 import { ContactError, TELEGRAM_USERNAME_HINT, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
 import { sendTestMessage, verifyToken } from "./notifier.ts";
@@ -232,9 +232,9 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
       .prepare(
         `SELECT e.id, e.created_at AS createdAt, e.kind, e.card_id AS cardId, e.level, e.title, e.detail, e.config_version AS configVersion,
            (SELECT GROUP_CONCAT(o.status) FROM outbox o WHERE o.event_id = e.id) AS deliveries
-         FROM events e ORDER BY e.id DESC LIMIT ?`,
+         FROM events e WHERE e.kind IN (${EVENT_KINDS.map(() => "?").join(", ")}) ORDER BY e.id DESC LIMIT ?`,
       )
-      .all(limit);
+      .all(...EVENT_KINDS, limit);
     return c.json(rows);
   });
 
