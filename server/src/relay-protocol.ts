@@ -2,6 +2,7 @@ export interface RelayContactSnapshot {
   key: string;
   name: string;
   isMain: boolean;
+  scopeKey: string;
   usageText: string;
 }
 

@@ -19,7 +19,7 @@ export function createApp(svc: ApiService, login: LoginController, metrics: { co
     void svc.bot.syncCommands();
     return c.json({ ok: true });
   });
-  app.route("/relay", createRelayApi(svc.db));
+  app.route("/relay", createRelayApi(svc.db, () => svc.bot.syncCommands()));
   app.use("/*", serveStatic({ root: staticRoot }));
   return app;
 }
