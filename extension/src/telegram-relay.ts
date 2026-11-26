@@ -154,7 +154,10 @@ export class TelegramRelay implements TelegramBridge {
       this.db.transaction(() => {
         setSetting(this.db, "telegram_relay_state", JSON.stringify(state));
         setSetting(this.db, "telegram_bot_username", state.botUsername);
-        for (const contact of state.contacts) this.db.prepare("UPDATE contacts SET chat_id = ?, connected_at = ? WHERE key = ?").run(contact.chatId, contact.connectedAt, contact.key);
+        for (const contact of state.contacts) {
+          this.db.prepare("UPDATE contacts SET chat_id = ?, connected_at = ? WHERE key = ?").run(contact.chatId, contact.connectedAt, contact.key);
+          if (contact.telegramUsername) this.db.prepare("UPDATE contacts SET tg_id = ? WHERE key = ?").run(contact.telegramUsername, contact.key);
+        }
         if (!this.reusableOwnerInvite()) setSetting(this.db, OWNER_INVITE, null);
       })();
       await this.persist();

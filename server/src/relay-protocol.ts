@@ -14,6 +14,7 @@ export interface RelayContactState {
   key: string;
   chatId: string | null;
   connectedAt: number | null;
+  telegramUsername?: string | null;
   invitePending: boolean;
   inviteExpiresAt: number | null;
 }
