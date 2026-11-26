@@ -12,6 +12,14 @@ import { useTheme } from "./theme";
 
 const openOptions = (hash = "") => void browser.tabs.create({ url: `${browser.runtime.getURL("/options.html")}${hash}` });
 
+const openOverview = async () => {
+  const page = browser.runtime.getURL("/options.html");
+  const [existing] = await browser.tabs.query({ url: `${page}*` });
+  if (!existing?.id) return openOptions("#overview");
+  await browser.tabs.update(existing.id, { url: `${page}#overview`, active: true });
+  await browser.windows.update(existing.windowId, { focused: true });
+};
+
 const SEV: Record<string, string> = { warn: "bg-(--warn-bg)", bad: "bg-(--bad-bg)" };
 
 function Strip({ tone, children, action }: { tone: "warn" | "bad"; children: React.ReactNode; action?: React.ReactNode }) {
@@ -134,7 +142,7 @@ export function Popup() {
       })}
     </>}
     <footer className="-mx-4 -mb-4 mt-2 flex items-center justify-between rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
-      <button type="button" className="inline-flex rounded-lg p-1 hover:bg-card" aria-label="设置" title="设置" onClick={() => openOptions("#settings")}><Settings className="size-[18px]" /></button>
+      <button type="button" className="inline-flex rounded-lg p-1 hover:bg-card" aria-label="打开概览" title="打开概览" onClick={() => void openOverview()}><Settings className="size-[18px]" /></button>
       <span className="text-muted-foreground">V 0.1.0</span>
     </footer>
   </main>;
