@@ -66,19 +66,19 @@ export function Options() {
         </TabsList>
       </aside>
       <main className="options-content">
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        {(tab !== "overview" || !state) && <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
           <h1 className="text-[1.75rem] font-semibold tracking-[-0.01em]">{current.title}</h1>
           {tab === "accounts" && state && setupDone(state) && <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border hover:bg-secondary disabled:opacity-50" aria-label="添加另一个 Fi 账号" title="添加另一个 Fi 账号" disabled={state.accounts.length >= 5} onClick={() => setLogin(true)}><Plus className="size-[18px]" /></button>}
-        </div>
+        </div>}
         {!state ? <div role="status">{error ? <Alert variant="destructive"><AlertTitle>无法读取本机监控数据</AlertTitle><AlertDescription>{error.message}<Button variant="outline" onClick={refresh}>重试</Button></AlertDescription></Alert> : <><Skeleton className="mb-4 h-28 w-full" /><Skeleton className="h-64 w-full" /><span className="sr-only">正在加载</span></>}</div> : <>
           <TabsContent value="overview">
-            <Overview state={state} refresh={refresh} goTo={setTab} collect={() => void collect()} collecting={collecting} contactName={(key) => state.contacts.find((contact) => contact.key === key)?.name ?? "未选择"} />
+            <Overview title={current.title} state={state} refresh={refresh} goTo={setTab} collect={() => void collect()} collecting={collecting} contactName={(key) => state.contacts.find((contact) => contact.key === key)?.name ?? "未选择"} />
           </TabsContent>
           <TabsContent value="accounts"><AccountsTab state={state} refresh={refresh} addAccount={() => setLogin(true)} collect={() => void collect()} hideAdd /></TabsContent>
           <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={setTab} /></TabsContent>
           <TabsContent value="events"><EventsTab state={state} /></TabsContent>
           <TabsContent value="settings">
-            <SettingsTab state={state} refresh={refresh} goTo={setTab} telegramError={browserStatus?.telegramError} appearance={<Select value={theme} onValueChange={(value) => setTheme(value as Theme)}><SelectTrigger aria-label="颜色模式" className="w-40"><SelectValue>{theme === "system" ? "跟随系统" : theme === "light" ? "浅色" : "深色"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="system">跟随系统</SelectItem><SelectItem value="light">浅色</SelectItem><SelectItem value="dark">深色</SelectItem></SelectContent></Select>} />
+            <SettingsTab state={state} refresh={refresh} goTo={setTab} telegramError={browserStatus?.telegramError} appearance={<Select value={theme} onValueChange={(value) => setTheme(value as Theme)}><SelectTrigger aria-label="颜色模式" className="min-h-10 w-[180px] rounded-[14px]"><SelectValue>{theme === "system" ? "跟随系统" : theme === "light" ? "浅色" : "深色"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="system">跟随系统</SelectItem><SelectItem value="light">浅色</SelectItem><SelectItem value="dark">深色</SelectItem></SelectContent></Select>} />
           </TabsContent>
         </>}
         <BrowserLogin open={login} onOpenChange={setLogin} onDone={refresh} />

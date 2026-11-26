@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { ClipboardPaste, Repeat, Send } from "lucide-react"
+import { ArrowLeftRight, ClipboardPaste, Send } from "lucide-react"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "cn"
@@ -58,14 +58,14 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
             {telegramBadge}
             {state.telegram.botUsername && <span className="text-[0.8125rem] text-muted-foreground">@{state.telegram.botUsername}</span>}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-3">
             {state.telegram.configured ? (
               <>
                 <button type="button" className={ICON_BTN} aria-label="发送测试消息" title="发送测试消息" disabled={!main?.connected} onClick={() => void test()}><Send className="size-[18px]" /></button>
-                <button type="button" className={ICON_BTN} aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><Repeat className="size-[18px]" /></button>
+                <button type="button" className={ICON_BTN} aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><ArrowLeftRight className="size-[18px]" /></button>
               </>
             ) : (
-              <button type="button" className={ICON_BTN} aria-label="去连接" title="去连接" onClick={() => goTo("accounts")}><Repeat className="size-[18px]" /></button>
+              <button type="button" className={ICON_BTN} aria-label="去连接" title="去连接" onClick={() => goTo("accounts")}><ArrowLeftRight className="size-[18px]" /></button>
             )}
           </div>
         </div>

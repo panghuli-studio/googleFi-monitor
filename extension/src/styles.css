@@ -68,6 +68,7 @@ body { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
 .options-nav [data-slot="tabs-trigger"] { min-height: 44px; padding: 0 16px; gap: 12px; font-size: inherit; border-radius: 14px; border: 0; justify-content: start; flex: initial; color: var(--muted-foreground); }
 .options-nav [data-active] { color: var(--brand-text); background: var(--secondary); box-shadow: none; }
 .options-content { min-width: 0; }
+.options-content :is(h1, h2, h3) { line-height: 1.6; }
 .options-content [data-slot="tabs-content"] { font-size: inherit; line-height: inherit; }
 .options-content [data-slot="card"] { box-shadow: none; border-radius: var(--radius-xl); }
 .options-content [data-slot="card-header"] { padding: 24px 28px 16px; }

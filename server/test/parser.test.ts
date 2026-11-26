@@ -4,6 +4,25 @@ import { test } from "node:test";
 import { LoginRequiredError, parseAccountHtml, StructureError } from "../src/parser.ts";
 import { CYCLE_END, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, variant, withUsage } from "./helpers.ts";
 
+const FAMILY = readFileSync(new URL("./fixtures/account-family-2026-11.html", import.meta.url), "utf8");
+const NEW_START = 1795593600;
+const NEW_END = 1798185600;
+
+function rawRecords(mutate: (records: unknown[][]) => void): string {
+  return variant((text) => {
+    const data = JSON.parse(text);
+    mutate(data.records);
+    return JSON.stringify(data);
+  }, FAMILY);
+}
+
+function setRawRecord(record: unknown[], start: number, end: number, values: number[]) {
+  record[10] = start;
+  record[11] = end;
+  record[20] = values;
+  record[2] = [null, values.reduce((a, b) => a + b, 0)];
+}
+
 test("parses the sanitized account page", () => {
   const r = parseAccountHtml(FIXTURE);
   assert.equal(r.accountId, "100000000001");
@@ -93,8 +112,8 @@ test("raw usage is rejected when a nonzero card record is missing, identities co
     (records) => { records.pop(); },
     (records) => { records[0][5] = "other-account"; },
     (records) => { records[0][2] = [null, 1]; },
-    (records) => { records[0][20] = [138361312]; },
-    (records) => { records[0][11] = 1795680000; },
+    (records) => { records[0][20] = [138361311]; },
+    (records) => { records[0][11] = 1795593601; },
     (records) => {
       const conflicting = structuredClone(records[0]);
       conflicting[2] = [null, 31];
@@ -163,4 +182,161 @@ test("omitted usage cannot invent a billing cycle when no verified cycle exists"
 test("inconsistent account ids are rejected", () => {
   const html = variant((t) => t.replace('"100000000001"]]]', '"999"]]]'));
   assert.throws(() => parseAccountHtml(html), /账号标识/);
+});
+
+test("a new billing cycle accepts a one-day usage prefix without inventing future daily readings", () => {
+  const html = rawRecords((records) => {
+    setRawRecord(records[0], NEW_START, NEW_END, [1234]);
+    setRawRecord(records[1], NEW_START, NEW_END, [5678]);
+  });
+  const r = parseAccountHtml(html);
+  assert.equal(r.cycleStart, NEW_START);
+  assert.equal(r.cycleEnd, NEW_END);
+  for (const card of r.cards) {
+    assert.deepEqual(card.dayStarts, [NEW_START]);
+    assert.deepEqual(card.deviceDaily, [card.fiDeviceId === "device-sample-main" ? 5678 : 1234]);
+    assert.equal(card.usageBytes, card.deviceDaily[0]);
+  }
+});
+
+test("different cards can report different daily prefix lengths within the same complete billing cycle", () => {
+  const html = rawRecords((records) => {
+    setRawRecord(records[0], NEW_START, NEW_END, [10]);
+    setRawRecord(records[1], NEW_START, NEW_END, [20, 30]);
+  });
+  const r = parseAccountHtml(html);
+  assert.equal(r.cycleStart, NEW_START);
+  assert.equal(r.cycleEnd, NEW_END);
+  assert.deepEqual(r.cards.find((c) => c.fiDeviceId === "device-sample-data")?.deviceDaily, [10]);
+  assert.deepEqual(r.cards.find((c) => c.fiDeviceId === "device-sample-main")?.deviceDaily, [20, 30]);
+});
+
+test("a page containing previous and new billing cycles selects the new cycle regardless of record order", () => {
+  for (const currentFirst of [false, true]) {
+    const html = rawRecords((records) => {
+      const previous = [...records];
+      const current = structuredClone(records);
+      setRawRecord(current[0], NEW_START, NEW_END, [11]);
+      setRawRecord(current[1], NEW_START, NEW_END, [22]);
+      records.splice(0, records.length, ...(currentFirst ? [...current, ...previous] : [...previous, ...current]));
+    });
+    const r = parseAccountHtml(html);
+    assert.equal(r.cycleStart, NEW_START);
+    assert.equal(r.cycleEnd, NEW_END);
+    assert.equal(r.cards.find((c) => c.fiDeviceId === "device-sample-data")?.usageBytes, 11);
+    assert.equal(r.cards.find((c) => c.fiDeviceId === "device-sample-main")?.usageBytes, 22);
+  }
+});
+
+test("a cumulative summary explained entirely by historical records means no usage in the newest cycle", () => {
+  const html = rawRecords((records) => {
+    const currentMain = structuredClone(records[1]);
+    setRawRecord(currentMain, NEW_START, NEW_END, [22]);
+    records.push(currentMain);
+  });
+  const parsed = parseAccountHtml(html);
+  const unused = parsed.cards.find((c) => c.fiDeviceId === "device-sample-data")!;
+  assert.equal(unused.usageBytes, 0);
+  assert.equal(unused.displayText, "0.13 GB");
+  assert.deepEqual(unused.deviceDaily, [0]);
+  assert.deepEqual(unused.dayStarts, [NEW_START]);
+  const duplicated = variant((text) => {
+    const data = JSON.parse(text);
+    data.records.push(structuredClone(data.records[0]));
+    return JSON.stringify(data);
+  }, html);
+  assert.equal(parseAccountHtml(duplicated).cards.find((c) => c.fiDeviceId === unused.fiDeviceId)?.usageBytes, 0);
+  const unexplained = variant((text) => text.replace("0.13", "0.54"), html);
+  assert.throws(() => parseAccountHtml(unexplained), /缺少原始用量记录/);
+});
+
+test("a missing current record cannot be inferred from corrupt or conflicting historical totals", () => {
+  for (const conflict of [false, true]) {
+    const html = rawRecords((records) => {
+      const currentMain = structuredClone(records[1]);
+      setRawRecord(currentMain, NEW_START, NEW_END, [22]);
+      records.push(currentMain);
+      if (conflict) {
+        const other = structuredClone(records[0]);
+        setRawRecord(other, 1792911600, NEW_START, Array(31).fill(1));
+        records.push(other);
+      } else records[0][2] = [null, 1];
+    });
+    assert.throws(() => parseAccountHtml(html), /缺少原始用量记录/);
+  }
+});
+
+test("overlapping historical cycles cannot be added together to explain a cumulative summary", () => {
+  for (const startOffset of [0, 86400]) {
+    const html = rawRecords((records) => {
+      const currentMain = structuredClone(records[1]);
+      setRawRecord(currentMain, NEW_START, NEW_END, [22]);
+      const overlapping = structuredClone(records[0]);
+      const start = 1792911600 + startOffset;
+      const end = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles").add({ days: 30 }).epochMilliseconds / 1000;
+      setRawRecord(overlapping, start, end, [138361312, ...Array(29).fill(0)]);
+      records.push(overlapping, currentMain);
+    });
+    const doubled = variant((text) => text.replace("0.13", "0.26"), html);
+    assert.throws(() => parseAccountHtml(doubled), /缺少原始用量记录/);
+  }
+});
+
+test("identical current prefixes are deduplicated but conflicting records for the same device and cycle fail", () => {
+  const html = rawRecords((records) => {
+    setRawRecord(records[0], NEW_START, NEW_END, [11]);
+    setRawRecord(records[1], NEW_START, NEW_END, [22]);
+    records.push(structuredClone(records[0]));
+  });
+  assert.equal(parseAccountHtml(html).cards.find((c) => c.fiDeviceId === "device-sample-data")?.usageBytes, 11);
+  const conflict = variant((text) => {
+    const data = JSON.parse(text);
+    setRawRecord(data.records[2], NEW_START, NEW_END, [12]);
+    return JSON.stringify(data);
+  }, html);
+  assert.throws(() => parseAccountHtml(conflict), /冲突/);
+  const longer = variant((text) => {
+    const data = JSON.parse(text);
+    setRawRecord(data.records[2], NEW_START, NEW_END, [11, 0]);
+    return JSON.stringify(data);
+  }, html);
+  assert.throws(() => parseAccountHtml(longer), /冲突/);
+});
+
+test("partial raw prefixes still reject incorrect totals, overflowing days and invalid full-cycle boundaries", () => {
+  const mutations: ((record: unknown[]) => void)[] = [
+    (record) => { record[2] = [null, 99]; },
+    (record) => { record[20] = []; record[2] = [null, 0]; },
+    (record) => { setRawRecord(record, NEW_START, NEW_END, Array(31).fill(1)); },
+    (record) => { record[10] = NEW_START + 3600; record[11] = NEW_END + 3600; },
+    (record) => { record[11] = NEW_END + 1; },
+    (record) => { record[11] = NEW_START + 26 * 86400; },
+    (record) => { record[11] = NEW_START + 33 * 86400; },
+  ];
+  for (const mutate of mutations) {
+    const html = rawRecords((records) => {
+      for (const record of records) setRawRecord(record, NEW_START, NEW_END, [1]);
+      mutate(records[0]);
+    });
+    assert.throws(() => parseAccountHtml(html), StructureError);
+  }
+});
+
+test("partial raw prefixes follow Pacific calendar days across both daylight-saving transitions", () => {
+  for (const [month, gap] of [[3, 82800], [11, 90000]] as const) {
+    const start = Temporal.ZonedDateTime.from({ timeZone: "America/Los_Angeles", year: 2026, month, day: 1, hour: 0 });
+    const cycleStart = start.epochMilliseconds / 1000;
+    const cycleEnd = start.add({ days: 30 }).epochMilliseconds / 1000;
+    const html = rawRecords((records) => {
+      for (const record of records) setRawRecord(record, cycleStart, cycleEnd, Array(10).fill(1));
+    });
+    const r = parseAccountHtml(html);
+    assert.equal(r.cycleEnd, cycleEnd);
+    for (const card of r.cards) {
+      assert.equal(card.dayStarts.length, 10);
+      assert.equal(card.usageBytes, 10);
+      assert.ok(card.dayStarts.slice(1).some((t, i) => t - card.dayStarts[i] === gap));
+      assert.deepEqual(card.dayStarts, Array.from({ length: 10 }, (_, i) => start.add({ days: i }).epochMilliseconds / 1000));
+    }
+  }
 });
