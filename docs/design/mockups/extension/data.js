@@ -1,5 +1,6 @@
 // 虚构的示例数据。主账号 5 张卡（主卡 1）；第二个 Fi 账号用 ?set=accts:2 打开。
 // 含接近限额、没有读数、联系人未知、已识别（卡名带 tg-用户名）、联系人已接通/待确认/未邀请的情形。
+// 卡的 alerts 字段缺省为开；只有 Apple Watch 演示关闭态
 window.DATA = {
   accounts: [
     { id: "a1", name: "我的 Fi", recog: true, auto: true, autologin: false, cycle: { range: "11月20日 – 12月19日", daysLeft: 24, start: [11, 20], days: 30, elapsed: 7 } },
@@ -10,7 +11,7 @@ window.DATA = {
     { id: "a", acct: "a1", name: "Galaxy A55 tg-alice_fi", kind: "smartphone", role: "data", autoDisc: true, used: 3.4, limit: 10, warn: 90, contact: "c1" },
     { id: "b", acct: "a1", name: "iPad", kind: "tablet", role: "data", autoDisc: true, used: 9.1, limit: 10, warn: 90, contact: "c2" },
     { id: "c", acct: "a1", name: "Moto G tg-mike_moto", kind: "smartphone", role: "data", autoDisc: true, used: 0, limit: 10, warn: 90, contact: null },
-    { id: "d", acct: "a1", name: "Apple Watch", kind: "watch", role: "data", autoDisc: true, used: 2.1, limit: 10, warn: 90, contact: "c3" },
+    { id: "d", acct: "a1", name: "Apple Watch", kind: "watch", role: "data", alerts: false, autoDisc: true, used: 2.1, limit: 10, warn: 90, contact: "c3" },
     { id: "m2", acct: "a2", name: "iPhone 15", kind: "smartphone", role: "main", autoDisc: false, used: 6.8, limit: 10, warn: 90, contact: "me" },
     { id: "e", acct: "a2", name: "Pixel Watch", kind: "watch", role: "data", autoDisc: true, used: 1.2, limit: 10, warn: 90, contact: "c1" }
   ],

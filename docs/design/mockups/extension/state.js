@@ -1,6 +1,6 @@
 // 原型状态：地址 ?set=setup:tg,health:login 直达；页内操作也会改它。
 (() => {
-  const DEFAULTS = { setup: "done", health: "ok", theme: "system", busy: "0", clip: "on", accts: "1", host: "ext", hdr: "a" };
+  const DEFAULTS = { setup: "done", health: "ok", theme: "system", busy: "0", clip: "on", accts: "1", host: "ext", hdr: "a", "theme-ui": "overview" };
   const state = { ...DEFAULTS };
   const q = new URLSearchParams(location.search).get("set");
   if (q) q.split(",").forEach((kv) => { const [k, v] = kv.split(":"); if (k in DEFAULTS) state[k] = v; });

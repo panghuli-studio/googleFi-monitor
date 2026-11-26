@@ -369,10 +369,10 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 /* 卡表固定列宽：多个账号的表上下对齐 */
 @media (min-width: 761px) {
   .table.cards { table-layout: fixed; }
-  .table.cards th.c-card { width: 40%; }
+  .table.cards th.c-card { width: 38%; }
   .table.cards th.c-use { width: 30%; }
-  .table.cards th.c-ct { width: 22%; }
-  .table.cards th.c-cn { width: 8%; }
+  .table.cards th.c-ct { width: 20%; }
+  .table.cards th.c-cn { width: 12%; }
   .table.cards td.nm { overflow: hidden; text-overflow: ellipsis; }
 }
 /* 联系人页：负责的卡用次要色，悬停才出现品牌色；等待中的沙漏 */
@@ -394,3 +394,18 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 .table th .thi.right { justify-content: flex-end; }
 
 .tglink, .tgplain { padding: 2px 4px; margin-left: -4px; }
+
+/* 外观菜单：每项左侧模式图标，右侧对勾 */
+.menupanel button.mi { padding-right: 32px; }
+.menupanel button.mi svg[data-ck] { left: auto; right: 10px; color: var(--ok); }
+.page-head .menupanel { min-width: 160px; }
+
+/* 卡行告警铃铛：开为次要色铃铛，关为灰色划线铃铛；与连接图标成一组，主卡行用占位对齐 */
+td.cn { text-align: right; }
+.cg { display: inline-flex; align-items: center; justify-content: flex-end; }
+.cslot { display: inline-block; width: 36px; height: 36px; flex: none; }
+.btn.bellbtn { color: var(--fg-2); }
+.btn.bellbtn.off { color: var(--fg-2); opacity: .55; }
+.alertoff { display: inline-flex; margin-left: var(--s2); color: var(--fg-2); opacity: .7; vertical-align: middle; flex: none; }
+.alertoff svg { width: 16px; height: 16px; }
+@media (max-width: 760px) { .table.cards td.cn { justify-self: end; white-space: nowrap; } }

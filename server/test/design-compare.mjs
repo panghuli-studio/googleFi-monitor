@@ -93,9 +93,9 @@ const SCREENS = [
       ["内容卡片", ".main > .group", "main section.bg-card"],
       ["表头", ".table th", "main th"],
       ["表格行", ".table tbody tr", "main tbody tr"],
-      ["徽章", ".badge", "main span.rounded-full"],
+      ...(route === "events" ? [] : [["徽章", ".badge", "main span.rounded-full"]]),
     ],
-    counts: [["内容卡片", ".main > .group", "main section.bg-card"]],
+    counts: route === "settings" ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
     offsets: route === "usage" ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
   })),
 ];

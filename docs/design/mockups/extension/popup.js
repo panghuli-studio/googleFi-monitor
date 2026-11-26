@@ -50,7 +50,7 @@ function alertBanner() {
 }
 function cardRows(list) {
   return list.map((c) => { const lv = level(c); const st = lv === "ok" ? "" : `，${levelText(c)} ${P.pct(c)}%`;
-    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${esc(c.name)}：限额 ${c.limit} GB，${c.warn}% 提醒"><span class="cname">${lv !== "ok" ? `<span aria-hidden="true" style="color:var(--${lv})">▲ </span>` : ""}${cname(c, false)}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
+    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${esc(c.name)}：限额 ${c.limit} GB，${c.warn}% 提醒"><span class="cname">${lv !== "ok" ? `<span aria-hidden="true" style="color:var(--${lv})">▲ </span>` : ""}${cname(c, false)}${c.alerts === false ? `<span class="alertoff" role="img" aria-label="${t("card.alerts.off")}" title="${t("card.alerts.off")}">${ic("belloff")}</span>` : ""}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
 }
 function strips() {
   const worst = sorted().find((c) => level(c) !== "ok");

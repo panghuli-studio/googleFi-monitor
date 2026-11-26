@@ -1,7 +1,7 @@
 (() => {
   const D = window.DATA;
   const pct = (c) => Math.round((c.used / c.limit) * 100);
-  const level = (c) => (pct(c) >= 100 ? "bad" : pct(c) >= c.warn ? "warn" : "ok");
+  const level = (c) => (c.alerts === false ? "ok" : pct(c) >= 100 ? "bad" : pct(c) >= c.warn ? "warn" : "ok");
   const levelText = (c) => ({ ok: "正常", warn: "接近限额", bad: "已达限额" })[level(c)];
   const PATHS = {
     refresh: ["M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5"],
@@ -40,6 +40,10 @@
     calendar: ["M8 2v4", "M16 2v4", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z", "M3 10h18"],
     hourglass: ["M5 22h14", "M5 2h14", "M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22", "M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"],
     more: ["M12 12h.01", "M19 12h.01", "M5 12h.01"],
+    sun: ["M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
+    moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
+    monitor: ["M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M8 21h8", "M12 17v4"],
+    belloff: ["M10.268 21a2 2 0 0 0 3.464 0", "M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742", "m2 2 20 20", "M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"],
     unplug: ["m19 5 3-3", "m2 22 3-3", "M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z", "M7.5 13.5 10 11", "M10.5 16.5 13 14", "m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"]
   };
   const ic = (n) => `<svg class="i-${n}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n].map((d) => `<path d="${d}"/>`).join("")}</svg>`;
@@ -62,7 +66,7 @@
   const cardBar = (c) => `<div class="bar ${level(c) === "ok" ? "" : level(c)}" role="progressbar" aria-valuenow="${Math.min(pct(c), 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(c.name)}（${t("card.warnAt", { w: c.warn })}）"><i style="width:${Math.min(pct(c), 100)}%;--warn:${c.warn}%;background-size:${Math.min(pct(c), 100) > 0 ? 10000 / Math.min(pct(c), 100) : 100}% 100%"></i><b class="tick" style="left:${c.warn}%" aria-hidden="true"></b></div>`;
   const sev = (c) => ({ ok: 0, warn: 1, bad: 2 })[level(c)];
   const sorted = (acct) => cards(acct).sort((a, b) => sev(b) - sev(a) || b.used / b.limit - a.used / a.limit);
-  const noContact = () => cards().filter((c) => c.role === "data" && !c.contact);
+  const noContact = () => cards().filter((c) => c.role === "data" && !c.contact && c.alerts !== false);
   const badge = () => {
     const h = S.get("health");
     if (!S.running()) return S.get("setup") === "checking" ? null : { text: "!", cls: "bad" };
@@ -87,6 +91,7 @@
     el.innerHTML = `<summary>原型控制</summary>` +
       sel(["setup", "设置进度"], setups.map((s) => [s, setupLabels[s]])) +
       sel(["health", "运行异常"], [["ok", "无异常"], ["login", "Google 登录失效"], ["collect", "更新失败"], ["telegram", "Telegram 连不上"]]) +
+      sel(["theme-ui", "外观入口"], [["overview", "概览页头"], ["topbar", "全局顶栏"]]) +
       sel(["hdr", "账号头部"], [["a", "A 单行"], ["b", "B 两行"]]) +
       sel(["host", "运行环境"], [["ext", "Chrome 插件"], ["web", "网页版"]]) +
       sel(["clip", "剪贴板里有 token"], [["on", "有"], ["off", "没有"]]) +
