@@ -16,9 +16,10 @@ export function TelegramRelayConnection({ refresh, initialUrl = "" }: { refresh:
     setBusy(true)
     setError("")
     try {
-      await api("/api/browser/relay", { method: "PUT", body: { url: url.trim(), code: code.trim() } })
+      const result = await api<{ cleanupWarning: string | null }>("/api/browser/relay", { method: "PUT", body: { url: url.trim(), code: code.trim() } })
       setCode("")
-      toast.success("已连接后台，请继续接通你的 Telegram")
+      if (result.cleanupWarning) toast.warning("新后台已连接，旧连接尚未撤销，请查看连接提示")
+      else toast.success("已连接后台，请继续接通你的 Telegram")
       refresh()
     } catch (e) { setError(e instanceof Error ? e.message : "无法连接后台") }
     finally { setBusy(false) }

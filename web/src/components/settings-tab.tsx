@@ -53,6 +53,7 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
       {state.telegram.enabled && (
       <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
         <h2 className="text-lg font-semibold">告警设置</h2>
+        {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
           <div className="flex items-center gap-3">
             <b className="min-w-[7em]">Telegram</b>

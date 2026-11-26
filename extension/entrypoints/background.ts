@@ -56,9 +56,9 @@ async function initialize() {
   app.put("/api/browser/relay", async (c) => {
     try {
       const { url, code } = await c.req.json<{ url: string; code: string }>();
-      await svc.telegram.pair(url, code);
+      const result = await svc.telegram.pair(url, code);
       await svc.schedule();
-      return c.json({ ok: true });
+      return c.json({ ok: true, ...result });
     } catch (error) { return c.json({ error: error instanceof Error ? error.message : "无法连接后台" }, 400); }
   });
   app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: primaryAccount(db)?.loginOk === true }));

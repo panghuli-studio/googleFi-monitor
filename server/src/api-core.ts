@@ -45,7 +45,7 @@ export interface LoginController {
 const tz = "America/Los_Angeles";
 
 export interface TelegramBridge {
-  state(): { configured: boolean; last4: null; botUsername: string | null; relayUrl: string | null; error: string | null };
+  state(): { configured: boolean; last4: null; botUsername: string | null; relayUrl: string | null; error: string | null; cleanupWarning: string | null };
   inviteStatus(key: string): { pending: boolean; expiresAt: number | null };
   invite(key: string): Promise<{ contactKey: string; link: string; expiresAt: number }>;
 }
