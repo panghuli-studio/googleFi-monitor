@@ -1,11 +1,12 @@
 /* global document */
 import assert from "node:assert/strict";
 
-// 概览与弹窗里每个账号：合计 GB 文本 + 各卡「用量 / 限额 GB」文本。
+// 概览与弹窗里每个账号：合计 GB + 各卡「用量 / 限额 GB」文本。弹窗的合计是账号标题行文字；概览没有大号合计，取周期用量进度条 aria-label 里的「已用」。
 export function usageSnapshot(page) {
   return page.evaluate(() => [...document.querySelectorAll("section")].flatMap((section) => {
     const texts = [...section.querySelectorAll("p,span")].map((el) => (el.textContent ?? "").trim());
-    const total = texts.find((t) => /^\d+\.\d{2}\s*GB$/.test(t));
+    const barLabel = section.querySelector("[data-testid=period-bar]")?.getAttribute("aria-label") ?? "";
+    const total = texts.find((t) => /^\d+\.\d{2}\s*GB$/.test(t)) ?? barLabel.match(/^周期用量 (\d+\.\d{2}) \//)?.[1];
     if (!total) return [];
     return [{ total: total.replace(/\s*GB$/, ""), cards: texts.filter((t) => /^(\d+\.\d{2}|—) \/ [\d.]+ GB$/.test(t)).map((t) => t.split(" / ")[0]).filter((v) => v !== "—") }];
   }));
