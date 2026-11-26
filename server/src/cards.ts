@@ -40,15 +40,16 @@ export function restoreIgnored(db: DB, fiDeviceId: string): boolean {
   return db.prepare("DELETE FROM ignored_cards WHERE fi_device_id = ?").run(fiDeviceId).changes > 0;
 }
 
-const TG_ID = /\btg-(\d{5,})\b/i;
+/** `tg-<handle>`: a numeric Telegram id or a username (5–32 letters, digits, underscores). */
+const TG_ID = /\btg-([A-Za-z0-9_]{5,32})\b/i;
 
-/** The Telegram id written into a card name as `tg-<id>`, or null. */
+/** The Telegram id or username written into a card name as `tg-<handle>` (lower-cased), or null. */
 export function telegramIdFromName(name: string): string | null {
-  return TG_ID.exec(name)?.[1] ?? null;
+  return TG_ID.exec(name)?.[1].toLowerCase() ?? null;
 }
 
 /**
- * Links cards without a contact to the contact named by a `tg-<id>` in the card's name (creating that contact
+ * Links cards without a contact to the contact named by a `tg-<id 或用户名>` in the card's name (creating that contact
  * unconnected when none has the id yet). Only data-only cards; the id never gives the contact a chat — that still
  * needs the invite link.
  */
