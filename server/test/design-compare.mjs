@@ -17,20 +17,6 @@ const mock = pathToFileURL(resolve("docs/design/mockups/extension/options.html")
 const extension = resolve("extension/dist/chrome-mv3");
 
 
-/** Setup not finished: logged in with cards, no Telegram token yet (mockup `setup:token`). */
-async function seedToken() {
-  const source = configuredDb();
-  const db = await openPortableDb();
-  saveConfig(db, loadConfig(source), currentVersion(db));
-  bindAccount(db, "100000000001");
-  setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
-  setLoginOk(db, true);
-  const bytes = Array.from(db.export());
-  db.close();
-  source.close();
-  return bytes;
-}
-
 /** Everything set up, two accounts with readings (mockup default state). */
 async function seedRunning() {
   const source = configuredDb();
@@ -94,22 +80,8 @@ const SHELL = [
   ["页面标题", "h1", "h1"],
 ];
 const SCREENS = [
-  {
-    name: "待填机器人 token", seed: seedToken, mock: "?set=setup:token#/accounts", real: "账号管理",
-    wait: "开始使用",
-    pairs: [
-      ["第 2 步 卡片行", ".cardpick label", "[role=group] > div:not(.text-muted-foreground)", true],
-      ["第 2 步 卡片组", ".cardpick", "[role=group]"],
-      ["第 2 步", ".step:nth-child(2)", "ol > li:nth-child(2)", true],
-      ["第 2 步 标题", ".step:nth-child(2) h3", "ol > li:nth-child(2) h3", true],
-      ["第 2 步 说明行", ".step:nth-child(2) p.muted", "ol > li:nth-child(2) p", true],
-    ],
-    offsets: [["内容卡片", ".main > .group", "main section.bg-card"]],
-    counts: [["删除按钮", ".cardpick label [data-act=del-card]", "[role=group] button[aria-label^='删除']"], ["卡片行", ".cardpick label", "[role=group] > div:not(.text-muted-foreground)"]],
-  },
   ...[
     ["概览", "usage", "概览"],
-    ["账号管理", "accounts", "账号管理"],
     ["联系人", "contacts", "联系人"],
     ["提醒记录", "events", "提醒记录"],
     ["基本设置", "settings", "基本设置"],
@@ -178,7 +150,6 @@ for (const [index, screen] of SCREENS.entries()) {
     await b.getByRole("tab", { name: new RegExp(`^${screen.real}`) }).click();
     if (screen.wait) await b.getByRole("heading", { name: screen.wait }).waitFor();
     else await b.waitForTimeout(600);
-    for (const fold of await b.getByRole("button", { name: /^\d+ 张卡$/ }).all()) await fold.click();
     await b.screenshot({ path: join(output, `real-${slug}.png`) });
     for (const [name, m, r, sized] of [...SHELL, ...screen.pairs]) {
       const props = sized ? SIZED : PROPS;

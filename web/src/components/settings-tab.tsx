@@ -4,7 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, Send } from "lucide-react"
 
-import { TelegramStep } from "@/components/accounts-tab"
+import { TelegramStep } from "@/components/telegram-step"
 import { TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"

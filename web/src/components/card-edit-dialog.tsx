@@ -34,7 +34,10 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
   const [saving, setSaving] = useState(false)
   const idx = state.cards.findIndex((c) => c.id === card.id)
   const err = (f: string) => errors[`cards.${idx}.${f}`]
-  const contactItems = state.contacts.map((c) => ({ value: c.key, label: c.name }))
+  const contactItems = [...state.contacts]
+    .sort((a, b) => Number(b.isMain) - Number(a.isMain))
+    .map((c) => ({ value: c.key, label: c.name }))
+  if (card.role !== "main") contactItems.push({ value: "", label: "未设置联系人" })
 
   const save = async () => {
     setSaving(true)
@@ -81,10 +84,10 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
         {err("warningPercent") && <FieldError>{err("warningPercent")}</FieldError>}
         {state.telegram.enabled && (
         <Field data-invalid={!!err("contact")}>
-          <FieldLabel>联系人</FieldLabel>
-          <Select items={contactItems} value={draft.contact} onValueChange={(v) => setDraft({ ...draft, contact: v as string })}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder={contactItems.length ? "选择联系人" : "先在“联系人”页添加"} />
+          <FieldLabel htmlFor="ct">联系人</FieldLabel>
+          <Select items={contactItems} value={draft.contact ?? ""} onValueChange={(v) => setDraft({ ...draft, contact: v || null })}>
+            <SelectTrigger id="ct" className="w-full">
+              <SelectValue placeholder={state.contacts.length ? "选择联系人" : "先在“联系人”页添加"} />
             </SelectTrigger>
             <SelectContent>
               {contactItems.map((c) => (
@@ -112,7 +115,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>删除 {card.displayName}？</AlertDialogTitle>
-                <AlertDialogDescription>不再监控这张卡，之后的扫描也不会加回，可以在账号页恢复。</AlertDialogDescription>
+                <AlertDialogDescription>不再监控这张卡，之后的扫描也不会加回，可以在概览底部恢复。</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>取消</AlertDialogCancel>
