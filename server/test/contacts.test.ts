@@ -122,3 +122,23 @@ test("command plan gives each bound chat its menu and resets chats that lost acc
   assert.deepEqual(plan.set.get("1002")!.map((c) => c.command), ["usage", "help"]);
   assert.deepEqual(plan.reset, ["4242"]);
 });
+
+test("redeeming an invite stores the verified lowercase Telegram username", () => {
+  const db = scannedDb();
+  const inv = issueInvite(db, ensureMainContact(db), T);
+  handleMessage(db, "555", `/start ${inv.token}`, T + 10, "Alice_Tg");
+  assert.equal((db.prepare("SELECT tg_id FROM contacts WHERE chat_id = '555'").get() as { tg_id: string | null }).tg_id, "alice_tg");
+});
+
+test("redeeming without a usable username leaves tg_id untouched", () => {
+  for (const username of [undefined, null, "", "123456789", "ab", "bad name"]) {
+    const db = scannedDb();
+    const key = ensureMainContact(db);
+    db.prepare("UPDATE contacts SET tg_id = 'kept' WHERE key = ?").run(key);
+    handleMessage(db, "555", `/start ${issueInvite(db, key, T).token}`, T + 10, username);
+    assert.equal((db.prepare("SELECT tg_id FROM contacts WHERE key = ?").get(key) as { tg_id: string | null }).tg_id, "kept", String(username));
+    const other = scannedDb();
+    handleMessage(other, "555", `/start ${issueInvite(other, ensureMainContact(other), T).token}`, T + 10, username);
+    assert.equal((other.prepare("SELECT tg_id FROM contacts WHERE chat_id = '555'").get() as { tg_id: string | null }).tg_id, null, String(username));
+  }
+});

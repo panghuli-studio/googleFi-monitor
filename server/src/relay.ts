@@ -5,7 +5,7 @@ import { Mutex } from "async-mutex";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import type { DB } from "./db.ts";
-import { INVITE_TTL_SECONDS, type Invite } from "./contacts.ts";
+import { INVITE_TTL_SECONDS, verifiedTelegramUsername, type Invite } from "./contacts.ts";
 import { classifyError, telegramSender, type Sender } from "./notifier.ts";
 import { getSetting, now } from "./store.ts";
 import type { RelayContactSnapshot, RelayPairing, RelayState } from "./relay-protocol.ts";
@@ -32,12 +32,12 @@ export function issueRelayPairing(db: DB, at = now()): RelayPairing {
 
 export function relayState(db: DB, clientId: string, at = now()): RelayState {
   const client = db.prepare("SELECT last_synced_at FROM relay_clients WHERE id = ?").get(clientId) as { last_synced_at: number | null };
-  const rows = db.prepare(`SELECT c.contact_key, c.chat_id, c.connected_at,
+  const rows = db.prepare(`SELECT c.contact_key, c.chat_id, c.connected_at, c.telegram_username,
     (SELECT MAX(expires_at) FROM relay_invites i WHERE i.client_id=c.client_id AND i.contact_key=c.contact_key AND i.used_at IS NULL) AS invite_expires_at
-    FROM relay_contacts c WHERE c.client_id = ? ORDER BY c.contact_key`).all(clientId) as { contact_key: string; chat_id: string | null; connected_at: number | null; invite_expires_at: number | null }[];
+    FROM relay_contacts c WHERE c.client_id = ? ORDER BY c.contact_key`).all(clientId) as { contact_key: string; chat_id: string | null; connected_at: number | null; telegram_username: string | null; invite_expires_at: number | null }[];
   return {
     botUsername: botUsername(db), lastSyncedAt: client.last_synced_at,
-    contacts: rows.map((c) => ({ key: c.contact_key, chatId: c.chat_id, connectedAt: c.connected_at, invitePending: (c.invite_expires_at ?? 0) > at, inviteExpiresAt: c.invite_expires_at })),
+    contacts: rows.map((c) => ({ key: c.contact_key, chatId: c.chat_id, connectedAt: c.connected_at, telegramUsername: c.telegram_username, invitePending: (c.invite_expires_at ?? 0) > at, inviteExpiresAt: c.invite_expires_at })),
   };
 }
 
@@ -141,7 +141,7 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   return app;
 }
 
-export function handleRelayMessage(db: DB, chatId: string, text: string, at = now()): string | null {
+export function handleRelayMessage(db: DB, chatId: string, text: string, at = now(), username?: string | null): string | null {
   const [raw, arg] = text.trim().split(/\s+/);
   const cmd = raw.replace(/@\w+$/, "").toLowerCase();
   if (cmd === "/start" && arg?.startsWith("r_")) {
@@ -150,7 +150,7 @@ export function handleRelayMessage(db: DB, chatId: string, text: string, at = no
         FROM relay_invites i JOIN relay_contacts c ON c.client_id=i.client_id AND c.contact_key=i.contact_key WHERE i.token_hash = ?`).get(hash(arg)) as { client_id: string; contact_key: string; expires_at: number; used_at: number | null; name: string } | undefined;
       if (!invite || invite.used_at !== null || invite.expires_at <= at) return INVALID_INVITE;
       db.prepare("UPDATE relay_invites SET used_at = ? WHERE token_hash = ?").run(at, hash(arg));
-      db.prepare("UPDATE relay_contacts SET chat_id = ?, connected_at = ? WHERE client_id = ? AND contact_key = ?").run(chatId, at, invite.client_id, invite.contact_key);
+      db.prepare("UPDATE relay_contacts SET chat_id = ?, connected_at = ?, telegram_username = ? WHERE client_id = ? AND contact_key = ?").run(chatId, at, verifiedTelegramUsername(username), invite.client_id, invite.contact_key);
       return `已连接「${invite.name}」，插件的流量通知会发到这里。\n/usage 查看用量\n/help 查看帮助`;
     })();
   }
