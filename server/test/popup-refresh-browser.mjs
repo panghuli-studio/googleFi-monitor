@@ -66,7 +66,7 @@ async function harness() {
   const cachedCards = async (popup) => {
     for (const name of names) await popup.getByText(name, { exact: true }).waitFor();
   };
-  return { worker, open, hold, release, waitHeld, cachedCards, async close() {
+  return { worker, context, id, open, hold, release, waitHeld, cachedCards, async close() {
     await release();
     await context.close();
     await rm(profile, { recursive: true, force: true });
@@ -122,6 +122,21 @@ try {
   await failing.getByRole("button", { name: "重试", exact: true }).click();
   await failing.getByRole("alert").filter({ hasText: "刷新失败" }).waitFor({ state: "hidden" });
   await cached.cachedCards(failing);
+  const overviewUrl = `chrome-extension://${cached.id}/options.html#overview`;
+  const gear = (page) => page.getByRole("button", { name: "打开概览", exact: true });
+  assert.equal(await failing.getByRole("button", { name: "设置", exact: true }).count(), 0);
+  const optionsOpened = cached.context.waitForEvent("page");
+  await gear(failing).click();
+  const opened = await optionsOpened;
+  await opened.waitForURL(overviewUrl);
+  await opened.getByRole("tab", { name: "概览", exact: true }).and(opened.locator("[aria-selected=true]")).waitFor();
+  await opened.getByRole("tab", { name: /^基本设置/ }).click();
+  await opened.getByRole("tab", { name: /^基本设置/ }).and(opened.locator("[aria-selected=true]")).waitFor();
+  const pagesBefore = cached.context.pages().length;
+  await gear(failing).click();
+  await opened.getByRole("tab", { name: "概览", exact: true }).and(opened.locator("[aria-selected=true]")).waitFor();
+  assert.equal(opened.url(), overviewUrl);
+  assert.equal(cached.context.pages().length, pagesBefore, "已有选项页时应复用，不再新开");
   console.log(`弹窗缓存回归通过：Fi 响应未放行即显示四张卡（${cacheVisibleMs} ms，仅记录耗时），失败保留卡片并可重试。`);
 } finally {
   await cached.close();
