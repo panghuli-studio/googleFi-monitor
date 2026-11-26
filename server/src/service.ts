@@ -15,7 +15,13 @@ import { boundAccountId, configReadiness, ensureAccount, getSetting, listCards, 
 
 /** Marks stale cards; runs on its own timer so a stuck collection loop is still detected. */
 export function checkStaleness(db: DB, nowSec = now()) {
-  if (!configReadiness(db).ready) return;
+  const readiness = configReadiness(db);
+  if (!readiness.ready) {
+    const collectedBefore = db.prepare("SELECT 1 FROM rounds WHERE ok = 1 LIMIT 1").get();
+    if (collectedBefore) openIncident(db, "not_ready", "config", `配置未就绪，采集已暂停：${readiness.missing.join("；")}。`);
+    return;
+  }
+  closeIncident(db, "not_ready", "config", "配置已就绪，采集恢复。");
   const cfg = loadConfig(db);
   const cards = listCards(db);
   const stale = new Map<string, string[]>(cards.map((c) => [c.accountId, []]));

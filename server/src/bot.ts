@@ -110,7 +110,7 @@ export function handleIncomingMessage(db: DB, chatId: string, text: string, nowS
   const remote = handleRelayMessage(db, chatId, text, nowSec);
   if (remote === null) return handleMessage(db, chatId, text, nowSec);
   if (!/^\/usage(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;
-  return `【网页版】\n${handleMessage(db, chatId, text, nowSec)}\n\n${remote}`;
+  return [...new Set([handleMessage(db, chatId, text, nowSec), remote])].join("\n\n");
 }
 
 /** Long-polling bot. It is the only getUpdates consumer: Telegram allows one at a time per token. */

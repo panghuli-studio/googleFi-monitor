@@ -9,6 +9,7 @@ export type IncidentType =
   | "card_failure"
   | "stale"
   | "unconfigured"
+  | "not_ready"
   | "notify_failed";
 
 const INCIDENT_TITLES: Record<IncidentType, string> = {
@@ -18,6 +19,7 @@ const INCIDENT_TITLES: Record<IncidentType, string> = {
   card_failure: "单卡采集失败",
   stale: "采集过期",
   unconfigured: "发现未配置的卡",
+  not_ready: "采集已暂停",
   notify_failed: "通知永久失败",
 };
 
