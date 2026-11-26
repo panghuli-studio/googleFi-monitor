@@ -4,7 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, Send } from "lucide-react"
 
-import { SetupFlow } from "@/components/accounts-tab"
+import { TelegramStep } from "@/components/accounts-tab"
 import { TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,11 +15,9 @@ import { api, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
 
 const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-secondary disabled:opacity-50"
 
-export function SettingsTab({ state, refresh, addAccount, collect, appearance, telegramError }: {
+export function SettingsTab({ state, refresh, appearance, telegramError }: {
   state: AppState
   refresh: () => void
-  addAccount: () => void
-  collect: () => void
   appearance?: React.ReactNode
   telegramError?: string | null
 }) {
@@ -38,8 +36,8 @@ export function SettingsTab({ state, refresh, addAccount, collect, appearance, t
 
   const connected = state.telegram.configured && Boolean(main?.connected)
   const connectionError = telegramError || state.telegram.error
-  const connectionText = !state.telegram.configured ? "未连接" : connectionError ? "Telegram 连不上" : connected ? "已连接" : main?.invitePending ? "等待开始" : "未连接"
-  const connectionTone = connectionError && state.telegram.configured ? "bg-(--bad-bg) text-(--bad)" : connected ? "bg-(--ok-bg) text-(--ok)" : state.telegram.configured && main?.invitePending ? "bg-(--warn-bg) text-(--warn)" : "bg-secondary text-foreground"
+  const connectionText = !state.telegram.configured ? (isExtensionRuntime() ? "未连接后台" : "未设置机器人") : connectionError ? "Telegram 连不上" : connected ? "已连接" : "待 Telegram 确认"
+  const connectionTone = connectionError && state.telegram.configured ? "bg-(--bad-bg) text-(--bad)" : connected ? "bg-(--ok-bg) text-(--ok)" : state.telegram.configured ? "bg-(--warn-bg) text-(--warn)" : "bg-secondary text-foreground"
 
   return (
     <div className="flex flex-col gap-6">
@@ -48,7 +46,7 @@ export function SettingsTab({ state, refresh, addAccount, collect, appearance, t
         <h2 className="text-lg font-semibold">告警设置</h2>
         {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <b className="min-w-[7em]">Telegram</b>
             <Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={connected ? "发送测试消息" : "连接设置"} title={connected ? "发送测试消息" : "连接设置"} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : setSetupOpen(true)}><Send className="size-4" /><span>{testing ? "正在发送…" : connectionText}</span></Button>
             {state.telegram.botUsername && <span className="text-[0.8125rem] text-muted-foreground">@{state.telegram.botUsername}</span>}
@@ -69,7 +67,7 @@ export function SettingsTab({ state, refresh, addAccount, collect, appearance, t
         </section>
       )}
 
-      <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>连接设置</DialogTitle></DialogHeader><SetupFlow state={state} refresh={refresh} addAccount={() => { setSetupOpen(false); addAccount() }} collect={collect} /></DialogContent></Dialog>
+      <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>连接Telegram</DialogTitle></DialogHeader><TelegramStep state={state} refresh={refresh} /></DialogContent></Dialog>
       {!isExtensionRuntime() && <TelegramRelayPairing />}
     </div>
   )
