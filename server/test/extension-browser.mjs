@@ -207,8 +207,64 @@ try {
   await firstFold.click();
   await groups[0].getByRole("table").waitFor({ state: "visible" });
   assert.equal(await options.getByRole("button", { name: "删除 Data SIM C", exact: true }).count(), 0);
+  {
+    const dailyState = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
+    const first = dailyState.accounts.find((a) => a.daily.length);
+    const firstCards = dailyState.cards.filter((c) => c.accountId === first.id);
+    const chart = options.locator("section").filter({ has: options.getByRole("heading", { name: "每日用量（GB）", exact: true }) });
+    const frame = chart.getByTestId("daily-chart");
+    await frame.waitFor();
+    assert.match(await frame.getAttribute("aria-label"), /^每日用量折线图：/);
+    const legend = chart.getByTestId("daily-legend");
+    assert.equal(await legend.count(), firstCards.length + 1, "图例项数 = 卡数 + 合计");
+    await legend.first().filter({ hasText: "全部卡合计" }).waitFor();
+    const lines = frame.locator("path.recharts-line-curve");
+    assert.equal(await lines.count(), firstCards.length + 1, "每条线一条曲线");
+    const sample = first.daily.filter((r) => firstCards.some((c) => typeof r[c.id] === "number")).at(-1);
+    const sampleTotal = firstCards.reduce((sum, c) => sum + (typeof sample[c.id] === "number" ? sample[c.id] : 0), 0);
+    await frame.scrollIntoViewIfNeeded();
+    const box = await frame.boundingBox();
+    assert.ok(box.width > 0 && box.height > 0, "图表容器有尺寸");
+    const tooltip = options.getByTestId("daily-tooltip");
+    const plotLeft = box.x + 40;
+    const plotWidth = box.width - 48;
+    const index = first.daily.indexOf(sample);
+    await options.mouse.move(plotLeft + (plotWidth * (index + 0.5)) / first.daily.length, box.y + box.height / 2);
+    await tooltip.waitFor();
+    const tip = await tooltip.innerText();
+    assert.ok(tip.includes("全部卡合计") && tip.includes(sampleTotal.toFixed(2)), `tooltip 含合计：${tip}`);
+    for (const c of firstCards) if (typeof sample[c.id] === "number") assert.ok(tip.includes(c.displayName) && tip.includes(sample[c.id].toFixed(2)), `tooltip 含 ${c.displayName}`);
+    const target = chart.getByRole("button", { name: firstCards[0].displayName, exact: true });
+    assert.equal(await target.getAttribute("aria-pressed"), "true", "默认全部显示");
+    await target.click();
+    await chart.locator("button[aria-pressed='false']").waitFor();
+    await options.waitForTimeout(200);
+    assert.equal(await lines.count(), firstCards.length, "点击图例后对应折线隐藏");
+    await target.click();
+    await chart.locator("button[aria-pressed='false']").waitFor({ state: "detached" });
+    assert.equal(await lines.count(), firstCards.length + 1, "再次点击恢复");
+    await options.setViewportSize({ width: 375, height: 812 });
+    assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏下每日用量不溢出");
+    await options.setViewportSize({ width: 1280, height: 800 });
+    if (dailyState.accounts.length > 1) {
+      await chart.getByRole("combobox", { name: "账号", exact: true }).click();
+      await options.getByRole("option", { name: /Fi 账号 2/ }).click();
+      await chart.getByTestId("daily-scope").filter({ hasText: "Fi 账号 2" }).waitFor();
+    }
+    const dailyAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    assert.deepEqual(dailyAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), [], "每日用量折线图无障碍检查");
+  }
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("tabpanel", { name: "联系人" }).getByText("联系人 1", { exact: true }).waitFor();
+  {
+    const cardButton = options.getByRole("tabpanel", { name: "联系人" }).getByRole("button", { name: /^查看 / }).first();
+    await cardButton.waitFor();
+    await cardButton.focus();
+    await options.keyboard.press("Enter");
+    await options.getByRole("tab", { name: "概览", exact: true, selected: true }).waitFor();
+    await options.locator("tr[id^='card-'][data-focused]").waitFor();
+    await options.getByRole("tab", { name: "联系人", exact: true }).click();
+  }
   {
     const readCard = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data.cards.find((card) => card.id === "data_a");
     const waitCard = async (check) => { let card = await readCard(); for (let i = 0; i < 50 && !check(card); i++) { await options.waitForTimeout(100); card = await readCard(); } return card; };
@@ -322,6 +378,10 @@ try {
     await options.getByRole("tab", { name: "概览", exact: true }).click();
     await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
     await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
+    await options.setViewportSize({ width: 375, height: 812 });
+    await options.screenshot({ path: join(output, `overview-${theme}-375.png`), fullPage: true });
+    assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "概览窄屏不应整页横向溢出");
+    await options.setViewportSize({ width: 1280, height: 900 });
     overviewUsage = await usageSnapshot(options);
     assertTotalsMatchCards(overviewUsage, `概览：${theme}`);
     const overviewAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
