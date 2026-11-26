@@ -115,6 +115,8 @@ export class TelegramRelay implements TelegramBridge {
     })();
     await this.persist();
     await this.sync();
+    setSetting(this.db, "telegram_error", null);
+    await this.persist();
     return { cleanupWarning };
   }
 

@@ -78,8 +78,8 @@ export class BrowserMonitor implements ApiService {
       const result = await collectAccount(this.db, this.fetcher, browserState, account, { parsed, fetched: page });
       if (!result.ok) throw new Error(result.error ?? "无法同步 Google Fi 卡片");
     });
-    await this.syncTelegram();
     await this.schedule();
+    void this.telegramTask(() => this.telegram.sync());
     return { ok: true, cards: parsed.cards.length };
   }
 
