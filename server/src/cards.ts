@@ -77,14 +77,22 @@ export function linkContactsFromNames(db: DB, accountId: string) {
   for (const [tg, key] of created) mark.run(tg, key);
 }
 
-/** Adds the account's scanned cards that are neither configured nor ignored; returns the ones still left over. */
+/** Synchronizes Fi names and adds scanned cards that are neither configured nor ignored. */
 export function addNewCards(db: DB, account: AccountRow, scanned: ParsedCard[]): ParsedCard[] {
   const cfg = loadConfig(db);
   const known = new Set(cfg.cards.map((c) => c.fiDeviceId));
   const ignored = new Set(listIgnored(db).map((c) => c.fiDeviceId));
   const fresh = scanned.filter((pc) => !known.has(pc.fiDeviceId) && !ignored.has(pc.fiDeviceId));
-  if (!account.autoScan || !fresh.length) return fresh;
-  for (const pc of fresh) cfg.cards.push(newCardConfig(cfg, account.id, pc));
-  saveConfig(db, cfg, currentVersion(db), { allowIncomplete: true });
-  return [];
+  const scannedById = new Map(scanned.map((card) => [card.fiDeviceId, card]));
+  let renamed = false;
+  for (const card of cfg.cards) {
+    if (card.accountId !== account.id) continue;
+    const source = scannedById.get(card.fiDeviceId);
+    if (!source || source.role !== card.role || source.name === card.displayName) continue;
+    card.displayName = source.name;
+    renamed = true;
+  }
+  if (account.autoScan) for (const pc of fresh) cfg.cards.push(newCardConfig(cfg, account.id, pc));
+  if (renamed || (account.autoScan && fresh.length)) saveConfig(db, cfg, currentVersion(db), { allowIncomplete: true });
+  return account.autoScan ? [] : fresh;
 }

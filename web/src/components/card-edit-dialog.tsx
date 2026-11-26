@@ -25,7 +25,6 @@ export function CardEditDialog({ state, card, onClose, onSaved }: { state: AppSt
 
 function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: CardView; onClose: () => void; onSaved: () => void }) {
   const [draft, setDraft] = useState({
-    displayName: card.displayName,
     limitGb: String(card.limitGb),
     warningPercent: String(card.warningPercent),
     autoDisconnect: card.autoDisconnect,
@@ -42,7 +41,6 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
     try {
       await saveConfig(state, (cfg) => {
         const c = cfg.cards[idx]
-        c.displayName = draft.displayName
         c.limitGb = draft.limitGb.trim() === "" ? Number.NaN : Number(draft.limitGb)
         c.warningPercent = Number(draft.warningPercent)
         c.autoDisconnect = draft.autoDisconnect
@@ -68,14 +66,9 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
     <>
       <DialogHeader>
         <DialogTitle>编辑 {card.displayName}</DialogTitle>
-        <DialogDescription>保存后立即用最近一次采样重新判断，不会访问 Google Fi。</DialogDescription>
+        <DialogDescription>名称随 Google Fi 自动同步，请在 Fi 中修改。保存其他设置后会用最近一次采样重新判断。</DialogDescription>
       </DialogHeader>
       <FieldGroup>
-        <Field data-invalid={!!err("displayName")}>
-          <FieldLabel htmlFor="dn">显示名</FieldLabel>
-          <Input id="dn" value={draft.displayName} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
-          <FieldError>{err("displayName")}</FieldError>
-        </Field>
         <Field data-invalid={!!err("limitGb")}>
           <FieldLabel htmlFor="lim">限额（GB）</FieldLabel>
           <Input id="lim" type="number" min={0} step="0.1" value={draft.limitGb} onChange={(e) => setDraft({ ...draft, limitGb: e.target.value })} />
