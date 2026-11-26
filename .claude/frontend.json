@@ -1,0 +1,14 @@
+{
+  "app": "web",
+  "css": "src/app/globals.css",
+  "ui": "src/components/ui",
+  "design": "DESIGN.md",
+  "docs": "docs/design",
+  "mode": "tailwind",
+  "dark": "class",
+  "dev": "npm run dev",
+  "url": "http://localhost:3000",
+  "pages": ["/"],
+  "setup": ".claude/frontend-setup.mjs",
+  "widths": [375, 1280]
+}
