@@ -387,9 +387,9 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 .crow { grid-template-columns: minmax(0, 1fr) 48px 74px; gap: var(--s2); }
 
 /* 联系人：Telegram 用户名的编辑铅笔弱化，悬停或聚焦才明显；提醒记录图标统一尺寸 */
-.tgcell { display: inline-flex; align-items: center; gap: var(--s2); }
-.btn.faint { opacity: .4; }
-.btn.faint:hover, .btn.faint:focus-visible, .tgcell:hover .btn.faint { opacity: 1; }
+.tgcell { display: inline-flex; align-items: center; gap: var(--s1); }
+.btn.faint { color: var(--fg-2); }
+.btn.faint:hover, .btn.faint:focus-visible { color: var(--fg); }
 .badge.evb { width: 24px; height: 24px; padding: 0; justify-content: center; flex: none; }
 .table th .thi.right { justify-content: flex-end; }
 
@@ -409,3 +409,8 @@ td.cn { text-align: right; }
 .alertoff { display: inline-flex; margin-left: var(--s2); color: var(--fg-2); opacity: .7; vertical-align: middle; flex: none; }
 .alertoff svg { width: 16px; height: 16px; }
 @media (max-width: 760px) { .table.cards td.cn { justify-self: end; white-space: nowrap; } }
+
+/* 操作列表头：扳手图标居中于 [铃铛][插头] 这一组；联系人页居中于删除按钮 */
+.table th.c-cn .thi { margin-right: 28px; }
+.table th.c-op .thi { margin-right: 10px; }
+@media (max-width: 760px) { .table th.c-cn .thi { margin-right: 0; } }

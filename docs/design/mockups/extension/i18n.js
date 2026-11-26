@@ -159,7 +159,6 @@ window.I = {
   "th.card": "卡",
   "th.usage": "用量",
   "th.contact": "联系人",
-  "th.conn": "连接状态",
   "th.nick": "昵称",
   "th.cards": "负责的卡",
   "th.actions": "操作",
