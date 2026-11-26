@@ -188,7 +188,7 @@ details.foldbox[open] > summary.fold { margin-bottom: var(--s3); }
 /* 每张卡一个颜色的 SIM 图标，取代「主卡/副卡」文字 */
 :root {
   --sim-1: light-dark(#0e7c86, #4fd1d9); --sim-2: light-dark(#c2410c, #fb923c); --sim-3: light-dark(#4f46e5, #a5b4fc);
-  --sim-4: light-dark(#7c5e10, #e0c36a); --sim-5: light-dark(#475569, #cbd5e1); --sim-6: light-dark(#0369a1, #7dd3fc);
+  --sim-4: light-dark(#7c5e10, #e0c36a); --sim-5: light-dark(#be185d, #f9a8d4); --sim-6: light-dark(#0369a1, #7dd3fc);
 }
 .cardname { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .cardname svg { flex: none; width: 18px; height: 18px; color: var(--sim); }
@@ -236,3 +236,229 @@ details.foldbox[open] > summary.fold { margin-bottom: var(--s3); }
 .acctlabel { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-2); }
 
 .btn.togg.warnon[aria-pressed="true"] { color: var(--warn); background: var(--warn-bg); }
+
+/* 概览账号头部：弱化的 ghost 图标按钮，状态色只在图标上 */
+.btn.ghost.tone-ok { color: var(--ok); }
+.btn.ghost.tone-warn { color: var(--warn); }
+.btn.ghost.tone-off { color: var(--fg-2); }
+.btn.ghost.tone-ok:hover, .btn.ghost.tone-warn:hover, .btn.ghost.tone-off:hover { background: var(--surface-2); }
+.scanbtn.spin svg { animation: spin .9s linear; }
+.chev { display: inline-flex; transition: transform var(--dur); }
+.chev.shut { transform: rotate(-90deg); }
+.ghead { flex-wrap: wrap; align-items: flex-start; }
+.ghead .acts { margin-left: auto; align-items: center; }
+.total { font-size: var(--t-xl); font-weight: 600; line-height: 1.1; margin-left: var(--s3); white-space: nowrap; }
+.table td.nm { white-space: nowrap; }
+.cardlink { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; max-width: 100%; border-radius: 6px; }
+.cardlink:hover { text-decoration: underline; }
+.cardlink:focus-visible, .tglink:focus-visible, .sw:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.warnic { display: inline-flex; margin-left: var(--s2); color: var(--warn); vertical-align: middle; }
+.conn { color: var(--ok); }
+.conn:hover { color: var(--bad); background: var(--bad-bg); }
+.connoff { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; color: var(--fg-2); }
+.ctsel, .inp { min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); padding: 0 var(--s2); max-width: 100%; }
+.ctsel { width: fit-content; min-width: 0; field-sizing: content; max-width: 100%; }
+.ctsel.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.tglink { background: none; border: 0; padding: 0; color: var(--ok); font-weight: 500; cursor: pointer; border-radius: 6px; }
+.tglink:hover { text-decoration: underline; }
+.btn.tgstate { min-height: 28px; border-color: transparent; border-radius: 999px; padding: 0 10px; font-size: var(--t-sm); background: var(--surface-2); }
+.btn.tgstate { gap: 6px; }
+.btn.tgstate svg { width: 16px; height: 16px; }
+.btn.tgstate.ok { background: var(--ok-bg); color: var(--ok); }
+.btn.tgstate.warn { background: var(--warn-bg); color: var(--warn); }
+.btn.tgstate.bad { background: var(--bad-bg); color: var(--bad); }
+.ivgrid { display: grid; grid-template-columns: 1fr 7rem auto; gap: var(--s3); align-items: center; max-width: 420px; }
+.ivgrid .field { max-width: none; }
+.sw { width: 40px; height: 24px; border-radius: 999px; border: 0; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); position: relative; cursor: pointer; flex: none; }
+.sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--fg-2); transition: transform var(--dur); }
+.sw[aria-checked="true"] { background: var(--brand); box-shadow: none; }
+.sw[aria-checked="true"] i { transform: translateX(16px); background: #fff; }
+.remote { aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); display: grid; place-items: center; color: var(--fg-2); }
+.toast.bad { background: var(--bad-bg); color: var(--bad); }
+.btn:is(:hover, :focus-visible):has(.i-plug):not([disabled]) { color: var(--bad); }
+dialog .field { max-width: none; }
+dialog .num { text-align: left; }
+
+@media (max-width: 760px) {
+  .ghead .acts { width: 100%; justify-content: flex-end; }
+  .menupanel { position: fixed; left: var(--s4); right: var(--s4); top: auto; bottom: var(--s4); min-width: 0; white-space: normal; }
+  .menupanel button { white-space: normal; padding-block: var(--s2); }
+  .total { font-size: var(--t-lg); }
+  .ivgrid { grid-template-columns: 1fr 1fr; }
+  .ivgrid .btn { grid-column: span 2; }
+}
+.popup-frame { width: min(392px, 100%); } .popup { width: 100%; }
+.toolbar { width: min(392px, 100%); }
+.table th.c-card { min-width: 190px; }
+.table th.c-use { width: 34%; }
+.table .sm.num span { white-space: nowrap; }
+@media (max-width: 760px) {
+  .table th.c-card { min-width: 0; }
+  .table th.c-use { width: auto; }
+  .table.cards thead { position: absolute; left: -9999px; }
+  .table.cards, .table.cards tbody { display: block; }
+  .table.cards tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line); padding: var(--s2) 0; }
+  .table.cards tr:last-child { border-bottom: 0; }
+  .table.cards td { border: 0; padding: var(--s1) var(--s2); }
+  .table.cards td.nm { white-space: normal; }
+  .table.cards td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .table.cards td:nth-child(4) { grid-column: 2; grid-row: 1; }
+}
+
+/* 每日用量折线图 */
+.chartwrap { position: relative; }
+.ctip { position: absolute; top: 8px; z-index: 3; min-width: 190px; padding: var(--s2) var(--s3); border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgb(0 0 0 / .2); font-size: var(--t-sm); pointer-events: none; }
+.ctip[hidden] { display: none; }
+.ctip .trow { display: grid; grid-template-columns: 16px 1fr auto; gap: var(--s2); align-items: center; }
+
+/* 联系人页：负责的卡纵向堆叠，居中，可点跳转概览 */
+.cardstack { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.linkbtn { background: none; border: 0; padding: 2px 4px; max-width: 224px; color: var(--brand-text); cursor: pointer; border-radius: 6px; font: inherit; }
+.linkbtn span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linkbtn:hover { text-decoration: underline; }
+.linkbtn:focus-visible, .tgplain:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.tgplain { background: none; border: 0; padding: 2px 4px; color: inherit; cursor: pointer; border-radius: 6px; font: inherit; }
+.tgplain:hover { text-decoration: underline; }
+tr.flash td { animation: flashrow 1.6s ease-out; }
+@keyframes flashrow { from { background: var(--warn-bg); } to { background: transparent; } }
+
+/* 账号头部：图标化的卡数与账期（方案 A 单行 / B 两行） */
+.ghead.ha, .ghead .hl { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
+.ghead .hl h2 { font-size: var(--t-lg); }
+.meta { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
+.meta svg { width: 16px; height: 16px; }
+.ghead .subline { gap: var(--s4); padding-left: 44px; margin-top: -2px; }
+.ghead .total { margin-left: var(--s2); }
+
+/* 折线图悬停 */
+.chart .ln { stroke-width: calc(var(--w) * 1px); transition: opacity var(--dur); }
+.chart.hov .ln, .chart.hov .end { opacity: .22; }
+.chart.hov .ln.on, .chart.hov .end.on { opacity: 1; }
+.chart.hov .ln.on { stroke-width: calc(var(--w) * 1.9px); }
+.chartwrap { border-radius: var(--r); }
+.chartwrap:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.ctip .trow.first { font-weight: 700; }
+.ctip .trow { grid-template-columns: 20px 1fr auto; }
+
+/* 每日用量右上角：账号与卡两个紧凑下拉 */
+.chartsel { gap: var(--s2); flex-wrap: wrap; }
+.selwrap { gap: var(--s1); }
+.selic { display: inline-flex; color: var(--sim); }
+.selic svg { width: 16px; height: 16px; }
+@media (max-width: 760px) { .chart-head .chartsel { flex-basis: 100%; } .chartsel .ctsel { max-width: 100%; } }
+
+/* 账号头：网格，宽屏 A 单行、B 两行；窄屏两行（名称 + 总用量 / 账期 + 图标按钮） */
+.ghead { display: grid; align-items: center; gap: var(--s1) var(--s3); }
+.ghead.ha { grid-template-columns: auto 1fr auto auto; grid-template-areas: "n c i t"; }
+.ghead .hn { grid-area: n; min-width: 0; flex-wrap: nowrap; gap: var(--s2); }
+.ghead .hn h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ghead .hc { grid-area: c; gap: var(--s4); white-space: nowrap; }
+.ghead .hi { grid-area: i; justify-self: end; }
+.ghead .ht { grid-area: t; justify-self: end; }
+@media (max-width: 760px) {
+  .ghead.ha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n t" "c i"; }
+  .ghead .hc { padding-left: 0; }
+  .table.cards td.nm { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .table.cards td.nm .cardlink { min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  .table.cards td.nm .rec { margin-left: 0; flex: none; }
+  .chart text { font-size: 12.5px; }
+}
+/* 卡表固定列宽：多个账号的表上下对齐 */
+@media (min-width: 761px) {
+  .table.cards { table-layout: fixed; }
+  .table.cards th.c-card { width: 38%; }
+  .table.cards th.c-use { width: 30%; }
+  .table.cards th.c-ct { width: 20%; }
+  .table.cards th.c-cn { width: 12%; }
+  .table.cards td.nm { overflow: hidden; text-overflow: ellipsis; }
+}
+/* 联系人页：负责的卡用次要色，悬停才出现品牌色；等待中的沙漏 */
+.linkbtn { color: var(--fg-2); }
+.linkbtn:hover { color: var(--brand-text); }
+.linkbtn .acct-dot { font-style: normal; }
+.pend { display: inline-flex; vertical-align: middle; margin-left: var(--s1); color: var(--warn); }
+.pend svg { width: 16px; height: 16px; }
+/* 弹窗：合并提醒条，缩短用量条让卡名完整 */
+.strip .nclink { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; }
+.strip .nclink svg { width: 16px; height: 16px; color: var(--brand-text); }
+.crow { grid-template-columns: minmax(0, 1fr) 48px 74px; gap: var(--s2); }
+
+/* 联系人：Telegram 用户名的编辑铅笔弱化，悬停或聚焦才明显；提醒记录图标统一尺寸 */
+.tgcell { display: inline-flex; align-items: center; gap: var(--s1); }
+.btn.faint { color: var(--fg-2); }
+.btn.faint:hover, .btn.faint:focus-visible { color: var(--fg); }
+.badge.evb { width: 24px; height: 24px; padding: 0; justify-content: center; flex: none; }
+.table th .thi.right { justify-content: flex-end; }
+
+.tglink, .tgplain { padding: 2px 4px; margin-left: -4px; }
+
+/* 外观菜单：每项左侧模式图标，右侧对勾 */
+.menupanel button.mi { padding-right: 32px; }
+.menupanel button.mi svg[data-ck] { left: auto; right: 10px; color: var(--ok); }
+.page-head .menupanel { min-width: 160px; }
+
+/* 卡行告警铃铛：开为次要色铃铛，关为灰色划线铃铛；与连接图标成一组，主卡行用占位对齐 */
+td.cn { text-align: right; }
+.cg { display: inline-flex; align-items: center; justify-content: flex-end; }
+.cslot { display: inline-block; width: 36px; height: 36px; flex: none; }
+.btn.bellbtn { color: var(--fg-2); }
+.btn.bellbtn.off { color: var(--fg-2); opacity: .55; }
+.alertoff { display: inline-flex; margin-left: var(--s2); color: var(--fg-2); opacity: .7; vertical-align: middle; flex: none; }
+.alertoff svg { width: 16px; height: 16px; }
+@media (max-width: 760px) { .table.cards td.cn { justify-self: end; white-space: nowrap; } }
+
+/* 操作列表头：扳手图标居中于 [铃铛][插头] 这一组；联系人页居中于删除按钮 */
+.table th.c-cn .thi { margin-right: 28px; }
+.table th.c-op .thi { margin-right: 10px; }
+@media (max-width: 760px) { .table th.c-cn .thi { margin-right: 0; } }
+
+/* 统一 tooltip */
+.tipbox { position: fixed; width: max-content; z-index: 30; max-width: 240px; padding: 4px 10px; border-radius: 8px; background: var(--fg); color: var(--bg); font-size: var(--t-sm); line-height: 1.5; display: flex; gap: var(--s2); align-items: center; box-shadow: 0 4px 14px rgb(0 0 0 / .25); pointer-events: none; }
+.tipbox[hidden] { display: none; }
+.tipbox:has(.tiplink) { pointer-events: auto; }
+.tiplink { display: inline-flex; color: inherit; opacity: .8; }
+.tiplink:hover, .tiplink:focus-visible { opacity: 1; }
+.tiplink svg { width: 14px; height: 14px; }
+.tab.faqlink { margin-top: auto; justify-content: center; }
+/* FAQ 页 */
+.faqtable td.fic svg { width: 18px; height: 18px; color: var(--fg-2); }
+.faqtable td, .faqtable th { vertical-align: top; }
+details.faqitem { border-top: 1px solid var(--line); padding: var(--s3) 0; }
+details.faqitem:first-of-type { border-top: 0; }
+details.faqitem summary { font-weight: 500; }
+details.faqitem p { margin-top: var(--s2); }
+/* 托管 */
+.hostrows { gap: var(--s4); flex-wrap: wrap; }
+.btn.dis, .sw.dis, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+@media (max-width: 760px) { .tab.faqlink { margin-top: 0; flex: none; } }
+
+/* 联系人页：编辑入口变体 B，Telegram 铅笔只在行悬停或聚焦时显示 */
+.tghover .btn.faint { opacity: 0; }
+tr:hover .tghover .btn.faint, .tghover .btn.faint:focus-visible { opacity: 1; }
+
+/* 联系人表尾的添加行：+ 与操作列图标同一垂直轴线 */
+.addrow { display: flex; justify-content: flex-end; padding: var(--s2) var(--s3) 0; border-top: 1px solid var(--line); }
+.addrow .btn.icon { border-radius: 50%; }
+
+
+/* 账号头：周期用量进度条（悬停或聚焦显示数值与周期） */
+.pbar { display: block; width: 200px; max-width: 100%; padding: 6px 0; cursor: default; border-radius: 6px; }
+.pbar:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.pbar .bar { display: block; height: 10px; }
+.tipbox.rich { flex-direction: column; align-items: flex-start; gap: 2px; }
+.tipbox .ptip { gap: 4px; font-size: var(--t-sm); }
+.tipbox .ptip svg { width: 14px; height: 14px; }
+@media (max-width: 760px) {
+  .ghead.ha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n t" "c c" "i i"; }
+  .ghead .hc { grid-column: 1 / -1; }
+  .pbar { width: 100%; }
+}
+
+.okic { display: inline-flex; color: var(--ok); }
+.alertic { display: inline-flex; color: var(--bad); }
+
+@media (max-width: 760px) { .nav { gap: var(--s1); } .tab { padding: 0 var(--s3); } .tab.faqlink { padding: 0 var(--s2); } }
+
+@media (max-width: 760px) { .tab { padding: 0 var(--s2); gap: var(--s1); font-size: var(--t-sm); } }
+
+.btn.dis:is(:hover, :focus-visible):has(.i-trash):not([disabled]) { color: inherit; background: transparent; }

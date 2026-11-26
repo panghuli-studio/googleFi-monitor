@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交互说明 · Google Fi Monitor</title><link rel="stylesheet" href="proto.css?v=60">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交互说明 · Google Fi Monitor</title><link rel="stylesheet" href="proto.css?v=92">
 <style>body{padding:var(--s5)} .doc{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s5)} .doc h2{margin-top:var(--s4)} .doc li{margin:4px 0} table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top} th{color:var(--fg-2);font-weight:500;font-size:var(--t-sm)} a{color:var(--brand-text)} code{background:var(--surface-2);padding:1px 6px;border-radius:6px;font-size:.9em} .tag{font-size:var(--t-sm);padding:1px 8px;border-radius:99px;background:var(--surface-2)}</style></head>
 <body><main class="doc">
-<header><h1>交互说明：流程重排</h1><p class="muted">2026-11-25 · 设计稿，不是正式代码。示例数据为虚构。下面每个链接都直达那个状态；页面右下（左下）的「原型控制」可切换进度、异常和颜色模式。</p>
-<p style="margin-top:var(--s3)"><a class="btn primary" href="popup.html?set=setup:done">看弹窗</a> <a class="btn" href="options.html?set=setup:fresh#/accounts">从头走一遍设置</a> <a class="btn" href="options.html?set=setup:done#/usage">看概览（两个账号）</a> <a class="btn" href="alerts.html">看告警</a></p></header>
+<header><h1>交互说明：流程重排</h1><p class="sm" style="background:var(--warn-bg);padding:var(--s3);border-radius:var(--r)">2026-11-26：账号管理已并入概览，首次使用清单已取消；下文是 2026-11-25 的决策记录，凡提到「账号管理」「清单」「Disconnect 可点」「检查频率」的地方以 <code>CHANGELOG-vs-implementation.md</code> 为准。</p><p class="muted">2026-11-25 · 设计稿，不是正式代码。示例数据为虚构。下面每个链接都直达那个状态；页面右下（左下）的「原型控制」可切换进度、异常和颜色模式。</p>
+<p style="margin-top:var(--s3)"><a class="btn primary" href="popup.html?set=setup:done">看弹窗</a> <a class="btn" href="options.html?set=setup:fresh#/usage">从头走一遍设置</a> <a class="btn" href="options.html?set=setup:done#/usage">看概览（两个账号）</a> <a class="btn" href="alerts.html">看告警</a></p></header>
 
 <section class="stack"><h2>1. 现在为什么不顺手</h2>
 <p class="muted">依据：读了现有组件源码，并看了测试脚本生成的截图（<code>.scratch/extension-visual/</code>）。</p>
@@ -32,19 +32,19 @@
 <tr><td>3</td><td>插件直接用 bot 给卡的联系人发告警</td><td>已有机制；弹窗横幅和提醒记录写「已通过 Telegram 通知 联系人 2」</td><td><a href="alerts.html">消息示例</a></td></tr>
 <tr><td>4</td><td>概览：展示 + Disconnect</td><td>概览右上「立即更新」；每张副卡一个断开图标，<b>点击先弹确认框</b>：写明是哪张卡，红色「断开」按钮，默认焦点在「取消」，Esc 取消。确认后该行变「已断开」。仓库约定未实测前不实现 Disconnect，所以正式代码里这个按钮先置灰（悬停写「尚未上线」），设计稿默认画成可点。限额、阈值、联系人、删除卡的编辑放「基本设置 → 卡片与阈值」</td><td><a href="options.html?set=setup:done#/usage">带确认框</a> · <a href="options.html?set=setup:done,dc:off#/usage">置灰（现状）</a></td></tr>
 <tr><td>5</td><td>进度条等图形</td><td>每张卡一条进度条，<b>绿→黄→红渐变</b>：渐变铺在整条轨道上，用得少只露出绿色，到提醒阈值附近变黄，到达限额变红；另有一道刻度线标出提醒阈值。概览每日用量柱图用同一套渐变（越高越红），多账号时可切换账号</td><td>弹窗、概览</td></tr>
-<tr><td>6</td><td>先检测登录；没登录引导；登录后自动检测并扫描卡</td><td>弹窗先显示「正在检查登录状态」；登录回来后自动「检测登录 → 读取卡片 → <b>直接加入</b>」，不停下来确认</td><td><a href="popup.html?set=setup:checking">检测中</a> · <a href="options.html?set=setup:fresh,accts:1#/accounts">走一遍</a></td></tr>
-<tr><td>7</td><td>提醒添加联系人 / 从卡信息提取 <code>tg-{id}</code></td><td>两处提醒（概览、弹窗黄条）；账号管理里每个账号一个「识别」图标按钮：开启绿色、关闭灰色。开启后每张卡的名字后面出现状态图标：卡名带 <code>tg-{id}</code> 且已在联系人列表里的显示勾，不在列表里的显示「添加联系人」图标，点一下，确认后即建联系人。识别后对方仍要点一次「开始」，在确认框里说明</td><td><a href="options.html?set=setup:done,accts:1#/accounts">账号管理（展开卡列表）</a></td></tr>
-<tr><td>8</td><td>更方便复制 bot token</td><td>「粘贴 token」读取剪贴板并自动验证，通过后直接进入下一步；「打开 BotFather」直达；手动输入收进折叠区</td><td><a href="options.html?set=setup:token,accts:1#/accounts">token 步骤</a></td></tr></table></section>
+<tr><td>6</td><td>先检测登录；没登录引导；登录后自动检测并扫描卡</td><td>弹窗先显示「正在检查登录状态」；登录回来后自动「检测登录 → 读取卡片 → <b>直接加入</b>」，不停下来确认</td><td><a href="popup.html?set=setup:checking">检测中</a> · <a href="options.html?set=setup:fresh,accts:1#/usage">走一遍</a></td></tr>
+<tr><td>7</td><td>提醒添加联系人 / 从卡信息提取 <code>tg-{id}</code></td><td>两处提醒（概览、弹窗黄条）；账号管理里每个账号一个「识别」图标按钮：开启绿色、关闭灰色。开启后每张卡的名字后面出现状态图标：卡名带 <code>tg-{id}</code> 且已在联系人列表里的显示勾，不在列表里的显示「添加联系人」图标，点一下，确认后即建联系人。识别后对方仍要点一次「开始」，在确认框里说明</td><td><a href="options.html?set=setup:done,accts:1#/usage">账号管理（展开卡列表）</a></td></tr>
+<tr><td>8</td><td>更方便复制 bot token</td><td>「粘贴 token」读取剪贴板并自动验证，通过后直接进入下一步；「打开 BotFather」直达；手动输入收进折叠区</td><td><a href="options.html?set=setup:token,accts:1#/usage">token 步骤</a></td></tr></table></section>
 
 <section class="stack"><h2>4. 新的主线</h2>
 <p>首次使用的 3 步都在「账号管理」里发生，每一步在原地完成，不弹窗。<b>每件事只在一个地方做：</b>联系人只在联系人页改，卡的限额阈值只在设置里改，测试消息只在设置的 Telegram 行发。</p>
 <ol><li><b>连接 Google Fi</b>：先检测登录；没登录点一个按钮去官网登录，看到用量页后自动回来。不出现 authuser。</li><li><b>监控的卡</b>：回来后自动扫描并<b>直接加入</b>。列表里每张卡有删除按钮，加错了就删，删除后有 5 秒撤销。</li><li><b>连接我的 Telegram</b>：粘贴 token（一次），再点「在 Telegram 里连接」，点「开始」后自动变为已连接。</li></ol>
 <p>3 步完成，监控就开始：清单变成各账号的卡片列表，Telegram 转到「基本设置 → 告警设置」。副卡联系人不在设置里：联系人页统一管理，没联系人时概览和弹窗会提醒。<br>
-<a href="options.html?set=setup:checking,accts:1#/accounts">检测登录</a> · <a href="options.html?set=setup:fresh,accts:1#/accounts">未登录</a> · <a href="options.html?set=setup:waiting,accts:1#/accounts">等待登录</a> · <a href="options.html?set=setup:failed,accts:1#/accounts">没读到用量</a> · <a href="options.html?set=setup:scanning,accts:1#/accounts">扫描并加入</a> · <a href="options.html?set=setup:token,accts:1#/accounts">填 token</a> · <a href="options.html?set=setup:tg,accts:1#/accounts">点开始</a> · <a href="options.html?set=setup:done#/accounts">账号管理（两个账号）</a></p></section>
+<a href="options.html?set=setup:checking,accts:1#/usage">检测登录</a> · <a href="options.html?set=setup:fresh,accts:1#/usage">未登录</a> · <a href="options.html?set=setup:waiting,accts:1#/usage">等待登录</a> · <a href="options.html?set=setup:failed,accts:1#/usage">没读到用量</a> · <a href="options.html?set=setup:scanning,accts:1#/usage">扫描并加入</a> · <a href="options.html?set=setup:token,accts:1#/usage">填 token</a> · <a href="options.html?set=setup:tg,accts:1#/usage">点开始</a> · <a href="options.html?set=setup:done#/usage">账号管理（两个账号）</a></p></section>
 
 <section class="stack"><h2>5. 多个 Fi 账号</h2>
 <ul><li><b>添加</b>：账号管理右上的「+」，走同一条流程（去官网登录另一个账号 → 自动回来 → 自动扫描并加入）。已有账号不受影响。</li><li><b>怎么区分</b>：每个账号只显示名称（不显示邮箱和尾号），在弹窗、概览、账号管理里按账号分组。每个账号有自己的账期，不把不同账期的用量加在一起。</li><li><b>联系人</b>：「我（管理员）」只有一个，收所有账号的提醒；联系人可以跨账号负责卡，选卡时带上账号名。</li><li><b>移除账号</b>：同时移除它名下的卡记录；至少保留一个账号。</li><li><b>删除卡</b>：删除后记为「已忽略」，重新扫描不再加回来，可在列表下方「恢复」。</li></ul>
-<p><a href="options.html?set=setup:done,accts:2#/usage">两个账号的概览</a> · <a href="popup.html?set=setup:done,accts:2">弹窗</a> · <a href="options.html?set=setup:done,accts:2#/accounts">设置</a> · <a href="options.html?set=setup:done,accts:1#/usage">只有一个账号</a></p>
+<p><a href="options.html?set=setup:done,accts:2#/usage">两个账号的概览</a> · <a href="popup.html?set=setup:done,accts:2">弹窗</a> · <a href="options.html?set=setup:done,accts:2#/usage">设置</a> · <a href="options.html?set=setup:done,accts:1#/usage">只有一个账号</a></p>
 <p class="muted">注意：现有代码只绑定一个账号（<code>account_id</code>、<code>browser_authuser</code>，换账号会报「与已绑定账号不同」）。多账号是<b>数据模型的新增</b>：卡、读数、账期、登录序号都要按账号存，不只是改界面。</p></section>
 
 <section class="stack"><h2>6. 界面地图</h2>
