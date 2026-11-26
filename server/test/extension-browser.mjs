@@ -88,7 +88,7 @@ db.close();
     const readyPage = await context.newPage();
     await readyPage.goto(`chrome-extension://${id}/options.html`);
     await readyPage.getByRole("heading", { name: "概览", exact: true }).waitFor();
-    await readyPage.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
+    assert.equal((await readyPage.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).status, 200);
     await readyPage.close();
   await mockFi(worker, { "1": FIXTURE });
   const fi = await context.newPage();
@@ -133,10 +133,7 @@ try {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${id}/options.html`);
   await page.getByRole("heading", { name: "概览", exact: true }).waitFor();
-  await page.waitForFunction(async () => {
-    const response = await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" });
-    return response?.status === 200;
-  });
+  assert.equal((await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).status, 200);
   await page.close();
   await worker.evaluate(async (data) => {
     await new Promise((resolve, reject) => {
@@ -153,6 +150,8 @@ try {
   }, bytes);
   await context.close();
   context = await launch();
+  const workerStarts = [...context.serviceWorkers()];
+  context.on("serviceworker", (worker) => workerStarts.push(worker));
   const restoredWorker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   await mockFi(restoredWorker, {
     "0": withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }),
@@ -183,19 +182,50 @@ try {
   await options.keyboard.press("Escape");
   await options.getByRole("tab", { name: "基本设置", exact: true }).click();
   const intervalInput = options.getByRole("spinbutton", { name: "更新间隔（分钟）", exact: true });
+  await options.evaluate(() => {
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    globalThis.intervalSaveCount = 0;
+    chrome.runtime.sendMessage = (message, ...args) => {
+      const response = send(message, ...args);
+      if (message?.type === "monitor:request" && message.path === "/api/config" && message.method === "PUT") {
+        globalThis.intervalSaveCount++;
+        globalThis.latestIntervalSave = response.then((reply) => ({ hours: message.body.config.intervalHours, status: reply.status, version: reply.data?.version }));
+      }
+      return response;
+    };
+  });
+  await restoredWorker.evaluate(() => {
+    globalThis.intervalAlarmTrace = [];
+    const create = chrome.alarms.create.bind(chrome.alarms);
+    chrome.alarms.create = async (name, info) => {
+      const index = globalThis.intervalAlarmTrace.push({ name, requested: info.periodInMinutes }) - 1;
+      await create(name, info);
+      const applied = await chrome.alarms.get(name);
+      globalThis.intervalAlarmTrace[index].applied = applied?.periodInMinutes;
+    };
+  });
   for (const [minutes, enter] of [[7, true], [90, false], [1, true]]) {
     await intervalInput.fill(String(minutes));
     if (enter) await intervalInput.press("Enter");
     else await options.getByRole("button", { name: "保存", exact: true }).click();
-    await options.waitForFunction(async (minutes) => {
-      const response = await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" });
-      const alarm = await chrome.alarms.get("monitor:collect");
-      return response?.data.intervalHours === minutes / 60 && alarm?.periodInMinutes === minutes;
-    }, minutes);
-    const alarm = await restoredWorker.evaluate(() => chrome.alarms.get("monitor:collect"));
-    assert.equal(alarm.periodInMinutes, minutes, "保存后更新真实 Chrome 流量采集定时器");
+    // waitForFunction treats an async predicate as truthy before it resolves; this label changes after the save finishes.
+    await options.getByText(`每隔 ${minutes} 分钟自动更新流量。可设置 1–1440 分钟。`, { exact: true }).waitFor();
+    const saved = await options.evaluate(() => globalThis.latestIntervalSave);
+    assert.equal(saved.status, 200, "真实配置保存请求已成功完成");
+    assert.equal(saved.hours, minutes / 60);
+    const observed = await options.evaluate(async () => ({
+      state: await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }),
+      alarm: await chrome.alarms.get("monitor:collect"),
+    }));
+    const trace = await restoredWorker.evaluate(() => globalThis.intervalAlarmTrace);
+    assert.equal(observed.state.data.intervalHours, minutes / 60, "已保存说明对应已持久化配置");
+    assert.equal(observed.state.data.configVersion, saved.version, "读取到的是这次真实保存后的配置版本");
+    assert.equal(observed.alarm?.periodInMinutes, minutes, `保存后更新真实 Chrome 流量采集定时器：${JSON.stringify(trace)}`);
   }
+  assert.equal(workerStarts.length, 1, "配置保存过程中只使用一个扩展后台实例");
+  console.log("定时器实测记录", await restoredWorker.evaluate(() => globalThis.intervalAlarmTrace));
   const savedInterval = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
+  const savesBeforeInvalid = await options.evaluate(() => globalThis.intervalSaveCount);
   for (const invalid of ["", "0", "1.5", "1441", "1e20"]) {
     await intervalInput.fill(invalid);
     await options.getByRole("button", { name: "保存", exact: true }).click();
@@ -204,6 +234,7 @@ try {
     const unchanged = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
     assert.equal(unchanged.data.intervalHours, savedInterval.data.intervalHours, "非法分钟数不能覆盖已有间隔");
     assert.equal(unchanged.data.configVersion, savedInterval.data.configVersion, "非法分钟数不提交配置");
+    assert.equal(await options.evaluate(() => globalThis.intervalSaveCount), savesBeforeInvalid, "非法分钟数不发出配置保存请求");
   }
   await intervalInput.fill("1");
   for (const theme of ["light", "dark"]) {
