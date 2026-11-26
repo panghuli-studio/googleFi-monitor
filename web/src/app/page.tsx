@@ -124,7 +124,7 @@ export default function Page() {
             <EventsTab state={state} />
           </TabsContent>
           <TabsContent value="settings">
-            <SettingsTab state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} collect={collect} />
+            <SettingsTab state={state} refresh={refresh} />
           </TabsContent>
         </Tabs>
       </main>

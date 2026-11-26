@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Plug, Trash2, X, User, UserCheck, UserPlus, Plus, ArrowLeftRight } from "lucide-react"
+import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Plug, X, User, UserCheck, UserPlus, Plus, ArrowLeftRight } from "lucide-react"
 
 import { TelegramRelayConnection } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
@@ -11,8 +11,7 @@ import { CardName } from "@/components/card-name"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "cn"
 import { api, ApiError, isExtensionRuntime, saveConfig, type AccountView, type AppState, type CardView, type Invite } from "@/lib/api"
-import { removeCard } from "@/lib/card-actions"
-import { accountCards, accountName, setupSteps, telegramIdOf } from "@/lib/usage-view"
+import { accountCards, accountName, telegramIdOf } from "@/lib/usage-view"
 
 const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
 const TONE = { ok: "bg-(--ok-bg) text-(--ok) hover:bg-(--ok-bg)", warn: "bg-(--warn-bg) text-(--warn) hover:bg-(--warn-bg)", off: "text-muted-foreground" }
@@ -301,72 +300,7 @@ function IgnoredList({ state, refresh }: { state: AppState; refresh: () => void 
   )
 }
 
-/* ---------- 开始使用 ---------- */
-
-function Step({ n, title, done, active, children }: { n: number; title: string; done: boolean; active: boolean; children: React.ReactNode }) {
-  const locked = !done && !active
-  return (
-    <li className="grid grid-cols-[32px_minmax(0,1fr)] gap-4 border-t py-4 first:border-t-0" aria-current={active ? "step" : undefined}>
-      <span aria-hidden className={cn("grid size-8 place-items-center rounded-full font-semibold", done ? "bg-(--ok-bg) text-(--ok)" : active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground")}>{done ? "✓" : n}</span>
-      <div className={cn("flex flex-col gap-3", locked && "opacity-60")}>
-        <h3 className="font-semibold">{title}</h3>
-        {!locked && children}
-      </div>
-    </li>
-  )
-}
-
-export function SetupFlow({ state, refresh, addAccount, collect }: { state: AppState; refresh: () => void; addAccount: () => void; collect: () => void }) {
-  const steps = setupSteps(state)
-  const firstOpen = steps.findIndex((s) => !s)
-  return (
-    <section className="flex flex-col gap-4" aria-labelledby="start">
-      <div className="flex items-center justify-between">
-        <h2 id="start" className="text-lg font-semibold">开始使用</h2>
-        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] text-muted-foreground">{steps.filter(Boolean).length} / {state.telegram.enabled ? 3 : 2}</span>
-      </div>
-      <ol className="m-0 flex list-none flex-col p-0">
-        <Step n={1} title="连接 Google Fi" done={steps[0]} active={firstOpen === 0}>
-          {steps[0] ? (
-            state.accounts.map((a) => (
-              <div key={a.id} className="flex items-center justify-between py-2">
-                <AccountName state={state} account={a} refresh={refresh} />
-                <LoginMenu account={a} refresh={refresh} relogin={addAccount} />
-              </div>
-            ))
-          ) : (
-            <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={addAccount}>前往 Google Fi 登录 ↗</button>
-          )}
-        </Step>
-        <Step n={2} title="监控的卡" done={steps[1]} active={firstOpen === 1}>
-          <p className="flex items-center gap-2 text-muted-foreground">
-            已加入 {state.cards.length} 张卡
-            <button type="button" className={ICON_BTN} aria-label="重新扫描" title="重新扫描" onClick={collect}><RefreshCw className="size-[18px]" /></button>
-          </p>
-          {state.accounts.map((a) => (
-            <div key={a.id} className="flex flex-col rounded-[14px] border" role="group" aria-label={accountName(state, a)}>
-              {state.accounts.length > 1 && <div className="px-4 py-2 text-[0.8125rem] text-muted-foreground">{accountName(state, a)}</div>}
-              {accountCards(state, a).map((c) => (
-                <div key={c.id} className="flex items-center justify-between gap-3 border-t px-4 py-3 first:border-t-0">
-                  <b><CardName card={c} index={state.cards.indexOf(c)} /></b>
-                  <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.displayName}`} title="删除" onClick={() => void removeCard(state, c, refresh)}><Trash2 className="size-[18px]" /></button>
-                </div>
-              ))}
-            </div>
-          ))}
-          <IgnoredList state={state} refresh={refresh} />
-        </Step>
-        {state.telegram.enabled && (
-          <Step n={3} title="连接我的 Telegram" done={steps[2]} active={firstOpen === 2}>
-            <TelegramStep state={state} refresh={refresh} />
-          </Step>
-        )}
-      </ol>
-    </section>
-  )
-}
-
-function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void }) {
+export function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void }) {
   const [token, setToken] = useState("")
   const [busy, setBusy] = useState(false)
   const [bad, setBad] = useState(false)

@@ -4,7 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, Send } from "lucide-react"
 
-import { SetupFlow } from "@/components/accounts-tab"
+import { TelegramStep } from "@/components/accounts-tab"
 import { TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,11 +15,9 @@ import { api, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
 
 const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-secondary disabled:opacity-50"
 
-export function SettingsTab({ state, refresh, addAccount, collect, appearance, telegramError }: {
+export function SettingsTab({ state, refresh, appearance, telegramError }: {
   state: AppState
   refresh: () => void
-  addAccount: () => void
-  collect: () => void
   appearance?: React.ReactNode
   telegramError?: string | null
 }) {
@@ -69,7 +67,7 @@ export function SettingsTab({ state, refresh, addAccount, collect, appearance, t
         </section>
       )}
 
-      <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>连接设置</DialogTitle></DialogHeader><SetupFlow state={state} refresh={refresh} addAccount={() => { setSetupOpen(false); addAccount() }} collect={collect} /></DialogContent></Dialog>
+      <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>连接Telegram</DialogTitle></DialogHeader><TelegramStep state={state} refresh={refresh} /></DialogContent></Dialog>
       {!isExtensionRuntime() && <TelegramRelayPairing />}
     </div>
   )
