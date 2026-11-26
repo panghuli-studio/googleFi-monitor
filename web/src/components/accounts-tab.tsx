@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioG
 import { cn } from "cn"
 import { api, ApiError, isExtensionRuntime, saveConfig, type AccountView, type AppState, type CardView, type Invite } from "@/lib/api"
 import { removeCard } from "@/lib/card-actions"
-import { accountCards, accountName, setupDone, setupSteps, telegramIdOf } from "@/lib/usage-view"
+import { accountCards, accountName, setupSteps, telegramIdOf } from "@/lib/usage-view"
 
 const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
 const TONE = { ok: "bg-(--ok-bg) text-(--ok) hover:bg-(--ok-bg)", warn: "bg-(--warn-bg) text-(--warn) hover:bg-(--warn-bg)", off: "text-muted-foreground" }
@@ -34,8 +34,7 @@ function useFlag(refresh: () => void) {
 }
 
 export function AccountsTab({ state, refresh, addAccount, collect, hideAdd }: { state: AppState; refresh: () => void; addAccount: () => void; collect: () => void; hideAdd?: boolean }) {
-  const running = setupDone(state)
-  return running ? <Running state={state} refresh={refresh} addAccount={addAccount} collect={collect} hideAdd={hideAdd} /> : <Checklist state={state} refresh={refresh} addAccount={addAccount} collect={collect} />
+  return <Running state={state} refresh={refresh} addAccount={addAccount} collect={collect} hideAdd={hideAdd} />
 }
 
 function AccountName({ state, account, refresh }: { state: AppState; account: AccountView; refresh: () => void }) {
@@ -200,7 +199,7 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
                 <td className="p-3"><input className={cn(FIELD, "w-[72px]")} type="number" min={1} value={v.limit} readOnly={busy} aria-label={`${c.displayName} 限额（GB）`} aria-invalid={!!err("limitGb")} onChange={(e) => patch(c, { limit: e.target.value })} /></td>
                 <td className="p-3"><input className={cn(FIELD, "w-16")} type="number" min={1} max={100} value={v.warn} readOnly={busy} aria-label={`${c.displayName} 提醒（%）`} aria-invalid={!!err("warningPercent")} onChange={(e) => patch(c, { warn: e.target.value })} /></td>
                 <td className="p-3 text-center">
-                  <CardConnectionStatus card={c} refresh={refresh} />
+                  <CardConnectionStatus card={c} />
                 </td>
                 {state.telegram.enabled && (
                   <td className="p-3">
@@ -238,6 +237,7 @@ function Running({ state, refresh, addAccount, collect, hideAdd }: { state: AppS
         </button>
       </div>}
       <section className="flex flex-col rounded-[20px] bg-card p-6" aria-label="账号管理">
+        {state.accounts.length === 0 && <p className="text-muted-foreground">还没有 Fi 账号</p>}
         {state.accounts.map((account, i) => {
           const cards = accountCards(state, account)
           const isOpen = open.has(account.id)
@@ -316,11 +316,11 @@ function Step({ n, title, done, active, children }: { n: number; title: string; 
   )
 }
 
-function Checklist({ state, refresh, addAccount, collect }: { state: AppState; refresh: () => void; addAccount: () => void; collect: () => void }) {
+export function SetupFlow({ state, refresh, addAccount, collect }: { state: AppState; refresh: () => void; addAccount: () => void; collect: () => void }) {
   const steps = setupSteps(state)
   const firstOpen = steps.findIndex((s) => !s)
   return (
-    <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-labelledby="start">
+    <section className="flex flex-col gap-4" aria-labelledby="start">
       <div className="flex items-center justify-between">
         <h2 id="start" className="text-lg font-semibold">开始使用</h2>
         <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] text-muted-foreground">{steps.filter(Boolean).length} / {state.telegram.enabled ? 3 : 2}</span>

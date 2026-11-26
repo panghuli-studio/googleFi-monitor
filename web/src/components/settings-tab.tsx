@@ -4,6 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, ClipboardPaste, Send } from "lucide-react"
 
+import { SetupFlow } from "@/components/accounts-tab"
 import { TelegramRelayConnection, TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,14 +15,16 @@ import { api, ApiError, isExtensionRuntime, saveConfig, type AppState } from "@/
 
 const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-secondary disabled:opacity-50"
 
-export function SettingsTab({ state, refresh, goTo, appearance, telegramError }: {
+export function SettingsTab({ state, refresh, addAccount, collect, appearance, telegramError }: {
   state: AppState
   refresh: () => void
-  goTo: (tab: string) => void
+  addAccount: () => void
+  collect: () => void
   appearance?: React.ReactNode
   telegramError?: string | null
 }) {
   const [replacing, setReplacing] = useState(false)
+  const [setupOpen, setSetupOpen] = useState(false)
   const [testing, setTesting] = useState(false)
   const main = state.contacts.find((c) => c.isMain)
   const test = async () => {
@@ -48,7 +51,7 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
         <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
           <div className="flex items-center gap-3">
             <b className="min-w-[7em]">Telegram</b>
-            <Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={connected ? "发送测试消息" : "去连接 Telegram"} title={connected ? "发送测试消息" : "去连接 Telegram"} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : goTo("accounts")}><Send className="size-4" /><span>{testing ? "正在发送…" : connectionText}</span></Button>
+            <Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={connected ? "发送测试消息" : "连接设置"} title={connected ? "发送测试消息" : "连接设置"} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : setSetupOpen(true)}><Send className="size-4" /><span>{testing ? "正在发送…" : connectionText}</span></Button>
             {state.telegram.botUsername && <span className="text-[0.8125rem] text-muted-foreground">@{state.telegram.botUsername}</span>}
           </div>
           <div className="flex items-center gap-3">
@@ -67,6 +70,7 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
         </section>
       )}
 
+      <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>连接设置</DialogTitle></DialogHeader><SetupFlow state={state} refresh={refresh} addAccount={() => { setSetupOpen(false); addAccount() }} collect={collect} /></DialogContent></Dialog>
       {!isExtensionRuntime() && <TelegramRelayPairing />}
       {isExtensionRuntime() ? <Dialog open={replacing} onOpenChange={setReplacing}><DialogContent><DialogHeader><DialogTitle>连接网页版后台</DialogTitle></DialogHeader><TelegramRelayConnection initialUrl={state.telegram.relayUrl ?? ""} refresh={() => { refresh(); setReplacing(false) }} /></DialogContent></Dialog> : <ReplaceBotDialog open={replacing} onOpenChange={setReplacing} refresh={refresh} />}
     </div>
