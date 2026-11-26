@@ -131,7 +131,7 @@ export default function Page() {
           ) : (
             <>
               <TabsContent value="overview">
-                <Overview title={sections[0].title} state={state} refresh={refresh} goTo={selectTab} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} contactName={(k) => state.contacts.find((x) => x.key === k)?.name ?? "未选择"} />
+                <Overview title={sections[0].title} state={state} refresh={refresh} goTo={selectTab} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
               </TabsContent>
               {state.telegram.enabled && (
                 <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={selectTab} /></TabsContent>
