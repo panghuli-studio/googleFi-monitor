@@ -47,7 +47,7 @@ function SetupView({ state }: { state: AppState }) {
           </ul>
         )}
       </section>
-      <button type="button" className="min-h-12 w-full rounded-[14px] bg-primary text-base font-medium text-primary-foreground hover:brightness-110" onClick={() => openOptions(hasLogin ? "#accounts" : "#connect")}>
+      <button type="button" className="min-h-12 w-full rounded-[14px] bg-primary text-base font-medium text-primary-foreground hover:brightness-110" onClick={() => openOptions("#settings")}>
         {hasLogin ? "继续设置" : "开始设置"}
       </button>
     </>
@@ -111,7 +111,7 @@ export function Popup() {
     </header>
     {checkError && <Strip tone="warn" action={<button type="button" className="shrink-0 font-medium text-(--brand-text)" onClick={retry}>重试</button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
     {!state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><button type="button" className="mt-3 rounded-[14px] border px-4 py-2" onClick={() => void mutate()}>重试</button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? checking ? <p role="status" className="rounded-[14px] bg-card px-4 py-3 text-sm text-muted-foreground">正在检查已有的 Google Fi 登录状态…</p> : checkError ? null : <SetupView state={state} /> : <>
-      {!state.readiness.ready && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><span aria-hidden className="text-(--warn)">i</span><span className="grow">设置还没有完成：{state.readiness.missing[0]}</span><button type="button" className="rounded-lg px-2 py-1 text-(--brand-text) hover:bg-secondary" onClick={() => openOptions("#accounts")}>继续设置</button></div>}
+      {!state.readiness.ready && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><span aria-hidden className="text-(--warn)">i</span><span className="grow">设置还没有完成：{state.readiness.missing[0]}</span><button type="button" className="rounded-lg px-2 py-1 text-(--brand-text) hover:bg-secondary" onClick={() => openOptions("#settings")}>继续设置</button></div>}
       {incident && <Strip tone="bad">{incident.title}{state.incidents.length > 1 ? `等 ${state.incidents.length} 项` : ""}</Strip>}
       {worst && !incident && <Strip tone={levelOf(worst) === "bad" ? "bad" : "warn"}><b>{worst.displayName} 已用 {Math.round(worst.percent ?? 0)}%</b> · {worst.contact ? `已通知 ${state.contacts.find((c) => c.key === worst.contact)?.name ?? ""}` : "这张卡没有联系人"}</Strip>}
       {noContact.length > 0 && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><span aria-hidden className="text-(--warn)">i</span><span className="grow">{noContact.length} 张卡还没有联系人</span><button type="button" className="inline-flex rounded-lg p-1 text-(--brand-text) hover:bg-secondary" aria-label="去添加" title="去添加" onClick={() => openOptions("#contacts")}><Plus className="size-[18px]" /></button></div>}
@@ -134,7 +134,7 @@ export function Popup() {
       })}
     </>}
     <footer className="-mx-4 -mb-4 mt-2 flex items-center justify-between rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
-      <button type="button" className="inline-flex rounded-lg p-1 hover:bg-card" aria-label="设置" title="设置" onClick={() => openOptions()}><Settings className="size-[18px]" /></button>
+      <button type="button" className="inline-flex rounded-lg p-1 hover:bg-card" aria-label="设置" title="设置" onClick={() => openOptions("#settings")}><Settings className="size-[18px]" /></button>
       <span className="text-muted-foreground">V 0.1.0</span>
     </footer>
   </main>;

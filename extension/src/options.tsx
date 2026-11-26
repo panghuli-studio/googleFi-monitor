@@ -33,8 +33,8 @@ export function Options() {
   const { data: state, error, mutate } = useAppState();
   const { data: browserStatus } = useSWR("/api/browser/status", (path) => api<{ telegramError: string | null }>(path), { refreshInterval: 5000 });
   const [theme, setTheme] = useTheme();
-  const [tab, setTab] = useState(() => sections.find((section) => `#${section.id}` === location.hash)?.id ?? "overview");
-  const [login, setLogin] = useState(() => location.hash === "#connect");
+  const [tab, setTab] = useState(() => sections.find((section) => `#${section.id}` === (location.hash === "#connect" ? "#settings" : location.hash))?.id ?? "overview");
+  const [login, setLogin] = useState(false);
   const [collecting, setCollecting] = useState(false);
   const refresh = useCallback(() => void mutate(), [mutate]);
   const collect = async () => {
