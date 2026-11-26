@@ -9,6 +9,7 @@ import { TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "cn"
 import { api, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
@@ -73,20 +74,49 @@ export function SettingsTab({ state, refresh, appearance, telegramError }: {
   )
 }
 
+type IntervalUnit = "minute" | "hour"
+const UNIT_ITEMS = [{ value: "minute", label: "分钟" }, { value: "hour", label: "小时" }]
+const INTERVAL_ERROR = "间隔需为 1 分钟到 24 小时，且换算为整数分钟"
+
+function describeInterval(intervalHours: number): { value: string; unit: IntervalUnit } {
+  const minutes = Math.round(intervalHours * 60)
+  return minutes % 60 === 0 ? { value: String(minutes / 60), unit: "hour" } : { value: String(minutes), unit: "minute" }
+}
+
+function toMinutes(raw: string, unit: IntervalUnit): number | null {
+  if (!raw.trim()) return null
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return null
+  const minutes = unit === "hour" ? n * 60 : n
+  const rounded = Math.round(minutes)
+  if (Math.abs(minutes - rounded) > 1e-6 || rounded < 1 || rounded > 1440) return null
+  return rounded
+}
+
 function UsageIntervalForm({ state, refresh }: { state: AppState; refresh: () => void }) {
-  const [minutes, setMinutes] = useState(String(Math.round(state.intervalHours * 60)))
+  const initial = describeInterval(state.intervalHours)
+  const [value, setValue] = useState(initial.value)
+  const [unit, setUnit] = useState<IntervalUnit>(initial.unit)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const saved = describeInterval(state.intervalHours)
+  const changeUnit = (next: IntervalUnit) => {
+    if (next === unit) return
+    const n = Number(value)
+    if (value.trim() && Number.isFinite(n)) setValue(String(Number((next === "hour" ? n / 60 : n * 60).toFixed(4))))
+    setUnit(next)
+    setError("")
+  }
   const save = async () => {
-    const value = Number(minutes)
-    if (!minutes.trim() || !Number.isInteger(value) || value < 1 || value > 1440) {
-      setError("请输入 1–1440 分钟的整数间隔")
+    const minutes = toMinutes(value, unit)
+    if (minutes === null) {
+      setError(INTERVAL_ERROR)
       return
     }
     setSaving(true)
     setError("")
     try {
-      await saveConfig(state, (cfg) => { cfg.intervalHours = value / 60 })
+      await saveConfig(state, (cfg) => { cfg.intervalHours = minutes / 60 })
       toast.success("流量更新间隔已保存")
       refresh()
     } catch (e) { setError(e instanceof Error ? e.message : "保存失败，请重试") }
@@ -95,12 +125,20 @@ function UsageIntervalForm({ state, refresh }: { state: AppState; refresh: () =>
   return <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
     <h2 className="text-lg font-semibold">流量更新间隔</h2>
     <form noValidate className="flex max-w-[420px] flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <Label htmlFor="usage-interval">更新间隔（分钟）</Label>
-      <div className="flex items-center gap-3">
-        <Input id="usage-interval" type="number" min={1} max={1440} step={1} required disabled={saving} value={minutes} aria-invalid={Boolean(error)} aria-describedby={error ? "usage-interval-error usage-interval-help" : "usage-interval-help"} onChange={(e) => { setMinutes(e.target.value); setError("") }} />
-        <Button type="submit" disabled={saving}>{saving ? "保存中…" : "保存"}</Button>
+      <Label htmlFor="usage-interval">更新间隔</Label>
+      <div className="grid grid-cols-2 items-center gap-3 sm:grid-cols-[1fr_7rem_auto]">
+        <Input id="usage-interval" type="number" min={1} step="any" required disabled={saving} value={value} aria-invalid={Boolean(error)} aria-describedby={error ? "usage-interval-error usage-interval-help" : "usage-interval-help"} onChange={(e) => { setValue(e.target.value); setError("") }} />
+        <Select items={UNIT_ITEMS} value={unit} disabled={saving} onValueChange={(v) => changeUnit(v as IntervalUnit)}>
+          <SelectTrigger className="w-full" aria-label="单位">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {UNIT_ITEMS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Button type="submit" disabled={saving} className="col-span-2 sm:col-span-1">{saving ? "保存中…" : "保存"}</Button>
       </div>
-      <p id="usage-interval-help" className="text-sm text-muted-foreground">每隔 {Math.round(state.intervalHours * 60)} 分钟自动更新流量。可设置 1–1440 分钟。</p>
+      <p id="usage-interval-help" className="text-sm text-muted-foreground">每隔 {saved.value} {saved.unit === "hour" ? "小时" : "分钟"}自动更新流量</p>
       {error && <p id="usage-interval-error" role="alert" className="text-sm text-destructive">{error}</p>}
     </form>
   </section>

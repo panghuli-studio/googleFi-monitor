@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
-import { ConfigError, bindAccount, currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
+import { ConfigError, DEFAULTS, bindAccount, currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
 import { ACCOUNT, bindChats, configuredDb } from "./helpers.ts";
+
+test("the default usage interval is one hour", () => {
+  assert.equal(DEFAULTS.intervalHours, 1);
+});
 
 test("custom usage intervals accept whole minutes and reject invalid values without saving", () => {
   const db = configuredDb();
-  for (const minutes of [1, 7, 31, 90, 1440]) {
+  for (const minutes of [1, 7, 30, 31, 72, 90, 300, 1440]) {
     const cfg = loadConfig(db);
     cfg.intervalHours = minutes / 60;
     saveConfig(db, cfg, currentVersion(db));

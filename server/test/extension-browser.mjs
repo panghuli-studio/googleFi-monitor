@@ -111,6 +111,9 @@ db.close();
   assert.equal(await pairingPage.getByRole("dialog").count(), 0, "配置引导不自动弹出");
   await pairingPage.screenshot({ path: join(output, "accounts-before-pairing.png"), fullPage: true });
   await pairingPage.getByRole("tab", { name: /^基本设置/ }).click();
+  assert.equal(await pairingPage.getByRole("spinbutton", { name: "更新间隔", exact: true }).inputValue(), "1", "新安装默认间隔数值为 1");
+  assert.equal(await pairingPage.getByRole("combobox", { name: "单位", exact: true }).filter({ hasText: "小时" }).count(), 1, "新安装默认间隔单位为小时");
+  await pairingPage.getByText("每隔 1 小时自动更新流量", { exact: true }).waitFor();
   await pairingPage.getByRole("button", { name: "连接设置", exact: true }).click();
   await pairingPage.getByRole("dialog").getByRole("button", { name: "连接后台", exact: true }).waitFor();
   const telegramDialog = pairingPage.getByRole("dialog");
@@ -202,7 +205,20 @@ try {
   assert.equal(await options.getByRole("dialog").getByRole("spinbutton").count(), 0);
   await options.keyboard.press("Escape");
   await options.getByRole("tab", { name: /^基本设置/ }).click();
-  const intervalInput = options.getByRole("spinbutton", { name: "更新间隔（分钟）", exact: true });
+  const intervalInput = options.getByRole("spinbutton", { name: "更新间隔", exact: true });
+  const unitSelect = options.getByRole("combobox", { name: "单位", exact: true });
+  const chooseUnit = async (label) => {
+    if (await unitSelect.filter({ hasText: label }).count()) return;
+    await unitSelect.click();
+    await options.getByRole("option", { name: label, exact: true }).click();
+    await options.getByRole("combobox", { name: "单位", exact: true }).filter({ hasText: label }).waitFor();
+  };
+  await chooseUnit("小时");
+  assert.equal(await intervalInput.inputValue(), "6", "已保存的 360 分钟回显为 6 小时");
+  await chooseUnit("分钟");
+  assert.equal(await intervalInput.inputValue(), "360", "切换单位时做等价换算：6 小时 → 360 分钟");
+  await chooseUnit("小时");
+  assert.equal(await intervalInput.inputValue(), "6", "360 分钟 → 6 小时");
   await options.evaluate(() => {
     const send = chrome.runtime.sendMessage.bind(chrome.runtime);
     globalThis.intervalSaveCount = 0;
@@ -225,12 +241,14 @@ try {
       globalThis.intervalAlarmTrace[index].applied = applied?.periodInMinutes;
     };
   });
-  for (const [minutes, enter] of [[7, true], [90, false], [1, true]]) {
-    await intervalInput.fill(String(minutes));
+  const helpLabel = (minutes) => minutes % 60 === 0 ? `每隔 ${minutes / 60} 小时自动更新流量` : `每隔 ${minutes} 分钟自动更新流量`;
+  for (const [text, unit, minutes, enter] of [["7", "分钟", 7, true], ["5", "小时", 300, false], ["30", "分钟", 30, true], ["1.5", "小时", 90, false], ["1.2", "小时", 72, true], ["1", "分钟", 1, true]]) {
+    await chooseUnit(unit);
+    await intervalInput.fill(text);
     if (enter) await intervalInput.press("Enter");
     else await options.getByRole("button", { name: "保存", exact: true }).click();
     // waitForFunction treats an async predicate as truthy before it resolves; this label changes after the save finishes.
-    await options.getByText(`每隔 ${minutes} 分钟自动更新流量。可设置 1–1440 分钟。`, { exact: true }).waitFor();
+    await options.getByText(helpLabel(minutes), { exact: true }).waitFor();
     const saved = await options.evaluate(() => globalThis.latestIntervalSave);
     assert.equal(saved.status, 200, "真实配置保存请求已成功完成");
     assert.equal(saved.hours, minutes / 60);
@@ -247,17 +265,22 @@ try {
   console.log("定时器实测记录", await restoredWorker.evaluate(() => globalThis.intervalAlarmTrace));
   const savedInterval = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   const savesBeforeInvalid = await options.evaluate(() => globalThis.intervalSaveCount);
-  for (const invalid of ["", "0", "1.5", "1441", "1e20"]) {
+  for (const [invalid, unit] of [["", "分钟"], ["0", "分钟"], ["1.5", "分钟"], ["1441", "分钟"], ["25", "小时"], ["1.0083", "小时"], ["1e20", "分钟"]]) {
+    await chooseUnit(unit);
     await intervalInput.fill(invalid);
     await options.getByRole("button", { name: "保存", exact: true }).click();
-    await options.getByText("请输入 1–1440 分钟的整数间隔", { exact: true }).waitFor();
+    await options.getByText("间隔需为 1 分钟到 24 小时，且换算为整数分钟", { exact: true }).waitFor();
     assert.equal(await intervalInput.getAttribute("aria-invalid"), "true");
     const unchanged = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
     assert.equal(unchanged.data.intervalHours, savedInterval.data.intervalHours, "非法分钟数不能覆盖已有间隔");
     assert.equal(unchanged.data.configVersion, savedInterval.data.configVersion, "非法分钟数不提交配置");
     assert.equal(await options.evaluate(() => globalThis.intervalSaveCount), savesBeforeInvalid, "非法分钟数不发出配置保存请求");
   }
+  await chooseUnit("分钟");
   await intervalInput.fill("1");
+  await options.setViewportSize({ width: 375, height: 812 });
+  assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏下间隔表单不溢出");
+  await options.setViewportSize({ width: 1280, height: 800 });
   for (const theme of ["light", "dark"]) {
     await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
     await options.reload();
