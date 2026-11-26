@@ -187,7 +187,7 @@ try {
   for (const fold of await options.getByRole("button", { name: /^\d+ 张卡$/ }).all()) await fold.click();
   assert.equal(await options.getByRole("button", { name: "删除 Data SIM C", exact: true }).count(), 0);
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
-  await options.getByRole("tabpanel", { name: "联系人" }).getByRole("cell", { name: "联系人 1", exact: true }).waitFor();
+  await options.getByRole("tabpanel", { name: "联系人" }).getByText("联系人 1", { exact: true }).waitFor();
   await options.getByRole("tab", { name: /^账号管理/ }).click();
   await options.getByRole("button", { name: "添加另一个 Fi 账号", exact: true }).click();
   await options.getByRole("dialog").getByRole("button", { name: "前往 Google Fi 登录" }).waitFor();
