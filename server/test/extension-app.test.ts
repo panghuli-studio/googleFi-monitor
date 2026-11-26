@@ -1,14 +1,26 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
+import { Hono } from "hono";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { LoginFlow } from "../../extension/src/login-flow.ts";
 import { createApi } from "../src/api-core.ts";
-import { handleMessage } from "../src/bot.ts";
+import { createRelayApi, handleRelayMessage, issueRelayPairing } from "../src/relay.ts";
 import { boundAccountId, getSetting, primaryAccount, setSetting } from "../src/store.ts";
-import { fakeFetcher, FIXTURE } from "./helpers.ts";
+import { fakeFetcher, FIXTURE, freshDb } from "./helpers.ts";
 
-test("the extension reuses scan, contacts, invite redemption, thresholds and durable history", async () => {
+test("the extension reuses scan, central Telegram binding, thresholds and durable history", async (t) => {
+  const hubDb = freshDb();
+  setSetting(hubDb, "telegram_token", "123456:ABCDEFGHIJKLMNOPQRSTUVWX");
+  setSetting(hubDb, "telegram_bot_username", "sample_bot");
+  const hub = new Hono().route("/relay", createRelayApi(hubDb));
+  const requests: string[] = [];
+  const transport = mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    assert.ok(String(input).startsWith("https://hub.example/relay/"));
+    if (init?.body) requests.push(String(init.body));
+    return hub.request(String(input), init);
+  });
+  t.after(() => { transport.mock.restore(); hubDb.close(); });
   const db = await openPortableDb();
   let persisted: Uint8Array = new Uint8Array();
   const svc = new BrowserMonitor(db, {
@@ -21,18 +33,26 @@ test("the extension reuses scan, contacts, invite redemption, thresholds and dur
   const scan = await (await call("POST", "/api/scan")).json() as { accountId: string; cards: { fiDeviceId: string; name: string; role: string }[] };
   assert.equal(scan.cards.length, 4);
   assert.equal((await call("POST", "/api/scan/apply", { baseVersion: 0, accountId: scan.accountId, cards: scan.cards })).status, 200);
-  setSetting(db, "telegram_bot_username", "sample_bot");
+  await svc.telegram.pair("https://hub.example", issueRelayPairing(hubDb).code);
+  assert.equal(getSetting(db, "telegram_token"), null);
   const invite = await (await call("POST", "/api/contacts/main/invite")).json() as { contactKey: string; link: string };
   assert.ok(invite.link.startsWith("https://t.me/sample_bot?start="));
-  assert.match(handleMessage(db, "1001", `/start ${new URL(invite.link).searchParams.get("start")}`), /已接通/);
+  await svc.bot.syncCommands();
+  assert.match(handleRelayMessage(hubDb, "1001", `/start ${new URL(invite.link).searchParams.get("start")}`)!, /已连接/);
+  await svc.telegram.sync();
   const state = await (await call("GET", "/api/state")).json() as { configVersion: number; cards: { id: string; role: string }[]; contacts: { isMain: boolean; connected: boolean }[] };
   assert.deepEqual(state.contacts.map((c) => [c.isMain, c.connected]), [[true, true]]);
   const dataCards = state.cards.filter((c) => c.role === "data_only").map((c) => c.id);
   const added = await (await call("POST", "/api/contacts", { name: "副卡联系人", cardIds: dataCards })).json() as { contactKey: string; link: string };
-  assert.match(handleMessage(db, "1002", `/start ${new URL(added.link).searchParams.get("start")}`), /已接通/);
+  await svc.bot.syncCommands();
+  assert.match(handleRelayMessage(hubDb, "1002", `/start ${new URL(added.link).searchParams.get("start")}`)!, /已连接/);
+  await svc.telegram.sync();
   const result = await svc.collectNow();
   assert.equal(result.ok, true);
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM samples").get() as { n: number }).n, 4);
+  await svc.telegram.sync();
+  assert.match(handleRelayMessage(hubDb, "1001", "/usage")!, /Main Phone/);
+  assert.doesNotMatch(requests.join("\n"), /storage_state|fiDeviceId|device-100000|cookies|ABCDEFGHIJKLMNOPQRSTUVWX/);
   const restored = await openPortableDb(persisted);
   assert.equal(boundAccountId(restored), scan.accountId);
   assert.equal((restored.prepare("SELECT COUNT(*) AS n FROM contacts").get() as { n: number }).n, 2);

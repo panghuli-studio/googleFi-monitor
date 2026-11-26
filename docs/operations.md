@@ -30,6 +30,8 @@ node server/src/cli.ts import-storage-state <文件>     # 导入登录态，见
 | `/metrics` | Prometheus 指标 |
 | `/api/*` | 页面使用的 JSON API；写操作要求 `Origin` 与本站一致 |
 | `/api/login/vnc` | 登录时的 WebSocket，反向代理需放行 WebSocket 升级 |
+| `/api/telegram/relay/pairing` | 受控管理页面生成一次性插件配对码；不可跨来源调用 |
+| `/relay/*` | 插件配对及同步；配对后的请求必须携带独立客户端凭据 |
 
 ## 镜像与容器
 
@@ -49,6 +51,21 @@ docker run -d --name googlefi-monitor --shm-size=1g -p 127.0.0.1:8080:8080 -v go
 在管理页面按“首次配置向导”：登录 Google Fi → 扫描卡片 → 设置 Telegram bot token → 生成主卡联系人的邀请链接并在手机上点 Start → 为副卡联系人填名称、勾选关联的副卡，把生成的邀请链接发给对方。主卡联系人接通、每张卡都有联系人后自动开始定时采集。
 
 邀请链接 7 天有效、只能用一次；过期或换了 Telegram 账号时，在“联系人”页重新生成。同一个 bot token 不要同时给别的程序做 `getUpdates` 或 webhook，否则机器人收不到 `/start`。
+
+### Chrome 扩展共用机器人
+
+机器人 token 只在后台设置一次。插件不再粘贴相同 token，也不自行接收 Telegram 消息。
+
+1. 在受控网络内打开后台管理页面，生成插件配对码。配对码 10 分钟有效，只能兑换一次。
+2. 在插件中填写后台地址和配对码，完成连接。后台地址必须能从当前 Chrome 访问；使用 tailnet 地址时，电脑需要连接对应网络。
+3. 从插件生成新的 Telegram 连接链接，打开机器人并点“开始”。后台确认聊天身份后，插件下一轮同步会显示已连接。之前仅保存在插件本机的邀请需要重新生成。
+4. 副卡联系人仍通过各自的邀请链接接通。网页版已有的联系人保持独立，不会因为名称相同而自动绑定到插件。
+
+`/usage` 按获准访问的数据来源分别显示用量及最后同步时间。Chrome 退出或网络中断后，后台只保留最后同步摘要，不会继续采集插件所在电脑的 Fi 账号；摘要中的采集时间与来源的同步时间均不等同于当前时间。不要用旧数据判断为刚采集成功。
+
+插件无法连接时先核对后台地址可达、配对码是否过期及中心连接错误。不要反复手动发送裸 `/start`：聊天绑定必须使用插件生成的完整链接。后台只运行一个接收进程，关闭旧网页标签页不等于停止另一个接收程序。
+
+后台管理 API 的 `GET /api/telegram/relay/clients` 列出已配对客户端的名称和最后同步时间；受控管理页面可用 `DELETE /api/telegram/relay/clients/:id` 解除配对。删除后该客户端的旧凭据立即失效，其他客户端不受影响。客户端凭据丢失或电脑不再使用时应解除对应配对。
 
 ## 登录维护
 
@@ -116,12 +133,26 @@ kubectl exec <pod> -- rm /data/backup.db
 
 如果列表中出现多张主卡、账号绑定不同或旧设备仍存在，程序不会自动合并，请先核实账号及卡列表。新出现的纯流量副卡仍需扫描后配置，不会继承主卡或其他副卡的联系人和限额。
 
-## 把机器人交给扩展
+## 从独立机器人接入迁移
 
-机器人只给扩展用：服务器不再轮询、不再发送提醒，也不再接受 token 和邀请。同一个机器人不能被服务器和扩展同时轮询，否则互相抢更新。要把服务器上已保存的 bot token 转给扩展：
+升级后台和扩展后，让后台成为该机器人的唯一消息接收端，并用配对码连接插件。不要把 token 从后台迁移到插件，也不要同时运行仍然直接轮询 Telegram 的旧版扩展。迁移前备份两端数据库；本地采集历史不上传，只有配对完成后的联系人摘要进入中心。
 
-```bash
-node --experimental-strip-types server/src/cli.ts export-telegram-token
-```
+`export-telegram-token` 会导出并移除后台 token，不用于共用机器人配置。已经执行过该命令时，需要重新在后台设置机器人 token，然后再给插件配对。整个过程中不要把 token 粘贴到聊天、Issue 或日志。
 
-命令把 token 打印到标准输出，并从服务器数据库里移除；随后重启服务，让它不再使用这个机器人，再把 token 粘贴到扩展设置里的「粘贴并保存」。
+## 共用机器人版本的升级与回滚
+
+以下部署事实于 2026-11-26 只读核验：生产使用 Kubernetes context `home-lab-test`，namespace 和 Deployment 均为 `googlefi-monitor`，容器名 `app`，单副本、`Recreate` 策略，数据存于 PVC。工作负载调度到 `test-node`，平台为 `linux/amd64`。
+
+Flux 的 `flux-system/googlefi-monitor` 每 10 分钟从 `panghuli-studio/home-lab` 的 `main` 同步 `projects/googlefi-monitor/test`。该目录的 `app.yaml` 使用 `imagePullPolicy: Never`，`kustomization.yaml` 当时指定 `main-b362595`。镜像由 `nuc` 构建后人工导入 `test-node` 的 containerd；当前没有可依赖的自动构建工作流或可用 GHCR 包。直接给 Deployment 执行 `set image` 不是持久发布方法，会被 GitOps 覆盖。
+
+这次程序会把线上数据库从 schema 3 迁移到 schema 11。升级前必须具备以下条件，再执行已获批准的发布：
+
+1. 使用仍在运行的旧镜像里的 `backup` 命令取得一致性备份；保存到数据卷之外，校验可打开、`PRAGMA integrity_check` 返回 `ok`，并记录备份校验和与 schema 版本。备份包含 Google 登录态和机器人 token，只放受控位置，不提交仓库、不打印内容。不要在写入中的数据库上仅复制单个 `.db` 文件。
+2. 保留可恢复的 schema 3 备份及旧镜像。核验时节点缓存旧 tag 为 `main-b362595`，containerd 镜像清单索引摘要为 `sha256:a2bb0e1eaccab76267096b8c4b2e651a7e2b63bc8f6110147da43af2d9fe6179`；它与 Kubernetes 显示的镜像配置摘要不是同一口径，不能混用。
+3. 从通过测试的提交构建 `linux/amd64` 镜像，使用固定新 tag，导入实际运行节点的 Kubernetes containerd 镜像命名空间，并核对完整镜像名、tag 和摘要。`Never` 策略不会自动从仓库补拉缺失镜像。
+4. 在 `home-lab` 的 GitOps 配置里更新为节点已具备的新镜像 tag，再让 Flux 应用；确保旧接收进程先退出，不能让旧扩展继续直接轮询同一个机器人。后台保留 token，插件用新的中心配对流程连接。
+5. 验证服务健康、数据库版本和联系人状态，再通过受控测试确认插件邀请能由后台兑换、插件能同步绑定结果；查询用量应标明数据来源与采集/同步时间。生产 Telegram 消息测试另需明确授权，不作为普通构建测试执行。
+
+若需要回滚，先停止新进程，再恢复升级前的 schema 3 一致性备份，并让 GitOps 配置指回旧镜像，然后启动并核验。**只退镜像而不恢复旧数据库不构成可靠回滚。** 回滚会丢失升级后新增的配对、绑定、事件和采样，应保留故障版本数据库副本用于受控排查。
+
+镜像构建发布、节点导入、GitOps 推送、生产数据库备份/恢复及 Pod 切换应按发布授权执行；以上记录部署前提，不代表这些生产变更已经执行。
