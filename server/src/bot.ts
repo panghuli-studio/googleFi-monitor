@@ -84,11 +84,11 @@ const START_REPLY: Record<"invalid" | "expired" | "used", string> = {
 };
 
 /** Replies to one incoming text message. Pure apart from the database so it can be tested without Telegram. */
-export function handleMessage(db: DB, chatId: string, text: string, nowSec = now()): string {
+export function handleMessage(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null): string {
   const [rawCmd, ...args] = text.trim().split(/\s+/);
   const cmd = rawCmd.replace(/@\w+$/, "").toLowerCase();
   if (cmd === "/start" && args[0]) {
-    const r = redeemInvite(db, args[0], chatId, nowSec);
+    const r = redeemInvite(db, args[0], chatId, nowSec, username);
     if (!r.ok) return START_REPLY[r.reason];
     const role = roleOf(db, chatId);
     const who = role.kind === "main" ? "主卡联系人" : "副卡联系人";
@@ -106,9 +106,9 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
   }
 }
 
-export function handleIncomingMessage(db: DB, chatId: string, text: string, nowSec = now()): string {
-  const remote = handleRelayMessage(db, chatId, text, nowSec);
-  if (remote === null) return handleMessage(db, chatId, text, nowSec);
+export function handleIncomingMessage(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null): string {
+  const remote = handleRelayMessage(db, chatId, text, nowSec, username);
+  if (remote === null) return handleMessage(db, chatId, text, nowSec, username);
   if (!/^\/usage(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;
   return `【网页版】\n${handleMessage(db, chatId, text, nowSec)}\n\n${remote}`;
 }
@@ -136,7 +136,7 @@ export class BotRunner {
       if (ctx.chat.type === "group" || ctx.chat.type === "supergroup") await ctx.leaveChat().catch(() => undefined);
     });
     bot.on("message:text", async (ctx) => {
-      const reply = handleIncomingMessage(this.db, String(ctx.chat.id), ctx.message.text);
+      const reply = handleIncomingMessage(this.db, String(ctx.chat.id), ctx.message.text, now(), ctx.from.username);
       // Multiple sources can exceed Telegram's per-message limit.
       for (let offset = 0; offset < reply.length; offset += 4000) await ctx.reply(reply.slice(offset, offset + 4000));
       if (ctx.message.text.startsWith("/start")) void this.syncCommands();

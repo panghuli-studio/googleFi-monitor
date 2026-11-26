@@ -450,3 +450,49 @@ test("a failed old-client revocation leaves a visible cleanup warning without lo
   local.close();
   f.db.close();
 });
+
+test("relay redemption stores the verified username and state exposes it; absent or invalid usernames are not stored", async () => {
+  const f = fixture();
+  const client = await f.pair();
+  await f.snapshot(client);
+  const mainInvite = await (await f.call("POST", "/invites", { contactKey: "main" }, client.token)).json() as Invite;
+  assert.match(handleRelayMessage(f.db, "1001", `/start ${mainInvite.token}`, T, "Owner_Tg")!, /已连接/);
+  const subInvite = await (await f.call("POST", "/invites", { contactKey: "sub" }, client.token)).json() as Invite;
+  handleRelayMessage(f.db, "2002", `/start ${subInvite.token}`, T, "123456789");
+  const state = await (await f.call("GET", "/state", undefined, client.token)).json() as RelayState;
+  assert.equal(state.contacts.find((c) => c.key === "main")?.telegramUsername, "owner_tg");
+  assert.equal(state.contacts.find((c) => c.key === "sub")?.telegramUsername ?? null, null);
+  f.db.close();
+});
+
+test("the extension writes the relayed username into local tg_id, keeps it across syncs and never overwrites with null", async () => {
+  const hub = fixture();
+  const local = configuredDb();
+  const app = new Hono().route("/relay", createRelayApi(hub.db));
+  const relay = new TelegramRelay(local, async () => {}, async (input, init) => app.request(String(input), init));
+  await relay.pair("https://hub.example", issueRelayPairing(hub.db).code);
+  const tg = () => (local.prepare("SELECT tg_id FROM contacts WHERE key = 'c1'").get() as { tg_id: string | null }).tg_id;
+  const invite = await relay.invite("c1");
+  handleRelayMessage(hub.db, "1002", `/start ${new URL(invite.link).searchParams.get("start")}`, T, "Carol_Tg");
+  await relay.sync();
+  assert.equal(tg(), "carol_tg");
+  await relay.sync();
+  assert.equal(tg(), "carol_tg");
+  hub.db.prepare("UPDATE relay_contacts SET telegram_username = NULL").run();
+  await relay.sync();
+  assert.equal(tg(), "carol_tg");
+  local.close();
+  hub.db.close();
+});
+
+test("older hubs without telegramUsername in state still sync", async () => {
+  const local = configuredDb();
+  setSetting(local, "telegram_bot_username", "shared_fi_bot");
+  setSetting(local, "telegram_relay_url", "https://hub.example");
+  setSetting(local, "telegram_relay_token", "t");
+  const legacy = { botUsername: "shared_fi_bot", lastSyncedAt: T, contacts: [{ key: "c1", chatId: "1002", connectedAt: T, invitePending: false, inviteExpiresAt: null }] } satisfies RelayState;
+  const relay = new TelegramRelay(local, async () => {}, async () => new Response(JSON.stringify(legacy), { headers: { "content-type": "application/json" } }));
+  await relay.sync();
+  assert.equal((local.prepare("SELECT chat_id FROM contacts WHERE key = 'c1'").get() as { chat_id: string }).chat_id, "1002");
+  local.close();
+});

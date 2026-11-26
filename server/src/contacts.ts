@@ -111,10 +111,16 @@ export function deleteContact(db: DB, key: string) {
   });
 }
 
+/** Telegram usernames are 5-32 letters, digits or underscores starting with a letter; anything else (incl. numeric ids) is not a username. */
+export function verifiedTelegramUsername(username: string | null | undefined): string | null {
+  const name = username?.trim().replace(/^@/, "").toLowerCase();
+  return name && /^[a-z][a-z0-9_]{4,31}$/.test(name) ? name : null;
+}
+
 export type RedeemResult = { ok: true; contactKey: string; name: string } | { ok: false; reason: "invalid" | "expired" | "used" };
 
 /** Binds the chat to the invite's contact. Each token works once and only before it expires. */
-export function redeemInvite(db: DB, token: string, chatId: string, nowSec = now()): RedeemResult {
+export function redeemInvite(db: DB, token: string, chatId: string, nowSec = now(), username?: string | null): RedeemResult {
   return db.transaction((): RedeemResult => {
     const row = db.prepare("SELECT contact_key, expires_at, used_at FROM invites WHERE token_hash = ?").get(hashToken(token)) as
       | { contact_key: string; expires_at: number; used_at: number | null }
@@ -126,6 +132,8 @@ export function redeemInvite(db: DB, token: string, chatId: string, nowSec = now
     if (!contact) return { ok: false, reason: "invalid" };
     db.prepare("UPDATE invites SET used_at = ? WHERE token_hash = ?").run(nowSec, hashToken(token));
     db.prepare("UPDATE contacts SET chat_id = ?, connected_at = ? WHERE key = ?").run(chatId, nowSec, row.contact_key);
+    const tgId = verifiedTelegramUsername(username);
+    if (tgId) db.prepare("UPDATE contacts SET tg_id = ? WHERE key = ?").run(tgId, row.contact_key);
     closeIncident(db, "notify_failed", row.contact_key, `${contact.name} 已通过邀请链接重新接通。`);
     return { ok: true, contactKey: row.contact_key, name: contact.name };
   })();
