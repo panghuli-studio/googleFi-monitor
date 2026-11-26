@@ -87,3 +87,9 @@ test("network errors do not turn a known account into a signed-out account", asy
   assert.equal(buildState(svc).account.loginOk, true);
   db.close();
 });
+
+test("the reason a signed-in account cannot be read is shown instead of a generic network message", async () => {
+  const { db, flow } = await setup(() => { throw new Error("账户页返回 HTTP 403"); });
+  await assert.rejects(flow.detect([]), /登录状态：账户页返回 HTTP 403/);
+  db.close();
+});
