@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
 import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
+import { formatGb } from "@/lib/format-gb"
 import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf } from "@/lib/usage-view"
 
 const CHIP: Record<string, string> = {
@@ -202,7 +203,7 @@ function AccountGroup({ state, account, index, onEdit, refresh, relogin, rescan 
                 </td>
                 <td className="p-3">
                   <div className="mb-1 flex justify-between text-[0.8125rem] tabular-nums">
-                    <span>{c.usageGb === null ? "—" : c.usageGb.toFixed(2)} / {c.limitGb} GB</span>
+                    <span>{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span>
                     <span className="text-muted-foreground">{c.percent === null ? "" : `${Math.round(c.percent)}%`}</span>
                   </div>
                   <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName}（${c.warningPercent}% 时提醒）`} />

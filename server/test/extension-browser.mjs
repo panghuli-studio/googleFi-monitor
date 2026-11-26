@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { URL } from "node:url";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
+import { assertSameUsage, assertTotalsMatchCards, usageSnapshot } from "./gb-assert.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setAuthuser, setLoginOk, setSetting } from "../src/store.ts";
@@ -309,6 +310,7 @@ try {
   await options.setViewportSize({ width: 375, height: 812 });
   assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏下间隔表单不溢出");
   await options.setViewportSize({ width: 1280, height: 800 });
+  let overviewUsage;
   for (const theme of ["light", "dark"]) {
     await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
     await options.reload();
@@ -320,6 +322,8 @@ try {
     await options.getByRole("tab", { name: "概览", exact: true }).click();
     await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
     await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
+    overviewUsage = await usageSnapshot(options);
+    assertTotalsMatchCards(overviewUsage, `概览：${theme}`);
     const overviewAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(overviewAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `概览页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "提醒记录", exact: true }).click();
@@ -338,6 +342,9 @@ try {
     await popup.setViewportSize({ width: 392, height: 700 });
     await popup.goto(`chrome-extension://${id}/popup.html`);
     await popup.getByText("3.40 / 12.5 GB", { exact: true }).waitFor();
+    const popupUsage = await usageSnapshot(popup);
+    assertTotalsMatchCards(popupUsage, `弹窗：${theme}`);
+    assertSameUsage(popupUsage, overviewUsage, `弹窗与概览：${theme}`);
     assert.equal(await popup.evaluate(() => document.querySelector(".popup-shell").offsetHeight <= 600), true, "弹窗高度不超过 600px");
     await popup.screenshot({ path: join(output, `popup-${theme}.png`), fullPage: true });
     const popupAxe = await new AxeBuilder({ page: popup }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
