@@ -184,7 +184,7 @@ try {
   const after = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.deepEqual(after.data.cards.map((c) => [c.id, c.contact]), cardsBefore.data.cards.map((c) => [c.id, c.contact]), "改昵称不改卡片绑定");
   await page.getByRole("tab", { name: /^账号管理/ }).click();
-  for (const fold of await page.getByRole("button", { name: /^\d+ 张卡$/ }).all()) await fold.click();
+  for (const fold of await page.getByRole("button", { name: /^\d+ 张卡$/ }).all()) if (await fold.getAttribute("aria-expanded") !== "true") await fold.click();
   await page.getByRole("table").first().getByText("本人", { exact: true }).first().waitFor();
   await page.getByRole("tab", { name: "概览", exact: true }).click();
   await page.getByText("本人", { exact: true }).first().waitFor();
