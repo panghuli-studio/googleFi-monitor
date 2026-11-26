@@ -22,5 +22,5 @@ export interface RelayState {
   lastSyncedAt: number | null;
 }
 export interface RelayMessage { contactKey: string; text: string; dedupKey: string }
-export interface RelayMessageResult { ok: true; status: "queued" | "sent" }
+export interface RelayMessageResult { ok: boolean; status: "queued" | "sent" | "failed" | "cancelled" }
 export interface RelayMessageState { status: "queued" | "sent" | "failed" | "cancelled" }

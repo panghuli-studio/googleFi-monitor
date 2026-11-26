@@ -119,9 +119,10 @@ export function createRelayApi(db: DB) {
     const contact = db.prepare("SELECT chat_id FROM relay_contacts WHERE client_id = ? AND contact_key = ?").get(id, body.contactKey) as { chat_id: string | null } | undefined;
     if (!contact?.chat_id) return c.json({ error: "联系人尚未连接 Telegram" }, 409);
     const prior = db.prepare("SELECT contact_key, text, status FROM relay_messages WHERE client_id = ? AND dedup_key = ?").get(id, body.dedupKey) as { contact_key: string; text: string; status: string } | undefined;
-    if (prior && (prior.contact_key !== body.contactKey || prior.text !== body.text || !["queued", "sent"].includes(prior.status))) return c.json({ error: "通知标识冲突或接收目标已变更" }, 409);
+    if (prior && (prior.contact_key !== body.contactKey || prior.text !== body.text)) return c.json({ error: "通知标识冲突" }, 409);
     if (!prior) db.prepare("INSERT INTO relay_messages (client_id, contact_key, chat_id, dedup_key, text, next_attempt_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, body.contactKey, contact.chat_id, body.dedupKey, body.text, now());
-    return c.json({ ok: true, status: prior?.status === "sent" ? "sent" : "queued" });
+    const status = prior?.status ?? "queued";
+    return c.json({ ok: status === "queued" || status === "sent", status });
   });
   app.get("/messages", (c) => {
     const key = c.req.query("dedupKey");

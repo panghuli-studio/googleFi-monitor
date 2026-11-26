@@ -40,7 +40,7 @@ export interface ServiceOptions {
   dataDir: string;
   fetcher?: PageFetcher;
   sender?: Sender;
-  /** Only tests that exercise the shared Telegram logic turn this on; the server never uses the bot. */
+  /** Tests and one-shot maintenance can explicitly disable the server bot. */
   telegram?: boolean;
 }
 
@@ -66,7 +66,7 @@ export class Service {
     this.fetcher = opts.fetcher ?? fetchAccountPage;
     this.sender = opts.sender ?? telegramSender;
     this.bot = new BotRunner(this.db);
-    setSetting(this.db, "telegram_enabled", opts.telegram ? "1" : "0");
+    setSetting(this.db, "telegram_enabled", opts.telegram === false ? "0" : "1");
   }
 
   /** In-process mutex plus a file lock so the `collect` CLI never runs alongside `serve`. */
@@ -94,7 +94,7 @@ export class Service {
   async flush() {
     try {
       await flushOutbox(this.db, this.sender);
-      await flushRelayMessages(this.db, this.sender);
+      if (telegramEnabled(this.db)) await flushRelayMessages(this.db, this.sender);
     } catch (err) {
       console.error("发送通知失败", err instanceof Error ? err.message : err);
     }
