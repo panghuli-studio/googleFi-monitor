@@ -1,4 +1,4 @@
-/* global chrome, Response, console, setTimeout */
+/* global chrome, Response, console, setTimeout, document */
 import assert from "node:assert/strict";
 import { readFile, mkdtemp, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -88,6 +88,43 @@ const cached = await harness();
 try {
   const first = await cached.open();
   await cached.cachedCards(first);
+  // 一张卡关闭告警、一张卡没有联系人，检查弹窗的合并提醒行、卡名与划线铃铛。
+  await first.evaluate(async () => {
+    const send = (message) => chrome.runtime.sendMessage({ type: "monitor:request", ...message });
+    const { data } = await send({ path: "/api/config/export" });
+    for (const card of data.config.cards) {
+      if (card.displayName === "Data SIM B") card.alertsEnabled = false;
+      if (card.displayName === "Data SIM C") card.contact = null;
+    }
+    const saved = await send({ path: "/api/config", method: "PUT", body: { baseVersion: data.version, config: data.config } });
+    if (saved.status !== 200) throw new Error(`保存配置失败：${saved.status}`);
+  });
+  await first.reload();
+  await cached.cachedCards(first);
+  await first.setViewportSize({ width: 392, height: 700 });
+  const noContact = first.getByRole("button", { name: /张卡联系人未知/ });
+  await noContact.waitFor();
+  assert.match((await noContact.textContent()).replace(/\s/g, ""), /^[1-9]张卡联系人未知$/, "提醒行文案");
+  assert.equal(await first.getByText(/没有联系人|还没有联系人/).count(), 0, "旧文案已去掉");
+  const strips = await first.evaluate(() => [...document.querySelectorAll("main.popup-shell > div.rounded-\\[10px\\]")].filter((el) => /联系人未知/.test(el.textContent)).length);
+  assert.equal(strips, 1, "联系人未知与用量提醒合并在同一行里，只有一条提醒条");
+  const rowBox = await noContact.evaluate((el) => { const r = el.parentElement.getBoundingClientRect(); return { h: r.height, w: r.width }; });
+  assert.ok(rowBox.h < 44, `提醒行单行高度 ${rowBox.h}px`);
+  const bell = first.getByRole("img", { name: "告警已关闭", exact: true });
+  assert.equal(await bell.count(), 1, "只有关闭告警的卡有划线铃铛");
+  const rowOfBell = await bell.evaluate((el) => el.closest("div.grid[title]").textContent);
+  assert.match(rowOfBell, /Data SIM B/);
+  const geometry = await first.evaluate(() => [...document.querySelectorAll("main.popup-shell section[aria-label] div.grid[title]")].map((row) => {
+    const name = row.querySelector(".truncate");
+    const bar = row.querySelector("[role=progressbar]");
+    return { text: name?.textContent, clipped: name ? name.scrollWidth - name.clientWidth : null, bar: bar?.getBoundingClientRect().width };
+  }));
+  assert.ok(geometry.length >= 4, "弹窗每张卡一行");
+  for (const row of geometry) {
+    assert.ok(row.clipped <= 0, `卡名完整显示不被截断：${row.text} 超出 ${row.clipped}px`);
+    assert.ok(Math.abs(row.bar - 48) <= 1, `用量条宽 48px：${row.bar}`);
+  }
+  await first.screenshot({ path: ".scratch/popup-merged-strip.png" });
   await first.close();
   await cached.hold();
   const started = performance.now();

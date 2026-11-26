@@ -12,6 +12,8 @@ import { CardName } from "@/components/card-name"
 import { DailyChart } from "@/components/daily-chart"
 import { toast } from "sonner"
 
+import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
@@ -86,8 +88,7 @@ function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; la
   )
 }
 
-export function Overview({ state, goTo, focus, collect, collecting, refresh, title, addAccount }: {
-  title?: string
+export function Overview({ state, goTo, focus, collect, collecting, refresh, addAccount }: {
   state: AppState
   goTo: GoTo
   focus?: CardFocus | null
@@ -107,25 +108,14 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, tit
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          {title && <h1 className="text-[1.75rem] font-semibold tracking-[-0.01em]">{title}</h1>}
-          <p className="text-muted-foreground">{accounts.length > 1 ? `${accounts.length} 个 Fi 账号 · ${state.cards.length} 张卡` : ""}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50" aria-label="添加另一个 Fi 账号" title="添加另一个 Fi 账号" disabled={accounts.length >= 5} onClick={addAccount}>
-            <Plus className="size-[18px]" />
-          </button>
+        <div className="ml-auto flex items-center gap-3">
+          <Button type="button" variant="outline" size="icon-lg" className="rounded-full" aria-label="添加另一个 Fi 账号" title="添加另一个 Fi 账号" disabled={accounts.length >= 5} onClick={addAccount}>
+            <Plus />
+          </Button>
           <span className="text-[0.8125rem] text-muted-foreground">上次更新 {fmtAgo(state.lastSuccessAt, state.now)}</span>
-          <button
-            type="button"
-            className="inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-            aria-label="立即更新"
-            title="立即更新"
-            disabled={collecting || !canCollect}
-            onClick={collect}
-          >
-            {collecting ? <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <RefreshCw className="size-[18px]" />}
-          </button>
+          <Button type="button" size="icon-lg" className="rounded-full" aria-label="立即更新" title="立即更新" disabled={collecting || !canCollect} aria-busy={collecting} onClick={collect}>
+            <RefreshCw className={collecting ? "animate-spin" : ""} />
+          </Button>
         </div>
       </div>
 
@@ -143,10 +133,13 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, tit
         )}
         {noContact.length > 0 && (
           <Chip tone="warn">
-            {noContact.length} 张卡没有联系人，提醒发不出去 ·
-            <button type="button" className="inline-flex align-middle text-(--brand-text)" aria-label="去添加" title="去添加" onClick={() => goTo("contacts")}>
-              <Plus className="size-4" />
-            </button>
+            <Tooltip>
+              <TooltipTrigger delay={300} render={<span tabIndex={0} />}>{noContact.length} 张卡联系人未知</TooltipTrigger>
+              <TooltipContent>提醒发不出去</TooltipContent>
+            </Tooltip>
+            <Button type="button" variant="ghost" size="icon-xs" className="size-5 text-(--brand-text)" aria-label="去添加" title="去添加" onClick={() => goTo("contacts")}>
+              <Plus />
+            </Button>
           </Chip>
         )}
       </section>

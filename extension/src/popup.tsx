@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
-import { Plus, RefreshCw, Settings } from "lucide-react";
+import { BellOff, Info, Plus, RefreshCw, Send, Settings, ShieldAlert, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CardName } from "@/components/card-name";
 import { UsageBar } from "@/components/usage-bar";
-import { api, fmtAgo, fmtDay, useAppState, type AppState } from "@/lib/api";
+import { api, fmtAgo, useAppState, type AppState } from "@/lib/api";
 import { formatGb } from "@/lib/format-gb";
-import { accountCards, accountName, bySeverity, cardsWithoutContact, levelOf, totalGb } from "@/lib/usage-view";
+import { accountCards, accountName, bySeverity, cardsWithoutContact, cycleRange, levelOf, totalGb } from "@/lib/usage-view";
 import { useTheme } from "./theme";
 
 const openOptions = (hash = "") => void browser.tabs.create({ url: `${browser.runtime.getURL("/options.html")}${hash}` });
@@ -26,7 +28,7 @@ const SEV: Record<string, string> = { warn: "bg-(--warn-bg)", bad: "bg-(--bad-bg
 function Strip({ tone, children, action }: { tone: "warn" | "bad"; children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div role="alert" className={`flex items-center gap-2 rounded-[10px] px-3 py-2 text-[0.8125rem] ${tone === "bad" ? "bg-(--bad-bg)" : "bg-(--warn-bg)"}`}>
-      <span aria-hidden className={tone === "bad" ? "text-(--bad)" : "text-(--warn)"}>▲</span>
+      <TriangleAlert aria-hidden className={`size-4 shrink-0 ${tone === "bad" ? "text-(--bad)" : "text-(--warn)"}`} />
       <span className="min-w-0 grow">{children}</span>
       {action}
     </div>
@@ -56,9 +58,9 @@ function SetupView({ state }: { state: AppState }) {
           </ul>
         )}
       </section>
-      <button type="button" className="min-h-12 w-full rounded-[14px] bg-primary text-base font-medium text-primary-foreground hover:brightness-110" onClick={() => openOptions("#settings")}>
+      <Button type="button" size="lg" className="h-12 w-full text-base" onClick={() => openOptions("#settings")}>
         {hasLogin ? "继续设置" : "开始设置"}
-      </button>
+      </Button>
     </>
   );
 }
@@ -108,6 +110,11 @@ export function Popup() {
   const worst = state ? bySeverity(state.cards).find((c) => levelOf(c) !== "ok") : undefined;
   const noContact = state ? cardsWithoutContact(state) : [];
   const incident = state?.incidents[0];
+  const fix = incident ? (incident.type === "login" || incident.type === "account_mismatch"
+    ? <Button type="button" size="sm" className="shrink-0" onClick={() => void openOverview()}><ShieldAlert />重新登录 Google Fi</Button>
+    : incident.type === "notify_failed" || state?.telegram.error
+      ? <Button type="button" size="sm" className="shrink-0" onClick={() => openOptions("#settings")}><Send />检查 Telegram</Button>
+      : <Button type="button" size="sm" className="shrink-0" disabled={busy || checking} onClick={() => void collect()}><RefreshCw />重试</Button>) : null;
   const sub = !state ? "" : running ? note || `上次更新 ${fmtAgo(state.lastSuccessAt, state.now)}` : state.accounts.some((a) => a.loginOk === true) ? "设置还没有完成" : "还没有连接 Google Fi";
   return <main className="popup-shell flex flex-col gap-2">
     <Toaster theme={theme} />
@@ -116,25 +123,41 @@ export function Popup() {
         <span className="brand-icon flex size-8 shrink-0 items-center justify-center rounded-[10px] text-base" aria-hidden>◉</span>
         <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Google Fi Monitor</h1><p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{sub}{(checking || busy) && <>{sub && " · "}<span>正在更新…</span></>}</p></div>
       </div>
-      {running && <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground disabled:opacity-50" aria-label="立即更新" title="立即更新" disabled={busy || checking} onClick={() => void collect()}><RefreshCw className={`size-[18px] ${busy || checking ? "motion-safe:animate-spin" : ""}`} /></button>}
+      {running && (fix ? fix : <Button type="button" size="icon-lg" className="rounded-full" aria-label="立即更新" title="立即更新" disabled={busy || checking} onClick={() => void collect()}><RefreshCw className={busy || checking ? "motion-safe:animate-spin" : ""} /></Button>)}
     </header>
-    {checkError && <Strip tone="warn" action={<button type="button" className="shrink-0 font-medium text-(--brand-text)" onClick={retry}>重试</button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
-    {!state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><button type="button" className="mt-3 rounded-[14px] border px-4 py-2" onClick={() => void mutate()}>重试</button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? checking ? <p role="status" className="rounded-[14px] bg-card px-4 py-3 text-sm text-muted-foreground">正在检查已有的 Google Fi 登录状态…</p> : checkError ? null : <SetupView state={state} /> : <>
-      {!state.readiness.ready && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><span aria-hidden className="text-(--warn)">i</span><span className="grow">设置还没有完成：{state.readiness.missing[0]}</span><button type="button" className="rounded-lg px-2 py-1 text-(--brand-text) hover:bg-secondary" onClick={() => openOptions("#settings")}>继续设置</button></div>}
+    {checkError && <Strip tone="warn" action={<Button type="button" variant="ghost" size="sm" className="shrink-0 text-(--brand-text)" onClick={retry}>重试</Button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
+    {!state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><Button type="button" variant="outline" className="mt-3" onClick={() => void mutate()}>重试</Button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? checking ? <p role="status" className="rounded-[14px] bg-card px-4 py-3 text-sm text-muted-foreground">正在检查已有的 Google Fi 登录状态…</p> : checkError ? null : <SetupView state={state} /> : <>
+      {!state.readiness.ready && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><Info aria-hidden className="size-4 shrink-0 text-(--warn)" /><span className="grow">设置还没有完成：{state.readiness.missing[0]}</span><Button type="button" variant="ghost" size="sm" className="text-(--brand-text)" onClick={() => openOptions("#settings")}>继续设置</Button></div>}
       {incident && <Strip tone="bad">{incident.title}{state.incidents.length > 1 ? `等 ${state.incidents.length} 项` : ""}</Strip>}
-      {worst && !incident && <Strip tone={levelOf(worst) === "bad" ? "bad" : "warn"}><b>{worst.displayName} 已用 {Math.round(worst.percent ?? 0)}%</b> · {worst.contact ? `已通知 ${state.contacts.find((c) => c.key === worst.contact)?.name ?? ""}` : "这张卡没有联系人"}</Strip>}
-      {noContact.length > 0 && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><span aria-hidden className="text-(--warn)">i</span><span className="grow">{noContact.length} 张卡还没有联系人</span><button type="button" className="inline-flex rounded-lg p-1 text-(--brand-text) hover:bg-secondary" aria-label="去添加" title="去添加" onClick={() => openOptions("#contacts")}><Plus className="size-[18px]" /></button></div>}
+      {((worst && !incident) || noContact.length > 0) && (
+        <div className={`flex items-center gap-2 rounded-[10px] px-3 py-2 text-[0.8125rem] ${worst && !incident && levelOf(worst) === "bad" ? "bg-(--bad-bg)" : "bg-(--warn-bg)"}`}>
+          {worst && !incident && (
+            <span role="alert" className="inline-flex min-w-0 items-center gap-1 font-medium" title={`${worst.displayName} 已用 ${Math.round(worst.percent ?? 0)}% · ${worst.contact ? `已通知 ${state.contacts.find((c) => c.key === worst.contact)?.name ?? ""}` : "这张卡联系人未知"}`}>
+              <TriangleAlert aria-hidden className={`size-4 shrink-0 ${levelOf(worst) === "bad" ? "text-(--bad)" : "text-(--warn)"}`} />
+              <span className="truncate">{worst.displayName.replace(/ tg-.*/, "")} {Math.round(worst.percent ?? 0)}%</span>
+            </span>
+          )}
+          {worst && !incident && noContact.length > 0 && <span aria-hidden>·</span>}
+          {noContact.length > 0 && (
+            <Button type="button" variant="ghost" size="sm" className="h-auto min-w-0 gap-1 px-1 py-0.5 text-[0.8125rem] font-normal" title={`${noContact.length} 张卡联系人未知 · 提醒发不出去，去添加`} onClick={() => openOptions("#contacts")}>
+              <Info aria-hidden className="size-4 text-(--warn)" />
+              <span>{noContact.length} 张卡联系人未知</span>
+              <Plus aria-hidden className="size-4 text-(--brand-text)" />
+            </Button>
+          )}
+        </div>
+      )}
       {state.accounts.map((account, ai) => {
         const cards = accountCards(state, account);
         return <section key={account.id} aria-label={accountName(state, account)} className="overflow-hidden rounded-[14px] bg-card pb-1">
           <div className="mb-1 flex items-center justify-between gap-3 bg-secondary px-4 py-2" style={{ borderLeft: `4px solid var(--acct-${(ai % 5) + 1})` }}>
-            <span><b>{accountName(state, account)}</b> {account.cycle && <span className="text-[0.8125rem] text-muted-foreground">{fmtDay(account.cycle.start)} – {fmtDay(account.cycle.end - 1)}</span>}</span>
+            <span><b>{accountName(state, account)}</b> {account.cycle && <span className="text-[0.8125rem] text-muted-foreground">{cycleRange(account)}</span>}</span>
             <span className="tabular-nums"><b>{formatGb(totalGb(cards))}</b> <span className="text-[0.8125rem] text-muted-foreground">GB</span></span>
           </div>
           {bySeverity(cards).map((c) => {
             const level = levelOf(c);
-            return <div key={c.id} className={`mx-2 grid min-h-9 grid-cols-[minmax(0,1fr)_64px_86px] items-center gap-3 rounded-[10px] px-2 ${SEV[level] ?? ""}`} title={`${c.displayName}：限额 ${c.limitGb} GB，${c.warningPercent}% 提醒${c.status === "unavailable" && c.statusReason ? `；${c.statusReason}` : ""}`}>
-              <span className="truncate font-medium">{level !== "ok" && <span aria-hidden style={{ color: `var(--${level})` }}>▲ </span>}<CardName card={c} index={state.cards.indexOf(c)} /><span className="sr-only">{level !== "ok" ? `，${level === "bad" ? "已达限额" : "接近限额"} ${Math.round(c.percent ?? 0)}%` : c.status === "unavailable" ? "，无法更新" : ""}</span></span>
+            return <div key={c.id} className={`mx-2 grid min-h-9 grid-cols-[minmax(0,1fr)_48px_74px] items-center gap-2 rounded-[10px] px-2 ${SEV[level] ?? ""}`} title={`${c.displayName}：限额 ${c.limitGb} GB，${c.warningPercent}% 提醒${c.status === "unavailable" && c.statusReason ? `；${c.statusReason}` : ""}`}>
+              <span className="flex min-w-0 items-center gap-1 font-medium">{level !== "ok" && <TriangleAlert aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--${level})` }} />}<CardName card={c} index={state.cards.indexOf(c)} keySlot={false} />{!c.alertsEnabled && <Tooltip><TooltipTrigger delay={300} render={<span role="img" aria-label="告警已关闭" tabIndex={0} className="inline-flex shrink-0 text-muted-foreground" />}><BellOff className="size-3.5" /></TooltipTrigger><TooltipContent>告警已关闭</TooltipContent></Tooltip>}<span className="sr-only">{level !== "ok" ? `，${level === "bad" ? "已达限额" : "接近限额"} ${Math.round(c.percent ?? 0)}%` : c.status === "unavailable" ? "，无法更新" : ""}</span></span>
               <UsageBar className="h-1.5" percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName}（${c.warningPercent}% 时提醒）`} />
               <span className="whitespace-nowrap text-right text-[0.8125rem] tabular-nums" style={level !== "ok" ? { fontWeight: 600, color: `var(--${level})` } : undefined}>{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span>
             </div>;
@@ -143,7 +166,7 @@ export function Popup() {
       })}
     </>}
     <footer className="-mx-4 -mb-4 mt-2 flex items-center justify-between rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
-      <button type="button" className="inline-flex rounded-lg p-1 hover:bg-card" aria-label="打开概览" title="打开概览" onClick={() => void openOverview()}><Settings className="size-[18px]" /></button>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="打开概览" title="打开概览" onClick={() => void openOverview()}><Settings /></Button>
       <span className="text-muted-foreground">V 0.1.0</span>
     </footer>
   </main>;

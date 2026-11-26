@@ -122,11 +122,11 @@ db.close();
   await pairingPage.getByRole("tab", { name: /^基本设置/ }).click();
   assert.equal(await pairingPage.getByRole("spinbutton", { name: "更新间隔", exact: true }).inputValue(), "1", "新安装默认间隔数值为 1");
   assert.equal(await pairingPage.getByRole("combobox", { name: "单位", exact: true }).filter({ hasText: "小时" }).count(), 1, "新安装默认间隔单位为小时");
-  await pairingPage.getByText("每隔 1 小时自动更新流量", { exact: true }).waitFor();
+  assert.equal(await pairingPage.getByText(/自动更新流量/).count(), 0, "更新间隔没有重复的说明文字");
   await pairingPage.getByRole("button", { name: /，连接设置$/ }).click();
-  await pairingPage.getByRole("dialog").getByRole("button", { name: "连接后台", exact: true }).waitFor();
+  await pairingPage.getByRole("dialog").getByRole("button", { name: "连接", exact: true }).waitFor();
   const telegramDialog = pairingPage.getByRole("dialog");
-  await telegramDialog.getByRole("heading", { name: "连接Telegram", exact: true }).waitFor();
+  await telegramDialog.getByRole("heading", { name: "连接 Telegram", exact: true }).waitFor();
   assert.equal(await telegramDialog.getByRole("table").count(), 0, "Telegram 弹窗不包含卡片表");
   assert.equal(await telegramDialog.getByRole("button", { name: /^删除 / }).count(), 0, "Telegram 弹窗不包含删卡入口");
   assert.equal(await telegramDialog.getByRole("heading", { name: "开始使用", exact: true }).count(), 0, "Telegram 弹窗没有步骤向导");
@@ -135,7 +135,7 @@ db.close();
   assert.equal(await pairingPage.getByRole("button", { name: "粘贴 token", exact: true }).count(), 0);
   await pairingPage.setViewportSize({ width: 375, height: 812 });
   await pairingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
-  await pairingPage.getByRole("button", { name: "连接后台", exact: true }).scrollIntoViewIfNeeded();
+  await pairingPage.getByRole("button", { name: "连接", exact: true }).scrollIntoViewIfNeeded();
   await pairingPage.screenshot({ path: join(output, "relay-pairing-375.png") });
   await runAxe(pairingPage, "后台配对表单无障碍检查");
   await pairingPage.close();
@@ -531,14 +531,14 @@ try {
       globalThis.intervalAlarmTrace[index].applied = applied?.periodInMinutes;
     };
   });
-  const helpLabel = (minutes) => minutes % 60 === 0 ? `每隔 ${minutes / 60} 小时自动更新流量` : `每隔 ${minutes} 分钟自动更新流量`;
   for (const [text, unit, minutes, enter] of [["7", "分钟", 7, true], ["5", "小时", 300, false], ["30", "分钟", 30, true], ["1.5", "小时", 90, false], ["1.2", "小时", 72, true], ["1", "分钟", 1, true]]) {
     await chooseUnit(unit);
     await intervalInput.fill(text);
+    const savesBefore = await options.evaluate(() => globalThis.intervalSaveCount);
     if (enter) await intervalInput.press("Enter");
     else await options.getByRole("button", { name: "保存", exact: true }).click();
-    // waitForFunction treats an async predicate as truthy before it resolves; this label changes after the save finishes.
-    await options.getByText(helpLabel(minutes), { exact: true }).waitFor();
+    // 同步谓词：保存请求已发出后再取 latestIntervalSave（它是 Promise，下面的 evaluate 会等它完成）。
+    await options.waitForFunction((n) => globalThis.intervalSaveCount > n, savesBefore);
     const saved = await options.evaluate(() => globalThis.latestIntervalSave);
     assert.equal(saved.status, 200, "真实配置保存请求已成功完成");
     assert.equal(saved.hours, minutes / 60);
@@ -571,6 +571,28 @@ try {
   await options.setViewportSize({ width: 375, height: 812 });
   await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await options.setViewportSize({ width: 1280, height: 800 });
+  {
+    // 顶栏外观菜单：标题行右侧，点选立即换主题并写入 googlefi-theme；基本设置没有外观卡片。
+    await options.getByRole("heading", { name: "流量更新间隔", exact: true }).waitFor();
+    assert.equal(await options.getByRole("heading", { name: "外观", exact: true }).count(), 0, "基本设置没有外观卡片");
+    assert.equal(await options.getByRole("combobox", { name: "颜色模式" }).count(), 0);
+    const appearance = options.locator("header").first().getByRole("button", { name: "外观", exact: true });
+    const box = await appearance.boundingBox();
+    assert.ok(box.x + box.width / 2 > 600, `外观按钮在顶栏右侧：x=${box.x}`);
+    await appearance.click();
+    await options.getByRole("menuitemradio", { name: "深色", exact: true }).click();
+    await options.waitForFunction(() => document.documentElement.classList.contains("dark"));
+    assert.equal(await options.evaluate(() => localStorage.getItem("googlefi-theme")), "dark");
+    await options.getByRole("menuitemradio").first().waitFor({ state: "detached" });
+    await appearance.click();
+    assert.equal(await options.getByRole("menuitemradio", { name: "深色", exact: true }).getAttribute("aria-checked"), "true");
+    await options.getByRole("menuitemradio", { name: "跟随系统", exact: true }).click();
+    await options.waitForFunction(() => localStorage.getItem("googlefi-theme") === null);
+    for (const tab of ["概览", "联系人", "提醒记录", "基本设置"]) {
+      await options.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+      assert.equal(await options.locator("header").first().getByRole("button", { name: "外观", exact: true }).count(), 1, `${tab}页顶栏有外观按钮`);
+    }
+  }
   let overviewUsage;
   for (const theme of ["light", "dark"]) {
     await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);

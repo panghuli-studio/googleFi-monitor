@@ -4,6 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, Send } from "lucide-react"
 
+import { HostingCard } from "@/components/hosting-card"
 import { TelegramStep } from "@/components/telegram-step"
 import { TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
@@ -11,15 +12,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "cn"
 import { api, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
 
-const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-secondary disabled:opacity-50"
-
-export function SettingsTab({ state, refresh, appearance, telegramError }: {
+export function SettingsTab({ state, refresh, relogin, telegramError }: {
   state: AppState
   refresh: () => void
-  appearance?: React.ReactNode
+  relogin?: () => void
   telegramError?: string | null
 }) {
   const [setupOpen, setSetupOpen] = useState(false)
@@ -35,6 +35,7 @@ export function SettingsTab({ state, refresh, appearance, telegramError }: {
     } finally { setTesting(false) }
   }
 
+  const telegramLabel = state.telegram.botUsername ? `@${state.telegram.botUsername}` : "Telegram"
   const connected = state.telegram.configured && Boolean(main?.connected)
   const connectionError = telegramError || state.telegram.error
   const connectionText = !state.telegram.configured ? (isExtensionRuntime() ? "未连接后台" : "未设置机器人") : connectionError ? "Telegram 连不上" : connected ? "已连接" : "待 Telegram 确认"
@@ -42,33 +43,26 @@ export function SettingsTab({ state, refresh, appearance, telegramError }: {
 
   return (
     <div className="flex flex-col gap-6">
+      {!isExtensionRuntime() && relogin && <HostingCard state={state} relogin={relogin} />}
       {state.telegram.enabled && (
       <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
         <h2 className="text-lg font-semibold">告警设置</h2>
         {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <b className="min-w-[7em]">Telegram</b>
-            <Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={`${connectionText}，${connected ? "发送测试消息" : "连接设置"}`} title={connected ? "发送测试消息" : "连接设置"} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : setSetupOpen(true)}><Send className="size-4" /><span>{testing ? "正在发送…" : connectionText}</span></Button>
-            {state.telegram.botUsername && <span className="text-[0.8125rem] text-muted-foreground">@{state.telegram.botUsername}</span>}
-          </div>
-          <div className="flex items-center gap-3">
-            {connected && <button type="button" className={ICON_BTN} aria-label="连接设置" title="连接设置" onClick={() => setSetupOpen(true)}><ArrowLeftRight className="size-[18px]" /></button>}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-transparent py-3">
+          <Tooltip>
+            <TooltipTrigger delay={300} render={<Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={`${telegramLabel}，${connectionText}，${connected ? "发送测试消息" : "连接设置"}`} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : setSetupOpen(true)} />}>
+              <Send className="size-4" /><span>{telegramLabel}</span>
+            </TooltipTrigger>
+            <TooltipContent>{connectionText}</TooltipContent>
+          </Tooltip>
+          {connected && <Button type="button" variant="ghost" size="icon" aria-label="连接设置" title="连接设置" onClick={() => setSetupOpen(true)}><ArrowLeftRight /></Button>}
         </div>
       </section>
       )}
 
       <UsageIntervalForm key={state.intervalHours} state={state} refresh={refresh} />
 
-      {appearance && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-card p-6">
-          <h2 className="text-lg font-semibold">外观</h2>
-          {appearance}
-        </section>
-      )}
-
-      <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>连接Telegram</DialogTitle></DialogHeader><TelegramStep state={state} refresh={refresh} /></DialogContent></Dialog>
+      <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>连接 Telegram</DialogTitle></DialogHeader><TelegramStep state={state} refresh={refresh} /></DialogContent></Dialog>
       {!isExtensionRuntime() && <TelegramRelayPairing />}
     </div>
   )
@@ -99,7 +93,6 @@ function UsageIntervalForm({ state, refresh }: { state: AppState; refresh: () =>
   const [unit, setUnit] = useState<IntervalUnit>(initial.unit)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
-  const saved = describeInterval(state.intervalHours)
   const changeUnit = (next: IntervalUnit) => {
     if (next === unit) return
     const n = Number(value)
@@ -125,9 +118,9 @@ function UsageIntervalForm({ state, refresh }: { state: AppState; refresh: () =>
   return <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
     <h2 className="text-lg font-semibold">流量更新间隔</h2>
     <form noValidate className="flex max-w-[420px] flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <Label htmlFor="usage-interval">更新间隔</Label>
+      <Label htmlFor="usage-interval" className="sr-only">更新间隔</Label>
       <div className="grid grid-cols-2 items-center gap-3 sm:grid-cols-[1fr_7rem_auto]">
-        <Input id="usage-interval" type="number" min={1} step="any" required disabled={saving} value={value} aria-invalid={Boolean(error)} aria-describedby={error ? "usage-interval-error usage-interval-help" : "usage-interval-help"} onChange={(e) => { setValue(e.target.value); setError("") }} />
+        <Input id="usage-interval" type="number" min={1} step="any" required disabled={saving} value={value} aria-invalid={Boolean(error)} aria-describedby={error ? "usage-interval-error" : undefined} onChange={(e) => { setValue(e.target.value); setError("") }} />
         <Select items={UNIT_ITEMS} value={unit} disabled={saving} onValueChange={(v) => changeUnit(v as IntervalUnit)}>
           <SelectTrigger className="w-full" aria-label="单位">
             <SelectValue />
@@ -138,7 +131,6 @@ function UsageIntervalForm({ state, refresh }: { state: AppState; refresh: () =>
         </Select>
         <Button type="submit" disabled={saving} className="col-span-2 sm:col-span-1">{saving ? "保存中…" : "保存"}</Button>
       </div>
-      <p id="usage-interval-help" className="text-sm text-muted-foreground">每隔 {saved.value} {saved.unit === "hour" ? "小时" : "分钟"}自动更新流量</p>
       {error && <p id="usage-interval-error" role="alert" className="text-sm text-destructive">{error}</p>}
     </form>
   </section>
