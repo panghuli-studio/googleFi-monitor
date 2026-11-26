@@ -384,17 +384,11 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
   if (!main?.connected) {
     return (
       <>
-        <p className="text-muted-foreground">机器人 @{bot} 已就绪</p>
+        <p className="text-muted-foreground">{isExtensionRuntime() ? "后台已连接，" : ""}机器人 @{bot} 已就绪，请在 Telegram 中确认身份。</p>
         {state.telegram.error && <p role="alert" className="text-sm text-destructive">{state.telegram.error}</p>}
         {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
-        {main?.invitePending ? (
-          <div className="flex flex-col gap-3">
-            <p role="status" className="text-muted-foreground">等待 Telegram 接通，收到确认后这里会自动更新。</p>
-            <Button type="button" variant="outline" className="w-fit" onClick={() => void connect()}>重新打开连接</Button>
-          </div>
-        ) : (
-          <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={() => void connect()}>在 Telegram 里连接 ↗</button>
-        )}
+        {main?.invitePending && <p role="status" className="text-muted-foreground">待 Telegram 确认，请在打开的聊天中点“开始”。</p>}
+        <Button type="button" className="w-fit" onClick={() => void connect()}>前往 Telegram 确认连接</Button>
       </>
     )
   }

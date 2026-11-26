@@ -36,8 +36,8 @@ export function SettingsTab({ state, refresh, appearance, telegramError }: {
 
   const connected = state.telegram.configured && Boolean(main?.connected)
   const connectionError = telegramError || state.telegram.error
-  const connectionText = !state.telegram.configured ? "未连接" : connectionError ? "Telegram 连不上" : connected ? "已连接" : main?.invitePending ? "等待开始" : "未连接"
-  const connectionTone = connectionError && state.telegram.configured ? "bg-(--bad-bg) text-(--bad)" : connected ? "bg-(--ok-bg) text-(--ok)" : state.telegram.configured && main?.invitePending ? "bg-(--warn-bg) text-(--warn)" : "bg-secondary text-foreground"
+  const connectionText = !state.telegram.configured ? (isExtensionRuntime() ? "未连接后台" : "未设置机器人") : connectionError ? "Telegram 连不上" : connected ? "已连接" : "待 Telegram 确认"
+  const connectionTone = connectionError && state.telegram.configured ? "bg-(--bad-bg) text-(--bad)" : connected ? "bg-(--ok-bg) text-(--ok)" : state.telegram.configured ? "bg-(--warn-bg) text-(--warn)" : "bg-secondary text-foreground"
 
   return (
     <div className="flex flex-col gap-6">
