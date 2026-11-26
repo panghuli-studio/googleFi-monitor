@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { URL } from "node:url";
 import { chromium } from "playwright";
-import AxeBuilder from "@axe-core/playwright";
+import { runAxe } from "./axe.mjs";
 import { assertSameUsage, assertTotalsMatchCards, usageSnapshot } from "./gb-assert.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
@@ -116,7 +116,7 @@ db.close();
   assert.equal(await pairingPage.getByRole("spinbutton", { name: "更新间隔", exact: true }).inputValue(), "1", "新安装默认间隔数值为 1");
   assert.equal(await pairingPage.getByRole("combobox", { name: "单位", exact: true }).filter({ hasText: "小时" }).count(), 1, "新安装默认间隔单位为小时");
   await pairingPage.getByText("每隔 1 小时自动更新流量", { exact: true }).waitFor();
-  await pairingPage.getByRole("button", { name: "连接设置", exact: true }).click();
+  await pairingPage.getByRole("button", { name: /，连接设置$/ }).click();
   await pairingPage.getByRole("dialog").getByRole("button", { name: "连接后台", exact: true }).waitFor();
   const telegramDialog = pairingPage.getByRole("dialog");
   await telegramDialog.getByRole("heading", { name: "连接Telegram", exact: true }).waitFor();
@@ -130,8 +130,7 @@ db.close();
   await pairingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await pairingPage.getByRole("button", { name: "连接后台", exact: true }).scrollIntoViewIfNeeded();
   await pairingPage.screenshot({ path: join(output, "relay-pairing-375.png") });
-  const pairingAxe = await new AxeBuilder({ page: pairingPage }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-  assert.deepEqual(pairingAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), [], "后台配对表单无障碍检查");
+  await runAxe(pairingPage, "后台配对表单无障碍检查");
   await pairingPage.close();
   await worker.evaluate(() => { globalThis.fiSessionExpired = true; });
   const expiredPopup = await context.newPage();
@@ -252,8 +251,7 @@ try {
       await options.getByRole("option", { name: /Fi 账号 2/ }).click();
       await chart.getByTestId("daily-scope").filter({ hasText: "Fi 账号 2" }).waitFor();
     }
-    const dailyAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-    assert.deepEqual(dailyAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), [], "每日用量折线图无障碍检查");
+    await runAxe(options, "每日用量折线图无障碍检查");
   }
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("tabpanel", { name: "联系人" }).getByText("联系人 1", { exact: true }).waitFor();
@@ -374,8 +372,7 @@ try {
     await options.getByRole("tab", { name: /^基本设置/ }).click();
     await options.getByRole("heading", { name: "流量更新间隔", exact: true }).waitFor();
     await options.screenshot({ path: join(output, `settings-${theme}-1280.png`), fullPage: true });
-    const axe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-    assert.deepEqual(axe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `设置页无障碍检查：${theme}`);
+    await runAxe(options, `设置页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "概览", exact: true }).click();
     await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
     await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
@@ -408,13 +405,11 @@ try {
     await options.setViewportSize({ width: 1280, height: 900 });
     overviewUsage = await usageSnapshot(options);
     assertTotalsMatchCards(overviewUsage, `概览：${theme}`);
-    const overviewAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-    assert.deepEqual(overviewAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `概览页无障碍检查：${theme}`);
+    await runAxe(options, `概览页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "提醒记录", exact: true }).click();
     await options.getByRole("region", { name: "提醒记录" }).waitFor();
     await options.screenshot({ path: join(output, `events-${theme}-1280.png`), fullPage: true });
-    const eventsAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-    assert.deepEqual(eventsAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `提醒记录页无障碍检查：${theme}`);
+    await runAxe(options, `提醒记录页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "联系人", exact: true }).click();
     await options.screenshot({ path: join(output, `contacts-${theme}-1280.png`), fullPage: true });
     await options.setViewportSize({ width: 375, height: 812 });
@@ -431,8 +426,7 @@ try {
     assertSameUsage(popupUsage, overviewUsage, `弹窗与概览：${theme}`);
     assert.equal(await popup.evaluate(() => document.querySelector(".popup-shell").offsetHeight <= 600), true, "弹窗高度不超过 600px");
     await popup.screenshot({ path: join(output, `popup-${theme}.png`), fullPage: true });
-    const popupAxe = await new AxeBuilder({ page: popup }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-    assert.deepEqual(popupAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => ({ target: node.target, detail: node.failureSummary })) })), [], `弹窗无障碍检查：${theme}`);
+    await runAxe(popup, `弹窗无障碍检查：${theme}`);
     await popup.close();
   }
   await options.reload();
