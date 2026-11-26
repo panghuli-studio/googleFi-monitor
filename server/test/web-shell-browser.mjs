@@ -9,7 +9,7 @@ import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { chromium } from "playwright";
-import AxeBuilder from "@axe-core/playwright";
+import { runAxe } from "./axe.mjs";
 import { buildState } from "../src/api-core.ts";
 import { Service } from "../src/service.ts";
 import { configuredDb } from "./helpers.ts";
@@ -31,10 +31,7 @@ const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
 await new Promise((r) => server.once("listening", r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ channel: "chromium", headless: true });
-const axe = async (page, label) => {
-  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-  assert.deepEqual(result.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), [], label);
-};
+const axe = (page, label) => runAxe(page, label);
 const open = async (colorScheme, viewport = { width: 1280, height: 900 }) => {
   const context = await browser.newContext({ viewport, colorScheme, reducedMotion: "reduce" });
   const page = await context.newPage();

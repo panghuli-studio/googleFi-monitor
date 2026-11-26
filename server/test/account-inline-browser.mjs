@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { URL } from "node:url";
 import { chromium } from "playwright";
-import AxeBuilder from "@axe-core/playwright";
+import { runAxe } from "./axe.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setLoginOk, setSetting } from "../src/store.ts";
 import { bindChats, configuredDb } from "./helpers.ts";
@@ -260,8 +260,7 @@ try {
     await page.screenshot({ path: join(output, `${view}-disconnect-not-released.png`) });
   };
   await verifyConnection(table, "overview");
-  const overviewAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-  assert.deepEqual(overviewAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), []);
+  await runAxe(page, "概览 1280 浅色");
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await page.screenshot({ path: join(output, `overview-${width}.png`), fullPage: true });
@@ -288,14 +287,12 @@ try {
     await page.screenshot({ path: join(output, `header-${width}-menu.png`) });
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
-    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-    assert.deepEqual(axe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), []);
+    await runAxe(page, `头部 ${width}px`);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.screenshot({ path: join(output, "overview-dark.png"), fullPage: true });
-  const darkAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-  assert.deepEqual(darkAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), []);
+  await runAxe(page, "概览 1280 深色");
   const putMain = (patch) => page.evaluate(async (patch) => {
     const { data } = await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/config/export" });
     Object.assign(data.config.cards.find((c) => c.id === "main"), patch);
