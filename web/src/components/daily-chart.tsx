@@ -74,7 +74,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
           <ChartContainer config={config} className="aspect-auto h-56 w-full" role="img" aria-label={`每日用量折线图：${summary}`} data-testid="daily-chart">
             <LineChart data={rows} accessibilityLayer={false} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
-              <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
+              <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} interval="equidistantPreserveStart" />
               <YAxis width={36} tickLine={false} axisLine={false} domain={[0, (max: number) => Math.max(0.1, Math.ceil(max * 10) / 10)]} />
               <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<DailyTooltip series={visible} />} />
               {series.map((s) => {

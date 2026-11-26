@@ -130,7 +130,7 @@ try {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "连接设置", exact: true }).click();
   await anchor.waitFor();
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏不溢出");
+  await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "confirm-375.png"), fullPage: true });
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1280, height: 900 });

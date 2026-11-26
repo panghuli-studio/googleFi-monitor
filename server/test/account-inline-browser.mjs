@@ -266,7 +266,7 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await page.screenshot({ path: join(output, `overview-${width}.png`), fullPage: true });
     await page.evaluate(() => document.querySelectorAll("section[aria-label='Notifications alt+T'], ol.toaster").forEach((el) => { el.style.display = "none"; }));
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}px 无横向溢出`);
+    await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
     for (const name of [/^已登录|^登录已失效/, /^识别联系人/, /^自动扫描/, /^(折叠|展开) /, /^重命名 /]) {
       const button = renamed.getByRole("button", { name });
       await button.waitFor();

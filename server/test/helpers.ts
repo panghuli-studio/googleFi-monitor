@@ -20,8 +20,10 @@ export function variant(mutate: (text: string) => string, html = FIXTURE): strin
   return html.replace(/data-d="([^"]*)"/, (_m, d: string) => `data-d="${encode(mutate(decode(d)))}"`);
 }
 
-/** Sets the first day of a card's "Device" series to the given byte count. */
-export function withUsage(usage: Record<string, number>, html = FIXTURE): string {
+const SPREAD = [0.4, 0.2, 0.1, 0.15, 0.05, 0.1];
+
+/** Sets the first day of a card's "Device" series to the given byte count; `spread` splits it over the first days so charts get a multi-day shape. */
+export function withUsage(usage: Record<string, number>, html = FIXTURE, spread = false): string {
   return variant((text) => {
     const data = JSON.parse(text);
     const details = data["3"][27][10] as [string, unknown][];
@@ -34,6 +36,12 @@ export function withUsage(usage: Record<string, number>, html = FIXTURE): string
         if (Array.isArray(n[2]) && n[2][1] === "Device" && Array.isArray(n[3])) {
           n[3] = n[3].map(() => 0);
           n[3][0] = usage[id];
+          if (spread) {
+            const shift = Object.keys(usage).indexOf(id);
+            const parts = SPREAD.map((_, i) => Math.round(usage[id] * SPREAD[(i + shift) % SPREAD.length]));
+            parts.forEach((v, i) => { if (i < n[3].length) n[3][i] = v; });
+            n[3][0] += usage[id] - parts.reduce((a, b) => a + b, 0);
+          }
         }
         stack.push(...n);
       }

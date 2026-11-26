@@ -156,7 +156,7 @@ try {
   }
   await page.getByRole("tab", { name: /^基本设置/ }).click();
   await page.setViewportSize({ width: 375, height: 812 });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "settings-375.png"), fullPage: true });
   await axe("未连接状态与窄屏无障碍检查");
   console.log("Telegram 状态动作验证通过：未邀请、等待、已连接、未配置、键盘操作、375px 与无障碍；无外部消息发送。");

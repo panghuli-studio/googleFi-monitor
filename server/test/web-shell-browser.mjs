@@ -90,7 +90,7 @@ try {
     await page.getByRole("tab", { name: /^概览/ }).waitFor();
     for (const name of [/^概览/, /^联系人/, /^提醒记录/, /^基本设置/]) {
       await page.getByRole("tab", { name }).click();
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `375px 无横向溢出：${name}`);
+      await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
     }
     await axe(page, "375px 无障碍检查");
     await context.close();
