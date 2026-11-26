@@ -26,7 +26,7 @@
 | 卡片/分组（账号分组、设置分组） | `Card`（`CardHeader`、`CardContent`） | 一块相对独立的内容 | 卡片里不再套卡片；纯排版分隔用 `Separator` | 空、加载、出错 |
 | 折叠（账号块、令牌说明） | `Collapsible`（缺则 `shadcn add collapsible`） | 默认收起的次要内容 | 重要内容不折叠；多项互斥用 `Accordion` | 展开/收起、`aria-expanded`、键盘 |
 | 菜单（登录、扫描、更多） | `DropdownMenu`（`DropdownMenuItem`、`DropdownMenuCheckboxItem`、`DropdownMenuSeparator`） | 一个图标收纳 2 个以上相关动作；可勾选项用 `CheckboxItem` | 单个动作直接放按钮；不手写 `role="menu"` | 聚焦、方向键、禁用项、选中 |
-| 折线图（每日用量） | `components/ui/chart`（`ChartContainer`、`ChartTooltip`、`ChartLegend`，底层 Recharts） | 多序列随时间的用量 | 不手写 `<svg>` 画图；单个数字用文字 | 空、加载、悬停提示含日期和每条线数值、图例可切换显示 |
+| 折线图（用量统计） | `components/ui/chart`（`ChartContainer`，底层 Recharts）；提示框是同样式的普通 `div`，因为要按悬停的线和键盘位置自行定位 | 多序列随时间的用量 | 不手写 `<svg>` 画图；单个数字用文字；不放图例，靠颜色加线型区分 | 空、加载、悬停折线加粗并提示被悬停的线、日期和当天各线数值，键盘左右键换日期、上下键换折线 |
 | 图标提示（title 悬停说明） | `Tooltip` | 图标按钮的补充说明 | 不承载唯一信息（触屏看不到），仍要 `aria-label` | 聚焦时也显示 |
 | 加载占位 | `Skeleton` | 首次加载、无缓存时 | 已有缓存时保留旧数据并显示更新中 | 与真实布局同尺寸，避免跳动 |
 

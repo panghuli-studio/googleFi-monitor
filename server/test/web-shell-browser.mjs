@@ -85,6 +85,12 @@ try {
     const { context, page } = await open("light", { width: 375, height: 812 });
     await page.goto(origin);
     await page.getByRole("tab", { name: /^概览/ }).waitFor();
+    const stats = page.locator("section").filter({ has: page.getByRole("heading", { name: "用量统计", exact: true }) });
+    await stats.waitFor();
+    const accountSelect = stats.getByRole("combobox", { name: "账号", exact: true });
+    assert.equal(await accountSelect.count(), 1, "只有一个账号时账号下拉也显示");
+    assert.equal(await accountSelect.isDisabled(), true, "只有一个账号时账号下拉禁用");
+    assert.equal(await stats.getByRole("combobox", { name: "卡", exact: true }).isEnabled(), true);
     for (const name of [/^概览/, /^联系人/, /^提醒记录/, /^基本设置/]) {
       await page.getByRole("tab", { name }).click();
       await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });

@@ -1,4 +1,4 @@
-/* global chrome, indexedDB, console, localStorage, document, innerWidth, Response */
+/* global chrome, indexedDB, console, localStorage, document, innerWidth, getComputedStyle, Response */
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -78,6 +78,13 @@ for (const card of readyConfig.cards) card.contact ??= "c2";
 saveConfig(db, readyConfig, currentVersion(db));
 setSetting(db, "telegram_relay_url", "https://relay.example.test");
 setSetting(db, "telegram_relay_token", "test-client-credential");
+// 提醒记录页只该显示这几类；kind 为 threshold 的是旧版遗留类型，必须被过滤掉。
+for (const [age, kind, title, detail] of [
+  [60, "notify_blocked", "提醒发不出去", "Data SIM C：联系人未知"],
+  [120, "incident_recover", "已恢复：Google 登录失效", "账户页已能正常读取。"],
+  [180, "cycle_start", "新账期开始（我的 Fi）", "所有卡用量归零"],
+  [240, "threshold", "旧版类型不应显示", "x"],
+]) db.prepare("INSERT INTO events (created_at, kind, title, detail) VALUES (?, ?, ?, ?)").run(Math.floor(Date.now() / 1000) - age, kind, title, detail);
 const bytes = Array.from(db.export());
 db.close();
 {
@@ -210,48 +217,138 @@ try {
     const dailyState = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
     const first = dailyState.accounts.find((a) => a.daily.length);
     const firstCards = dailyState.cards.filter((c) => c.accountId === first.id);
-    const chart = options.locator("section").filter({ has: options.getByRole("heading", { name: "每日用量（GB）", exact: true }) });
+    assert.equal(await options.getByRole("heading", { name: "每日用量（GB）" }).count(), 0, "旧标题已改名");
+    const chart = options.locator("section").filter({ has: options.getByRole("heading", { name: "用量统计", exact: true }) });
     const frame = chart.getByTestId("daily-chart");
     await frame.waitFor();
-    assert.match(await frame.getAttribute("aria-label"), /^每日用量折线图：/);
-    const legend = chart.getByTestId("daily-legend");
-    assert.equal(await legend.count(), firstCards.length + 1, "图例项数 = 卡数 + 合计");
-    await legend.first().filter({ hasText: "全部卡合计" }).waitFor();
+    assert.match(await frame.getAttribute("aria-label"), /^用量统计折线图：/);
+    assert.equal(await frame.getAttribute("role"), "img");
+    assert.equal(await chart.getByTestId("daily-scope").count(), 0, "标题下的账号名小字已删除");
+    assert.equal(await chart.getByTestId("daily-legend").count(), 0, "没有图例");
+    assert.equal(await chart.locator("button[aria-pressed]").count(), 0, "没有显示/隐藏按钮");
     const lines = frame.locator("path.recharts-line-curve");
     assert.equal(await lines.count(), firstCards.length + 1, "每条线一条曲线");
-    const sample = first.daily.filter((r) => firstCards.some((c) => typeof r[c.id] === "number")).at(-1);
-    const sampleTotal = firstCards.reduce((sum, c) => sum + (typeof sample[c.id] === "number" ? sample[c.id] : 0), 0);
-    await frame.scrollIntoViewIfNeeded();
+    await frame.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const box = await frame.boundingBox();
-    assert.ok(box.width > 0 && box.height > 0, "图表容器有尺寸");
+    assert.ok(box.width > 0 && box.height >= 200, `图表容器有尺寸 ${box.width}x${box.height}`);
+    // 在折线上取一个点（屏幕坐标）。
+    const pointOn = (color, at) => options.evaluate(([c, f]) => {
+      const p = document.querySelector(`[data-testid=daily-chart] path.recharts-line-curve[stroke="var(--color-${c})"]`);
+      const m = p.getScreenCTM();
+      const q = p.getPointAtLength(p.getTotalLength() * f);
+      return { x: q.x * m.a + m.e, y: q.y * m.d + m.f };
+    }, [color, at]);
+    // 弹层关闭后滚动锁释放会让页面滚动位置变化，图表可能被推出视口：每次先滚到视口中央、重新取点再移动。
+    const hoverLine = async (color, name) => {
+      for (let attempt = 0; ; attempt++) {
+        await frame.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        const p = await pointOn(color, 0.5);
+        await options.mouse.move(p.x, p.y);
+        try {
+          await options.getByTestId("daily-tooltip-first").filter({ hasText: name }).waitFor({ timeout: 1500 });
+          return;
+        } catch (error) {
+          if (attempt >= 4) throw error;
+        }
+      }
+    };
+    const lineAttr = (color, name) => frame.locator(`path.recharts-line-curve[stroke="var(--color-${color})"]`).getAttribute(name);
     const tooltip = options.getByTestId("daily-tooltip");
-    const plotLeft = box.x + 40;
-    const plotWidth = box.width - 48;
-    const index = first.daily.indexOf(sample);
-    await options.mouse.move(plotLeft + (plotWidth * (index + 0.5)) / first.daily.length, box.y + box.height / 2);
+    const rowOf = (day) => first.daily.find((r) => r.day === day);
+
+    // 悬停合计线：该线加粗、其余变淡；提示第一行是被悬停的线，其后是当天其余各线。
+    const restWidth = Number(await lineAttr("total", "stroke-width"));
+    const onTotal = await pointOn("total", 0.35);
+    await options.mouse.move(onTotal.x, onTotal.y - 8);
     await tooltip.waitFor();
-    const tip = await tooltip.innerText();
-    assert.ok(tip.includes("全部卡合计") && tip.includes(sampleTotal.toFixed(2)), `tooltip 含合计：${tip}`);
-    for (const c of firstCards) if (typeof sample[c.id] === "number") assert.ok(tip.includes(c.displayName) && tip.includes(sample[c.id].toFixed(2)), `tooltip 含 ${c.displayName}`);
-    const target = chart.getByRole("button", { name: firstCards[0].displayName, exact: true });
-    assert.equal(await target.getAttribute("aria-pressed"), "true", "默认全部显示");
-    await target.click();
-    await chart.locator("button[aria-pressed='false']").waitFor();
-    await options.waitForTimeout(200);
-    assert.equal(await lines.count(), firstCards.length, "点击图例后对应折线隐藏");
-    await target.click();
-    await chart.locator("button[aria-pressed='false']").waitFor({ state: "detached" });
-    assert.equal(await lines.count(), firstCards.length + 1, "再次点击恢复");
+    const day = (await tooltip.locator("b").first().innerText()).trim();
+    const row = rowOf(day);
+    const dayTotal = firstCards.reduce((sum, c) => sum + (typeof row[c.id] === "number" ? row[c.id] : 0), 0);
+    const firstRow = await options.getByTestId("daily-tooltip-first").innerText();
+    assert.ok(firstRow.includes("全部卡合计") && firstRow.includes(`${dayTotal.toFixed(2)} GB`), `提示第一行是被悬停的线：${firstRow}`);
+    const rest = await options.getByTestId("daily-tooltip-row").allInnerTexts();
+    for (const c of firstCards) {
+      if (typeof row[c.id] !== "number") continue;
+      assert.ok(rest.some((t) => t.includes(c.displayName) && t.includes(`${row[c.id].toFixed(2)} GB`)), `其余行含 ${c.displayName}`);
+    }
+    const boldWidth = Number(await lineAttr("total", "stroke-width"));
+    assert.ok(boldWidth > restWidth, `被悬停的线加粗：${restWidth} -> ${boldWidth}`);
+    for (const c of firstCards) assert.equal(await lineAttr(c.id, "stroke-opacity"), "0.22", `${c.displayName} 变淡`);
+    console.log(`图表悬停：线宽 ${restWidth} -> ${boldWidth}，其余线 stroke-opacity 0.22，提示日期 ${day}`);
+
+    // 命中区约 10px：偏离 8px 仍命中，偏离 24px 不命中。
+    await options.mouse.move(onTotal.x, onTotal.y - 24, { steps: 3 });
+    await tooltip.waitFor({ state: "detached" });
+    await options.mouse.move(onTotal.x, onTotal.y - 8);
+    await tooltip.waitFor();
+    // 悬停某张卡的线：提示第一行换成这张卡。
+    const target = [...firstCards].sort((a, b) => first.daily.reduce((s, r) => s + (r[b.id] ?? 0), 0) - first.daily.reduce((s, r) => s + (r[a.id] ?? 0), 0))[0];
+    await hoverLine(target.id, target.displayName);
+    await options.mouse.move(2, 2);
+    await tooltip.waitFor({ state: "detached" });
+
+    // 键盘：Shift+Tab 聚焦即出提示；左右键换日期，上下键换折线，Esc 关闭。
+    await frame.focus();
+    await options.keyboard.press("Tab");
+    await options.keyboard.press("Shift+Tab");
+    await tooltip.waitFor();
+    const kDay = (await tooltip.locator("b").first().innerText()).trim();
+    await options.keyboard.press("ArrowLeft");
+    await options.waitForFunction((d) => document.querySelector("[data-testid=daily-tooltip] b")?.textContent !== d, kDay);
+    await options.keyboard.press("ArrowUp");
+    await options.getByTestId("daily-tooltip-first").filter({ hasText: firstCards[0].displayName }).waitFor();
+    await options.keyboard.press("Escape");
+    await tooltip.waitFor({ state: "detached" });
+    assert.ok(await frame.locator("xpath=following::ul[@class and contains(@class,'sr-only')][1]/li").count() > 0, "保留逐日数据列表");
+
+    // 两个下拉：账号与卡；选单卡只画这一条线并只提示该卡；切换账号时卡重置为全部卡。
+    const accountSelect = chart.getByRole("combobox", { name: "账号", exact: true });
+    const cardSelect = chart.getByRole("combobox", { name: "卡", exact: true });
+    assert.equal(await accountSelect.isEnabled(), dailyState.accounts.length > 1, "账号下拉在多账号时可用");
+    await cardSelect.click();
+    await options.getByRole("option", { name: "全部卡", exact: true }).waitFor();
+    const optionNames = await options.getByRole("option").allInnerTexts();
+    assert.deepEqual(optionNames.map((t) => t.trim()), ["全部卡", ...firstCards.map((c) => c.displayName)], "卡下拉：全部卡 + 该账号每张卡");
+    await options.getByRole("option", { name: firstCards[1].displayName, exact: true }).click();
+    await options.getByRole("listbox").waitFor({ state: "detached" });
+    await options.waitForFunction((n) => document.querySelectorAll("[data-testid=daily-chart] path.recharts-line-curve").length === n, 1);
+    await hoverLine(firstCards[1].id, firstCards[1].displayName);
+    assert.equal(await options.getByTestId("daily-tooltip-row").count(), 0, "选单卡时提示只显示该卡");
+    await options.mouse.move(2, 2);
+    await tooltip.waitFor({ state: "detached" });
+    if (dailyState.accounts.length > 1) {
+      await accountSelect.click();
+      await options.getByRole("option", { name: /Fi 账号 2/ }).click();
+      await options.getByRole("listbox").waitFor({ state: "detached" });
+      await cardSelect.filter({ hasText: "全部卡" }).waitFor();
+      const second = dailyState.cards.filter((c) => c.accountId === dailyState.accounts[1].id);
+      await options.waitForFunction((n) => document.querySelectorAll("[data-testid=daily-chart] path.recharts-line-curve").length === n, second.length + 1);
+      await accountSelect.click();
+      await options.getByRole("option", { name: /我的 Fi/ }).click();
+      await options.getByRole("listbox").waitFor({ state: "detached" });
+      await options.waitForFunction((n) => document.querySelectorAll("[data-testid=daily-chart] path.recharts-line-curve").length === n, firstCards.length + 1);
+    }
+
+    // 窄屏：两个下拉在标题下方，图高不小于 200px，X 轴 4 个刻度，Y 轴 3 个。
     await options.setViewportSize({ width: 375, height: 812 });
-    await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
+    await options.waitForFunction(() => {
+      const f = document.querySelector("[data-testid=daily-chart]");
+      return document.documentElement.scrollWidth <= innerWidth && f.getBoundingClientRect().height >= 200
+        && f.querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick").length === 4
+        && f.querySelectorAll(".recharts-yAxis .recharts-cartesian-axis-tick").length === 3;
+    }, null, { timeout: 5000 });
+    const narrow = await options.evaluate(() => {
+      const f = document.querySelector("[data-testid=daily-chart]").getBoundingClientRect();
+      const h = [...document.querySelectorAll("h2")].find((n) => n.textContent === "用量统计").getBoundingClientRect();
+      const s = document.querySelector("[data-testid=chart-account]").getBoundingClientRect();
+      return { height: f.height, headingBottom: h.bottom, selectTop: s.top };
+    });
+    assert.ok(narrow.selectTop >= narrow.headingBottom, `窄屏下拉在标题下方：标题底 ${narrow.headingBottom}，下拉顶 ${narrow.selectTop}`);
+    console.log(`图表窄屏 375：图高 ${narrow.height}px，X 轴 4 刻度，Y 轴 3 刻度，下拉顶 ${narrow.selectTop} >= 标题底 ${narrow.headingBottom}`);
     await chart.screenshot({ path: join(output, "daily-375.png") });
     await options.setViewportSize({ width: 1280, height: 800 });
-    if (dailyState.accounts.length > 1) {
-      await chart.getByRole("combobox", { name: "账号", exact: true }).click();
-      await options.getByRole("option", { name: /Fi 账号 2/ }).click();
-      await chart.getByTestId("daily-scope").filter({ hasText: "Fi 账号 2" }).waitFor();
-    }
-    await runAxe(options, "每日用量折线图无障碍检查");
+    await options.waitForFunction(() => document.querySelector("[data-testid=daily-chart]").querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick").length > 4, null, { timeout: 5000 });
+    await runAxe(options, "用量统计折线图无障碍检查");
   }
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("tabpanel", { name: "联系人" }).getByText("联系人 1", { exact: true }).waitFor();
@@ -408,6 +505,36 @@ try {
     await runAxe(options, `概览页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "提醒记录", exact: true }).click();
     await options.getByRole("region", { name: "提醒记录" }).waitFor();
+    await options.getByTestId("event-row").first().waitFor();
+    {
+      const titles = (await options.getByTestId("event-row").locator("b").allInnerTexts()).map((t) => t.trim());
+      assert.ok(titles.includes("提醒发不出去") && titles.includes("新账期开始（我的 Fi）") && titles.some((t) => t.startsWith("已恢复")), `提醒记录含异常、已恢复与新账期：${titles}`);
+      assert.ok(titles.some((t) => t === "达到提醒阈值"), `阈值异常显示：${titles}`);
+      assert.ok(!titles.includes("旧版类型不应显示"), "非异常、非恢复、非新账期的类型不显示");
+      const measure = () => options.evaluate(() => [...document.querySelectorAll("[data-testid=event-row]")].map((li) => {
+        const icon = li.querySelector("[data-testid=event-icon]").getBoundingClientRect();
+        const title = li.querySelector("b").getBoundingClientRect();
+        const lineHeight = parseFloat(getComputedStyle(li.querySelector("b")).lineHeight);
+        return { w: icon.width, h: icon.height, iconX: icon.x, titleX: title.x, titleH: title.height, lineHeight };
+      }));
+      const assertAligned = (rows, label) => {
+        assert.ok(rows.every((r) => Math.abs(r.w - 24) < 0.5 && Math.abs(r.h - 24) < 0.5), `${label} 图标均为 24px：${rows.map((r) => `${r.w}x${r.h}`)}`);
+        assert.ok(rows.every((r) => Math.abs(r.titleX - rows[0].titleX) < 0.5 && Math.abs(r.iconX - rows[0].iconX) < 0.5), `${label} 文字起点一致：${rows.map((r) => r.titleX)}`);
+        assert.ok(rows.every((r) => r.titleH <= r.lineHeight + 0.5), `${label} 标题一行`);
+        console.log(`提醒记录 ${label}：${rows.length} 行，图标 ${rows[0].w}x${rows[0].h}，文字起点 x=${rows[0].titleX}（全部一致）`);
+      };
+      assertAligned(await measure(), `${theme} 1280`);
+      await options.setViewportSize({ width: 375, height: 812 });
+      await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("[data-testid=event-row] b").getBoundingClientRect().width < 320, null, { timeout: 5000 });
+      assertAligned(await measure(), `${theme} 375`);
+      await options.setViewportSize({ width: 1280, height: 900 });
+      await options.waitForFunction(() => document.querySelector("[data-testid=event-row] b").getBoundingClientRect().width > 320, null, { timeout: 5000 });
+      const recovered = options.getByTestId("event-row").filter({ hasText: "已恢复" }).first().getByTestId("event-icon");
+      assert.equal(await recovered.getAttribute("aria-label"), "已恢复");
+      await recovered.hover();
+      await options.locator("[data-slot=tooltip-content]").filter({ hasText: "已恢复" }).waitFor();
+      await options.mouse.move(0, 0);
+    }
     await options.screenshot({ path: join(output, `events-${theme}-1280.png`), fullPage: true });
     await runAxe(options, `提醒记录页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "联系人", exact: true }).click();

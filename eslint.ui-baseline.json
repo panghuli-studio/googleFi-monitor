@@ -4,7 +4,6 @@
   "web/src/components/account-header.tsx": 1,
   "web/src/components/card-connection-status.tsx": 1,
   "web/src/components/contacts-tab.tsx": 15,
-  "web/src/components/daily-chart.tsx": 1,
   "web/src/components/overview.tsx": 5,
   "web/src/components/settings-tab.tsx": 1,
   "web/src/components/telegram-step.tsx": 7
