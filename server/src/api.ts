@@ -1,11 +1,11 @@
 import { serveStatic } from "@hono/node-server/serve-static";
-import { createApi, type ApiService, type LoginController } from "./api-core.ts";
+import { createApi, type ApiService, type Metrics, type LoginController } from "./api-core.ts";
 import { hostingEnabled, setHostingEnabled } from "./hosting.ts";
 import { createRelayApi, issueRelayPairing } from "./relay.ts";
 export { buildState, type CardStatus, type LoginController } from "./api-core.ts";
 
-export function createApp(svc: ApiService, login: LoginController, metrics: { contentType: string; render(): Promise<string> }, staticRoot: string) {
-  const app = createApi(svc, login, metrics);
+export function createApp(svc: ApiService, login: LoginController, metrics: Metrics, staticRoot: string, opts: { ops?: boolean } = {}) {
+  const app = createApi(svc, login, metrics, opts);
   app.post("/api/telegram/relay/pairing", (c) => {
     const origin = c.req.header("origin");
     if (!origin || !/^https?:\/\//.test(origin) || new URL(origin).host !== c.req.header("host")) return c.json({ error: "请在后台管理页面生成配对码" }, 403);

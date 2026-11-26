@@ -1,0 +1,63 @@
+# severity 按环境调整：生产用 warning/critical，走 Alertmanager 的通知路由；
+# 测试环境改成 info，只在 Prometheus 和 Grafana 里可见。
+# 若 Prometheus 的 ruleSelector 要求标签（kube-prometheus-stack 默认要 release: <Helm release 名>），在 metadata.labels 里补上。
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: googlefi-monitor
+spec:
+  groups:
+    - name: googlefi-monitor
+      rules:
+        - alert: GoogleFiMonitorDown
+          expr: up{job="googlefi-monitor"} == 0
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: "googlefi-monitor 的 /metrics 抓取失败"
+            description: "实例 {{ $labels.instance }} 连续 5 分钟抓取失败；先看 Pod 是否在运行、Service 的 metrics 端口是否可达。"
+        - alert: GoogleFiInventoryStale
+          expr: time() - googlefi_inventory_last_success_timestamp_seconds > on() group_left() max(googlefi_stale_after_seconds)
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "账号 …{{ $labels.account }} 的完整卡列表核验过期"
+            description: "距最近一次成功核验已超过 2 × 采集间隔 + 超时。"
+        - alert: GoogleFiLoginInvalid
+          expr: googlefi_login_ok == 0
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "账号 …{{ $labels.account }} 的 Google 登录态失效"
+            description: "该账号的所有卡暂停更新；在管理页重新登录 Google。"
+        - alert: GoogleFiCollectionPaused
+          expr: googlefi_config_ready == 0
+          for: 30m
+          labels: { severity: warning }
+          annotations:
+            summary: "采集已暂停：配置未就绪"
+            description: "没有登录态、未绑定账号或没有卡时采集不会运行；刚部署的新实例也会触发。"
+        - alert: GoogleFiCollectionFailing
+          expr: googlefi_collection_last_round_ok == 0
+          for: 2h
+          labels: { severity: warning }
+          annotations:
+            summary: "账号 …{{ $labels.account }} 最近一轮采集失败已超过 2 小时"
+        - alert: GoogleFiCardStale
+          expr: googlefi_card_stale == 1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "卡 {{ $labels.card_id }} 超过过期时限没有成功采集"
+        - alert: GoogleFiNotificationBacklog
+          expr: googlefi_outbox_oldest_due_age_seconds > 900
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Telegram 通知积压：最早一条已到期 {{ $value | humanizeDuration }} 仍未发出"
+        - alert: GoogleFiNotificationFailed
+          expr: increase(googlefi_outbox_messages_total{status="failed"}[1h]) > 0
+          labels: { severity: warning }
+          annotations:
+            summary: "有 Telegram 通知被永久拒绝"
+            description: "多半是对方屏蔽了机器人；到联系人页重新生成邀请链接。"

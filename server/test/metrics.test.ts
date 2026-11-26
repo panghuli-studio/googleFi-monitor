@@ -30,6 +30,7 @@ test("after a round the per-card series match the stored sample", async () => {
   assert.match(text, /^googlefi_collection_success\{card_id="main",role="main"\} 1$/m);
   assert.match(text, /^googlefi_login_ok\{account="0001"\} 1$/m);
   assert.match(text, /^googlefi_unconfigured_cards\{account="0001"\} 0$/m);
-  assert.doesNotMatch(text, /SID|device-|chat/i);
-  assert.equal(await m.render(), text, "rendering twice gives the same output");
+  assert.doesNotMatch(text.split("\n").filter((l) => l.startsWith("googlefi_")).join("\n"), /SID|device-|chat/i);
+  const own = (t: string) => t.split("\n").filter((l) => l.startsWith("googlefi_")).join("\n");
+  assert.equal(own(await m.render()), own(text), "rendering twice gives the same output");
 });

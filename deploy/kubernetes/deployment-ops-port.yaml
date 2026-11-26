@@ -1,0 +1,23 @@
+# 示例：把 /healthz 与 /metrics 挪到只在集群内可达的第二个端口。
+# 只合并到使用新镜像的提交里：旧镜像不认 METRICS_ADDR，8080 之外没有监听，探针会失败。
+# 节选，不是完整 Deployment；Service 增加同名端口：
+#   ports: [{ name: http, port: 80, targetPort: http }, { name: metrics, port: 9464, targetPort: metrics }]
+# Ingress 只指向 Service 的 80 端口，因此 /healthz 和 /metrics 不会经过入口。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: googlefi-monitor
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          env:
+            - { name: METRICS_ADDR, value: "[::]:9464" } # 单栈 IPv6 集群；IPv4 集群用 0.0.0.0:9464
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: metrics, containerPort: 9464 }
+          livenessProbe:
+            httpGet: { path: /healthz, port: metrics }
+          readinessProbe:
+            httpGet: { path: /healthz, port: metrics }
