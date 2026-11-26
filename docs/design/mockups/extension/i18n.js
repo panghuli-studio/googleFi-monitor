@@ -31,6 +31,8 @@ window.I = {
   "usage.ok": "一切正常",
   "usage.warn": "{name} 已用 {p}%，接近限额",
   "usage.daily": "每日用量（GB）",
+  "chart.total": "全部卡合计",
+  "chart.series": "显示的折线",
   "usage.dailyNote": "Google Fi 的数据约延迟一天，最近两天还会变",
   "usage.empty.t": "还没有用量数据",
   "contacts.title": "联系人",

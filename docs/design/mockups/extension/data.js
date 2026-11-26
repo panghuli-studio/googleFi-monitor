@@ -2,8 +2,8 @@
 // 含接近限额、没有读数、未设置联系人、已识别（卡名带 tg-用户名）、联系人已接通/待确认/未邀请的情形。
 window.DATA = {
   accounts: [
-    { id: "a1", name: "我的 Fi", recog: true, auto: true, autologin: false, cycle: { range: "11月20日 – 12月19日", daysLeft: 24 } },
-    { id: "a2", name: "家人 Fi", recog: true, auto: false, autologin: false, cycle: { range: "11月8日 – 12月7日", daysLeft: 12 } }
+    { id: "a1", name: "我的 Fi", recog: true, auto: true, autologin: false, cycle: { range: "11月20日 – 12月19日", daysLeft: 24, start: [11, 20], days: 30, elapsed: 7 } },
+    { id: "a2", name: "家人 Fi", recog: true, auto: false, autologin: false, cycle: { range: "11月8日 – 12月7日", daysLeft: 12, start: [11, 8], days: 30, elapsed: 19 } }
   ],
   cards: [
     { id: "main", acct: "a1", name: "Pixel 9 tg-phenix_me", kind: "smartphone", role: "main", autoDisc: false, used: 1.25, limit: 10, warn: 90, contact: "me" },
@@ -17,9 +17,16 @@ window.DATA = {
   removed: [],
   // 扫描结果里的新卡：确认后加入对应账号
   scanNew: { a1: { id: "n1", acct: "a1", name: "Galaxy Tab", kind: "tablet", role: "data", autoDisc: true, used: 0.3, limit: 10, warn: 90, contact: null } },
+  // 每张卡每天的用量（GB，两位小数），之和等于卡的已用量；账期天数与已过天数见 cycle，未来的日子没有数据
   daily: {
-    a1: [0.4, 0.6, 0.3, 1.1, 0.9, 0.5, 1.8, 0.7, 0.4, 1.2, 0.6, 0.9, 1.4, 0.8, 0.5, 0.7, 0.3, 0.9, 1.1, 0.6],
-    a2: [0.2, 0.5, 0.9, 0.4, 0.3, 1.2, 0.6, 0.5, 0.8, 0.4, 0.7, 0.3, 0.9, 0.5, 0.6]
+    main: [0.12, 0.2, 0.08, 0.31, 0.18, 0.22, 0.14],
+    a: [0.35, 0.62, 0.28, 0.71, 0.44, 0.55, 0.45],
+    b: [1.05, 1.42, 0.88, 1.75, 1.31, 1.52, 1.17],
+    c: [0, 0, 0, 0, 0, 0, 0],
+    d: [0.15, 0.31, 0.22, 0.38, 0.27, 0.41, 0.36],
+    n1: [0, 0.05, 0.02, 0.08, 0.04, 0.06, 0.05],
+    m2: [0.21, 0.45, 0.3, 0.52, 0.38, 0.27, 0.41, 0.33, 0.48, 0.29, 0.36, 0.44, 0.31, 0.39, 0.42, 0.28, 0.46, 0.25, 0.25],
+    e: [0.04, 0.09, 0.05, 0.12, 0.07, 0.06, 0.08, 0.05, 0.1, 0.04, 0.07, 0.09, 0.06, 0.08, 0.06, 0.03, 0.04, 0.03, 0.04]
   },
   // tg 是 Telegram 用户名；connected 表示对方已点「开始」，pending 表示邀请链接已发出
   contacts: [

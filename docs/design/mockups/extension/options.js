@@ -5,7 +5,7 @@ const route = () => { const r = location.hash.replace("#/", ""); return routes.i
 const BOT = "my_fi_monitor_bot";
 const MAX_ACCOUNTS = 5;
 const isWeb = () => S.get("host") === "web";
-let collapsed = new Set(), chartAcct = "a1", renaming = null, replacing = false, tokState = "idle", tokenErr = false, tgOpen = false;
+let hiddenSeries = new Set(), collapsed = new Set(), chartAcct = "a1", renaming = null, replacing = false, tokState = "idle", tokenErr = false, tgOpen = false;
 let ivValue = "1", ivUnit = "hour", ivError = "", pairing = false, scanned = new Set(), dlg = null;
 
 /* ---------- 小工具 ---------- */
@@ -83,6 +83,45 @@ function ignoredList() {
   if (!ign.length) return "";
   return `<p class="sm muted row" style="flex-wrap:wrap;gap:var(--s1) var(--s3)">${t("card.ignored", { n: ign.length })}：${ign.map((c) => `<span class="row" style="gap:var(--s1)">${esc(c.name)}${ibtn("undo", `${t("card.restore")} ${esc(c.name)}`, "restore", `data-k="${c.id}"`)}</span>`).join("")}</p>`;
 }
+const DASH = ["", "7 4", "2 4", "9 4 2 4", "", "7 4"];
+const f2 = (v) => v.toFixed(2);
+function chartModel(a) {
+  const cs = cards(a.id), n = a.cycle.elapsed, days = a.cycle.days;
+  const total = Array.from({ length: n }, (_, i) => cs.reduce((s, c) => s + (D.daily[c.id]?.[i] ?? 0), 0));
+  const series = [{ id: "total", name: t("chart.total"), color: "var(--fg)", width: 3, dash: "", vals: total }, ...cs.map((c) => ({ id: c.id, name: c.name, color: `var(--sim-${(D.cards.indexOf(c) % 6) + 1})`, width: 1.75, dash: DASH[D.cards.indexOf(c) % 6], vals: D.daily[c.id] ?? [] }))];
+  const max = Math.max(0.01, ...total);
+  const step = [0.5, 1, 2, 5, 10].find((s) => max / s <= 4) ?? 10;
+  const ymax = Math.ceil(max / step) * step;
+  return { series, n, days, ymax, step };
+}
+const dayLabel = (a, i) => { const d = new Date(2026, a.cycle.start[0] - 1, a.cycle.start[1] + i); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const CH = { w: 640, h: 260, l: 48, r: 12, t: 12, b: 28 };
+function dailyChart(ca, accts) {
+  const m = chartModel(ca), pw = CH.w - CH.l - CH.r, ph = CH.h - CH.t - CH.b;
+  const x = (i) => CH.l + (pw * i) / (m.days - 1), y = (v) => CH.t + ph * (1 - v / m.ymax);
+  const yt = Array.from({ length: Math.round(m.ymax / m.step) + 1 }, (_, i) => i * m.step);
+  const xt = Array.from({ length: Math.ceil(m.days / 5) }, (_, i) => i * 5);
+  const lines = [...m.series].reverse().filter((s) => !hiddenSeries.has(s.id)).map((s) => `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""} stroke-linejoin="round" stroke-linecap="round" points="${s.vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`).join("");
+  const legend = m.series.map((s) => `<button type="button" class="pill" data-act="series" data-k="${s.id}" aria-pressed="${!hiddenSeries.has(s.id)}"><svg width="24" height="8" viewBox="0 0 24 8" aria-hidden="true"><line x1="1" y1="4" x2="23" y2="4" stroke="${s.color}" stroke-width="${s.width}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""} stroke-linecap="round"/></svg><span>${esc(s.name)}</span></button>`).join("");
+  const tot = m.series[0].vals;
+  return `<section class="group stack" aria-label="${t("usage.daily")}"><div class="row between" style="flex-wrap:wrap"><div><h2 title="${t("usage.dailyNote")}">${t("usage.daily")}</h2><p class="sm muted">${esc(ca.name)}</p></div>${accts.length > 1 ? `<select class="ctsel" style="width:auto" data-act="chart-acct" aria-label="${t("acct.label")}">${accts.map((a) => `<option value="${a.id}" ${a.id === ca.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select>` : ""}</div>
+  <div class="chartwrap" data-acct="${ca.id}"><svg class="chart" viewBox="0 0 ${CH.w} ${CH.h}" role="img" aria-label="${t("usage.daily")} ${esc(ca.name)}，${t("chart.total")} ${f2(tot.reduce((s, v) => s + v, 0))} GB" style="width:100%;height:auto"><g class="grid">${yt.map((v) => `<line x1="${CH.l}" x2="${CH.w - CH.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${CH.l - 6}" y="${y(v) + 4}" text-anchor="end" fill="var(--fg-2)" font-size="11">${f2(v)}</text>`).join("")}${xt.map((i) => `<text x="${x(i)}" y="${CH.h - 8}" text-anchor="middle" fill="var(--fg-2)" font-size="11">${dayLabel(ca, i)}</text>`).join("")}</g>${lines}<line class="guide" y1="${CH.t}" y2="${CH.t + ph}" stroke="var(--fg-2)" stroke-dasharray="3 3" visibility="hidden"/></svg><div class="ctip" hidden></div></div>
+  <div class="row" style="flex-wrap:wrap;gap:var(--s2)" role="group" aria-label="${t("chart.series")}">${legend}</div></section>`;
+}
+function chartHover(e) {
+  const wrap = e.target.closest(".chartwrap"); if (!wrap) return;
+  const svg = wrap.querySelector("svg"), tip = wrap.querySelector(".ctip"), guide = svg.querySelector(".guide");
+  const a = D.accounts.find((x) => x.id === wrap.dataset.acct), m = chartModel(a), r = svg.getBoundingClientRect();
+  const px = ((e.clientX - r.left) / r.width) * CH.w, pw = CH.w - CH.l - CH.r;
+  const i = Math.round(((px - CH.l) / pw) * (m.days - 1));
+  if (i < 0 || i >= m.n) { tip.hidden = true; guide.setAttribute("visibility", "hidden"); return; }
+  const gx = CH.l + (pw * i) / (m.days - 1);
+  guide.setAttribute("x1", gx); guide.setAttribute("x2", gx); guide.setAttribute("visibility", "visible");
+  tip.innerHTML = `<b>${dayLabel(a, i)}</b>` + m.series.filter((s) => !hiddenSeries.has(s.id)).map((s) => `<div class="trow"><svg width="16" height="8" aria-hidden="true"><line x1="1" y1="4" x2="15" y2="4" stroke="${s.color}" stroke-width="${s.width}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/></svg><span>${esc(s.name)}</span><span class="num">${f2(s.vals[i])}</span></div>`).join("");
+  tip.hidden = false;
+  const left = (gx / CH.w) * r.width, flip = left > r.width * 0.6;
+  tip.style.left = `${flip ? left - tip.offsetWidth - 12 : left + 12}px`;
+}
 function usage() {
   const busy = S.get("busy");
   const addBtn = `<button class="btn icon" data-act="add-acct" aria-label="${t("acct.add")}" title="${t("acct.add")}" ${busy === "2" || accounts().length >= MAX_ACCOUNTS ? "disabled" : ""}>${ic("plus")}</button>`;
@@ -95,13 +134,12 @@ function usage() {
   const nc = noContact();
   const accts = accounts();
   const ca = accts.find((a) => a.id === chartAcct) ?? accts[0];
-  const daily = D.daily[ca.id], max = Math.max(...daily);
   return `<div class="row between" style="flex-wrap:wrap"><div><h1>${t("usage.title")}</h1><p class="muted">${accts.length > 1 ? `${accts.length} 个 Fi 账号 · ${cards().length} 张卡` : ""}</p></div>
     <div class="row">${busy === "2" ? `<span class="row sm muted" role="status"><span class="spin"></span>${t("acct.waiting")}</span>` : ""}${addBtn}<span class="sm muted">${t("pop.last", { t: ago(0) })}</span></div></div>
   ${healthBanner()}
   <section class="group row" style="flex-wrap:wrap;gap:var(--s3)" aria-label="状态">${worst ? `<span class="badge ${level(worst)}">${ICON[level(worst)]}${t("usage.warn", { name: esc(worst.name), p: pct(worst) })}</span>` : `<span class="badge ok">✓ ${t("usage.ok")}</span>`}${nc.length ? `<span class="badge warn">${t("usage.nocontact", { n: nc.length })} · <a class="link" href="#/contacts" aria-label="${t("pop.nocontact.cta")}" title="${t("pop.nocontact.cta")}" style="display:inline-flex;vertical-align:middle">${ic("plus")}</a></span>` : ""}</section>
   ${accts.map((a, i) => acctGroup(a, i)).join("")}
-  <section class="group stack"><div class="row between" style="flex-wrap:wrap"><h2 title="${t("usage.dailyNote")}">${t("usage.daily")}</h2>${accts.length > 1 ? `<select class="ctsel" data-act="chart-acct" aria-label="${t("acct.label")}">${accts.map((a) => `<option value="${a.id}" ${a.id === ca.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select>` : ""}</div><svg viewBox="0 0 400 120" role="img" aria-label="${t("usage.daily")} ${esc(ca.name)}" style="width:100%;height:auto"><defs><linearGradient id="dg" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="10"><stop offset="0" style="stop-color:var(--bar-g)"/><stop offset=".4" style="stop-color:var(--bar-g)"/><stop offset=".75" style="stop-color:var(--bar-y)"/><stop offset="1" style="stop-color:var(--bar-r)"/></linearGradient></defs>${daily.map((v, i) => `<rect x="${i * 20 + 3}" y="${110 - (v / max) * 100}" width="14" height="${(v / max) * 100}" rx="3" fill="url(#dg)"/>`).join("")}<line x1="0" y1="110" x2="400" y2="110" stroke="var(--line)"/></svg><div class="row between sm muted"><span>${ca.cycle.range.split(" – ")[0]}</span><span>最高 ${max} GB / 天</span><span>${daily.length} 天</span></div></section>
+  ${dailyChart(ca, accts)}
   ${ignoredList()}`;
 }
 
@@ -266,6 +304,7 @@ app.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]"); if (!el || el.tagName === "FORM" || el.tagName === "SELECT") return;
   const a = el.dataset.act;
   if (a === "menu") { const panel = el.nextElementSibling; const willOpen = panel.hidden; closeMenus(); panel.hidden = !willOpen; el.setAttribute("aria-expanded", String(willOpen)); }
+  else if (a === "series") { hiddenSeries.has(el.dataset.k) ? hiddenSeries.delete(el.dataset.k) : hiddenSeries.add(el.dataset.k); render(); }
   else if (a === "fold") { collapsed.has(el.dataset.k) ? collapsed.delete(el.dataset.k) : collapsed.add(el.dataset.k); render(); }
   else if (a === "rename-start") { renaming = el.dataset.k; render(); app.querySelector(`#an-${renaming}`)?.focus(); }
   else if (a === "rename-cancel") { renaming = null; render(); }
@@ -313,6 +352,8 @@ app.addEventListener("change", (e) => {
   else if (act === "theme") S.set({ theme: e.target.value });
   else if (act === "iv-unit") { const n = Number(ivValue); if (ivValue.trim() && Number.isFinite(n)) ivValue = String(Number((e.target.value === "hour" ? n / 60 : n * 60).toFixed(4))); ivUnit = e.target.value; ivError = ""; render(); }
 });
+app.addEventListener("pointermove", chartHover);
+app.addEventListener("pointerleave", () => app.querySelectorAll(".ctip").forEach((n) => (n.hidden = true)), true);
 window.addEventListener("hashchange", render);
 document.addEventListener("proto:state", render);
 control(); render();

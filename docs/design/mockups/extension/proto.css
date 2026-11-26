@@ -304,3 +304,13 @@ dialog .num { text-align: left; }
   .table.cards td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
   .table.cards td:nth-child(4) { grid-column: 2; grid-row: 1; }
 }
+
+/* 每日用量折线图 */
+.chartwrap { position: relative; }
+.ctip { position: absolute; top: 8px; z-index: 3; min-width: 190px; padding: var(--s2) var(--s3); border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgb(0 0 0 / .2); font-size: var(--t-sm); pointer-events: none; }
+.ctip[hidden] { display: none; }
+.ctip .trow { display: grid; grid-template-columns: 16px 1fr auto; gap: var(--s2); align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: var(--s2); min-height: 32px; padding: 0 var(--s3); border-radius: 999px; border: 1px solid var(--line); background: transparent; font-size: var(--t-sm); cursor: pointer; }
+.pill[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }
+.pill:hover { background: var(--surface-2); }
+.pill:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
