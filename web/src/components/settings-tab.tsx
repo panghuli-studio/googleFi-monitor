@@ -49,7 +49,7 @@ export function SettingsTab({ state, refresh, appearance, telegramError }: {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
           <div className="flex flex-wrap items-center gap-3">
             <b className="min-w-[7em]">Telegram</b>
-            <Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={connected ? "发送测试消息" : "连接设置"} title={connected ? "发送测试消息" : "连接设置"} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : setSetupOpen(true)}><Send className="size-4" /><span>{testing ? "正在发送…" : connectionText}</span></Button>
+            <Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={`${connectionText}，${connected ? "发送测试消息" : "连接设置"}`} title={connected ? "发送测试消息" : "连接设置"} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : setSetupOpen(true)}><Send className="size-4" /><span>{testing ? "正在发送…" : connectionText}</span></Button>
             {state.telegram.botUsername && <span className="text-[0.8125rem] text-muted-foreground">@{state.telegram.botUsername}</span>}
           </div>
           <div className="flex items-center gap-3">

@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import { chromium } from "playwright";
-import AxeBuilder from "@axe-core/playwright";
+import { runAxe } from "./axe.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { handleIncomingMessage } from "../src/bot.ts";
 import { createRelayApi, issueRelayPairing } from "../src/relay.ts";
@@ -46,10 +46,7 @@ const profile = await mkdtemp(join(tmpdir(), "fi-owner-confirm-"));
 const extension = resolve("extension/dist/chrome-mv3");
 const launch = () => chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, reducedMotion: "reduce", args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
 let context = await launch();
-const axe = async (page, label) => {
-  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
-  assert.deepEqual(result.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), [], label);
-};
+const axe = (page, label) => runAxe(page, label);
 try {
   let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
@@ -84,7 +81,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${id}/options.html#settings`);
-  const status = page.getByRole("button", { name: "连接设置", exact: true });
+  const status = page.getByRole("button", { name: /，连接设置$/ });
   await status.getByText("未连接后台", { exact: true }).waitFor();
   await status.click();
   const dialog = page.getByRole("dialog");
@@ -110,7 +107,7 @@ try {
   await page.screenshot({ path: join(output, "confirm-1280.png"), fullPage: true });
   await axe(page, "确认链接弹窗无障碍");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "连接设置", exact: true }).getByText("待 Telegram 确认", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /，连接设置$/ }).getByText("待 Telegram 确认", { exact: true }).waitFor();
   await status.click();
 
   for (let i = 0; i < 3; i++) {
@@ -124,11 +121,11 @@ try {
   handleIncomingMessage(hub, "1001", "/start");
   await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/browser/poll", method: "POST" }));
   await page.reload();
-  await page.getByRole("button", { name: "连接设置", exact: true }).getByText("待 Telegram 确认", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /，连接设置$/ }).getByText("待 Telegram 确认", { exact: true }).waitFor();
   assert.equal((hub.prepare("SELECT COUNT(*) AS n FROM relay_contacts WHERE chat_id IS NOT NULL").get()).n, 0, "裸 /start 不绑定插件");
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole("button", { name: "连接设置", exact: true }).click();
+  await page.getByRole("button", { name: /，连接设置$/ }).click();
   await anchor.waitFor();
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "confirm-375.png"), fullPage: true });
@@ -138,7 +135,7 @@ try {
   const token = new URL(first).searchParams.get("start");
   assert.match(handleIncomingMessage(hub, "1001", `/start ${token}`), /已连接/);
   await page.reload();
-  const done = page.getByRole("button", { name: "发送测试消息", exact: true });
+  const done = page.getByRole("button", { name: /，发送测试消息$/ });
   await done.getByText("已连接", { exact: true }).waitFor();
 
   await page.getByRole("tab", { name: "联系人", exact: true }).click();
@@ -149,7 +146,7 @@ try {
   assert.equal(await mainRow.getByRole("button", { name: /^邀请 / }).count(), 0, "主卡联系人不显示邀请");
   assert.equal(await panel.getByRole("columnheader", { name: "昵称", exact: true }).count(), 1);
   assert.equal(await panel.getByRole("columnheader", { name: "Telegram", exact: true }).count(), 1);
-  const connected = mainRow.getByRole("button", { name: "发测试消息给 管理员", exact: true });
+  const connected = mainRow.getByRole("button", { name: /发测试消息给 管理员$/ });
   await connected.waitFor();
   const colors = await connected.evaluate((el) => {
     const probe = document.createElement("span");
