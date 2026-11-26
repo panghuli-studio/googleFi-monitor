@@ -40,6 +40,7 @@ export interface ContactView extends Contact {
   connected: boolean
   connectedAt: number | null
   telegramUsername: string | null
+  telegramSource: "verified" | "manual" | "name" | null
   isMain: boolean
   cardIds: string[]
   invitePending: boolean

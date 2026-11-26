@@ -99,8 +99,11 @@ export function RecMark({ state, card, account, refresh }: { state: AppState; ca
   const tg = telegramIdOf(card.displayName)
   if (!account.detectContacts || !tg) return null
   const recognized = <span role="img" aria-label="已识别，在联系人列表里" title="已识别，在联系人列表里" className="ml-2 inline-flex text-(--ok)"><UserCheck className="size-[18px]" /></span>
-  // 主卡联系人即管理员，不自动创建；只在联系人已验证的用户名与卡名一致时显示已识别
-  if (card.role === "main") return state.contacts.find((c) => c.key === card.contact)?.telegramUsername === tg ? recognized : null
+  // 主卡联系人即管理员，不自动创建；手填的用户名不算数，只在来源为 verified 或 name 且与卡名一致时显示已识别
+  if (card.role === "main") {
+    const owner = state.contacts.find((c) => c.key === card.contact)
+    return owner?.telegramUsername === tg && owner.telegramSource !== "manual" ? recognized : null
+  }
   if (card.contact) return recognized
   const label = `识别到 tg-${tg}，不在联系人列表，点击添加`
   const add = async () => {
