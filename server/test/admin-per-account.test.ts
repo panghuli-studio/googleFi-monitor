@@ -108,3 +108,30 @@ test("migration 7 uses the placeholder account when an account-level incident ex
   assert.deepEqual(db.prepare("SELECT id FROM accounts").all(), [{ id: "unbound" }]);
   assert.deepEqual(db.prepare("SELECT key, scope FROM incidents").all(), [{ key: "login:unbound", scope: "unbound" }]);
 });
+
+test("moving the main card to another connected contact moves the admin, the command menu and the relay main flag", async () => {
+  const { commandPlan } = await import("../src/bot.ts");
+  const { TelegramRelay } = await import("../../extension/src/telegram-relay.ts");
+  const db = twoAccounts();
+  updateConfig(db, (c) => (c.cards.find((x) => x.id === "main")!.contact = "c1"));
+  assert.equal(adminContact(db, ACCOUNT), "c1");
+  assert.deepEqual([...loadConfig(db).adminContacts].sort(), ["c1"], "两个账号的主卡都归 c1，管理员去重为一个");
+  assert.equal(configReadiness(db).missing.some((m) => m.includes("主卡")), false);
+  const plan = commandPlan(db);
+  assert.deepEqual(plan.set.get("1002")!.map((c) => c.command), ["usage", "disconnect", "help"]);
+  const relay = new TelegramRelay(db, async () => {}, fetch);
+  const flags = Object.fromEntries(relay["snapshot"]().contacts.map((c) => [c.key, c.isMain]));
+  assert.deepEqual(flags, { admin: false, c1: true, c2: false });
+});
+
+test("a main card moved to a contact without Telegram stops monitoring; the server rule stays strict", () => {
+  const db = configuredDb();
+  assert.equal(configReadiness(db).missing.some((m) => m.includes("接通 Telegram")), false);
+  updateConfig(db, (c) => {
+    c.contacts.push({ key: "c3", name: "联系人 3", chatId: null });
+    c.cards.find((x) => x.id === "main")!.contact = "c3";
+  });
+  const r = configReadiness(db);
+  assert.equal(r.ready, false);
+  assert.ok(r.missing.some((m) => m.includes("接通 Telegram")));
+});

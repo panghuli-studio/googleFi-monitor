@@ -33,10 +33,12 @@ function Chip({ tone, title, children }: { tone: keyof typeof CHIP; title?: stri
 function ContactSelect({ state, card, refresh }: { state: AppState; card: CardView; refresh: () => void }) {
   const [saving, setSaving] = useState(false)
   const [chosen, setChosen] = useState<{ value: string; from: string | null } | null>(null)
+  const isMain = card.role === "main"
+  // 主卡联系人即管理员，必须已接通 Telegram，且不能清空；当前值即使未接通也保持可见
   const items = [...state.contacts]
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
-    .map((c) => ({ value: c.key, label: c.name }))
-  items.push({ value: "", label: "未设置联系人" })
+    .map((c) => ({ value: c.key, label: c.name, disabled: isMain && !c.connected && c.key !== card.contact }))
+  if (!isMain) items.push({ value: "", label: "未设置联系人", disabled: false })
   // 保存成功后保留所选值，直到刷新带回新的 card.contact，避免闪回旧值
   const value = chosen && chosen.from === card.contact ? chosen.value : card.contact ?? ""
   const change = async (v: string | null) => {
@@ -62,7 +64,7 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {items.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+        {items.map((c) => <SelectItem key={c.value} value={c.value} disabled={c.disabled} title={c.disabled ? "需先接通 Telegram" : undefined} className="data-disabled:pointer-events-auto">{c.label}</SelectItem>)}
       </SelectContent>
     </Select>
   )
@@ -80,10 +82,9 @@ function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; la
   )
 }
 
-export function Overview({ state, contactName, goTo, collect, collecting, refresh, title, addAccount }: {
+export function Overview({ state, goTo, collect, collecting, refresh, title, addAccount }: {
   title?: string
   state: AppState
-  contactName: (k: string | null) => string
   goTo: (tab: string) => void
   collect: () => void
   collecting: boolean
@@ -152,7 +153,7 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
       )}
 
       {accounts.map((account, i) => (
-        <AccountGroup key={account.id} state={state} account={account} index={i} contactName={contactName} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={collect} />
+        <AccountGroup key={account.id} state={state} account={account} index={i} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={collect} />
       ))}
 
       {chosen && <DailyChart state={state} account={chosen} accounts={accounts} onPick={setChartAccount} />}
@@ -162,11 +163,10 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
   )
 }
 
-function AccountGroup({ state, account, index, contactName, onEdit, refresh, relogin, rescan }: {
+function AccountGroup({ state, account, index, onEdit, refresh, relogin, rescan }: {
   state: AppState
   account: AccountView
   index: number
-  contactName: (k: string | null) => string
   onEdit: (c: CardView) => void
   refresh: () => void
   relogin: () => void
@@ -221,7 +221,7 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
                     <CardName card={c} index={state.cards.indexOf(c)} />
                   </button>
                   {c.status === "unavailable" && <span role="img" aria-label="无法更新" title={c.statusReason ?? "无法更新"} className="ml-2 inline-flex align-middle text-(--warn)"><TriangleAlert className="size-[18px]" /></span>}
-                  <RecMark card={c} account={account} refresh={refresh} />
+                  <RecMark state={state} card={c} account={account} refresh={refresh} />
                 </td>
                 <td className="p-3">
                   <div className="mb-1 flex justify-between text-[0.8125rem] tabular-nums">
@@ -233,7 +233,7 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
                 </td>
                 {state.telegram.enabled && (
                   <td className="hidden p-3 md:table-cell">
-                    {c.role === "main" ? (c.contact ? contactName(c.contact) : <Chip tone="warn">未设置联系人</Chip>) : <ContactSelect state={state} card={c} refresh={refresh} />}
+                    <ContactSelect state={state} card={c} refresh={refresh} />
                   </td>
                 )}
                 <td className="p-3 text-center">
