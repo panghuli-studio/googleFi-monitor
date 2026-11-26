@@ -380,8 +380,31 @@ try {
     await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
     await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
     await options.setViewportSize({ width: 375, height: 812 });
+    for (const width of [360, 375, 390]) {
+      await options.setViewportSize({ width, height: 812 });
+      await options.waitForFunction(() => {
+        const text = [...document.querySelectorAll("tbody td span")].filter((el) => /^\d+\.\d{2} \/ [\d.]+ GB$/.test(el.textContent ?? ""));
+        return text.length > 0 && text.every((el) => el.getBoundingClientRect().height < 2 * parseFloat(globalThis.getComputedStyle(el).lineHeight));
+      }, null, { timeout: 5000 });
+      const usageSpans = options.locator("tbody td span").filter({ hasText: /^\d+\.\d{2} \/ [\d.]+ GB$/ });
+      const count = await usageSpans.count();
+      assert.ok(count > 0, "概览有卡用量行");
+      for (let i = 0; i < count; i++) {
+        const text = usageSpans.nth(i);
+        const box = await text.boundingBox();
+        const lineHeight = await text.evaluate((el) => parseFloat(globalThis.getComputedStyle(el).lineHeight));
+        assert.ok(box && box.height < 2 * lineHeight, `${width}px 用量文字不换行：${await text.textContent()}`);
+        assert.equal(await text.evaluate((el) => globalThis.getComputedStyle(el).whiteSpace), "nowrap", `${width}px 用量文字 nowrap`);
+        const percentEl = text.locator("xpath=following-sibling::span[1]");
+        if (await percentEl.count()) {
+          const pbox = await percentEl.boundingBox();
+          assert.ok(pbox && pbox.x >= box.x + box.width + 4, `${width}px 用量文字与百分比不重叠且有间隙：${box.x + box.width} vs ${pbox?.x}`);
+        }
+      }
+    }
+    await options.setViewportSize({ width: 375, height: 812 });
+    await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 }); // 概览窄屏不应整页横向溢出
     await options.screenshot({ path: join(output, `overview-${theme}-375.png`), fullPage: true });
-    assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "概览窄屏不应整页横向溢出");
     await options.setViewportSize({ width: 1280, height: 900 });
     overviewUsage = await usageSnapshot(options);
     assertTotalsMatchCards(overviewUsage, `概览：${theme}`);
