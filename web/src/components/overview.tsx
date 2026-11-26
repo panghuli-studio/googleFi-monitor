@@ -8,6 +8,7 @@ import { IgnoredList, RecMark } from "@/components/account-controls"
 import { CardConnectionStatus } from "@/components/card-connection-status"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { CardName } from "@/components/card-name"
+import { DailyChart } from "@/components/daily-chart"
 import { toast } from "sonner"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -221,61 +222,6 @@ function AccountGroup({ state, account, index, onEdit, refresh, relogin, rescan 
           </tbody>
         </table>
       </div>
-    </section>
-  )
-}
-
-/** Per-day total of the account's cards: bars take the green → yellow → red gradient by height. */
-function DailyChart({ state, account, accounts, onPick }: { state: AppState; account: AccountView; accounts: AccountView[]; onPick: (id: string) => void }) {
-  const ids = new Set(accountCards(state, account).map((c) => c.id))
-  const days = account.daily.map((row) => ({ day: String(row.day), gb: Object.entries(row).reduce((sum, [k, v]) => (ids.has(k) && typeof v === "number" ? sum + v : sum), 0) }))
-  const max = Math.max(0.1, ...days.map((d) => d.gb))
-  const slot = days.length ? 400 / days.length : 0
-  return (
-    <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold" title="Google Fi 的数据约延迟一天，最近两天还会变">每日用量（GB）</h2>
-        {accounts.length > 1 && (
-          <select
-            aria-label="账号"
-            className="min-h-9 rounded-[10px] border bg-card px-2"
-            value={account.id}
-            onChange={(e) => onPick(e.target.value)}
-          >
-            {accounts.map((a) => <option key={a.id} value={a.id}>{accountName(state, a)}</option>)}
-          </select>
-        )}
-      </div>
-      {days.length === 0 ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">还没有本账期的读数</p>
-      ) : (
-        <>
-          <svg viewBox="0 0 400 120" role="img" aria-label={`每日用量 ${accountName(state, account)}`} className="h-auto w-full">
-            <defs>
-              <linearGradient id="daily-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="10">
-                <stop offset="0" style={{ stopColor: "var(--bar-g)" }} />
-                <stop offset="0.4" style={{ stopColor: "var(--bar-g)" }} />
-                <stop offset="0.75" style={{ stopColor: "var(--bar-y)" }} />
-                <stop offset="1" style={{ stopColor: "var(--bar-r)" }} />
-              </linearGradient>
-            </defs>
-            <line x1="0" y1="110.5" x2="400" y2="110.5" style={{ stroke: "var(--border)" }} />
-            {days.map((d, i) => {
-              const h = Math.max(d.gb > 0 ? 2 : 0, (d.gb / max) * 100)
-              return (
-                <rect key={i} x={i * slot + slot * 0.15} y={110 - h} width={slot * 0.7} height={h} rx="2" fill="url(#daily-gradient)">
-                  <title>{`${d.day}：${d.gb.toFixed(2)} GB`}</title>
-                </rect>
-              )
-            })}
-          </svg>
-          <div className="flex justify-between text-[0.8125rem] text-muted-foreground">
-            <span>{days[0].day}</span>
-            <span>最高 {max.toFixed(1)} GB / 天</span>
-            <span>{days.length} 天</span>
-          </div>
-        </>
-      )}
     </section>
   )
 }
