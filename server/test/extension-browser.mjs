@@ -209,6 +209,15 @@ try {
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("tabpanel", { name: "联系人" }).getByText("联系人 1", { exact: true }).waitFor();
   {
+    const cardButton = options.getByRole("tabpanel", { name: "联系人" }).getByRole("button", { name: /^查看 / }).first();
+    await cardButton.waitFor();
+    await cardButton.focus();
+    await options.keyboard.press("Enter");
+    await options.getByRole("tab", { name: "概览", exact: true, selected: true }).waitFor();
+    await options.locator("tr[id^='card-'][data-focused]").waitFor();
+    await options.getByRole("tab", { name: "联系人", exact: true }).click();
+  }
+  {
     const readCard = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data.cards.find((card) => card.id === "data_a");
     const waitCard = async (check) => { let card = await readCard(); for (let i = 0; i < 50 && !check(card); i++) { await options.waitForTimeout(100); card = await readCard(); } return card; };
     await options.getByRole("tab", { name: "概览", exact: true }).click();

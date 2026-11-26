@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { Gauge, Plus, RefreshCw, Smartphone, Plug, TriangleAlert, User } from "lucide-react"
 
 import { AccountHeader } from "@/components/account-header"
@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
 import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
-import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf } from "@/lib/usage-view"
+import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo } from "@/lib/usage-view"
 
 const CHIP: Record<string, string> = {
   ok: "bg-(--ok-bg) text-(--ok)",
@@ -83,10 +83,11 @@ function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; la
   )
 }
 
-export function Overview({ state, goTo, collect, collecting, refresh, title, addAccount }: {
+export function Overview({ state, goTo, focus, collect, collecting, refresh, title, addAccount }: {
   title?: string
   state: AppState
-  goTo: (tab: string) => void
+  goTo: GoTo
+  focus?: CardFocus | null
   collect: () => void
   collecting: boolean
   refresh: () => void
@@ -154,7 +155,7 @@ export function Overview({ state, goTo, collect, collecting, refresh, title, add
       )}
 
       {accounts.map((account, i) => (
-        <AccountGroup key={account.id} state={state} account={account} index={i} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={collect} />
+        <AccountGroup key={account.id} state={state} account={account} index={i} focus={focus} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={collect} />
       ))}
 
       {chosen && <DailyChart state={state} account={chosen} accounts={accounts} onPick={setChartAccount} />}
@@ -164,10 +165,11 @@ export function Overview({ state, goTo, collect, collecting, refresh, title, add
   )
 }
 
-function AccountGroup({ state, account, index, onEdit, refresh, relogin, rescan }: {
+function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, rescan }: {
   state: AppState
   account: AccountView
   index: number
+  focus?: CardFocus | null
   onEdit: (c: CardView) => void
   refresh: () => void
   relogin: () => void
@@ -177,6 +179,25 @@ function AccountGroup({ state, account, index, onEdit, refresh, relogin, rescan 
   const tableId = useId()
   const cards = accountCards(state, account)
   const name = accountName(state, account)
+  const [flashed, setFlashed] = useState<string | null>(null)
+
+  const [seenFocus, setSeenFocus] = useState<CardFocus | null | undefined>(null)
+  if (focus !== seenFocus) {
+    setSeenFocus(focus)
+    if (focus && cards.some((c) => c.id === focus.cardId)) {
+      setExpanded(true)
+      setFlashed(focus.cardId)
+    }
+  }
+
+  useEffect(() => {
+    if (!flashed) return
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
+    document.getElementById(`card-${flashed}`)?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" })
+    const timer = setTimeout(() => setFlashed(null), 1500)
+    return () => clearTimeout(timer)
+  }, [flashed])
+
   return (
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
       <AccountHeader state={state} account={account} index={index} expanded={expanded} tableId={tableId} onToggle={() => setExpanded(!expanded)} refresh={refresh} relogin={relogin} rescan={rescan} />
@@ -192,7 +213,7 @@ function AccountGroup({ state, account, index, onEdit, refresh, relogin, rescan 
           </thead>
           <tbody>
             {bySeverity(cards).map((c) => (
-              <tr key={c.id} className="border-b last:border-b-0">
+              <tr key={c.id} id={`card-${c.id}`} data-focused={flashed === c.id || undefined} className="border-b last:border-b-0 data-focused:bg-secondary">
                 <td className="whitespace-nowrap p-3 font-semibold">
                   <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={`编辑 ${c.displayName}`} onClick={() => onEdit(c)}>
                     <CardName card={c} index={state.cards.indexOf(c)} />
