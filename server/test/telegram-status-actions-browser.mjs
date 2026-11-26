@@ -92,7 +92,7 @@ try {
   assert.equal(requests.filter((r) => r.path === "/api/telegram/test").at(-1).body.contactKey, "admin");
   await page.screenshot({ path: join(output, "settings-1280.png"), fullPage: true });
   await axe("设置中连接状态与测试动作无障碍检查");
-  for (const [configured, invitePending, text] of [[true, true, "等待开始"], [false, false, "未连接"]]) {
+  for (const [configured, invitePending, text] of [[true, true, "待 Telegram 确认"], [true, false, "待 Telegram 确认"], [false, false, "未设置机器人"]]) {
     state = structuredClone(state);
     state.telegram.configured = configured;
     const main = state.contacts.find((c) => c.isMain);
@@ -106,7 +106,12 @@ try {
     const before = requests.length;
     await connectButton.focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("dialog").getByRole("heading", { name: "连接设置", exact: true }).waitFor();
+    await page.getByRole("dialog").getByRole("heading", { name: "连接Telegram", exact: true }).waitFor();
+    const dialog = page.getByRole("dialog");
+    assert.equal(await dialog.getByRole("table").count(), 0);
+    assert.equal(await dialog.getByRole("button", { name: /^删除 / }).count(), 0);
+    assert.equal(await dialog.getByRole("heading", { name: "开始使用", exact: true }).count(), 0);
+    if (configured) await dialog.getByRole("button", { name: "前往 Telegram 确认连接", exact: true }).waitFor();
     assert.equal(requests.length, before);
     await page.keyboard.press("Escape");
   }

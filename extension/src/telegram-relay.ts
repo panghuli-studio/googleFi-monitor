@@ -19,8 +19,13 @@ export function relayOrigin(value: string): string {
   return url.origin;
 }
 
+const OWNER_INVITE = "telegram_relay_main_invite";
+
+interface OwnerInvite { link: string; expiresAt: number; clientId: string; contactKey: string }
+
 export class TelegramRelay implements TelegramBridge {
   private syncing: Promise<void> | null = null;
+  private readonly ownerRequests = new Map<string, Promise<{ contactKey: string; link: string; expiresAt: number }>>();
   readonly sender: Sender;
 
   private readonly db: DB;
@@ -76,7 +81,10 @@ export class TelegramRelay implements TelegramBridge {
     if (!url || !token) throw new Error("请先连接网页版后台");
     const response = await this.request(`${url}${path}`, { method: init.method ?? "GET", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
     const data = await response.json().catch(() => { throw new Error("后台返回的内容无法识别，请确认网页版地址"); }) as { error?: string };
-    if (!response.ok) throw new RelayHttpError(response.status, data.error ?? `后台返回 HTTP ${response.status}`);
+    if (!response.ok) {
+      if (response.status === 401) { setSetting(this.db, OWNER_INVITE, null); await this.persist(); }
+      throw new RelayHttpError(response.status, data.error ?? `后台返回 HTTP ${response.status}`);
+    }
     return data as T;
   }
 
@@ -109,6 +117,7 @@ export class TelegramRelay implements TelegramBridge {
       setSetting(this.db, "telegram_token", null);
       setSetting(this.db, "telegram_offset", null);
       setSetting(this.db, "telegram_relay_state", null);
+      setSetting(this.db, OWNER_INVITE, null);
       this.db.prepare("UPDATE contacts SET chat_id = NULL, connected_at = NULL").run();
       this.db.prepare("DELETE FROM invites").run();
       this.db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '后台连接已变更' WHERE status = 'pending'").run();
@@ -146,15 +155,47 @@ export class TelegramRelay implements TelegramBridge {
         setSetting(this.db, "telegram_relay_state", JSON.stringify(state));
         setSetting(this.db, "telegram_bot_username", state.botUsername);
         for (const contact of state.contacts) this.db.prepare("UPDATE contacts SET chat_id = ?, connected_at = ? WHERE key = ?").run(contact.chatId, contact.connectedAt, contact.key);
+        if (!this.reusableOwnerInvite()) setSetting(this.db, OWNER_INVITE, null);
       })();
       await this.persist();
     } while (JSON.stringify(snapshot) !== JSON.stringify(this.snapshot()));
   }
 
-  async invite(key: string) {
+  /** The saved owner link, only while it can still bind: same client, still the main contact, unexpired, unbound and pending at the backend. */
+  private reusableOwnerInvite(key?: string): OwnerInvite | null {
+    const text = getSetting(this.db, OWNER_INVITE);
+    if (!text) return null;
+    const saved = JSON.parse(text) as OwnerInvite;
+    if (key !== undefined && saved.contactKey !== key) return null;
+    if (saved.clientId !== getSetting(this.db, "telegram_relay_client") || saved.expiresAt <= now()) return null;
+    if (!loadConfig(this.db).adminContacts.includes(saved.contactKey)) return null;
+    const contact = this.savedState()?.contacts.find((c) => c.key === saved.contactKey);
+    return contact && !contact.chatId && contact.invitePending ? saved : null;
+  }
+
+  private async issue(key: string) {
     await this.sync();
     const invite = await this.call<{ contactKey: string; link: string; expiresAt: number }>("/relay/invites", { method: "POST", body: { contactKey: key } });
     await this.sync();
     return { contactKey: invite.contactKey, link: invite.link, expiresAt: invite.expiresAt };
+  }
+
+  /** The main contact's link is reused while valid, because opening a new one invalidates the previous link the user may already have open. */
+  invite(key: string) {
+    if (!loadConfig(this.db).adminContacts.includes(key)) return this.issue(key);
+    let request = this.ownerRequests.get(key);
+    if (!request) {
+      request = (async () => {
+        await this.sync();
+        const saved = this.reusableOwnerInvite(key);
+        if (saved) return { contactKey: key, link: saved.link, expiresAt: saved.expiresAt };
+        const invite = await this.issue(key);
+        setSetting(this.db, OWNER_INVITE, JSON.stringify({ ...invite, clientId: getSetting(this.db, "telegram_relay_client") ?? "" } satisfies OwnerInvite));
+        await this.persist();
+        return invite;
+      })().finally(() => this.ownerRequests.delete(key));
+      this.ownerRequests.set(key, request);
+    }
+    return request;
   }
 }

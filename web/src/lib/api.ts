@@ -38,6 +38,7 @@ export interface Contact {
 export interface ContactView extends Contact {
   connected: boolean
   connectedAt: number | null
+  telegramUsername: string | null
   isMain: boolean
   cardIds: string[]
   invitePending: boolean
