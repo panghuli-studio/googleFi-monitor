@@ -4,7 +4,7 @@ import type { Role } from "./parser.ts";
 export const DEFAULTS = {
   limitGb: 10,
   warningPercent: 90,
-  intervalHours: 6,
+  intervalHours: 1,
   timeoutMinutes: 10,
 } as const;
 
