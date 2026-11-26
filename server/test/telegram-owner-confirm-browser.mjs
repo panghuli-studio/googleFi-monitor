@@ -148,7 +148,7 @@ try {
   assert.equal(await mainRow.getByRole("button", { name: /^删除 / }).count(), 0, "主卡联系人不可删除");
   assert.equal(await mainRow.getByRole("button", { name: /^邀请 / }).count(), 0, "主卡联系人不显示邀请");
   assert.equal(await panel.getByRole("columnheader", { name: "昵称", exact: true }).count(), 1);
-  assert.equal(await panel.getByRole("columnheader", { name: "Telegram 用户名" }).count(), 1);
+  assert.equal(await panel.getByRole("columnheader", { name: "Telegram", exact: true }).count(), 1);
   const connected = mainRow.getByRole("button", { name: "发测试消息给 管理员", exact: true });
   await connected.waitFor();
   const colors = await connected.evaluate((el) => {
@@ -193,7 +193,7 @@ try {
     await page.evaluate((t) => localStorage.setItem("googlefi-theme", t), theme);
     await page.reload();
     await page.getByRole("tab", { name: "联系人", exact: true }).click();
-    await page.getByRole("columnheader", { name: "Telegram 用户名" }).waitFor();
+    await page.getByRole("columnheader", { name: "Telegram", exact: true }).waitFor();
     await page.screenshot({ path: join(output, `contacts-${theme}.png`), fullPage: true });
     await axe(page, `联系人无障碍：${theme}`);
   }
