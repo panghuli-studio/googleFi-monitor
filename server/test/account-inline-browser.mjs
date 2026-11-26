@@ -72,7 +72,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`chrome-extension://${id}/options.html#accounts`);
-  await page.getByRole("button", { name: "4 张卡", exact: true }).click();
+  await page.getByRole("button", { name: "4 张卡", exact: true }).waitFor();
   const table = page.getByRole("tabpanel", { name: "账号管理", exact: true }).getByRole("table");
   await table.getByText("副卡 A", { exact: true }).waitFor();
   const state = () => page.evaluate(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" })).data);
