@@ -449,6 +449,7 @@ function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void
       <>
         <p className="text-muted-foreground">机器人 @{bot} 已就绪</p>
         {state.telegram.error && <p role="alert" className="text-sm text-destructive">{state.telegram.error}</p>}
+        {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
         {main?.invitePending ? (
           <div className="flex flex-col gap-3">
             <p role="status" className="text-muted-foreground">等待 Telegram 接通，收到确认后这里会自动更新。</p>
@@ -461,10 +462,13 @@ function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void
     )
   }
   return (
+    <>
     <p className="flex items-center gap-1 text-muted-foreground">
       已连接到 @{bot}。
       <button type="button" className={ICON_BTN} aria-label="发送测试消息" title="发送测试消息" onClick={() => void test()}><Send className="size-[18px]" /></button>
       <button type="button" className={ICON_BTN} aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><ArrowLeftRight className="size-[18px]" /></button>
     </p>
+    {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
+    </>
   )
 }

@@ -15,6 +15,7 @@ async function mockFi(worker, pages) {
   await worker.evaluate((pages) => {
     globalThis.fiSessionReads = [];
     globalThis.fiSessionExpired = false;
+    globalThis.relaySnapshots = 0;
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
@@ -22,6 +23,8 @@ async function mockFi(worker, pages) {
       if (url.origin === "https://relay.example.test") {
         if (url.pathname === "/relay/snapshot") {
           const { contacts } = JSON.parse(init.body);
+          if (contacts.some((c) => !/^[a-f0-9]{64}$/.test(c.scopeKey) || Object.keys(c).sort().join(",") !== "isMain,key,name,scopeKey,usageText")) throw new Error("Invalid or overbroad relay snapshot in test");
+          globalThis.relaySnapshots++;
           return Response.json({ botUsername: "sample_bot", lastSyncedAt: Math.floor(Date.now() / 1000), contacts: contacts.map((c, i) => ({ key: c.key, chatId: String(1001 + i), connectedAt: 1, invitePending: false, inviteExpiresAt: null })) });
         }
         if (url.pathname === "/relay/messages") return Response.json({ ok: true, status: "queued" });
@@ -159,6 +162,7 @@ try {
   await options.getByRole("button", { name: "编辑 副卡 A", exact: true }).waitFor();
   const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(state.data.cards.length, 8);
+  assert.ok(await restoredWorker.evaluate(() => globalThis.relaySnapshots > 0), "插件已向中心同步带权限范围的脱敏摘要");
   assert.equal(state.data.accounts.length, 2);
   assert.equal(state.data.contacts.length, 3);
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
