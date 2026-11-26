@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Plug, X, User, UserCheck, UserPlus, Plus, ArrowLeftRight } from "lucide-react"
 
@@ -203,7 +203,7 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
                 {state.telegram.enabled && (
                   <td className="p-3">
                     {c.role === "main" ? (
-                      <span>{state.contacts.find((x) => x.key === c.contact)?.name ?? "我"}</span>
+                      <span>{state.contacts.find((x) => x.key === c.contact)?.name ?? "未选择"}</span>
                     ) : (
                       <select className={cn(FIELD, "max-w-[11rem]")} value={v.contact ?? ""} aria-label={`${c.displayName} 联系人`} aria-invalid={!!err("contact")} onChange={(e) => patch(c, { contact: e.target.value || null })}>
                         <option value="">未设置联系人</option>
@@ -307,7 +307,25 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
   const [replacing, setReplacing] = useState(false)
   const bot = state.telegram.botUsername
   const main = state.contacts.find((c) => c.isMain)
-  const waiting = state.telegram.configured && !main?.connected && Boolean(main?.invitePending)
+  const needsConfirm = state.telegram.configured && !main?.connected
+  const waiting = needsConfirm && Boolean(main?.invitePending)
+  const [link, setLink] = useState<string | null>(null)
+  const [linkError, setLinkError] = useState("")
+  const [retrying, setRetrying] = useState(false)
+  const preparing = needsConfirm && isExtensionRuntime() && !link && !linkError
+
+  // The extension prepares the confirmation link as soon as the dialog opens, so the user gets a real anchor and no popup has to be opened after an await.
+  const prepare = useCallback(async () => {
+    try { setLink((await api<Invite>("/api/contacts/main/invite", { method: "POST" })).link) }
+    catch (e) { setLinkError(e instanceof Error ? e.message : "无法生成确认链接") }
+    finally { setRetrying(false) }
+  }, [])
+  const prepared = useRef(false)
+  useEffect(() => {
+    if (!needsConfirm || !isExtensionRuntime() || prepared.current) return
+    prepared.current = true
+    void prepare()
+  }, [needsConfirm, prepare])
 
   // While the user presses Start, synchronize the backend connection state without waiting for the maintenance alarm.
   useEffect(() => {
@@ -387,8 +405,23 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
         <p className="text-muted-foreground">{isExtensionRuntime() ? "后台已连接，" : ""}机器人 @{bot} 已就绪，请在 Telegram 中确认身份。</p>
         {state.telegram.error && <p role="alert" className="text-sm text-destructive">{state.telegram.error}</p>}
         {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
-        {main?.invitePending && <p role="status" className="text-muted-foreground">待 Telegram 确认，请在打开的聊天中点“开始”。</p>}
-        <Button type="button" className="w-fit" onClick={() => void connect()}>前往 Telegram 确认连接</Button>
+        {isExtensionRuntime() ? (
+          <div className="flex flex-col gap-3">
+            {link ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <a className={BTN_PRIMARY} href={link} target="_blank" rel="noopener noreferrer">前往 Telegram 确认连接</a>
+                <button type="button" className={BTN} onClick={() => { void navigator.clipboard.writeText(link).then(() => toast.success("链接已复制"), () => toast.error("无法复制，请使用左侧按钮打开")) }}>复制链接</button>
+              </div>
+            ) : preparing ? <p role="status" className="text-muted-foreground">正在准备确认链接…</p> : null}
+            {linkError && <div className="flex flex-col gap-2"><p role="alert" className="text-sm text-destructive">{linkError}</p><Button type="button" variant="outline" className="w-fit" disabled={retrying} onClick={() => { setRetrying(true); setLinkError(""); void prepare() }}>重新生成链接</Button></div>}
+            {link && <p role="status" className="text-muted-foreground">待 Telegram 确认，请在打开的聊天中点“开始”。</p>}
+          </div>
+        ) : (
+          <>
+            {main?.invitePending && <p role="status" className="text-muted-foreground">待 Telegram 确认，请在打开的聊天中点“开始”。</p>}
+            <Button type="button" className="w-fit" onClick={() => void connect()}>前往 Telegram 确认连接</Button>
+          </>
+        )}
       </>
     )
   }

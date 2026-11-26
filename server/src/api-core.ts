@@ -158,13 +158,14 @@ export function buildState(svc: ApiService) {
     timeoutMinutes: cfg.timeoutMinutes,
     adminContacts: cfg.adminContacts,
     contacts: cfg.contacts.map((ct) => {
-      const row = db.prepare("SELECT connected_at FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null } | undefined;
+      const row = db.prepare("SELECT connected_at, tg_id FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null; tg_id: string | null } | undefined;
       const invite = svc.telegram?.inviteStatus(ct.key) ?? inviteStatus(db, ct.key, t);
       return {
         key: ct.key,
         name: ct.name,
         connected: Boolean(ct.chatId),
         connectedAt: row?.connected_at ?? null,
+        telegramUsername: row?.tg_id && !/^\d+$/.test(row.tg_id) ? row.tg_id : null,
         isMain: cfg.adminContacts.includes(ct.key),
         cardIds: cfg.cards.filter((card) => card.contact === ct.key).map((card) => card.id),
         invitePending: invite.pending,
