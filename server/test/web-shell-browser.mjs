@@ -66,8 +66,8 @@ try {
     assert.ok(await brightness(page, "[data-sonner-toast]", "backgroundColor") < 100, "深色主题下 toast 不能是白底");
     assert.equal(await toast.getAttribute("data-styled"), "true");
 
-    await page.getByRole("combobox", { name: "颜色模式" }).click();
-    await page.getByRole("option", { name: "浅色", exact: true }).click();
+    await page.getByRole("button", { name: "外观", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "浅色", exact: true }).click();
     await page.waitForFunction(() => !document.documentElement.classList.contains("dark"));
     assert.equal(await page.evaluate(() => localStorage.getItem("googlefi-theme")), "light");
     await page.reload();

@@ -82,23 +82,23 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${id}/options.html#settings`);
   const status = page.getByRole("button", { name: /，连接设置$/ });
-  await status.getByText("未连接后台", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /未连接后台，连接设置$/ }).waitFor();
   await status.click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("heading", { name: "连接Telegram", exact: true }).waitFor();
+  await dialog.getByRole("heading", { name: "连接 Telegram", exact: true }).waitFor();
   const pair = async () => {
     await dialog.getByLabel("网页版地址", { exact: true }).fill("https://hub.example.test");
     await dialog.getByLabel("配对码", { exact: true }).fill(issueRelayPairing(hub).code);
-    await dialog.getByRole("button", { name: "连接后台", exact: true }).click();
+    await dialog.getByRole("button", { name: "连接", exact: true }).click();
   };
   failInvite = true;
   await pair();
-  await dialog.getByRole("alert").getByText("模拟生成失败").waitFor();
-  assert.equal(await dialog.getByRole("link", { name: "前往 Telegram 确认连接", exact: true }).count(), 0, "生成失败时不显示链接");
+  await dialog.getByRole("alert").getByText("无法生成链接").waitFor();
+  assert.equal(await dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true }).count(), 0, "生成失败时不显示链接");
   const failedPairs = relayRequests.filter((r) => r === "POST /relay/pair").length;
   failInvite = false;
   await dialog.getByRole("button", { name: "重新生成链接", exact: true }).click();
-  const anchor = dialog.getByRole("link", { name: "前往 Telegram 确认连接", exact: true });
+  const anchor = dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true });
   await anchor.waitFor();
   assert.equal(relayRequests.filter((r) => r === "POST /relay/pair").length, failedPairs, "重试只重新生成链接，不重新配对");
   const first = await anchor.getAttribute("href");
@@ -107,13 +107,13 @@ try {
   await page.screenshot({ path: join(output, "confirm-1280.png"), fullPage: true });
   await axe(page, "确认链接弹窗无障碍");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /，连接设置$/ }).getByText("待 Telegram 确认", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /待 Telegram 确认，连接设置$/ }).waitFor();
   await status.click();
 
   for (let i = 0; i < 3; i++) {
     await page.keyboard.press("Escape");
     await status.click();
-    await dialog.getByRole("link", { name: "前往 Telegram 确认连接", exact: true }).waitFor();
+    await dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true }).waitFor();
     assert.equal(await anchor.getAttribute("href"), first, "重新打开弹窗复用同一链接");
   }
   assert.equal(invites(), generated, "重复打开不再生成链接");
@@ -121,7 +121,7 @@ try {
   handleIncomingMessage(hub, "1001", "/start");
   await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/browser/poll", method: "POST" }));
   await page.reload();
-  await page.getByRole("button", { name: /，连接设置$/ }).getByText("待 Telegram 确认", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /待 Telegram 确认，连接设置$/ }).waitFor();
   assert.equal((hub.prepare("SELECT COUNT(*) AS n FROM relay_contacts WHERE chat_id IS NOT NULL").get()).n, 0, "裸 /start 不绑定插件");
 
   await page.setViewportSize({ width: 375, height: 812 });
@@ -135,8 +135,7 @@ try {
   const token = new URL(first).searchParams.get("start");
   assert.match(handleIncomingMessage(hub, "1001", `/start ${token}`), /已连接/);
   await page.reload();
-  const done = page.getByRole("button", { name: /，发送测试消息$/ });
-  await done.getByText("已连接", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /已连接，发送测试消息$/ }).waitFor();
 
   await page.getByRole("tab", { name: "联系人", exact: true }).click();
   const panel = page.getByRole("tabpanel", { name: "联系人" });

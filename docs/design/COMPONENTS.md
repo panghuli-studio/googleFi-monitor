@@ -30,6 +30,8 @@
 | 图标提示（title 悬停说明） | `Tooltip` | 图标按钮的补充说明 | 不承载唯一信息（触屏看不到），仍要 `aria-label` | 聚焦时也显示 |
 | 周期用量进度条（账号头部） | 业务组件 `account-period-bar.tsx`：`Tooltip` + `usage-bar.tsx`（装饰条）；触发器是带 `role=progressbar`、`tabIndex=0` 的 div | 账号本周期已用 ÷ 各卡限额之和；详情放 tooltip | 不在条上写数字；无本账期读数时不显示 | 悬停、键盘聚焦、触屏点按开关（再点或点外部关闭）、`aria-label` 含用量与剩余天数 |
 | 卡告警开关（卡行铃铛） | 业务组件 `card-alert-toggle.tsx`：`Button`（`ghost`、`icon-lg`）+ `Tooltip`，图标 lucide `Bell` / `BellOff` | 每张卡立即生效的开关，关闭后该卡完全静音 | 不加确认框；不放进编辑弹窗 | `aria-pressed`、`aria-label` 告警、tooltip 写当前状态、命中区 36px、保存失败回滚并提示 |
+| 外观菜单（全局顶栏） | 业务组件 `appearance-menu.tsx`：`DropdownMenu` + `DropdownMenuRadioGroup`（`closeOnClick`）+ `Button` `ghost` `icon`，图标 lucide `Monitor` / `Sun` / `Moon` | 全局顶栏标题行右侧，切换颜色模式 | 不放进基本设置；不手写 `<select>` | `aria-label` 外观、当前项 `aria-checked`、键盘方向键、选后立即生效并收起 |
+| 托管卡片（基本设置，网页版） | 业务组件 `hosting-card.tsx`：`Switch`（`aria-label` 托管）+ `Tooltip` + `Button`；状态行是 `role=img` 的图标加文字 | 服务器托管采集开关，开启后三项状态 | 扩展形态不渲染 | 开关保存中禁用、失败 toast、登录失效盾牌变红且可点 |
 | 加载占位 | `Skeleton` | 首次加载、无缓存时 | 已有缓存时保留旧数据并显示更新中 | 与真实布局同尺寸，避免跳动 |
 
 ## 通用规则

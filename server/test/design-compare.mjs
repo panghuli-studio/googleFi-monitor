@@ -77,7 +77,6 @@ const SHELL = [
   ["页头", ".page-head", "header", true],
   ["品牌图标", ".brand-icon", ".brand-icon", true],
   ["导航项", ".tab", "[data-slot=tabs-trigger]", true],
-  ["页面标题", "h1", "h1"],
 ];
 const SCREENS = [
   ...[
@@ -161,8 +160,8 @@ for (const [index, screen] of SCREENS.entries()) {
       want.slice(0, got.length).forEach((w, i) => { for (const p of props) if (w[p] !== got[i]?.[p]) report(screen.name, `${name}[${i}].${p}: 设计稿 ${w[p]}，实际 ${got[i]?.[p]}`); });
     }
     for (const [name, m, r] of screen.offsets ?? []) {
-      const want = await a.evaluate(offsets, [m, 2, ".main h1"]);
-      const got = await b.evaluate(offsets, [r, 2, "main h1"]);
+      const want = await a.evaluate(offsets, [m, 2, ".main"]);
+      const got = await b.evaluate(offsets, [r, 2, "main"]);
       want.slice(0, got.length).forEach((w, i) => { if (w !== got[i]) report(screen.name, `${name}[${i}] 距标题：设计稿 ${w}，实际 ${got[i]}`); });
     }
     for (const [name, m, r] of screen.counts ?? []) {

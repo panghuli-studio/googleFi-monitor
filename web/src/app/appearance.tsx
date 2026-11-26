@@ -1,20 +1,16 @@
 "use client"
 
+import { useSyncExternalStore } from "react"
 import { useTheme } from "next-themes"
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { AppearanceMenu, type ThemeMode } from "@/components/appearance-menu"
 
-const LABELS = { system: "跟随系统", light: "浅色", dark: "深色" } as const
+const subscribe = () => () => {}
 
 export function Appearance() {
-  const { theme = "system", setTheme } = useTheme()
-  const value = theme in LABELS ? (theme as keyof typeof LABELS) : "system"
-  return (
-    <Select value={value} onValueChange={(next) => setTheme(String(next))}>
-      <SelectTrigger aria-label="颜色模式" className="min-h-10 w-[180px] rounded-[14px]"><SelectValue>{LABELS[value]}</SelectValue></SelectTrigger>
-      <SelectContent>
-        {Object.entries(LABELS).map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
-      </SelectContent>
-    </Select>
-  )
+  const { theme, setTheme } = useTheme()
+  // next-themes reads the stored choice on the client only, so the icon waits for hydration.
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false)
+  const mode: ThemeMode = mounted && (theme === "light" || theme === "dark") ? theme : "system"
+  return <AppearanceMenu mode={mode} onChange={setTheme} />
 }
