@@ -28,12 +28,12 @@ window.DATA = {
     m2: [0.21, 0.45, 0.3, 0.52, 0.38, 0.27, 0.41, 0.33, 0.48, 0.29, 0.36, 0.44, 0.31, 0.39, 0.42, 0.28, 0.46, 0.25, 0.25],
     e: [0.04, 0.09, 0.05, 0.12, 0.07, 0.06, 0.08, 0.05, 0.1, 0.04, 0.07, 0.09, 0.06, 0.08, 0.06, 0.03, 0.04, 0.03, 0.04]
   },
-  // tg 是 Telegram 用户名；connected 表示对方已点「开始」，pending 表示邀请链接已发出
+  // tg 是 Telegram 用户名，tgSrc 为 verified（接通时由 bot 记录）或 manual（用户手填，未验证）；connected 表示对方已点「开始」，pending 表示邀请链接已发出
   contacts: [
-    { key: "me", name: "我", tg: "phenix_me", isMain: true, connected: true, pending: false },
-    { key: "c1", name: "alice_fi", tg: "alice_fi", connected: true, pending: false },
+    { key: "me", name: "我", tg: "phenix_me", tgSrc: "verified", isMain: true, connected: true, pending: false },
+    { key: "c1", name: "alice_fi", tg: "alice_fi", tgSrc: "verified", connected: true, pending: false },
     { key: "c2", name: "我妈", tg: null, connected: false, pending: true },
-    { key: "c3", name: "小王", tg: null, connected: false, pending: false }
+    { key: "c3", name: "小王", tg: "xiaowang_88", tgSrc: "manual", connected: false, pending: false }
   ],
   // 只记异常：达到提醒阈值/限额、登录失效、采集失败或过期、通知发送失败、提醒发不出去，以及它们的「已恢复」；正常的用量记录与信息性事件不记
   events: [

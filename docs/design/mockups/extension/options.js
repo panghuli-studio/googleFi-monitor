@@ -199,18 +199,18 @@ const cardsOf = (ct) => cards().filter((x) => x.contact === ct.key).map((x) => x
 function contacts() {
   const rows = D.contacts.map((c) => {
     const ok = isConn(c), un = c.tg ? `@${esc(c.tg)}` : "—";
-    const tgCell = ok ? `<button class="tglink" data-act="test" data-k="${c.key}" aria-label="${un}，${t("contacts.test")}" title="${t("contacts.test.tip")}">${un}</button>` : `<button class="tgplain" data-act="${c.isMain ? "confirm-me" : "invite"}" data-k="${c.key}" aria-label="${c.isMain ? t("contacts.confirmMe") : `${t("contacts.invite")} ${esc(c.name)}`}" title="${c.isMain ? t("contacts.confirmMe.tip") : c.pending ? t("contacts.reinvite.tip") : t("contacts.invite.tip")}">${un}</button>${c.pending ? `<span class="pend" role="img" aria-label="${t("contacts.waiting")}" title="${t("contacts.waiting")}">${ic("hourglass")}</span>` : ""}`;
-    return `<tr><td><span class="row" style="gap:var(--s1)"><b>${esc(c.name)}</b>${ibtn("pencil", `${t("contacts.editNick")} ${esc(c.name)}`, "edit-contact", `data-k="${c.key}"`)}</span></td><td>${tgCell}</td><td class="hide-sm" style="text-align:center"><div class="cardstack">${cardsOf(c).map((n) => { const k = cardByName(n); const l = `${accountName(k.acct)} · ${k.name}`, many = accounts().length > 1, dot = many ? `<i class="acct-dot" style="--acct:var(--acct-${D.accounts.findIndex((x) => x.id === k.acct) + 1})" aria-hidden="true">●</i> ` : ""; return `<button class="linkbtn" data-act="goto-card" data-k="${k.id}" aria-label="${t("contacts.viewCard")} ${esc(l)}" title="${esc(l)}"><span>${dot}${esc(k.name)}</span></button>`; }).join("")}</div></td><td style="text-align:right;white-space:nowrap">${c.isMain ? "" : ibtn("trash", `${t("contacts.delete")} ${esc(c.name)}`, "del", `data-k="${c.key}"`)}</td></tr>`;
+    const tgCell = ok ? `<button class="tglink" data-act="test" data-k="${c.key}" aria-label="${un}，${t("contacts.test")}" title="${t("contacts.test.tip")}">${un}</button>` : `<button class="tgplain" data-act="${c.isMain ? "confirm-me" : "invite"}" data-k="${c.key}" aria-label="${un}，${c.isMain ? t("contacts.confirmMe") : `${t("contacts.invite")} ${esc(c.name)}`}" title="${c.isMain ? t("contacts.confirmMe.tip") : c.pending ? t("contacts.reinvite.tip") : t("contacts.invite.tip")}${c.tg && c.tgSrc === "manual" ? `（${t("contacts.manual")}）` : ""}">${un}</button>${c.pending ? `<span class="pend" role="img" aria-label="${t("contacts.waiting")}" title="${t("contacts.waiting")}">${ic("hourglass")}</span>` : ""}`;
+    return `<tr><td><span class="row" style="gap:var(--s1)"><b>${esc(c.name)}</b>${ibtn("pencil", `${t("contacts.editNick")} ${esc(c.name)}`, "edit-contact", `data-k="${c.key}"`)}</span></td><td><span class="tgcell">${tgCell}${ibtn("pencil", `${t("contacts.editTg")} ${esc(c.name)}`, "edit-tg", `data-k="${c.key}"`, "ghost faint")}</span></td><td class="hide-sm" style="text-align:center"><div class="cardstack">${cardsOf(c).map((n) => { const k = cardByName(n); const l = `${accountName(k.acct)} · ${k.name}`, many = accounts().length > 1, dot = many ? `<i class="acct-dot" style="--acct:var(--acct-${D.accounts.findIndex((x) => x.id === k.acct) + 1})" aria-hidden="true">●</i> ` : ""; return `<button class="linkbtn" data-act="goto-card" data-k="${k.id}" aria-label="${t("contacts.viewCard")} ${esc(l)}" title="${esc(l)}"><span>${dot}${esc(k.name)}</span></button>`; }).join("")}</div></td><td style="text-align:right;white-space:nowrap">${c.isMain ? "" : ibtn("trash", `${t("contacts.delete")} ${esc(c.name)}`, "del", `data-k="${c.key}"`)}</td></tr>`;
   }).join("");
   return `<div><h1>${t("contacts.title")}</h1></div>
   ${meOk() ? "" : `<div class="strip" role="note"><span class="ico" aria-hidden="true">i</span><span class="grow">${t("contacts.noneBlocked")}</span><a class="link" href="#/settings" aria-label="${t("contacts.me.connect")}" title="${t("contacts.me.connect")}" style="display:inline-flex">${ic("link")}</a></div>`}
   <section class="group stack" aria-label="${t("contacts.title")}"><div class="row between"><h2>${t("contacts.title")}</h2><button class="btn icon primary" data-act="add" aria-label="${t("contacts.add")}" ${meOk() ? `title="${t("contacts.add")}"` : `disabled title="${t("contacts.noneBlocked")}"`}>${ic("plus")}</button></div>
-  <div style="overflow-x:auto"><table class="table"><thead><tr><th>${t("th.nick")}</th><th>Telegram</th><th class="hide-sm" style="text-align:center"><span class="thi" title="${t("th.cards")}">${ic("sim")}<span class="sr">${t("th.cards")}</span></span></th><th><span class="sr">${t("th.actions")}</span></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  <div style="overflow-x:auto"><table class="table"><thead><tr><th>${t("th.nick")}</th><th>Telegram</th><th class="hide-sm" style="text-align:center"><span class="thi" title="${t("th.cards")}">${ic("sim")}<span class="sr">${t("th.cards")}</span></span></th>${th("more", t("th.actions"), 'style="text-align:right"')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
 /* ---------- 提醒记录 ---------- */
 function events() {
-  return `<div><h1>${t("events.title")}</h1></div><section class="group">${D.events.length ? `<ul style="list-style:none;margin:0;padding:0">${D.events.map((e) => `<li class="row" style="padding:var(--s3) 0;border-bottom:1px solid var(--line)"><span class="badge ${e.level}" aria-hidden="true">${e.level === "ok" ? "✓" : "!"}</span><div class="grow"><b>${esc(e.title)}</b>${e.detail ? `<div class="sm muted">${esc(e.detail)}</div>` : ""}</div><span class="sm muted">${esc(e.t)}</span></li>`).join("")}</ul>` : `<p class="empty muted">${t("events.empty")}</p>`}</section>`;
+  return `<div><h1>${t("events.title")}</h1></div><section class="group">${D.events.length ? `<ul style="list-style:none;margin:0;padding:0">${D.events.map((e) => `<li class="row" style="padding:var(--s3) 0;border-bottom:1px solid var(--line)"><span class="badge evb ${e.level}" aria-hidden="true">${e.level === "ok" ? "✓" : "!"}</span><div class="grow"><b>${esc(e.title)}</b>${e.detail ? `<div class="sm muted">${esc(e.detail)}</div>` : ""}</div><span class="sm muted">${esc(e.t)}</span></li>`).join("")}</ul>` : `<p class="empty muted">${t("events.empty")}</p>`}</section>`;
 }
 
 /* ---------- 基本设置 ---------- */
@@ -291,6 +291,18 @@ function addDialog() {
     const c = { key: "n" + Date.now(), name: d.querySelector("#nm").value, tg: null, connected: false, pending: true };
     D.contacts.push(c); [...d.querySelectorAll("[name=c]:checked")].forEach((x) => { D.cards.find((k) => k.id === x.value).contact = c.key; });
     setTimeout(() => { render(); inviteDialog(c); }, 0);
+  });
+}
+function editTgDialog(c) {
+  const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${t("contacts.editTg")}</h2><div class="field"><label for="tgn">${esc(c.name)}</label><div class="row" style="gap:var(--s1)"><span class="muted" aria-hidden="true">@</span><input id="tgn" class="inp" style="flex:1" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(c.tg ?? "")}" aria-describedby="tgn-e"></div><span class="err" id="tgn-e" role="alert" hidden>${t("contacts.tgBad")}</span></div>${footer(t("cancel"), t("set.save"))}</form>`);
+  const inp = d.querySelector("#tgn");
+  inp.addEventListener("input", () => { inp.value = inp.value.replace(/[@\s]/g, ""); });
+  d.querySelector("form").addEventListener("submit", (e) => {
+    if (e.submitter?.value !== "ok") return;
+    const v = inp.value.replace(/[@\s]/g, "");
+    if (v && !/^[A-Za-z0-9_]{5,32}$/.test(v)) { e.preventDefault(); d.querySelector("#tgn-e").hidden = false; inp.setAttribute("aria-invalid", "true"); inp.focus(); return; }
+    c.tg = v || null; c.tgSrc = v ? "manual" : null;
+    setTimeout(render, 0); toastMsg(t("set.saved"));
   });
 }
 function editContactDialog(c) {
@@ -375,6 +387,7 @@ app.addEventListener("click", (e) => {
   else if (a === "dc") dcDialog(cardOf(el));
   else if (a === "restore") { D.removed = D.removed.filter((x) => x !== el.dataset.k); render(); }
   else if (a === "add") addDialog();
+  else if (a === "edit-tg") editTgDialog(ctOf(el));
   else if (a === "edit-contact") editContactDialog(ctOf(el));
   else if (a === "invite") { if (meOk()) inviteDialog(ctOf(el)); else location.hash = "#/settings"; }
   else if (a === "goto-card") { focusCard = el.dataset.k; location.hash = "#/usage"; }
