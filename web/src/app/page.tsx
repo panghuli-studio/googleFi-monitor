@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toaster } from "@/components/ui/sonner"
-import { AccountsTab } from "@/components/accounts-tab"
 import { ContactsTab } from "@/components/contacts-tab"
 import { EventsTab } from "@/components/events-tab"
 import { LoginDialog } from "@/components/login-dialog"
@@ -104,16 +103,12 @@ export default function Page() {
         <Tabs value={tab} onValueChange={(v) => setTab(v as string)} className="gap-6">
           <TabsList>
             <TabsTrigger value="overview">概览</TabsTrigger>
-            <TabsTrigger value="accounts">账号管理</TabsTrigger>
             {state.telegram.enabled && <TabsTrigger value="contacts">联系人</TabsTrigger>}
             <TabsTrigger value="events">提醒记录</TabsTrigger>
             <TabsTrigger value="settings">设置</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">
-            <Overview state={state} contactName={contactName} refresh={refresh} goTo={setTab} collect={collect} collecting={collecting} />
-          </TabsContent>
-          <TabsContent value="accounts">
-            <AccountsTab state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} collect={collect} />
+            <Overview state={state} contactName={contactName} refresh={refresh} goTo={setTab} collect={collect} collecting={collecting} addAccount={() => setLoginOpen(true)} />
           </TabsContent>
           {state.telegram.enabled && (
           <TabsContent value="contacts">

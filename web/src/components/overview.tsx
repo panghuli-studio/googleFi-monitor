@@ -1,11 +1,13 @@
 "use client"
 
-import { useState } from "react"
-import { Activity, Gauge, Plus, RefreshCw, Smartphone, Plug, User } from "lucide-react"
+import { useId, useState } from "react"
+import { Activity, ChevronDown, Gauge, Plus, RefreshCw, Smartphone, Plug, User } from "lucide-react"
 
+import { AccountName, DetectContactsToggle, IgnoredList, LoginMenu, RecMark, ScanMenu } from "@/components/account-controls"
 import { CardConnectionStatus } from "@/components/card-connection-status"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { CardName } from "@/components/card-name"
+import { Button } from "@/components/ui/button"
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
 import { fmtAgo, fmtDay, type AccountView, type AppState, type CardView } from "@/lib/api"
@@ -37,7 +39,7 @@ function StatusChip({ card }: { card: CardView }) {
 function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; label: string; className?: string; lead?: boolean }) {
   return (
     <th className={cn("border-b px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground", className)}>
-      <span className="inline-flex items-center gap-1" title={label}>
+      <span className="relative inline-flex items-center gap-1" title={label}>
         {lead && <span aria-hidden className="invisible inline-flex size-4" />}
         <Icon className="size-4" />
         <span className="sr-only">{label}</span>
@@ -46,7 +48,7 @@ function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; la
   )
 }
 
-export function Overview({ state, contactName, goTo, collect, collecting, refresh, title }: {
+export function Overview({ state, contactName, goTo, collect, collecting, refresh, title, addAccount }: {
   title?: string
   state: AppState
   contactName: (k: string | null) => string
@@ -54,6 +56,7 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
   collect: () => void
   collecting: boolean
   refresh: () => void
+  addAccount: () => void
 }) {
   const [edit, setEdit] = useState<CardView | null>(null)
   const [chartAccount, setChartAccount] = useState<string | null>(null)
@@ -71,6 +74,9 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
           <p className="text-muted-foreground">{accounts.length > 1 ? `${accounts.length} 个 Fi 账号 · ${state.cards.length} 张卡` : ""}</p>
         </div>
         <div className="flex items-center gap-3">
+          <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50" aria-label="添加另一个 Fi 账号" title="添加另一个 Fi 账号" disabled={accounts.length >= 5} onClick={addAccount}>
+            <Plus className="size-[18px]" />
+          </button>
           <span className="text-[0.8125rem] text-muted-foreground">上次更新 {fmtAgo(state.lastSuccessAt, state.now)}</span>
           <button
             type="button"
@@ -114,22 +120,28 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
       )}
 
       {accounts.map((account, i) => (
-        <AccountGroup key={account.id} state={state} account={account} index={i} contactName={contactName} onEdit={setEdit} />
+        <AccountGroup key={account.id} state={state} account={account} index={i} contactName={contactName} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={collect} />
       ))}
 
       {chosen && <DailyChart state={state} account={chosen} accounts={accounts} onPick={setChartAccount} />}
+      <IgnoredList state={state} refresh={refresh} />
       <CardEditDialog state={state} card={edit} onClose={() => setEdit(null)} onSaved={refresh} />
     </div>
   )
 }
 
-function AccountGroup({ state, account, index, contactName, onEdit }: {
+function AccountGroup({ state, account, index, contactName, onEdit, refresh, relogin, rescan }: {
   state: AppState
   account: AccountView
   index: number
   contactName: (k: string | null) => string
   onEdit: (c: CardView) => void
+  refresh: () => void
+  relogin: () => void
+  rescan: () => void
 }) {
+  const [expanded, setExpanded] = useState(true)
+  const tableId = useId()
   const cards = accountCards(state, account)
   const left = daysLeft(account, state.now)
   const name = accountName(state, account)
@@ -137,20 +149,29 @@ function AccountGroup({ state, account, index, contactName, onEdit }: {
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">
-            <span aria-hidden style={{ color: `var(--acct-${(index % 5) + 1})` }}>●</span> {name}
-          </h2>
+          <div className="flex items-center gap-2 text-lg">
+            <span aria-hidden style={{ color: `var(--acct-${(index % 5) + 1})` }}>●</span>
+            <AccountName state={state} account={account} refresh={refresh} />
+          </div>
           <p className="text-[0.8125rem] text-muted-foreground">
             {account.cycle ? `本账期 ${fmtDay(account.cycle.start)} – ${fmtDay(account.cycle.end - 1)} · 还剩 ${left} 天` : "还没有本账期的读数"}
-            {account.loginOk === false ? " · 登录已失效" : ""}
           </p>
+        </div>
+        <div className="flex items-center gap-1">
+          <LoginMenu account={account} refresh={refresh} relogin={relogin} />
+          <DetectContactsToggle account={account} refresh={refresh} />
+          <ScanMenu account={account} refresh={refresh} rescan={rescan} />
         </div>
         <p className="text-[1.75rem] font-semibold leading-tight tabular-nums">
           {totalGb(cards).toFixed(2)}
           <span className="ml-1 text-[0.8125rem] font-normal text-muted-foreground">GB</span>
         </p>
       </div>
-      <div className="overflow-x-auto">
+      <Button type="button" variant="outline" className="w-fit" aria-expanded={expanded} aria-controls={tableId} onClick={() => setExpanded(!expanded)}>
+        {cards.length} 张卡
+        <ChevronDown className={cn(expanded && "rotate-180")} />
+      </Button>
+      <div id={tableId} hidden={!expanded} className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
             <tr>
@@ -168,6 +189,7 @@ function AccountGroup({ state, account, index, contactName, onEdit }: {
                   <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={`编辑 ${c.displayName}`} onClick={() => onEdit(c)}>
                     <CardName card={c} index={state.cards.indexOf(c)} />
                   </button>
+                  <RecMark card={c} account={account} refresh={refresh} />
                 </td>
                 <td className="p-3">
                   <div className="mb-1 flex justify-between text-[0.8125rem] tabular-nums">
