@@ -110,12 +110,11 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
       {accounts.length === 0 && (
         <section className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-4 py-12 text-center">
           <h2 className="text-lg font-semibold">还没有用量数据</h2>
-          <button type="button" className="inline-flex min-h-10 items-center rounded-[14px] bg-primary px-4 text-primary-foreground" onClick={() => goTo("accounts")}>开始设置</button>
         </section>
       )}
 
       {accounts.map((account, i) => (
-        <AccountGroup key={account.id} state={state} account={account} index={i} contactName={contactName} onEdit={setEdit} refresh={refresh} />
+        <AccountGroup key={account.id} state={state} account={account} index={i} contactName={contactName} onEdit={setEdit} />
       ))}
 
       {chosen && <DailyChart state={state} account={chosen} accounts={accounts} onPick={setChartAccount} />}
@@ -124,13 +123,12 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
   )
 }
 
-function AccountGroup({ state, account, index, contactName, onEdit, refresh }: {
+function AccountGroup({ state, account, index, contactName, onEdit }: {
   state: AppState
   account: AccountView
   index: number
   contactName: (k: string | null) => string
   onEdit: (c: CardView) => void
-  refresh: () => void
 }) {
   const cards = accountCards(state, account)
   const left = daysLeft(account, state.now)
@@ -186,7 +184,7 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh }: {
                 )}
                 <td className="p-3"><StatusChip card={c} /></td>
                 <td className="p-3 text-center">
-                  <CardConnectionStatus card={c} refresh={refresh} />
+                  <CardConnectionStatus card={c} />
                 </td>
               </tr>
             ))}
