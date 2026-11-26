@@ -81,7 +81,7 @@ test("auto-disconnect migration: data-only SIMs on, main lines off, and new card
 });
 
 test("contact-name migration strips tg- only from names that equal tg-<tg_id>", () => {
-  const db = openDb(":memory:", MIGRATIONS.length - 1);
+  const db = openDb(":memory:", MIGRATIONS.findIndex((m) => m.includes("substr(name, 4)")));
   db.prepare(
     `INSERT INTO contacts (key, name, chat_id, tg_id) VALUES
       ('c1', 'tg-zhx60403', '', 'zhx60403'),

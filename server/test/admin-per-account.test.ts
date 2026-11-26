@@ -14,8 +14,8 @@ function twoAccounts() {
   const db = configuredDb();
   updateConfig(db, (c) => {
     c.cards.push(
-      { id: "main_x", accountId: SECOND, fiDeviceId: "dev-x-main", displayName: "主卡 X", role: "main", limitGb: 10, warningPercent: 90, autoDisconnect: false, contact: "c1" },
-      { id: "data_x", accountId: SECOND, fiDeviceId: "dev-x-data", displayName: "副卡 X", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, contact: "c2" },
+      { id: "main_x", accountId: SECOND, fiDeviceId: "dev-x-main", displayName: "主卡 X", role: "main", limitGb: 10, warningPercent: 90, autoDisconnect: false, alertsEnabled: true, contact: "c1" },
+      { id: "data_x", accountId: SECOND, fiDeviceId: "dev-x-data", displayName: "副卡 X", role: "data_only", limitGb: 10, warningPercent: 90, autoDisconnect: true, alertsEnabled: true, contact: "c2" },
     );
   });
   return db;
