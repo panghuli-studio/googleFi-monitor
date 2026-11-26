@@ -1,6 +1,6 @@
 import type { DB } from "./db.ts";
 import { formatGb, isStale, levelFor, limitBytes, percentOf, type Level } from "./rules.ts";
-import { adminContact, allAdminContacts, currentVersion, listCards, loadConfig, now, telegramEnabled, type CardRow } from "./store.ts";
+import { adminContact, allAdminContacts, currentVersion, listAccounts, listCards, loadConfig, now, telegramEnabled, type CardRow } from "./store.ts";
 
 export type IncidentType =
   | "login"
@@ -22,6 +22,9 @@ const INCIDENT_TITLES: Record<IncidentType, string> = {
   not_ready: "采集已暂停",
   notify_failed: "通知永久失败",
 };
+
+/** What the reminder log shows: anomalies and their recovery, plus the informational new-cycle row. */
+export const EVENT_KINDS = ["card_warning", "card_action", "incident_open", "incident_recover", "cycle_start", "notify_blocked"];
 
 interface NewEvent {
   kind: string;
@@ -178,6 +181,44 @@ function cardMessage(card: CardRow, s: SampleRow, level: Exclude<Level, "none">)
 }
 
 /**
+ * A reminder that has nobody to reach is recorded (never sent): once per card, cycle and level, under its own
+ * dedup key, so it is independent of the `card:` event that a later-set contact would produce.
+ */
+function recordBlockedReminder(db: DB, card: CardRow, s: SampleRow, level: Exclude<Level, "none">, recipients: Map<string, unknown>) {
+  if (!telegramEnabled(db)) return;
+  const chat = db.prepare("SELECT chat_id FROM contacts WHERE key = ?");
+  const reachable = [...recipients.keys()].some((key) => (chat.get(key) as { chat_id: string | null } | undefined)?.chat_id);
+  if (reachable) return;
+  insertEvent(db, {
+    kind: "notify_blocked",
+    title: "提醒发不出去",
+    detail: `${card.displayName}：${recipients.size === 0 ? "联系人未知" : "联系人未接通"}`,
+    dedupKey: `blocked:${card.id}:${s.cycle_start}:${level}`,
+    cardId: card.id,
+    level,
+    cycleStart: s.cycle_start,
+  });
+}
+
+/** Same numbering as the page: the first account is "我的 Fi" unless the user named it. */
+export function accountLabel(db: DB, accountId: string): string {
+  const accounts = listAccounts(db);
+  const i = accounts.findIndex((a) => a.id === accountId);
+  return accounts[i]?.name || (i <= 0 ? "我的 Fi" : `Fi 账号 ${i + 1}`);
+}
+
+/** Records the first sample of a new billing cycle once per account; informational, never queued for notification. */
+export function recordCycleStart(db: DB, accountId: string, cycleStart: number) {
+  insertEvent(db, {
+    kind: "cycle_start",
+    title: `新账期开始（${accountLabel(db, accountId)}）`,
+    detail: "所有卡用量归零",
+    dedupKey: `cycle:${accountId}:${cycleStart}`,
+    cycleStart,
+  });
+}
+
+/**
  * Generates threshold events from a card's latest successful sample. Idempotent: dedup keys are
  * card + cycle start + level (+ recipient for the outbox), so re-running never re-notifies.
  */
@@ -189,6 +230,7 @@ export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
   if (card.contact) recipients.set(card.contact, "contact");
   const admin = adminContact(db, card.accountId);
   if (level === "action" && card.role === "data_only" && admin && !recipients.has(admin)) recipients.set(admin, "admin");
+  recordBlockedReminder(db, card, s, level, recipients);
   if (recipients.size === 0) return;
 
   const evKey = `card:${card.id}:${s.cycle_start}:${level}`;

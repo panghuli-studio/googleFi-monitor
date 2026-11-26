@@ -1,10 +1,20 @@
 "use client"
 
+import { Check, TriangleAlert } from "lucide-react"
+
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useEvents, type AppState, type EventRow } from "@/lib/api"
 import { cn } from "cn"
 
-const LEVEL: Record<string, "ok" | "warn" | "bad"> = { card_warning: "warn", card_action: "bad", incident_open: "bad", incident_recover: "ok" }
-const BADGE = { ok: "bg-(--ok-bg) text-(--ok)", warn: "bg-(--warn-bg) text-(--warn)", bad: "bg-(--bad-bg) text-(--bad)" }
+/** Same kinds as the server's EVENT_KINDS; each maps to the icon and the one-line meaning shown on hover. */
+const KIND = {
+  card_warning: { icon: TriangleAlert, tone: "bg-(--warn-bg) text-(--warn)", tip: "提醒" },
+  notify_blocked: { icon: TriangleAlert, tone: "bg-(--warn-bg) text-(--warn)", tip: "提醒" },
+  card_action: { icon: TriangleAlert, tone: "bg-(--bad-bg) text-(--bad)", tip: "异常" },
+  incident_open: { icon: TriangleAlert, tone: "bg-(--bad-bg) text-(--bad)", tip: "异常" },
+  incident_recover: { icon: Check, tone: "bg-(--ok-bg) text-(--ok)", tip: "已恢复" },
+  cycle_start: { icon: Check, tone: "bg-secondary text-(--ok)", tip: "新账期" },
+} as const
 
 /** "今天 08:00", "昨天 14:00", "11月23日 02:00" in Beijing time. */
 function when(sec: number, nowSec: number) {
@@ -28,21 +38,26 @@ function deliveryNote(d: string | null) {
 
 export function EventsTab({ state }: { state: AppState }) {
   const { data } = useEvents()
-  const rows: EventRow[] = data ?? []
+  const rows: EventRow[] = (data ?? []).filter((e) => e.kind in KIND)
   return (
     <section className="rounded-[20px] bg-card p-6" aria-label="提醒记录">
       {data && rows.length === 0 ? (
-        <p className="py-12 text-center text-muted-foreground">还没有提醒。</p>
+        <p className="py-12 text-center text-muted-foreground">没有异常记录</p>
       ) : (
         <ul className="m-0 list-none p-0">
           {rows.map((e) => {
-            const level = LEVEL[e.kind] ?? "ok"
+            const { icon: Icon, tone, tip } = KIND[e.kind as keyof typeof KIND]
             return (
-              <li key={e.id} className="flex items-center gap-3 border-b py-3">
-                <span aria-hidden className={cn("inline-flex min-w-7 justify-center rounded-full px-2.5 py-0.5 text-[0.8125rem]", BADGE[level])}>{level === "ok" ? "✓" : "!"}</span>
-                <div className="grow">
-                  <b>{e.title}</b>
-                  <div className="text-[0.8125rem] text-muted-foreground">{e.detail}{deliveryNote(e.deliveries)}</div>
+              <li key={e.id} data-testid="event-row" className="flex items-center gap-3 border-b py-3">
+                <Tooltip>
+                  <TooltipTrigger render={<span role="img" aria-label={tip} data-testid="event-icon" className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full", tone)} />}>
+                    <Icon aria-hidden className="size-3.5" />
+                  </TooltipTrigger>
+                  <TooltipContent>{tip}</TooltipContent>
+                </Tooltip>
+                <div className="min-w-0 grow">
+                  <b className="block truncate">{e.title}</b>
+                  {e.detail && <div className="text-[0.8125rem] text-muted-foreground">{e.detail}{deliveryNote(e.deliveries)}</div>}
                 </div>
                 <span className="whitespace-nowrap text-[0.8125rem] text-muted-foreground">{when(e.createdAt, state.now)}</span>
               </li>
