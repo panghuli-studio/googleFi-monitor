@@ -71,7 +71,7 @@ test("a tg id matching a connected contact uses it, and the switch turns detecti
   saveConfig(db, cfg, currentVersion(db), { allowIncomplete: true });
   db.prepare("UPDATE contacts SET chat_id = '100200' WHERE key = 'c1'").run();
   db.prepare("UPDATE accounts SET detect_contacts = 0").run();
-  await collectRound(db, fakeFetcher([variant((t) => t)]));
+  await collectRound(db, fakeFetcher([variant((t) => t.replaceAll("Data SIM A", "小王 tg-100200"))]));
   assert.equal(loadConfig(db).cards.find((c) => c.id === "data_a")!.contact, null);
   db.prepare("UPDATE accounts SET detect_contacts = 1").run();
   linkContactsFromNames(db, ACCOUNT);
@@ -95,4 +95,32 @@ test("a tg-<username> card name links to a contact, one contact per username and
   assert.equal(after.cards.find((c) => c.id === "data_b")!.contact, ca);
   assert.equal((db.prepare("SELECT tg_id FROM contacts WHERE key = ?").get(ca) as { tg_id: string }).tg_id, "sample_tg01");
   assert.equal(after.contacts.find((c) => c.key === ca)!.chatId, null);
+});
+
+
+test("known card names always follow Fi while preserving thresholds and contacts", async () => {
+  const db = configuredDb();
+  const before = loadConfig(db).cards.find((c) => c.id === "main")!;
+  const renamed = variant((text) => text.replaceAll("Main Phone", "tg-owner_sample"));
+  assert.equal((await collectRound(db, fakeFetcher([renamed]))).ok, true);
+  const after = loadConfig(db).cards.find((c) => c.id === "main")!;
+  assert.equal(after.displayName, "tg-owner_sample");
+  assert.equal(after.limitGb, before.limitGb);
+  assert.equal(after.warningPercent, before.warningPercent);
+  assert.equal(after.contact, before.contact);
+  const version = currentVersion(db);
+  await collectRound(db, fakeFetcher([renamed]));
+  assert.equal(currentVersion(db), version);
+  assert.equal(loadConfig(db).cards.length, 4);
+  db.close();
+});
+
+test("disabling automatic card additions still synchronizes the names of known cards", async () => {
+  const db = configuredDb(without(DATA_B));
+  manualScan(db);
+  const renamed = variant((text) => text.replaceAll("Main Phone", "tg-owner_sample"));
+  await collectRound(db, fakeFetcher([renamed]));
+  assert.equal(loadConfig(db).cards.find((c) => c.id === "main")?.displayName, "tg-owner_sample");
+  assert.equal(loadConfig(db).cards.length, 3);
+  db.close();
 });

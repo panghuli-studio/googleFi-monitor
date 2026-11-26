@@ -44,7 +44,7 @@ test("the server queues and sends its own web-account alerts through the shared 
   await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
   assert.ok(outbox(db).length > 0);
   assert.ok(await flushOutbox(db, svc.sender) > 0);
-  assert.ok(sent.some((text) => text.includes("副卡 A")));
+  assert.ok(sent.some((text) => text.includes("Data SIM A")));
 });
 
 test("the web state and contact endpoints remain available when the server owns the bot", async () => {

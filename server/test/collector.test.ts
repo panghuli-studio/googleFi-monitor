@@ -204,7 +204,7 @@ test("every event stores the config version and thresholds in force when it fire
   const db = configuredDb();
   await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));
   const e = db.prepare("SELECT config_version, limit_bytes, warning_percent, usage_bytes FROM events WHERE kind = 'card_warning'").get();
-  assert.deepEqual({ ...(e as object) }, { config_version: 1, limit_bytes: 10 * GiB, warning_percent: 90, usage_bytes: Math.round(9.5 * GiB) });
+  assert.deepEqual({ ...(e as object) }, { config_version: currentVersion(db), limit_bytes: 10 * GiB, warning_percent: 90, usage_bytes: Math.round(9.5 * GiB) });
 });
 
 test("main phone replacement preserves the logical card and resumes collection", async () => {
@@ -234,7 +234,10 @@ test("replacement never crosses an account binding or changes data-only bindings
     const before = loadConfig(db);
     const page = variant((text) => text.replaceAll(DATA_A, "device-2000000000000000002"));
     await collectRound(db, fakeFetcher([page]));
-    assert.deepEqual(loadConfig(db), before);
+    const comparable = (cfg: ReturnType<typeof loadConfig>) => ({ ...cfg,
+      cards: cfg.cards.map((card) => ({ ...card, displayName: undefined })).sort((a, b) => a.id.localeCompare(b.id)),
+    });
+    assert.deepEqual(comparable(loadConfig(db)), comparable(before));
   }
 });
 

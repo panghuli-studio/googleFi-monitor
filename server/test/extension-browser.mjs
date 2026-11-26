@@ -68,7 +68,7 @@ setSetting(db, "telegram_bot_username", "sample_bot");
 const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
   fetcher: ((first, second) => (state, timeout, authuser) => (authuser === 1 ? second : first)(state, timeout))(
     fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB })]),
-    fakeFetcher([variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000"))]),
+    fakeFetcher([variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000").replaceAll("Main Phone", "Second Main Phone").replaceAll("Data SIM", "Second Data SIM"))]),
   ),
 });
 assert.equal((await svc.collectNow()).ok, true);
@@ -153,13 +153,13 @@ try {
   const restoredWorker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   await mockFi(restoredWorker, {
     "0": withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }),
-    "1": variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000")),
+    "1": variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000").replaceAll("Main Phone", "Second Main Phone").replaceAll("Data SIM", "Second Data SIM")),
   });
   const errors = [];
   const options = await context.newPage();
   options.on("pageerror", (error) => errors.push(error.message));
   await options.goto(`chrome-extension://${id}/options.html`);
-  await options.getByRole("button", { name: "编辑 副卡 A", exact: true }).waitFor();
+  await options.getByRole("button", { name: "编辑 Data SIM A", exact: true }).waitFor();
   const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(state.data.cards.length, 8);
   assert.ok(await restoredWorker.evaluate(() => globalThis.relaySnapshots > 0), "插件已向中心同步带权限范围的脱敏摘要");
@@ -170,7 +170,7 @@ try {
   await options.getByRole("tab", { name: "账号管理", exact: true }).click();
   await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
   for (const fold of await options.getByRole("button", { name: /^\d+ 张卡$/ }).all()) await fold.click();
-  await options.getByRole("button", { name: "删除 副卡 C" }).first().waitFor();
+  assert.equal(await options.getByRole("button", { name: "删除 Data SIM C", exact: true }).count(), 0);
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("tabpanel", { name: "联系人" }).getByRole("cell", { name: "联系人 1", exact: true }).waitFor();
   await options.getByRole("tab", { name: "账号管理", exact: true }).click();
@@ -189,7 +189,7 @@ try {
     await options.getByRole("tab", { name: "账号管理", exact: true }).click();
     await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
   for (const fold of await options.getByRole("button", { name: /^\d+ 张卡$/ }).all()) await fold.click();
-  await options.getByRole("button", { name: "删除 副卡 C" }).first().waitFor();
+  assert.equal(await options.getByRole("button", { name: "删除 Data SIM C", exact: true }).count(), 0);
     await options.screenshot({ path: join(output, `accounts-${theme}-1280.png`), fullPage: true });
     const accountsAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(accountsAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `账号页无障碍检查：${theme}`);
@@ -221,15 +221,16 @@ try {
   }
   await options.reload();
   await options.getByRole("tab", { name: "概览", exact: true }).click();
-  await options.getByRole("button", { name: "编辑 副卡 C" }).first().click();
-  await options.getByRole("button", { name: "删除 副卡 C" }).click();
+  await options.getByRole("button", { name: "编辑 Data SIM C" }).first().click();
+  assert.equal(await options.getByRole("dialog").getByLabel("显示名").count(), 0);
+  await options.getByRole("button", { name: "删除 Data SIM C" }).click();
   await options.getByRole("alertdialog").getByRole("button", { name: "删除", exact: true }).click();
-  await options.getByText("已删除「副卡 C」").waitFor();
+  await options.getByText("已删除「Data SIM C」").waitFor();
   await options.getByRole("tab", { name: "账号管理", exact: true }).click();
-  await options.getByRole("button", { name: "恢复 副卡 C" }).waitFor();
+  await options.getByRole("button", { name: "恢复 Data SIM C" }).waitFor();
   const afterDelete = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(afterDelete.data.cards.some((card) => card.id === "data_c"), false);
-  assert.deepEqual(afterDelete.data.ignored.map((card) => card.name), ["副卡 C"]);
+  assert.deepEqual(afterDelete.data.ignored.map((card) => card.name), ["Data SIM C"]);
   assert.deepEqual(errors, []);
   console.log("扩展浏览器验证通过：重启恢复、卡片用量、联系人、登录弹层、深浅主题、375px 布局和无障碍检查。");
   console.log(`截图保存到 ${output}`);
