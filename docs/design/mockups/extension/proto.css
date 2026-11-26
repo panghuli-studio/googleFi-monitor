@@ -439,3 +439,17 @@ tr:hover .tghover .btn.faint, .tghover .btn.faint:focus-visible { opacity: 1; }
 /* 联系人表尾的添加行：+ 与操作列图标同一垂直轴线 */
 .addrow { display: flex; justify-content: flex-end; padding: var(--s2) var(--s3) 0; border-top: 1px solid var(--line); }
 .addrow .btn.icon { border-radius: 50%; }
+
+
+/* 账号头：周期用量进度条（悬停或聚焦显示数值与周期） */
+.pbar { display: block; width: 200px; max-width: 100%; padding: 6px 0; cursor: default; border-radius: 6px; }
+.pbar:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.pbar .bar { display: block; height: 10px; }
+.tipbox.rich { flex-direction: column; align-items: flex-start; gap: 2px; }
+.tipbox .ptip { gap: 4px; font-size: var(--t-sm); }
+.tipbox .ptip svg { width: 14px; height: 14px; }
+@media (max-width: 760px) {
+  .ghead.ha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n t" "c c" "i i"; }
+  .ghead .hc { grid-column: 1 / -1; }
+  .pbar { width: 100%; }
+}

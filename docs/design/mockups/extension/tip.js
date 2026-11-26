@@ -38,15 +38,16 @@
   const box = document.createElement("div");
   box.className = "tipbox"; box.setAttribute("role", "tooltip"); box.hidden = true;
   document.body.append(box);
-  let timer, hideTimer, cur = null;
+  let timer, hideTimer, cur = null, shownAt = 0;
   const hide = () => { clearTimeout(timer); clearTimeout(hideTimer); box.hidden = true; cur = null; };
   const scheduleHide = () => { clearTimeout(timer); clearTimeout(hideTimer); hideTimer = setTimeout(hide, 150); };
   function show(el) {
     clearTimeout(hideTimer);
-    cur = el;
+    cur = el; shownAt = Date.now();
     const faq = el.dataset.tipFaq;
     const href = /popup\.html$/.test(location.pathname) ? `options.html${location.search}#/faq` : "#/faq";
-    box.innerHTML = `<span>${esc(el.dataset.tip)}</span>${faq ? `<a class="tiplink" href="${href}" data-faq="${faq}" aria-label="${t("faq.more")}">${ic("info")}</a>` : ""}`;
+    box.classList.toggle("rich", !!el.dataset.tipHtml);
+    box.innerHTML = `${el.dataset.tipHtml ? el.dataset.tipHtml : `<span>${esc(el.dataset.tip)}</span>`}${faq ? `<a class="tiplink" href="${href}" data-faq="${faq}" aria-label="${t("faq.more")}">${ic("info")}</a>` : ""}`;
     box.hidden = false;
     const r = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
     let top = r.bottom + 8;
@@ -69,7 +70,11 @@
   document.addEventListener("focusout", (e) => { if (hostOf(e.target)) hide(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
   document.addEventListener("scroll", hide, true);
-  document.addEventListener("click", (e) => { if (!e.target.closest?.(".tiplink")) hide(); });
+  document.addEventListener("click", (e) => {
+    const h = e.target.closest?.("[data-tip-click]");
+    if (h) { if (cur === h && !box.hidden) { if (Date.now() - shownAt > 150) hide(); } else show(h); return; }
+    if (!e.target.closest?.(".tiplink")) hide();
+  });
   box.addEventListener("click", (e) => {
     const a = e.target.closest(".tiplink"); if (!a) return;
     window.FAQ_OPEN = a.dataset.faq; hide();

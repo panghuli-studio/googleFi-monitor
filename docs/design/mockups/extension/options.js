@@ -77,6 +77,14 @@ function connCell(c) {
   if (c.disconnected) return `<span class="connoff" role="img" aria-label="${esc(c.name)} ${t("usage.dc.done")}" data-tip-id="conn_off">${ic("unplug")}</span>`;
   return `<button class="btn icon ghost conn" data-act="dc" data-k="${c.id}" aria-label="${t("conn.go")} ${esc(c.name)}" data-tip-id="conn_on">${ic("plug")}</button>`;
 }
+function periodBar(a, cs) {
+  const used = cs.reduce((s, c) => s + c.used, 0), limit = cs.reduce((s, c) => s + c.limit, 0);
+  const p = limit ? Math.round((used / limit) * 100) : 0, w = Math.min(p, 100);
+  const range = `${dayLabel(a, 0)}–${dayLabel(a, a.cycle.days - 1)}`;
+  const label = t("pbar.aria", { used: f2(used), limit, p, n: a.cycle.daysLeft });
+  const html = `<b class="num">${f2(used)} / ${limit} GB（${p}%）</b><span class="row ptip">${ic("calendar")}${range}<span aria-hidden="true">·</span>${ic("hourglass")}${t("acct.days", { n: a.cycle.daysLeft })}</span>`;
+  return `<span class="pbar" tabindex="0" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${w}" aria-label="${esc(label)}" data-tip-id="period_bar" data-tip-click="1" data-tip-html="${esc(html)}"><span class="bar pb"><i style="width:${w}%;--warn:90%;background-size:${w > 0 ? 10000 / w : 100}% 100%"></i><b class="tick" style="left:90%" aria-hidden="true"></b></span></span>`;
+}
 function acctGroup(a, i) {
   const open = !collapsed.has(a.id), tid = `tbl-${a.id}`;
   const cs = sorted(a.id), loginBad = S.get("health") === "login" && i === 0;
@@ -86,11 +94,9 @@ function acctGroup(a, i) {
     : `<span class="row" style="gap:var(--s1)"><h2>${esc(a.name)}</h2>${ibtn("pencil", `${t("acct.rename")} ${esc(a.name)}`, "rename-start", `data-k="${a.id}"`)}</span>`;
   const fold = `<button class="btn icon ghost" data-act="fold" data-k="${a.id}" aria-expanded="${open}" aria-controls="${tid}" aria-label="${open ? t("fold") : t("unfold")} ${esc(a.name)}" title="${open ? t("fold") : t("unfold")}"><span class="chev ${open ? "" : "shut"}">${ic("chevron")}</span></button>`;
   const cnt = `<span class="meta" role="img" aria-label="${t("pop.cards", { n: cs.length })}" data-tip-id="cards_n" data-tip-v="${cs.length}">${ic("sim")}${cs.length}</span>`;
-  const rangeTxt = `${dayLabel(a, 0)}–${dayLabel(a, a.cycle.days - 1)}`, cycTitle = t("usage.cycle", { range: a.cycle.range, n: a.cycle.daysLeft });
-  const cyc = `<span class="meta" role="img" aria-label="${t("acct.period")} ${a.cycle.range}" data-tip-id="period" data-tip-v="${rangeTxt}">${ic("calendar")}${rangeTxt}</span><span class="meta" role="img" aria-label="${t("acct.left", { n: a.cycle.daysLeft })}" data-tip-id="left" data-tip-v="${a.cycle.daysLeft}">${ic("hourglass")}${t("acct.days", { n: a.cycle.daysLeft })}</span>`;
   const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${scanMenu(a)}</div>`;
   const tot = `<p class="num total ht">${total(a.id)}<span class="muted sm"> GB</span></p>`;
-  const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot" data-tip-id="acct" style="--acct:var(--acct-${i + 1})" aria-hidden="true">●</span>${nameBlock}${cnt}</div><div class="row hc">${cyc}</div>${icons}${tot}</div>`;
+  const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot" data-tip-id="acct" style="--acct:var(--acct-${i + 1})" aria-hidden="true">●</span>${nameBlock}${cnt}</div><div class="hc">${periodBar(a, cs)}</div>${icons}${tot}</div>`;
   const rows = cs.map((c) => `<tr data-card="${c.id}"><td class="nm"><button class="cardlink" data-act="edit-card" data-k="${c.id}" aria-label="${t("edit")} ${esc(c.name)}"><b>${cname(c)}</b></button>${unavailable(c) ? `<span class="warnic" role="img" aria-label="${t("card.unavail")}" data-tip-id="unavail">${ic("alert")}</span>` : ""}${recMark(c, a)}</td>
     <td><div class="row between sm num"><span>${c.used.toFixed(2)} / ${c.limit} GB</span><span class="muted">${pct(c)}%</span></div>${cardBar(c)}${unavailable(c) ? `<p class="sm muted">${t("card.unavail.why")}</p>` : ""}</td>
     <td class="hide-sm">${contactCell(c)}</td><td class="cn"><span class="cg">${bellBtn(c)}${connCell(c) || '<span class="cslot"></span>'}</span></td></tr>`).join("");
@@ -116,8 +122,8 @@ function chartModel(a) {
 }
 const dayLabel = (a, i) => { const d = new Date(2026, a.cycle.start[0] - 1, a.cycle.start[1] + i); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const narrow = () => innerWidth <= 760;
-let CH = { w: 640, h: 260, l: 48, r: 12, t: 12, b: 28 };
-const CHW = CH, CHN = { w: 360, h: 240, l: 40, r: 10, t: 12, b: 28 };
+let CH = { w: 640, h: 260, l: 54, r: 12, t: 12, b: 28 };
+const CHW = CH, CHN = { w: 360, h: 240, l: 60, r: 10, t: 12, b: 28 };
 const sample = (s, w = 16) => `<svg width="${w}" height="8" viewBox="0 0 ${w} 8" aria-hidden="true"><line x1="1" y1="4" x2="${w - 1}" y2="4" stroke="${s.color}" stroke-width="${s.width}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""} stroke-linecap="round"/></svg>`;
 const chartGeom = (m) => { const pw = CH.w - CH.l - CH.r, ph = CH.h - CH.t - CH.b; return { pw, ph, x: (i) => CH.l + (pw * i) / (m.days - 1), y: (v) => CH.t + ph * (1 - v / m.ymax) }; };
 function dailyChart(ca, accts) {
@@ -130,7 +136,7 @@ function dailyChart(ca, accts) {
   const total = m.series[0].vals.reduce((s, v) => s + v, 0);
   const table = `<table class="sr"><caption>${t("usage.daily")} ${esc(ca.name)}</caption><thead><tr><th>${t("chart.date")}</th>${m.series.map((s) => `<th>${esc(s.name)}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: m.n }, (_, i) => `<tr><td>${dayLabel(ca, i)}</td>${m.series.map((s) => `<td>${f2(s.vals[i])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   return `<section class="group stack" aria-label="${t("usage.daily")}"><div class="row between chart-head" style="flex-wrap:wrap"><h2 title="${t("usage.dailyNote")}">${t("usage.daily")}</h2><div class="row chartsel"><span class="row selwrap"><span class="acct-dot" data-tip-id="chart_acct" style="--acct:var(--acct-${accts.findIndex((a) => a.id === ca.id) + 1})" aria-hidden="true">●</span><select class="ctsel" data-act="chart-acct" aria-label="${t("acct.label")}" ${accts.length < 2 ? "disabled" : ""}>${accts.map((a) => `<option value="${a.id}" ${a.id === ca.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></span><span class="row selwrap"><span class="selic" data-tip-id="chart_card" style="--sim:${chartCard !== "all" && cards(ca.id).some((c) => c.id === chartCard) ? `var(--sim-${(D.cards.findIndex((c) => c.id === chartCard) % 6) + 1})` : "var(--fg-2)"}" aria-hidden="true">${ic("sim")}</span><select class="ctsel" data-act="chart-card" aria-label="${t("th.card")}"><option value="all">${t("chart.all")}</option>${cards(ca.id).map((c) => `<option value="${c.id}" ${c.id === chartCard ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></span></div></div>
-  <div class="chartwrap" data-acct="${ca.id}" tabindex="0" role="group" aria-label="${t("usage.daily")} ${esc(ca.name)}，${t("chart.total")} ${f2(total)} GB。${t("chart.kbd")}"><svg class="chart" viewBox="0 0 ${CH.w} ${CH.h}" aria-hidden="true" style="width:100%;height:auto"><g class="grid">${yt.map((v) => `<line x1="${CH.l}" x2="${CH.w - CH.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${CH.l - 6}" y="${y(v) + 4}" text-anchor="end" fill="var(--fg-2)" font-size="11">${f2(v)}</text>`).join("")}${xt.map((i) => `<text x="${x(i)}" y="${CH.h - 8}" text-anchor="middle" fill="var(--fg-2)" font-size="11">${dayLabel(ca, i)}</text>`).join("")}</g>${lines}<line class="guide" y1="${CH.t}" y2="${CH.t + ph}" stroke="var(--fg-2)" stroke-dasharray="3 3" visibility="hidden"/></svg><div class="ctip" role="status" aria-live="polite" hidden></div>${table}</div></section>`;
+  <div class="chartwrap" data-acct="${ca.id}" tabindex="0" role="group" aria-label="${t("usage.daily")} ${esc(ca.name)}，${t("chart.total")} ${f2(total)} GB。${t("chart.kbd")}"><svg class="chart" viewBox="0 0 ${CH.w} ${CH.h}" aria-hidden="true" style="width:100%;height:auto"><g class="grid">${yt.map((v) => `<line x1="${CH.l}" x2="${CH.w - CH.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${CH.l - 6}" y="${y(v) + 4}" text-anchor="end" fill="var(--fg-2)" font-size="11">${f2(v)}${v === m.ymax ? " GB" : ""}</text>`).join("")}${xt.map((i) => `<text x="${x(i)}" y="${CH.h - 8}" text-anchor="middle" fill="var(--fg-2)" font-size="11">${dayLabel(ca, i)}</text>`).join("")}</g>${lines}<line class="guide" y1="${CH.t}" y2="${CH.t + ph}" stroke="var(--fg-2)" stroke-dasharray="3 3" visibility="hidden"/></svg><div class="ctip" role="status" aria-live="polite" hidden></div>${table}</div></section>`;
 }
 /* 悬停提示：先找最近的日期，再按指针到各折线的纵向距离找被悬停的那条（命中区约 10px）；键盘用左右键换日期、上下键换折线 */
 function showTip(wrap, i, sid) {
