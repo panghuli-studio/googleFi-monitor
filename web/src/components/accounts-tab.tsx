@@ -226,8 +226,7 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
 
 function Running({ state, refresh, addAccount, collect, hideAdd }: { state: AppState; refresh: () => void; addAccount: () => void; collect: () => void; hideAdd?: boolean }) {
   const setFlag = useFlag(refresh)
-  const [open, setOpen] = useState<Set<string>>(new Set())
-  const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const [manual, setManual] = useState<Record<string, boolean>>({})
   return (
     <div className="flex flex-col gap-6">
       {!hideAdd && <div className="flex items-center justify-end">
@@ -239,7 +238,7 @@ function Running({ state, refresh, addAccount, collect, hideAdd }: { state: AppS
         {state.accounts.length === 0 && <p className="text-muted-foreground">还没有 Fi 账号</p>}
         {state.accounts.map((account, i) => {
           const cards = accountCards(state, account)
-          const isOpen = open.has(account.id)
+          const isOpen = manual[account.id] ?? true
           return (
             <div key={account.id} className={cn("flex flex-col gap-2 py-3", i > 0 && "border-t")}>
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -262,7 +261,7 @@ function Running({ state, refresh, addAccount, collect, hideAdd }: { state: AppS
                   <ScanMenu account={account} refresh={refresh} rescan={collect} />
                 </div>
               </div>
-              <button type="button" className="flex min-h-10 items-center justify-between rounded-[14px] border px-3 font-medium hover:bg-secondary" aria-expanded={isOpen} onClick={() => toggle(account.id)}>
+              <button type="button" className="flex min-h-10 items-center justify-between rounded-[14px] border px-3 font-medium hover:bg-secondary" aria-expanded={isOpen} onClick={() => setManual((m) => ({ ...m, [account.id]: !isOpen }))}>
                 <span>{cards.length} 张卡</span>
                 <ChevronDown className={cn("size-[18px] text-muted-foreground transition-transform", isOpen && "rotate-180")} />
               </button>
