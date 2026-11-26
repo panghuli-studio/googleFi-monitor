@@ -92,7 +92,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     <td className="p-3"><span className="inline-flex items-center gap-1"><b>{c.name}</b><button type="button" className={ICON_BTN} aria-label={`编辑昵称 ${c.name}`} title="编辑昵称" onClick={() => setEditing(c)}><Pencil className="size-[18px]" /></button></span></td>
                     <td className="p-3">
                       {c.connected
-                        ? <button type="button" className="rounded-md font-medium text-(--ok) hover:underline" aria-label={`发测试消息给 ${c.name}`} title="已接通，点击发送测试消息" onClick={() => void test(c)}>{connectedHandle(state, c) ? `@${connectedHandle(state, c)}` : "—"}</button>
+                        ? <button type="button" className="rounded-md font-medium text-(--ok) hover:underline" aria-label={`${connectedHandle(state, c) ? `@${connectedHandle(state, c)}，` : ""}发测试消息给 ${c.name}`} title="已接通，点击发送测试消息" onClick={() => void test(c)}>{connectedHandle(state, c) ? `@${connectedHandle(state, c)}` : "—"}</button>
                         : <Button type="button" variant="ghost" size="sm" className="h-auto cursor-pointer rounded-md px-1 py-0.5 font-normal hover:bg-transparent hover:underline" aria-label={c.isMain ? "确认本人身份" : `邀请 ${c.name}`} title={c.isMain ? "去基本设置确认本人身份" : c.invitePending ? "等待对方点开始，点击重新邀请" : "点击发送邀请"} disabled={inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</Button>}
                     </td>
                     <td className="hidden p-3 md:table-cell">
