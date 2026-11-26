@@ -460,3 +460,5 @@ tr:hover .tghover .btn.faint, .tghover .btn.faint:focus-visible { opacity: 1; }
 @media (max-width: 760px) { .nav { gap: var(--s1); } .tab { padding: 0 var(--s3); } .tab.faqlink { padding: 0 var(--s2); } }
 
 @media (max-width: 760px) { .tab { padding: 0 var(--s2); gap: var(--s1); font-size: var(--t-sm); } }
+
+.btn.dis:is(:hover, :focus-visible):has(.i-trash):not([disabled]) { color: inherit; background: transparent; }

@@ -258,6 +258,7 @@ window.TIPS = {
     add_blocked: { icon: "plus", tip: "先连接 Telegram", desc: "连接 Telegram 后才能添加联系人" },
     period_bar: { icon: "gauge", tip: "周期用量", desc: "本周期已用占各卡限额之和，颜色由绿到黄到红，竖线是提醒阈值；悬停看数值和周期日期", faq: "stats" },
     regen_link: { icon: "refresh", tip: "重新生成链接", desc: "重新生成 Telegram 确认链接" },
+    del_main: { icon: "trash", tip: "主卡联系人，先给主卡换联系人", desc: "主卡联系人不能直接删除", faq: "delmain" },
     del: { icon: "trash", tip: "删除", desc: "删除，不可撤销的会再确认" },
     tg_none: { icon: "send", tip: "未连接，点击设置", desc: "灰色：还没连接 Telegram", faq: "tgcolor" },
     tg_pending: { icon: "send", tip: "待确认，点击设置", desc: "黄色：等你在 Telegram 里确认", faq: "tgcolor" },
@@ -299,7 +300,7 @@ window.TIPS = {
     host_clients: { icon: "plug", tip: "已配对插件 {n} 个", desc: "已和这台服务器配对的插件数量" }
   },
   // 说明表里按此顺序列出
-  doc: ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "cards_n", "login_ok", "login_bad", "rec_on", "scan_on", "update", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq"],
+  doc: ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "cards_n", "login_ok", "login_bad", "rec_on", "scan_on", "update", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq"],
   faq: [
     { id: "alert", q: "关闭告警会怎样？", a: "这张卡不再发提醒：不发 Telegram，不进顶部提醒条，提醒记录也不记。登录失效、采集失败这类账号级异常不受影响。" },
     { id: "rec", q: "识别联系人怎么识别？", a: "卡名含 tg-用户名 时，自动匹配或添加同名联系人。卡名在 Google Fi 里改，这里不能改。" },
@@ -312,6 +313,7 @@ window.TIPS = {
     { id: "hosting", q: "什么是托管？", a: "托管是让你自己部署的服务器代替浏览器采集，不开 Chrome 也能持续更新。开启后插件只展示服务器的数据。" },
     { id: "hostone", q: "为什么同一账号只能一个采集端？", a: "两端各自采集会重复通知、数据口径不一致，还可能互相影响登录。所以开启托管后插件停止本机采集。" },
     { id: "hostpriv", q: "用别人的服务器要注意什么？", a: "用量摘要和联系人昵称会发到该服务器，托管时它还保管 Google 登录态。建议自建，或只连接信任的服务器。" },
+    { id: "delmain", q: "为什么有的联系人不能删？", a: "主卡联系人同时是管理员，管理员必须已接通，否则采集会停。先在概览把主卡的联系人换成别人，再删除原来的联系人。" },
     { id: "tgsrc", q: "手动填写和已验证的用户名有什么区别？", a: "已验证：对方点开始时由机器人记录。手动填写：未验证，只作备注，接通后以机器人记录为准。" }
   ]
 };
@@ -331,5 +333,6 @@ Object.assign(window.I, {
   "host.last": "最近采集 {n}",
   "host.clients": "已配对插件 {n} 个",
   "tip.hosted": "托管中",
-  "tip.verified": "已验证，不可改"
+  "tip.verified": "已验证，不可改",
+  "tip.delmain": "主卡联系人，先给主卡换联系人"
 });
