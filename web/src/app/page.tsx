@@ -70,7 +70,6 @@ export default function Page() {
     )
   }
 
-  const contactName = (k: string | null) => state.contacts.find((x) => x.key === k)?.name ?? "未选择"
 
   return (
     <div className="min-h-svh bg-muted/40">
@@ -108,7 +107,7 @@ export default function Page() {
             <TabsTrigger value="settings">设置</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">
-            <Overview state={state} contactName={contactName} refresh={refresh} goTo={setTab} collect={collect} collecting={collecting} addAccount={() => setLoginOpen(true)} />
+            <Overview state={state} refresh={refresh} goTo={setTab} collect={collect} collecting={collecting} addAccount={() => setLoginOpen(true)} />
           </TabsContent>
           {state.telegram.enabled && (
           <TabsContent value="contacts">
