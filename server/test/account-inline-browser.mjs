@@ -135,18 +135,20 @@ try {
   assert.equal((await state()).cards.find((c) => c.id === "data_a").contact, mainContact.key);
   await page.getByRole("button", { name: "编辑 副卡 A", exact: true }).click();
   await dialog.getByRole("combobox", { name: "联系人" }).click();
-  await page.getByRole("option", { name: "未设置联系人", exact: true }).click();
+  await page.getByRole("option", { name: "未知", exact: true }).click();
   await submit.click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal((await state()).cards.find((c) => c.id === "data_a").contact, null);
   const inline = table.getByRole("combobox", { name: "联系人 副卡 A", exact: true });
   await inline.waitFor();
-  assert.equal((await inline.innerText()).trim(), "未设置联系人");
+  assert.equal((await inline.innerText()).trim(), "未知");
+  const unknownBox = await inline.boundingBox();
+  assert.equal(await inline.evaluate((el) => getComputedStyle(el).color === getComputedStyle(el.closest("section")).color), false, "「未知」保留黄色警示样式");
   await inline.click();
   await page.getByRole("option").first().waitFor();
   const options = await page.getByRole("option").allInnerTexts();
   assert.equal(options[0], mainContact.name, "主卡联系人排第一");
-  assert.equal(options.at(-1), "未设置联系人");
+  assert.equal(options.at(-1), "未知");
   for (const c of before.contacts) assert.ok(options.includes(c.name), `选项含 ${c.name}`);
   const saveDone = page.evaluate(() => new Promise((resolve) => {
     const original = chrome.runtime.sendMessage;
@@ -160,19 +162,25 @@ try {
   assert.equal(await saveDone, 200, "PUT /api/config 返回 200");
   await inline.filter({ hasText: mainContact.name }).waitFor();
   await page.locator("[role=combobox][aria-label='联系人 副卡 A'][aria-busy=false]").waitFor();
+  const namedBox = await inline.boundingBox();
+  const cellBox = await inline.evaluate((el) => { const r = el.closest("td").getBoundingClientRect(); return { width: r.width }; });
+  console.log(`联系人下拉宽度：未知 ${Math.round(unknownBox.width)}px，${mainContact.name} ${Math.round(namedBox.width)}px，所在列 ${Math.round(cellBox.width)}px`);
+  assert.ok(namedBox.width > unknownBox.width + 8, `下拉宽度随内容变化：未知 ${unknownBox.width}，${mainContact.name} ${namedBox.width}`);
+  assert.ok(namedBox.width < cellBox.width - 8, `下拉不撑满整列：${namedBox.width} vs ${cellBox.width}`);
+  await page.locator("[role=combobox][aria-label='联系人 副卡 A'][aria-busy=false]").waitFor();
   assert.equal((await state()).cards.find((c) => c.id === "data_a").contact, mainContact.key, "/api/state 已变");
   await inline.click();
-  await page.getByRole("option", { name: "未设置联系人", exact: true }).click();
-  await table.getByRole("combobox", { name: "联系人 副卡 A", exact: true }).filter({ hasText: "未设置联系人" }).waitFor();
+  await page.getByRole("option", { name: "未知", exact: true }).click();
+  await table.getByRole("combobox", { name: "联系人 副卡 A", exact: true }).filter({ hasText: "未知" }).waitFor();
   const cleared = await (async () => { for (let i = 0; i < 50; i++) { const c = (await state()).cards.find((x) => x.id === "data_a").contact; if (c === null) return true; await page.waitForTimeout(100); } return false; })();
-  assert.equal(cleared, true, "选未设置联系人可清空");
+  assert.equal(cleared, true, "选「未知」可清空");
   const mainSelect = table.getByRole("combobox", { name: "联系人 主卡", exact: true });
   await mainSelect.waitFor();
   assert.equal((await mainSelect.innerText()).trim(), mainContact.name, "主卡行联系人是可选下拉，显示当前联系人");
   await mainSelect.click();
   await page.getByRole("option").first().waitFor();
   const mainOptions = await page.getByRole("option").allInnerTexts();
-  assert.ok(!mainOptions.includes("未设置联系人"), "主卡下拉没有未设置联系人");
+  assert.ok(!mainOptions.includes("未知"), "主卡下拉没有未知");
   const unconnected = before.contacts.find((c) => !c.connected);
   assert.equal(unconnected.name, "未接通联系人");
   const unconnectedOption = page.getByRole("option", { name: unconnected.name, exact: true });
@@ -260,6 +268,64 @@ try {
     await page.screenshot({ path: join(output, `${view}-disconnect-not-released.png`) });
   };
   await verifyConnection(table, "overview");
+  {
+    const bells = table.locator("[data-testid^='alert-toggle-']");
+    const tip = page.locator("[data-slot=tooltip-content]");
+    assert.equal(await bells.count(), 4, "每张卡一个告警铃铛，主卡也有");
+    const layout = (display) => page.waitForFunction((display) => getComputedStyle(document.querySelector("tbody tr")).display === display, display);
+    for (const [width, display] of [[1280, "table-row"], [375, "grid"]]) {
+      await page.setViewportSize({ width, height: 900 });
+      await layout(display);
+      const rows = await table.locator("tbody tr").evaluateAll((trs) => trs.map((tr) => {
+        const r = (el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+        return { bell: r(tr.querySelector("[data-testid^='alert-toggle-']")), plug: tr.querySelector("svg.lucide-plug") ? r(tr.querySelector("svg.lucide-plug").closest("button")) : null, name: r(tr.querySelector("button[aria-label^='编辑']")) };
+      }));
+      for (const r of rows) assert.ok(r.bell.w >= 36 && r.bell.h >= 36, `${width}px 铃铛命中区 ≥36px：${r.bell.w}x${r.bell.h}`);
+      const xs = rows.map((r) => r.bell.x);
+      assert.ok(Math.max(...xs) - Math.min(...xs) < 1, `${width}px 主卡与副卡行的铃铛左缘一致：${xs.join(",")}`);
+      for (const r of rows.filter((r) => r.plug)) {
+        assert.ok(r.plug.x >= r.bell.x + r.bell.w - 1, `${width}px 铃铛在插头左边`);
+        assert.ok(Math.abs(r.plug.y - r.bell.y) < 1, `${width}px 铃铛与插头同一水平线`);
+      }
+      if (width === 375) for (const r of rows) assert.ok(r.bell.y < r.name.y + r.name.h && r.bell.y + r.bell.h > r.name.y, `375px 铃铛与卡名在第一行：${r.bell.y} vs ${r.name.y}`);
+      console.log(`铃铛 ${width}px：左缘 ${xs.map(Math.round).join("/")}，尺寸 ${rows[0].bell.w}x${rows[0].bell.h}`);
+      await page.screenshot({ path: join(output, `bells-${width}.png`), fullPage: true });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await layout("table-row");
+    await page.evaluate(() => {
+      const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+      globalThis.bellPuts = [];
+      chrome.runtime.sendMessage = async (message) => {
+        const response = await original(message);
+        if (message.path === "/api/config" && message.method === "PUT") globalThis.bellPuts.push({ status: response.status, alerts: message.body.config.cards.find((c) => c.id === "data_a").alertsEnabled });
+        return response;
+      };
+    });
+    const bell = table.getByTestId("alert-toggle-data_a");
+    assert.equal(await bell.getAttribute("aria-pressed"), "true", "默认开启");
+    assert.equal(await bell.getAttribute("aria-label"), "告警");
+    assert.equal((await state()).cards.find((c) => c.id === "data_a").alertsEnabled, true);
+    await bell.hover();
+    await tip.filter({ hasText: "告警已开启，点击关闭" }).waitFor();
+    await bell.click();
+    await page.waitForFunction(() => globalThis.bellPuts.length === 1);
+    assert.deepEqual(await page.evaluate(() => globalThis.bellPuts), [{ status: 200, alerts: false }], "点击发出 PUT /api/config，alertsEnabled=false");
+    assert.equal(await page.getByRole("alertdialog").count(), 0, "切换无确认框");
+    await page.locator("[data-testid=alert-toggle-data_a][aria-pressed=false]").waitFor();
+    await tip.filter({ hasText: "告警已关闭，点击开启" }).waitFor();
+    assert.equal(await bell.locator("svg.lucide-bell-off").count(), 1, "关闭显示划线铃铛");
+    assert.equal((await state()).cards.find((c) => c.id === "data_a").alertsEnabled, false, "/api/state 已持久");
+    await page.screenshot({ path: join(output, "bell-off.png") });
+    await page.reload();
+    await table.getByTestId("alert-toggle-data_a").waitFor();
+    assert.equal(await table.getByTestId("alert-toggle-data_a").getAttribute("aria-pressed"), "false", "刷新后仍为关闭");
+    await runAxe(page, "概览铃铛关闭态");
+    await table.getByTestId("alert-toggle-data_a").click();
+    await page.locator("[data-testid=alert-toggle-data_a][aria-pressed=true]").waitFor();
+    assert.equal((await state()).cards.find((c) => c.id === "data_a").alertsEnabled, true, "再点一次恢复开启");
+    await page.mouse.move(0, 0);
+  }
   await runAxe(page, "概览 1280 浅色");
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 900 });

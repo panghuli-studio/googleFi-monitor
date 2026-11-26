@@ -16,7 +16,7 @@ export function CardConnectionStatus({ card }: { card: CardView }) {
     setOpen(false)
     toast.info("断开连接功能待实现")
   }
-  if (card.role === "main") return null
+  if (card.role === "main") return <span aria-hidden className="inline-flex size-9" />
   if (card.disconnected) return <span role="img" aria-label={`${card.displayName} 已断开`} title="已断开" className="inline-flex size-9 items-center justify-center text-muted-foreground"><Unplug className="size-[18px]" /></span>
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>

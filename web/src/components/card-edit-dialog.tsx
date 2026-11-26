@@ -37,7 +37,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
   const contactItems = [...state.contacts]
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
     .map((c) => ({ value: c.key, label: c.name }))
-  if (card.role !== "main") contactItems.push({ value: "", label: "未设置联系人" })
+  if (card.role !== "main") contactItems.push({ value: "", label: "未知" })
 
   const save = async () => {
     setSaving(true)
