@@ -66,7 +66,14 @@ try {
   await uninvited.getByRole("button", { name: "邀请 联系人 1", exact: true }).waitFor();
   assert.equal(await uninvited.getByText("还没邀请", { exact: true }).count(), 0);
   assert.equal(await pending.getByTitle(/^等待对方点开始/).count(), 1);
-  assert.equal(await pending.getByRole("button", { name: /邀请/ }).count(), 0);
+  await pending.getByRole("button", { name: "邀请 联系人 2", exact: true }).waitFor();
+  for (const row of [uninvited, pending, connected, page.getByRole("row").filter({ hasText: "有用户名联系人" })]) {
+    const actionCell = row.getByRole("cell").last();
+    assert.equal(await actionCell.locator("svg.lucide-send, svg.lucide-link-2").count(), 0, "操作列没有发送/邀请图标");
+    assert.equal(await actionCell.getByRole("button", { name: /邀请|发测试消息|确认本人身份/ }).count(), 0, "操作列没有邀请或发送动作");
+  }
+  assert.equal(await uninvited.getByRole("cell").last().getByRole("button").count(), 1, "操作列只有删除");
+  assert.equal(await uninvited.getByRole("cell").last().getByRole("button", { name: "删除 联系人 1", exact: true }).count(), 1);
   assert.equal(await page.getByText("已接通", { exact: true }).count(), 0);
   const colorOf = (locator) => locator.evaluate((el) => getComputedStyle(el).color);
   const ok = await page.evaluate(() => { const p = document.createElement("i"); p.style.color = "var(--ok)"; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; });
@@ -90,6 +97,13 @@ try {
   assert.equal(requests.filter((r) => r.path.endsWith("/c1/invite")).length, 1);
   await page.keyboard.press("Escape");
   await uninvited.getByTitle(/^等待对方点开始/).waitFor();
+  const invitesOf = (key) => requests.filter((r) => r.path === `/api/contacts/${key}/invite`).length;
+  const reinviteResponse = page.waitForResponse((r) => r.url().endsWith("/api/contacts/c2/invite"));
+  await pending.getByRole("button", { name: "邀请 联系人 2", exact: true }).click();
+  await reinviteResponse;
+  await page.getByRole("dialog").getByRole("heading", { name: "邀请 联系人 2", exact: true }).waitFor();
+  assert.equal(invitesOf("c2"), 1, "等待状态点击重新邀请");
+  await page.keyboard.press("Escape");
   await connected.getByRole("button", { name: "发测试消息给 已连接联系人", exact: true }).click();
   await page.getByText("测试消息已发送", { exact: true }).waitFor();
   assert.equal(requests.filter((r) => r.path === "/api/telegram/test").at(-1).body.contactKey, "c3");
@@ -131,6 +145,14 @@ try {
     if (configured) await dialog.getByRole("button", { name: "前往 Telegram 确认连接", exact: true }).waitFor();
     assert.equal(requests.length, before);
     await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "联系人", exact: true }).click();
+    const contactsPanel = page.getByRole("tabpanel", { name: "联系人" });
+    const target = configured
+      ? contactsPanel.getByRole("button", { name: "确认本人身份", exact: true })
+      : contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "邀请 联系人 1", exact: true });
+    await target.click();
+    await page.getByRole("tabpanel", { name: "设置" }).waitFor();
+    assert.equal(requests.length, before, configured ? "主卡未接通点击进入基本设置" : "Telegram 未配置点击进入基本设置，不发邀请");
   }
   await page.getByRole("tab", { name: /^基本设置/ }).click();
   await page.setViewportSize({ width: 375, height: 812 });
