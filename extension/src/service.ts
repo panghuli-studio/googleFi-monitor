@@ -1,6 +1,7 @@
 import { GrammyError, HttpError } from "grammy";
 import { Mutex } from "async-mutex";
 import type { ApiService } from "../../server/src/api-core.ts";
+import type { FiCardActionClient } from "../../server/src/card-actions.ts";
 import { collectAccount, collectRound, type PageFetcher } from "../../server/src/collector.ts";
 import { closeIncident, openIncident, reevaluateAll } from "../../server/src/events.ts";
 import { flushOutbox, type Sender } from "../../server/src/notifier.ts";
@@ -44,10 +45,12 @@ export class BrowserMonitor implements ApiService {
   readonly sender: Sender;
   readonly db: PortableDatabase;
   readonly host: MonitorHost;
+  readonly cardActions?: FiCardActionClient;
   private readonly accountFetcher: (authuser: number, timeout: number) => Promise<FetchResult>;
 
-  constructor(db: PortableDatabase, host: MonitorHost, deps: { fetcher?: PageFetcher; sender?: Sender; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
+  constructor(db: PortableDatabase, host: MonitorHost, deps: { fetcher?: PageFetcher; sender?: Sender; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult>; cardActions?: FiCardActionClient } = {}) {
     this.db = db;
+    this.cardActions = deps.cardActions;
     this.host = host;
     this.accountFetcher = deps.accountFetcher ?? ((authuser, timeout) => this.fetchPage(authuser, timeout));
     this.fetcher = deps.fetcher ?? ((_state, timeout, authuser) => this.accountFetcher(authuser ?? this.authuser(), timeout));

@@ -65,10 +65,9 @@ test("first-run flow: scan, apply, contacts, save, then the state shows real car
   svc.stop();
 });
 
-test("disconnect endpoints report the feature as not released", async () => {
+test("auto-disconnect endpoint reports the feature as not released", async () => {
   const { call } = setup();
   assert.equal((await call("PUT", "/api/auto-disconnect", { enabled: true })).status, 409);
-  assert.equal((await call("POST", "/api/cards/data_a/disconnect", {})).status, 409);
 });
 
 test("contacts are invited by link and only show as connected after /start", async () => {

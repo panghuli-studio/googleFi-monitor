@@ -236,3 +236,5 @@ details.foldbox[open] > summary.fold { margin-bottom: var(--s3); }
 .acctlabel { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-2); }
 
 .btn.togg.warnon[aria-pressed="true"] { color: var(--warn); background: var(--warn-bg); }
+
+.warnmark { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; color: var(--warn); }

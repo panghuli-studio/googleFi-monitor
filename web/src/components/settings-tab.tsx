@@ -9,6 +9,7 @@ import { TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "cn"
@@ -59,6 +60,8 @@ export function SettingsTab({ state, refresh, appearance, telegramError }: {
       </section>
       )}
 
+      {state.cardControl.available && <CardControlSwitch state={state} refresh={refresh} />}
+
       <UsageIntervalForm key={state.intervalHours} state={state} refresh={refresh} />
 
       {appearance && (
@@ -71,6 +74,25 @@ export function SettingsTab({ state, refresh, appearance, telegramError }: {
       <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>连接Telegram</DialogTitle></DialogHeader><TelegramStep state={state} refresh={refresh} /></DialogContent></Dialog>
       {!isExtensionRuntime() && <TelegramRelayPairing />}
     </div>
+  )
+}
+
+function CardControlSwitch({ state, refresh }: { state: AppState; refresh: () => void }) {
+  const [saving, setSaving] = useState(false)
+  const change = async (enabled: boolean) => {
+    setSaving(true)
+    try {
+      await api("/api/card-control", { method: "PUT", body: { enabled } })
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    } finally { setSaving(false) }
+  }
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-card p-6">
+      <h2 className="text-lg font-semibold"><Label htmlFor="card-control">副卡断开</Label></h2>
+      <Switch id="card-control" checked={state.cardControl.enabled} disabled={saving} aria-busy={saving} onCheckedChange={(v) => void change(v)} />
+    </section>
   )
 }
 

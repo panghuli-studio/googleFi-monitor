@@ -24,6 +24,7 @@ export interface CardView extends CardConfig {
   displayText: string | null
   sampleFromPreviousCycle: boolean
   status: CardStatus
+  action: { state: "disconnecting" | "failed" | "unknown"; message: string | null; at: number } | null
   stale: boolean
   lastSuccessAt: number | null
   lastError: string | null
@@ -99,6 +100,7 @@ export interface AppState {
   account: { id: string | null; loginStored: boolean; loginOk: boolean | null }
   telegram: { enabled: boolean; configured: boolean; last4: string | null; botUsername: string | null; relayUrl?: string | null; cleanupWarning?: string | null; error: string | null }
   autoDisconnect: { available: boolean; enabled: boolean }
+  cardControl: { available: boolean; enabled: boolean }
   intervalHours: number
   timeoutMinutes: number
   adminContacts: string[]

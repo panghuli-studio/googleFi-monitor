@@ -3,7 +3,7 @@
 import { useEvents, type AppState, type EventRow } from "@/lib/api"
 import { cn } from "cn"
 
-const LEVEL: Record<string, "ok" | "warn" | "bad"> = { card_warning: "warn", card_action: "bad", incident_open: "bad", incident_recover: "ok" }
+const LEVEL: Record<string, "ok" | "warn" | "bad"> = { card_warning: "warn", card_action: "bad", card_disconnect: "warn", incident_open: "bad", incident_recover: "ok" }
 const BADGE = { ok: "bg-(--ok-bg) text-(--ok)", warn: "bg-(--warn-bg) text-(--warn)", bad: "bg-(--bad-bg) text-(--bad)" }
 
 /** "今天 08:00", "昨天 14:00", "11月23日 02:00" in Beijing time. */

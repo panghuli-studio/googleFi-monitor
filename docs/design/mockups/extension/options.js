@@ -35,9 +35,18 @@ const ago = (n) => (n === 0 ? t("ago.now") : t("ago.min", { n }));
 
 /* ---------- 概览 ---------- */
 const ICON = { ok: "", warn: "▲ ", bad: "▲ " };
+/* 副卡断开：只有断开，没有恢复。状态由「原型控制」的 dcs 作用在第一张可断开的副卡上，页内点击走同一套 */
+const dcTarget = () => cards().find((c) => c.role !== "main" && !c.disconnected);
+const dcState = (c) => c.dcLocal ?? (c === dcTarget() ? S.get("dcs") : "normal");
+function dcButton(c) {
+  const st = dcState(c);
+  if (st === "busy") return `<button class="btn icon ghost" disabled aria-busy="true" aria-label="${t("usage.dc")}：${t("usage.dc.busy")}" title="${t("usage.dc.busy")}"><span class="spin"></span></button>`;
+  const warn = st === "failed" || st === "unknown" ? `<span class="warnmark" role="img" aria-label="${t("usage.dc." + st)}" title="${t("usage.dc." + st + "Tip")}">${ic("alert")}</span>` : "";
+  return `<span class="row" style="justify-content:center;gap:0">${warn}${ibtn("unplug", t("usage.dc"), "dc", `data-k="${c.id}"`, "")}</span>`;
+}
 function acctTable(a, dcOn) {
   return `<section class="group stack" aria-label="${esc(a.name)}"><div class="row between" style="flex-wrap:wrap"><div><h2><span class="acct-dot" style="--acct:var(--acct-${accounts().findIndex((x) => x.id === a.id) + 1})" aria-hidden="true">●</span> ${esc(a.name)}</h2><p class="sm muted">${t("usage.cycle", { range: a.cycle.range, n: a.cycle.daysLeft })}</p></div><p class="num" style="font-size:var(--t-xl);font-weight:600;line-height:1.1">${total(a.id)}<span class="muted sm" style="font-weight:400"> GB</span></p></div>
-  <div style="overflow-x:auto"><table class="table"><thead><tr>${th("sim", "卡", 'style="min-width:190px"', "", true)}${th("gauge", "用量", 'style="width:34%"')}${th("user", "联系人", 'class="hide-sm"')}${th("activity", "状态")}${th("unplug", t("usage.dc"), 'style="text-align:center"')}</tr></thead><tbody>${sorted(a.id).map((c) => `<tr><td><b>${cname(c)}</b></td><td><div class="row between sm num"><span>${c.used.toFixed(2)} / ${c.limit} GB</span><span class="muted">${pct(c)}%</span></div>${cardBar(c)}</td><td class="hide-sm">${c.contact ? esc(c.contact) : `<span class="badge warn">${t("card.nocontact")}</span>`}</td><td>${c.disconnected ? `<span class="badge">${t("usage.dc.done")}</span>` : `<span class="badge ${level(c)}">${ICON[level(c)]}${levelText(c)}</span>`}</td><td style="text-align:center">${c.role === "main" ? '<span class="muted">—</span>' : dcOn && !c.disconnected ? ibtn("unplug", t("usage.dc"), "dc", `data-k="${c.id}"`, "") : `<button class="btn icon" disabled aria-label="${t("usage.dc")}（${c.disconnected ? t("usage.dc.done") : t("usage.dc.off")}）" title="${c.disconnected ? t("usage.dc.done") : t("usage.dc") + "：" + t("usage.dc.offTip")}">${ic("unplug")}</button>`}</td></tr>`).join("")}</tbody></table></div></section>`;
+  <div style="overflow-x:auto"><table class="table"><thead><tr>${th("sim", "卡", 'style="min-width:190px"', "", true)}${th("gauge", "用量", 'style="width:34%"')}${th("user", "联系人", 'class="hide-sm"')}${th("activity", "状态")}${th("unplug", t("usage.dc"), 'style="text-align:center"')}</tr></thead><tbody>${sorted(a.id).map((c) => `<tr><td><b>${cname(c)}</b></td><td><div class="row between sm num"><span>${c.used.toFixed(2)} / ${c.limit} GB</span><span class="muted">${pct(c)}%</span></div>${cardBar(c)}</td><td class="hide-sm">${c.contact ? esc(c.contact) : `<span class="badge warn">${t("card.nocontact")}</span>`}</td><td>${c.disconnected ? `<span class="badge">${t("usage.dc.done")}</span>` : `<span class="badge ${level(c)}">${ICON[level(c)]}${levelText(c)}</span>`}</td><td style="text-align:center">${c.role === "main" ? '<span class="muted">—</span>' : dcOn && !c.disconnected && dcState(c) !== "done" ? dcButton(c) : `<button class="btn icon" disabled aria-label="${t("usage.dc")}（${c.disconnected || dcState(c) === "done" ? t("usage.dc.done") : t("usage.dc.off")}）" title="${c.disconnected || dcState(c) === "done" ? t("usage.dc.done") : t("usage.dc") + "：" + t("usage.dc.offTip")}">${ic("unplug")}</button>`}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
 function usage() {
   if (!S.running()) return `<h1>${t("usage.title")}</h1><section class="group empty"><h2>${t("usage.empty.t")}</h2><a class="btn primary" href="#/accounts">${t("usage.empty.cta")}</a></section>`;
@@ -206,7 +215,7 @@ function useTg(card) {
 }
 function dcDialog(c) {
   const d = openDialog(`<form method="dialog" class="stack"><h2>${t("usage.dc.t", { name: esc(c.name) })}</h2><p class="muted">${t("usage.dc.b")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" autofocus>${t("cancel")}</button><button class="btn danger" value="ok">${t("usage.dc.go")}</button></div></form>`);
-  d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") { c.disconnected = true; setTimeout(render, 0); toastMsg(t("usage.dc.donetoast", { name: c.name })); } });
+  d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") { c.dcLocal = "busy"; setTimeout(render, 0); setTimeout(() => { c.dcLocal = "done"; c.disconnected = true; render(); toastMsg(t("usage.dc.donetoast", { name: c.name })); }, 1800); } });
 }
 function addDialog() {
   const d = openDialog(`<form method="dialog" class="stack"><h2>${t("add.title")}</h2><div class="field"><label for="nm">${t("add.name")}</label><input id="nm" required></div><fieldset style="border:0;padding:0;margin:0" class="stack"><legend class="sm muted" style="padding:0">${t("add.cards")}</legend><div class="cardpick">${cards().filter((c) => c.role === "data").map((c) => `<label><input type="checkbox" name="c" value="${esc(c.name)}"><span>${accounts().length > 1 ? esc(D.accounts.find((a) => a.id === c.acct).name) + " · " : ""}${cname(c)}</span></label>`).join("")}</div></fieldset><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("add.submit")}</button></div></form>`);
@@ -226,4 +235,6 @@ function inviteDialog(c) {
 }
 window.addEventListener("hashchange", render);
 document.addEventListener("proto:state", render);
-control(); render();
+const dcAuto = () => { const c = dcTarget(); if (c && S.get("dcs") === "confirm" && !dlg?.open) dcDialog(c); };
+document.addEventListener("proto:state", () => setTimeout(dcAuto, 0));
+control(); render(); dcAuto();

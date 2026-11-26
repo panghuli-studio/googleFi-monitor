@@ -58,7 +58,7 @@ test("the extension reuses scan, central Telegram binding, thresholds and durabl
   assert.equal((restored.prepare("SELECT COUNT(*) AS n FROM contacts").get() as { n: number }).n, 2);
   assert.ok((restored.prepare("SELECT COUNT(*) AS n FROM config_versions").get() as { n: number }).n >= 3);
   assert.equal((restored.prepare("SELECT COUNT(*) AS n FROM samples").get() as { n: number }).n, 4);
-  assert.equal((await call("POST", "/api/cards/main_01/disconnect")).status, 409);
+  assert.equal((await call("POST", "/api/cards/main_01/disconnect")).status, 403);
   db.close(); restored.close();
 });
 

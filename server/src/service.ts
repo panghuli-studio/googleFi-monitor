@@ -6,6 +6,7 @@ import { collectRound, loadStorageState, readAccount, saveStorageState, type Pag
 import type { DB } from "./db.ts";
 import { closeIncident, openIncident, reevaluateAll } from "./events.ts";
 import { fetchAccountPage, type StorageState } from "./fetcher.ts";
+import type { FiCardActionClient } from "./card-actions.ts";
 import { BotRunner } from "./bot.ts";
 import { flushRelayMessages } from "./relay.ts";
 import { LoginSession } from "./login.ts";
@@ -46,6 +47,8 @@ export interface ServiceOptions {
   dataDir: string;
   fetcher?: PageFetcher;
   sender?: Sender;
+  /** Executor for card disconnects; absent means the feature is not wired in. */
+  cardActions?: FiCardActionClient;
   /** Tests and one-shot maintenance can explicitly disable the server bot. */
   telegram?: boolean;
 }
@@ -56,6 +59,7 @@ export class Service {
   readonly dataDir: string;
   readonly fetcher: PageFetcher;
   readonly sender: Sender;
+  readonly cardActions?: FiCardActionClient;
   readonly lock = new Mutex();
   private timers: NodeJS.Timeout[] = [];
   private nextRun: NodeJS.Timeout | null = null;
@@ -71,6 +75,7 @@ export class Service {
     this.dataDir = opts.dataDir;
     this.fetcher = opts.fetcher ?? fetchAccountPage;
     this.sender = opts.sender ?? telegramSender;
+    this.cardActions = opts.cardActions;
     this.bot = new BotRunner(this.db);
     setSetting(this.db, "telegram_enabled", opts.telegram === false ? "0" : "1");
   }

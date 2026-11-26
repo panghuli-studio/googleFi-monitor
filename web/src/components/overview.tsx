@@ -237,7 +237,7 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
                   </td>
                 )}
                 <td className="p-3 text-center max-md:col-start-2 max-md:row-start-1 max-md:p-0">
-                  <CardConnectionStatus card={c} />
+                  <CardConnectionStatus card={c} control={state.cardControl} refresh={refresh} />
                 </td>
               </tr>
             ))}

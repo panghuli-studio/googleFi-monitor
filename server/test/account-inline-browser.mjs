@@ -244,16 +244,9 @@ try {
     assert.equal(hover.actual, hover.expected, "副卡连接图标悬停变红");
     await page.screenshot({ path: join(output, `${view}-connection-hover.png`), fullPage: true });
     await disconnect.click();
-    const dialog = page.getByRole("alertdialog");
-    await dialog.getByRole("heading", { name: "断开 副卡 A？", exact: true }).waitFor();
-    await page.waitForFunction(() => document.activeElement?.textContent === "取消");
-    await dialog.getByRole("button", { name: "取消", exact: true }).click();
-    assert.equal(await page.evaluate(() => globalThis.inlineSaves.disconnects), beforeRequests);
-    await disconnect.click();
-    await dialog.getByRole("button", { name: "确认断开", exact: true }).click();
-    await page.getByText("断开连接功能待实现", { exact: true }).last().waitFor();
-    await dialog.waitFor({ state: "hidden" });
-    assert.equal(await page.evaluate(() => globalThis.inlineSaves.disconnects), beforeRequests, "确认待实现动作也不发出断开请求");
+    await page.getByText("功能未接入", { exact: true }).last().waitFor();
+    assert.equal(await page.getByRole("alertdialog").count(), 0, "执行器未接入时不弹确认框");
+    assert.equal(await page.evaluate(() => globalThis.inlineSaves.disconnects), beforeRequests, "未接入时不发出断开请求");
     const after = await state();
     assert.equal(after.cards.length, 4);
     assert.equal(after.cards.find((c) => c.id === "data_a").disconnected, false);
@@ -312,7 +305,7 @@ try {
   assert.equal(await mainRow().getByRole("img", { name: "已识别，在联系人列表里", exact: true }).count(), 0, "卡名 handle 与联系人不一致不显示已识别");
   assert.equal(await mainRow().getByRole("button", { name: /识别到 tg-/ }).count(), 0, "主卡不显示添加联系人按钮");
   assert.deepEqual(errors, []);
-  console.log("概览合并账号管理回归通过：无账号管理标签、#accounts 落到概览、卡弹窗改限额与提醒、校验失败保留弹窗、保存中不重复提交、账号分组改名与账号级操作、删除列移除且卡数不变、绿悬停红、取消不请求、主卡行无连接按钮、副卡待实现提示且无断开请求。");
+  console.log("概览合并账号管理回归通过：无账号管理标签、#accounts 落到概览、卡弹窗改限额与提醒、校验失败保留弹窗、保存中不重复提交、账号分组改名与账号级操作、删除列移除且卡数不变、绿悬停红、主卡行无连接按钮、副卡点击只提示功能未接入且无断开请求。");
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });
