@@ -100,15 +100,15 @@ try {
     main.invitePending = invitePending;
     await page.reload();
     await page.getByRole("tab", { name: "设置", exact: true }).click();
-    const connectButton = page.getByRole("button", { name: "去连接 Telegram", exact: true });
+    const connectButton = page.getByRole("button", { name: "连接设置", exact: true });
     await connectButton.getByText(text, { exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "发送测试消息", exact: true }).count(), 0);
     const before = requests.length;
     await connectButton.focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("tab", { name: "账号管理", exact: true }).waitFor({ state: "visible" });
-    assert.equal(await page.getByRole("tab", { name: "账号管理", exact: true }).getAttribute("aria-selected"), "true");
+    await page.getByRole("dialog").getByRole("heading", { name: "连接设置", exact: true }).waitFor();
     assert.equal(requests.length, before);
+    await page.keyboard.press("Escape");
   }
   await page.getByRole("tab", { name: "设置", exact: true }).click();
   await page.setViewportSize({ width: 375, height: 812 });
