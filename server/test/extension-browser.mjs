@@ -196,8 +196,8 @@ try {
     await group.getByRole("button", { name: /^从卡名识别联系人/ }).waitFor();
     await group.getByRole("button", { name: /^自动扫描新卡/ }).waitFor();
   }
-  const firstFold = groups[0].getByRole("button", { name: "4 张卡", exact: true });
-  const secondFold = groups[1].getByRole("button", { name: "4 张卡", exact: true });
+  const firstFold = groups[0].getByRole("button", { name: /^(折叠|展开) / });
+  const secondFold = groups[1].getByRole("button", { name: /^(折叠|展开) / });
   assert.equal(await firstFold.getAttribute("aria-expanded"), "true");
   assert.equal(await secondFold.getAttribute("aria-expanded"), "true");
   await firstFold.click();
@@ -226,7 +226,7 @@ try {
     assert.equal(saved.limitGb, 12.5, "限额在卡弹窗里保存生效");
     assert.equal(saved.warningPercent, 85.5, "提醒在卡弹窗里保存生效");
     await dialog.waitFor({ state: "hidden" });
-    await options.getByRole("tabpanel", { name: "概览", exact: true }).getByRole("row", { name: /^编辑 Data SIM A/ }).getByRole("cell", { name: "管理员", exact: true }).waitFor();
+    await options.getByRole("tabpanel", { name: "概览", exact: true }).getByRole("combobox", { name: "联系人 Data SIM A", exact: true }).filter({ hasText: "管理员" }).waitFor();
   }
   await options.getByRole("button", { name: "添加另一个 Fi 账号", exact: true }).click();
   await options.getByRole("dialog").getByRole("button", { name: "前往 Google Fi 登录" }).waitFor();
