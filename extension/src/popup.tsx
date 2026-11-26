@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { Plus, RefreshCw, Settings } from "lucide-react";
 import { toast } from "sonner";
@@ -59,11 +59,35 @@ export function Popup() {
   const [theme] = useTheme();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [checking, setChecking] = useState(true);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    // Local state is readable immediately; a slow Fi request must not hide cached cards.
+    void (async () => {
+      try {
+        await api("/api/browser/detect", { method: "POST" });
+        if (active) await mutate();
+      } catch (err) {
+        if (active) setCheckError(err instanceof Error ? err.message : "无法更新 Google Fi 用量");
+      } finally {
+        if (active) setChecking(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [attempt, mutate]);
+  const retry = () => {
+    setChecking(true);
+    setCheckError(null);
+    setAttempt((value) => value + 1);
+  };
   const collect = async () => {
     setBusy(true);
     try {
       const result = await api<{ ok: boolean; error?: string }>("/api/collect", { method: "POST" });
       if (result.ok) {
+        setCheckError(null);
         setNote("用量已更新");
         setTimeout(() => setNote(""), 2500);
       } else toast.error(result.error ?? "采集失败");
@@ -81,11 +105,12 @@ export function Popup() {
     <header className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
         <span className="brand-icon flex size-8 shrink-0 items-center justify-center rounded-[10px] text-base" aria-hidden>◉</span>
-        <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Google Fi Monitor</h1><p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{sub}</p></div>
+        <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Google Fi Monitor</h1><p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{sub}{(checking || busy) && <>{sub && " · "}<span>正在更新…</span></>}</p></div>
       </div>
-      {running && <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground disabled:opacity-50" aria-label="立即更新" title="立即更新" disabled={busy} onClick={() => void collect()}>{busy ? <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <RefreshCw className="size-[18px]" />}</button>}
+      {running && <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground disabled:opacity-50" aria-label="立即更新" title="立即更新" disabled={busy || checking} onClick={() => void collect()}><RefreshCw className={`size-[18px] ${busy || checking ? "motion-safe:animate-spin" : ""}`} /></button>}
     </header>
-    {!state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><button type="button" className="mt-3 rounded-[14px] border px-4 py-2" onClick={() => void mutate()}>重试</button></> : <><Skeleton className="h-28 w-full" /><span className="sr-only">正在加载</span></>}</div> : !running ? <SetupView state={state} /> : <>
+    {checkError && <Strip tone="warn" action={<button type="button" className="shrink-0 font-medium text-(--brand-text)" onClick={retry}>重试</button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
+    {!state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><button type="button" className="mt-3 rounded-[14px] border px-4 py-2" onClick={() => void mutate()}>重试</button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? checking ? <p role="status" className="rounded-[14px] bg-card px-4 py-3 text-sm text-muted-foreground">正在检查已有的 Google Fi 登录状态…</p> : checkError ? null : <SetupView state={state} /> : <>
       {!state.readiness.ready && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><span aria-hidden className="text-(--warn)">i</span><span className="grow">设置还没有完成：{state.readiness.missing[0]}</span><button type="button" className="rounded-lg px-2 py-1 text-(--brand-text) hover:bg-secondary" onClick={() => openOptions("#accounts")}>继续设置</button></div>}
       {incident && <Strip tone="bad">{incident.title}{state.incidents.length > 1 ? `等 ${state.incidents.length} 项` : ""}</Strip>}
       {worst && !incident && <Strip tone={levelOf(worst) === "bad" ? "bad" : "warn"}><b>{worst.displayName} 已用 {Math.round(worst.percent ?? 0)}%</b> · {worst.contact ? `已通知 ${state.contacts.find((c) => c.key === worst.contact)?.name ?? ""}` : "这张卡没有联系人"}</Strip>}

@@ -1,6 +1,6 @@
 /* global chrome, Response, console, setTimeout */
 import assert from "node:assert/strict";
-import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { readFile, mkdtemp, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { URL } from "node:url";
@@ -73,6 +73,15 @@ async function harness() {
   } };
 }
 
+async function snapshot(page, name) {
+  await mkdir(".scratch/popup-refresh", { recursive: true });
+  await page.setViewportSize({ width: 392, height: 600 });
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.screenshot({ path: `.scratch/popup-refresh/${name}-${colorScheme}.png` });
+  }
+}
+
 const cached = await harness();
 try {
   const first = await cached.open();
@@ -92,6 +101,7 @@ try {
   const cacheVisibleMs = Math.round(performance.now() - started);
   assert.equal(await cached.worker.evaluate(() => globalThis.popupFi.holding && globalThis.popupFi.waiting.length > 0), true,
     "Google Fi 响应仍被闸门拦住时，缓存的四张卡就必须可见");
+  await snapshot(popup, "cached-updating");
   await cached.release();
   await popup.getByText("正在更新…", { exact: true }).waitFor({ state: "hidden" });
   await popup.getByRole("status").filter({ hasText: /上次更新|用量已更新/ }).waitFor();
@@ -106,6 +116,7 @@ try {
   await failing.getByRole("alert").filter({ hasText: "刷新失败" }).waitFor();
   await cached.cachedCards(failing);
   await failing.getByRole("button", { name: "重试", exact: true }).waitFor();
+  await snapshot(failing, "refresh-failed");
   await cached.worker.evaluate(() => { globalThis.popupFi.fail = false; });
   await failing.getByRole("button", { name: "重试", exact: true }).click();
   await failing.getByRole("alert").filter({ hasText: "刷新失败" }).waitFor({ state: "hidden" });
