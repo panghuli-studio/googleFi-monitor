@@ -5,6 +5,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Duplex } from "node:stream";
 import { createApp } from "./api.ts";
+import { createOpsApp } from "./api-core.ts";
 import { storageStateFromFirefoxCookies } from "./cookies.ts";
 import { openDataDb } from "./db.ts";
 import { parseStorageState } from "./fetcher.ts";
@@ -14,6 +15,8 @@ import { boundAccountId, configReadiness, getSetting, primaryAccount, takeTelegr
 
 const DATA_DIR = process.env.DATA_DIR || "/data";
 const LISTEN_ADDR = process.env.LISTEN_ADDR || "127.0.0.1:8080";
+// Set to serve /healthz and /metrics on a separate in-cluster-only port; unset keeps them on LISTEN_ADDR.
+const METRICS_ADDR = process.env.METRICS_ADDR;
 const STATIC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../web/out");
 
 function onPath(bin: string): boolean {
@@ -39,8 +42,10 @@ async function serve() {
   const db = openDataDb(DATA_DIR);
   const svc = new Service({ db, dataDir: DATA_DIR });
   svc.firefoxBin = onPath("firefox-esr") ? "firefox-esr" : "firefox";
-  const app = createApp(svc, svc.login, createMetrics(db), STATIC_ROOT);
+  const metrics = createMetrics(db);
+  const app = createApp(svc, svc.login, metrics, STATIC_ROOT, { ops: !METRICS_ADDR });
   const server = createAdaptorServer({ fetch: app.fetch });
+  const opsServer = METRICS_ADDR ? createAdaptorServer({ fetch: createOpsApp(metrics).fetch }) : null;
 
   const proxy = createProxyServer({ ws: true });
   proxy.on("error", (err) => console.error("VNC 代理错误", err.message));
@@ -58,11 +63,16 @@ async function serve() {
 
   const { host, port } = parseListen(LISTEN_ADDR);
   server.listen(port, host, () => console.log(`googlefi-monitor 监听 ${LISTEN_ADDR}，数据目录 ${DATA_DIR}`));
+  if (opsServer && METRICS_ADDR) {
+    const ops = parseListen(METRICS_ADDR);
+    opsServer.listen(ops.port, ops.host, () => console.log(`/healthz 与 /metrics 监听 ${METRICS_ADDR}`));
+  }
   svc.start();
 
   const shutdown = () => {
     svc.stop();
     server.close();
+    opsServer?.close();
     db.close();
     process.exit(0);
   };

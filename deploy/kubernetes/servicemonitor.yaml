@@ -1,0 +1,16 @@
+# 只通过集群内 Service 的 metrics 端口抓取；这个端口不在 Ingress / 隧道后面。
+# 需要应用容器设置 METRICS_ADDR（见 deployment-ops-port.yaml），否则 /metrics 仍在 8080 的 http 端口上。
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: googlefi-monitor
+spec:
+  namespaceSelector:
+    matchNames: [googlefi-monitor]
+  selector:
+    matchLabels: { app: googlefi-monitor }
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 60s
+      scrapeTimeout: 15s

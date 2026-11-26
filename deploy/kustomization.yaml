@@ -1,0 +1,12 @@
+# 各环境直接引用本目录，或把需要的文件复制过去再改 severity 和命名空间；说明见 docs/operations.md「监控」。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - kubernetes/servicemonitor.yaml
+  - kubernetes/prometheusrule.yaml
+configMapGenerator:
+  - name: googlefi-monitor-dashboard
+    files: [grafana/googlefi-monitor.json]
+    options:
+      disableNameSuffixHash: true
+      labels: { grafana_dashboard: "1" }

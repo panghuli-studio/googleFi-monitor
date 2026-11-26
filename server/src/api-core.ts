@@ -196,7 +196,17 @@ function errorMessage(err: unknown) {
   return err instanceof Error ? err.message : String(err);
 }
 
-export function createApi(svc: ApiService, login: LoginController, metrics: { contentType: string; render(): Promise<string> }) {
+export interface Metrics { contentType: string; render(): Promise<string> }
+
+/** `/healthz` and `/metrics` on their own listener, so the port behind the Ingress never serves them. */
+export function createOpsApp(metrics: Metrics) {
+  const app = new Hono();
+  app.get("/healthz", (c) => c.text("ok"));
+  app.get("/metrics", async (c) => c.body(await metrics.render(), 200, { "Content-Type": metrics.contentType }));
+  return app;
+}
+
+export function createApi(svc: ApiService, login: LoginController, metrics: Metrics, opts: { ops?: boolean } = {}) {
   const db = svc.db;
   const app = new Hono();
 
@@ -210,8 +220,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
     await next();
   });
 
-  app.get("/healthz", (c) => c.text("ok"));
-  app.get("/metrics", async (c) => c.body(await metrics.render(), 200, { "Content-Type": metrics.contentType }));
+  if (opts.ops !== false) app.route("/", createOpsApp(metrics));
 
   app.get("/api/state", (c) => c.json(buildState(svc)));
 
