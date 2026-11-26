@@ -323,8 +323,7 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 @keyframes flashrow { from { background: var(--warn-bg); } to { background: transparent; } }
 
 /* 账号头部：图标化的卡数与账期（方案 A 单行 / B 两行） */
-.ghead.ha, .ghead.hb { align-items: center; }
-.ghead .hl { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
+.ghead.ha, .ghead .hl { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
 .ghead .hl h2 { font-size: var(--t-lg); }
 .meta { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-2); font-size: var(--t-sm); white-space: nowrap; }
 .meta svg { width: 16px; height: 16px; }
@@ -351,16 +350,14 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 /* 账号头：网格，宽屏 A 单行、B 两行；窄屏两行（名称 + 总用量 / 账期 + 图标按钮） */
 .ghead { display: grid; align-items: center; gap: var(--s1) var(--s3); }
 .ghead.ha { grid-template-columns: auto 1fr auto auto; grid-template-areas: "n c i t"; }
-.ghead.hb { grid-template-columns: 1fr auto auto; grid-template-areas: "n i t" "c . ."; }
 .ghead .hn { grid-area: n; min-width: 0; flex-wrap: nowrap; gap: var(--s2); }
 .ghead .hn h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ghead .hc { grid-area: c; gap: var(--s4); white-space: nowrap; }
-.ghead.hb .hc { padding-left: 44px; }
 .ghead .hi { grid-area: i; justify-self: end; }
 .ghead .ht { grid-area: t; justify-self: end; }
 @media (max-width: 760px) {
-  .ghead.ha, .ghead.hb { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n t" "c i"; }
-  .ghead .hc, .ghead.hb .hc { padding-left: 0; }
+  .ghead.ha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n t" "c i"; }
+  .ghead .hc { padding-left: 0; }
   .table.cards td.nm { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .table.cards td.nm .cardlink { min-width: 0; flex: 0 1 auto; overflow: hidden; }
   .table.cards td.nm .rec { margin-left: 0; flex: none; }
@@ -414,3 +411,23 @@ td.cn { text-align: right; }
 .table th.c-cn .thi { margin-right: 28px; }
 .table th.c-op .thi { margin-right: 10px; }
 @media (max-width: 760px) { .table th.c-cn .thi { margin-right: 0; } }
+
+/* 统一 tooltip */
+.tipbox { position: fixed; z-index: 30; max-width: 240px; padding: 4px 10px; border-radius: 8px; background: var(--fg); color: var(--bg); font-size: var(--t-sm); line-height: 1.5; display: flex; gap: var(--s2); align-items: center; box-shadow: 0 4px 14px rgb(0 0 0 / .25); pointer-events: none; }
+.tipbox[hidden] { display: none; }
+.tipbox:has(.tiplink) { pointer-events: auto; }
+.tiplink { display: inline-flex; color: inherit; opacity: .8; }
+.tiplink:hover, .tiplink:focus-visible { opacity: 1; }
+.tiplink svg { width: 14px; height: 14px; }
+.tab.faqlink { margin-top: auto; justify-content: center; }
+/* FAQ 页 */
+.faqtable td.fic svg { width: 18px; height: 18px; color: var(--fg-2); }
+.faqtable td, .faqtable th { vertical-align: top; }
+details.faqitem { border-top: 1px solid var(--line); padding: var(--s3) 0; }
+details.faqitem:first-of-type { border-top: 0; }
+details.faqitem summary { font-weight: 500; }
+details.faqitem p { margin-top: var(--s2); }
+/* 托管 */
+.hostrows { gap: var(--s4); flex-wrap: wrap; }
+.btn.dis, .sw.dis, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+@media (max-width: 760px) { .tab.faqlink { margin-top: 0; flex: none; } }

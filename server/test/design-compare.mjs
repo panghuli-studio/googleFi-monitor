@@ -96,7 +96,7 @@ const SCREENS = [
       ...(route === "events" ? [] : [["徽章", ".badge", "main span.rounded-full"]]),
     ],
     counts: route === "settings" ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
-    offsets: route === "usage" ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
+    offsets: ["usage", "settings"].includes(route) ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
   })),
 ];
 

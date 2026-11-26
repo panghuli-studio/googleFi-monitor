@@ -50,7 +50,7 @@ function alertBanner() {
 }
 function cardRows(list) {
   return list.map((c) => { const lv = level(c); const st = lv === "ok" ? "" : `，${levelText(c)} ${P.pct(c)}%`;
-    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${esc(c.name)}：限额 ${c.limit} GB，${c.warn}% 提醒"><span class="cname">${lv !== "ok" ? `<span aria-hidden="true" style="color:var(--${lv})">▲ </span>` : ""}${cname(c, false)}${c.alerts === false ? `<span class="alertoff" role="img" aria-label="${t("card.alerts.off")}" title="${t("card.alerts.off")}">${ic("belloff")}</span>` : ""}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
+    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${esc(c.name)}：限额 ${c.limit} GB，${c.warn}% 提醒"><span class="cname">${lv !== "ok" ? `<span class="sevic" data-tip-id="sev_${lv}" aria-hidden="true" style="color:var(--${lv})">▲ </span>` : ""}${cname(c, false)}${c.alerts === false ? `<span class="alertoff" role="img" aria-label="${t("card.alerts.off")}" data-tip-id="alert_off">${ic("belloff")}</span>` : ""}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
 }
 function strips() {
   const worst = sorted().find((c) => level(c) !== "ok");
@@ -58,8 +58,8 @@ function strips() {
   const alert = worst && S.get("health") === "ok" ? worst : null;
   if (!alert && !nc.length) return "";
   const lv = alert ? level(alert) : "warn";
-  const aPart = alert ? `<span role="alert" title="${esc(alert.name)} ${t("pop.alert.t", { name: "", p: P.pct(alert) }).trim()} · ${alertNote(alert)}"><span class="ico" aria-hidden="true">▲</span> ${esc(alert.name.replace(/ tg-.*/, ""))} ${P.pct(alert)}%</span>` : "";
-  const nPart = nc.length ? `<a class="nclink" href="${goto("#/contacts")}" title="${t("pop.nocontact", { n: nc.length })} · ${t("pop.nocontact.cta")}"><span class="ico" aria-hidden="true">i</span> ${t("pop.nocontact", { n: nc.length })} ${ic("plus")}</a>` : "";
+  const aPart = alert ? `<span role="alert" title="${esc(alert.name)} ${t("pop.alert.t", { name: "", p: P.pct(alert) }).trim()} · ${alertNote(alert)}"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">▲</span> ${esc(alert.name.replace(/ tg-.*/, ""))} ${P.pct(alert)}%</span>` : "";
+  const nPart = nc.length ? `<a class="nclink" href="${goto("#/contacts")}" title="${t("pop.nocontact", { n: nc.length })} · ${t("pop.nocontact.cta")}"><span class="ico" data-tip-id="ico_info" aria-hidden="true">i</span> ${t("pop.nocontact", { n: nc.length })} ${ic("plus")}</a>` : "";
   return `<div class="strip ${lv === "bad" ? "bad" : ""}">${aPart}${aPart && nPart ? '<span aria-hidden="true">·</span>' : ""}${nPart}</div>`;
 }
 function runView() {

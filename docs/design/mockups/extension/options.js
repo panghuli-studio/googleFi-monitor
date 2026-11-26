@@ -1,6 +1,7 @@
 const { hasData, contactOf, meOk, isConn, cname, cchips, cardByName, th, ic, ibtn, esc, cardBar, total, level, levelText, pct, healthBanner, control, flow, noContact, sorted, cards, accounts, D } = P;
 const app = document.getElementById("app");
-const routes = ["usage", "contacts", "events", "settings"];
+const navRoutes = ["usage", "contacts", "events", "settings"];
+const routes = [...navRoutes, "faq"];
 const route = () => { const r = location.hash.replace("#/", ""); return routes.includes(r) ? r : "usage"; };
 const BOT = "my_fi_monitor_bot";
 const MAX_ACCOUNTS = 5;
@@ -18,7 +19,8 @@ const tgName = () => (tgState() === "none" ? "Telegram" : `@${BOT}`);
 const tgTone = () => ({ none: "", pending: "warn", error: "bad", ok: "ok" })[tgState()];
 const tone = (b) => (b ? "tone-ok" : "tone-off");
 
-const menu = (cls, icon, label, items, tip = label) => `<span class="menuwrap"><button class="btn icon ghost ${cls}" aria-haspopup="menu" aria-expanded="false" data-act="menu" aria-label="${label}" title="${tip}">${ic(icon)}</button><div class="menupanel" role="menu" hidden>${items}</div></span>`;
+const hostedLock = () => S.get("host") !== "web" && S.get("hosting") === "on";
+const menu = (cls, icon, label, items, tipId, dis = false) => `<span class="menuwrap"><button class="btn icon ghost ${cls} ${dis ? "dis" : ""}" aria-haspopup="menu" aria-expanded="false" data-act="menu" aria-label="${label}" ${dis ? 'aria-disabled="true"' : ""} data-tip-id="${dis ? "hosted" : tipId}">${ic(icon)}</button><div class="menupanel" role="menu" hidden>${items}</div></span>`;
 const mitem = (act, k, icon, text) => `<button role="menuitem" data-act="${act}" data-k="${k}">${ic(icon)}<span>${text}</span></button>`;
 const mradio = (act, k, on, text, v) => `<button role="menuitemradio" aria-checked="${on}" data-act="${act}" data-k="${k}" data-v="${v}">${on ? ic("check") : ""}<span>${text}</span></button>`;
 const msep = `<div class="menusep" role="separator"></div>`;
@@ -26,34 +28,34 @@ const msep = `<div class="menusep" role="separator"></div>`;
 function loginMenu(a, bad) {
   const label = bad ? t("login.bad") : t("login.ok");
   const auto = isWeb() ? "" : msep + mradio("autologin-set", a.id, !a.autologin, `${t("login.auto")}：${t("scan.off")}`, 0) + mradio("autologin-set", a.id, a.autologin, `${t("login.auto")}：${t("login.on")}`, 1);
-  return menu(bad ? "tone-warn" : "tone-ok", bad ? "shieldalert" : "shieldcheck", label, mitem("relogin", a.id, "shieldcheck", t("set.s1.redo")) + auto);
+  return menu(bad ? "tone-warn" : "tone-ok", bad ? "shieldalert" : "shieldcheck", label, mitem("relogin", a.id, "shieldcheck", t("set.s1.redo")) + auto, bad ? "login_bad" : "login_ok", hostedLock());
 }
 function scanMenu(a) {
   const st = a.auto ? t("scan.state.on") : t("scan.state.off");
   const items = mitem("rescan", a.id, "refresh", t("scan.now")) + msep + mradio("auto-set", a.id, !a.auto, `${t("scan.auto")}：${t("scan.off")}`, 0) + mradio("auto-set", a.id, a.auto, `${t("scan.auto")}：${t("scan.on")}`, 1);
-  return menu(`scanbtn ${tone(a.auto)}`, "refresh", `${t("scan.auto")}：${st}`, items);
+  return menu(`scanbtn ${tone(a.auto)}`, "refresh", `${t("scan.auto")}：${st}`, items, a.auto ? "scan_on" : "scan_off", hostedLock());
 }
 
 const THEME_ICON = { system: "monitor", light: "sun", dark: "moon" };
 function themeMenu() {
   const cur = S.get("theme"), name = t("set.theme." + cur);
   const items = ["system", "light", "dark"].map((v) => `<button role="menuitemradio" aria-checked="${cur === v}" data-act="theme-set" data-v="${v}" class="mi">${ic(THEME_ICON[v])}<span>${t("set.theme." + v)}</span>${cur === v ? ic("check").replace("<svg ", '<svg data-ck="1" ') : ""}</button>`).join("");
-  return menu("tone-off themebtn", THEME_ICON[cur], t("set.appearance"), items, name);
+  return menu("tone-off themebtn", THEME_ICON[cur], t("set.appearance"), items, "theme_" + cur);
 }
 function recMark(c, a) {
   const h = tgOf(c);
   if (!a.recog || !h) return "";
   const ct = contactOf(c);
-  if (ct && (c.role !== "main" || ct.tg === h)) return `<span class="rec ok" role="img" aria-label="${t("rec.in")}" title="${t("rec.in")}">${ic("usercheck")}</span>`;
-  if (!ct && c.role !== "main") { const l = t("rec.new", { tg: `tg-${h}` }); return `<button class="btn icon ghost rec" data-act="add-tg" data-k="${c.id}" aria-label="${l}" title="${l}">${ic("userplus")}</button>`; }
+  if (ct && (c.role !== "main" || ct.tg === h)) return `<span class="rec ok" role="img" aria-label="${t("rec.in")}" data-tip-id="rec_ok">${ic("usercheck")}</span>`;
+  if (!ct && c.role !== "main") { const l = t("rec.new", { tg: `tg-${h}` }); return `<button class="btn icon ghost rec" data-act="add-tg" data-k="${c.id}" aria-label="${l}" data-tip-id="rec_add">${ic("userplus")}</button>`; }
   return "";
 }
 
 const needsAttention = (k) => (k === "usage" ? S.get("health") === "login" || (hasData() && S.get("health") === "collect") : k === "settings" ? tgState() !== "ok" : false);
 function shell(body) {
   const r = route();
-  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row"><span class="muted sm hide-sm">${t("demo")}</span>${S.get("theme-ui") === "topbar" ? themeMenu() : ""}</div></header>
-  <div class="layout"><nav class="nav" aria-label="主导航">${routes.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}</nav><main class="main" id="main">${body}</main></div>`;
+  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row"><span class="muted sm hide-sm">${t("demo")}</span>${themeMenu()}</div></header>
+  <div class="layout"><nav class="nav" aria-label="主导航">${navRoutes.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}<a class="tab faqlink" href="#/faq" ${r === "faq" ? 'aria-current="page"' : ""} aria-label="${t("nav.faq")}" data-tip-id="faq">${ic("circlehelp")}</a></nav><main class="main" id="main">${body}</main></div>`;
 }
 
 /* ---------- 概览 ---------- */
@@ -68,12 +70,12 @@ function contactCell(c) {
 }
 const bellBtn = (c) => {
   const on = c.alerts !== false, tip = t(on ? "card.alerts.on" : "card.alerts.off");
-  return `<button class="btn icon ghost bellbtn ${on ? "" : "off"}" data-act="toggle-alert" data-k="${c.id}" aria-pressed="${on}" aria-label="${t("card.alerts")}" title="${tip}">${ic(on ? "bell" : "belloff")}</button>`;
+  return `<button class="btn icon ghost bellbtn ${on ? "" : "off"}" data-act="toggle-alert" data-k="${c.id}" aria-pressed="${on}" aria-label="${t("card.alerts")}" data-tip-id="${on ? "alert_on" : "alert_off"}">${ic(on ? "bell" : "belloff")}</button>`;
 };
 function connCell(c) {
   if (c.role === "main") return "";
-  if (c.disconnected) return `<span class="connoff" role="img" aria-label="${esc(c.name)} ${t("usage.dc.done")}" title="${t("usage.dc.done")}">${ic("unplug")}</span>`;
-  return `<button class="btn icon ghost conn" data-act="dc" data-k="${c.id}" aria-label="${t("conn.go")} ${esc(c.name)}" title="${t("conn.tip")}">${ic("plug")}</button>`;
+  if (c.disconnected) return `<span class="connoff" role="img" aria-label="${esc(c.name)} ${t("usage.dc.done")}" data-tip-id="conn_off">${ic("unplug")}</span>`;
+  return `<button class="btn icon ghost conn" data-act="dc" data-k="${c.id}" aria-label="${t("conn.go")} ${esc(c.name)}" data-tip-id="conn_on">${ic("plug")}</button>`;
 }
 function acctGroup(a, i) {
   const open = !collapsed.has(a.id), tid = `tbl-${a.id}`;
@@ -83,13 +85,13 @@ function acctGroup(a, i) {
     ? `<form class="row" data-act="rename" data-k="${a.id}" style="gap:var(--s1)"><label class="sr" for="an-${a.id}">${t("acct.name")}</label><input id="an-${a.id}" class="inp" maxlength="30" value="${esc(a.name)}" autofocus><button class="btn icon ghost" aria-label="${t("save")}" title="${t("save")}">${ic("check")}</button><button type="button" class="btn icon ghost" data-act="rename-cancel" aria-label="${t("cancel")}" title="${t("cancel")}">${ic("x")}</button></form>`
     : `<span class="row" style="gap:var(--s1)"><h2>${esc(a.name)}</h2>${ibtn("pencil", `${t("acct.rename")} ${esc(a.name)}`, "rename-start", `data-k="${a.id}"`)}</span>`;
   const fold = `<button class="btn icon ghost" data-act="fold" data-k="${a.id}" aria-expanded="${open}" aria-controls="${tid}" aria-label="${open ? t("fold") : t("unfold")} ${esc(a.name)}" title="${open ? t("fold") : t("unfold")}"><span class="chev ${open ? "" : "shut"}">${ic("chevron")}</span></button>`;
-  const cnt = `<span class="meta" role="img" aria-label="${t("pop.cards", { n: cs.length })}" title="${t("pop.cards", { n: cs.length })}">${ic("sim")}${cs.length}</span>`;
+  const cnt = `<span class="meta" role="img" aria-label="${t("pop.cards", { n: cs.length })}" data-tip-id="cards_n" data-tip-v="${cs.length}">${ic("sim")}${cs.length}</span>`;
   const rangeTxt = `${dayLabel(a, 0)}–${dayLabel(a, a.cycle.days - 1)}`, cycTitle = t("usage.cycle", { range: a.cycle.range, n: a.cycle.daysLeft });
-  const cyc = `<span class="meta" role="img" aria-label="${t("acct.period")} ${a.cycle.range}" title="${t("acct.period")} ${a.cycle.range}">${ic("calendar")}${rangeTxt}</span><span class="meta" role="img" aria-label="${t("acct.left", { n: a.cycle.daysLeft })}" title="${cycTitle}">${ic("hourglass")}${t("acct.days", { n: a.cycle.daysLeft })}</span>`;
-  const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" title="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}">${ic("scanface")}</button>${scanMenu(a)}</div>`;
+  const cyc = `<span class="meta" role="img" aria-label="${t("acct.period")} ${a.cycle.range}" data-tip-id="period" data-tip-v="${rangeTxt}">${ic("calendar")}${rangeTxt}</span><span class="meta" role="img" aria-label="${t("acct.left", { n: a.cycle.daysLeft })}" data-tip-id="left" data-tip-v="${a.cycle.daysLeft}">${ic("hourglass")}${t("acct.days", { n: a.cycle.daysLeft })}</span>`;
+  const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${scanMenu(a)}</div>`;
   const tot = `<p class="num total ht">${total(a.id)}<span class="muted sm"> GB</span></p>`;
-  const head = `<div class="ghead ${S.get("hdr") === "b" ? "hb" : "ha"}"><div class="row hn">${fold}<span class="acct-dot" style="--acct:var(--acct-${i + 1})" aria-hidden="true">●</span>${nameBlock}${cnt}</div><div class="row hc">${cyc}</div>${icons}${tot}</div>`;
-  const rows = cs.map((c) => `<tr data-card="${c.id}"><td class="nm"><button class="cardlink" data-act="edit-card" data-k="${c.id}" aria-label="${t("edit")} ${esc(c.name)}"><b>${cname(c)}</b></button>${unavailable(c) ? `<span class="warnic" role="img" aria-label="${t("card.unavail")}" title="${t("card.unavail.why")}">${ic("alert")}</span>` : ""}${recMark(c, a)}</td>
+  const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot" data-tip-id="acct" style="--acct:var(--acct-${i + 1})" aria-hidden="true">●</span>${nameBlock}${cnt}</div><div class="row hc">${cyc}</div>${icons}${tot}</div>`;
+  const rows = cs.map((c) => `<tr data-card="${c.id}"><td class="nm"><button class="cardlink" data-act="edit-card" data-k="${c.id}" aria-label="${t("edit")} ${esc(c.name)}"><b>${cname(c)}</b></button>${unavailable(c) ? `<span class="warnic" role="img" aria-label="${t("card.unavail")}" data-tip-id="unavail">${ic("alert")}</span>` : ""}${recMark(c, a)}</td>
     <td><div class="row between sm num"><span>${c.used.toFixed(2)} / ${c.limit} GB</span><span class="muted">${pct(c)}%</span></div>${cardBar(c)}${unavailable(c) ? `<p class="sm muted">${t("card.unavail.why")}</p>` : ""}</td>
     <td class="hide-sm">${contactCell(c)}</td><td class="cn"><span class="cg">${bellBtn(c)}${connCell(c) || '<span class="cslot"></span>'}</span></td></tr>`).join("");
   return `<section class="group stack" aria-label="${esc(a.name)}">${head}<div id="${tid}" ${open ? "" : "hidden"} style="overflow-x:auto"><table class="table cards"><thead><tr>${th("smartphone", t("th.card"), 'class="c-card"', "", true)}${th("gauge", t("th.usage"), 'class="c-use"')}${th("user", t("th.contact"), 'class="hide-sm c-ct"')}${th("wrench", t("th.actions"), 'class="c-cn" style="text-align:right"')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
@@ -127,7 +129,7 @@ function dailyChart(ca, accts) {
   const lines = [...m.series].reverse().map((s) => `<polyline class="ln" data-s="${s.id}" fill="none" stroke="${s.color}" style="--w:${s.width}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""} stroke-linejoin="round" stroke-linecap="round" points="${pts(s)}"/><circle cx="${x(s.vals.length - 1).toFixed(1)}" cy="${y(s.vals[s.vals.length - 1]).toFixed(1)}" r="${s.id === "total" ? 3.5 : 2.5}" fill="${s.color}" class="end" data-s="${s.id}"/>`).join("");
   const total = m.series[0].vals.reduce((s, v) => s + v, 0);
   const table = `<table class="sr"><caption>${t("usage.daily")} ${esc(ca.name)}</caption><thead><tr><th>${t("chart.date")}</th>${m.series.map((s) => `<th>${esc(s.name)}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: m.n }, (_, i) => `<tr><td>${dayLabel(ca, i)}</td>${m.series.map((s) => `<td>${f2(s.vals[i])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-  return `<section class="group stack" aria-label="${t("usage.daily")}"><div class="row between chart-head" style="flex-wrap:wrap"><h2 title="${t("usage.dailyNote")}">${t("usage.daily")}</h2><div class="row chartsel"><span class="row selwrap"><span class="acct-dot" style="--acct:var(--acct-${accts.findIndex((a) => a.id === ca.id) + 1})" aria-hidden="true">●</span><select class="ctsel" data-act="chart-acct" aria-label="${t("acct.label")}" ${accts.length < 2 ? "disabled" : ""}>${accts.map((a) => `<option value="${a.id}" ${a.id === ca.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></span><span class="row selwrap"><span class="selic" style="--sim:${chartCard !== "all" && cards(ca.id).some((c) => c.id === chartCard) ? `var(--sim-${(D.cards.findIndex((c) => c.id === chartCard) % 6) + 1})` : "var(--fg-2)"}" aria-hidden="true">${ic("sim")}</span><select class="ctsel" data-act="chart-card" aria-label="${t("th.card")}"><option value="all">${t("chart.all")}</option>${cards(ca.id).map((c) => `<option value="${c.id}" ${c.id === chartCard ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></span></div></div>
+  return `<section class="group stack" aria-label="${t("usage.daily")}"><div class="row between chart-head" style="flex-wrap:wrap"><h2 title="${t("usage.dailyNote")}">${t("usage.daily")}</h2><div class="row chartsel"><span class="row selwrap"><span class="acct-dot" data-tip-id="chart_acct" style="--acct:var(--acct-${accts.findIndex((a) => a.id === ca.id) + 1})" aria-hidden="true">●</span><select class="ctsel" data-act="chart-acct" aria-label="${t("acct.label")}" ${accts.length < 2 ? "disabled" : ""}>${accts.map((a) => `<option value="${a.id}" ${a.id === ca.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></span><span class="row selwrap"><span class="selic" data-tip-id="chart_card" style="--sim:${chartCard !== "all" && cards(ca.id).some((c) => c.id === chartCard) ? `var(--sim-${(D.cards.findIndex((c) => c.id === chartCard) % 6) + 1})` : "var(--fg-2)"}" aria-hidden="true">${ic("sim")}</span><select class="ctsel" data-act="chart-card" aria-label="${t("th.card")}"><option value="all">${t("chart.all")}</option>${cards(ca.id).map((c) => `<option value="${c.id}" ${c.id === chartCard ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></span></div></div>
   <div class="chartwrap" data-acct="${ca.id}" tabindex="0" role="group" aria-label="${t("usage.daily")} ${esc(ca.name)}，${t("chart.total")} ${f2(total)} GB。${t("chart.kbd")}"><svg class="chart" viewBox="0 0 ${CH.w} ${CH.h}" aria-hidden="true" style="width:100%;height:auto"><g class="grid">${yt.map((v) => `<line x1="${CH.l}" x2="${CH.w - CH.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${CH.l - 6}" y="${y(v) + 4}" text-anchor="end" fill="var(--fg-2)" font-size="11">${f2(v)}</text>`).join("")}${xt.map((i) => `<text x="${x(i)}" y="${CH.h - 8}" text-anchor="middle" fill="var(--fg-2)" font-size="11">${dayLabel(ca, i)}</text>`).join("")}</g>${lines}<line class="guide" y1="${CH.t}" y2="${CH.t + ph}" stroke="var(--fg-2)" stroke-dasharray="3 3" visibility="hidden"/></svg><div class="ctip" role="status" aria-live="polite" hidden></div>${table}</div></section>`;
 }
 /* 悬停提示：先找最近的日期，再按指针到各折线的纵向距离找被悬停的那条（命中区约 10px）；键盘用左右键换日期、上下键换折线 */
@@ -196,7 +198,7 @@ function usage() {
   const accts = accounts();
   const ca = accts.find((a) => a.id === chartAcct) ?? accts[0];
   return `<div class="row between" style="flex-wrap:wrap"><div><h1>${t("usage.title")}</h1></div>
-    <div class="row">${S.get("theme-ui") === "topbar" ? "" : themeMenu()}${busy === "2" ? `<span class="row sm muted" role="status"><span class="spin"></span>${t("acct.waiting")}</span>` : ""}${addBtn}<span class="sm muted">${t("pop.last", { t: ago(0) })}</span><button class="btn icon primary" data-act="update" aria-label="${t("pop.update")}" title="${t("pop.update")}" ${busy === "1" ? "disabled" : ""}>${busy === "1" ? '<span class="spin"></span>' : ic("refresh")}</button></div></div>
+    <div class="row">${hostedLock() ? `<span class="meta" role="img" data-tip-id="hosted" aria-label="${t("tip.hosted")}">${ic("server")}</span>` : ""}${busy === "2" ? `<span class="row sm muted" role="status"><span class="spin"></span>${t("acct.waiting")}</span>` : ""}${addBtn}<span class="sm muted">${t("pop.last", { t: ago(0) })}</span><button class="btn icon primary" data-act="update" aria-label="${t("pop.update")}" title="${t("pop.update")}" ${busy === "1" ? "disabled" : ""}>${busy === "1" ? '<span class="spin"></span>' : ic("refresh")}</button></div></div>
   ${healthBanner()}
   <section class="group row" style="flex-wrap:wrap;gap:var(--s3)" aria-label="状态">${worst ? `<span class="badge ${level(worst)}">${ICON[level(worst)]}${t("usage.warn", { name: esc(worst.name), p: pct(worst) })}</span>` : `<span class="badge ok">✓ ${t("usage.ok")}</span>`}${nc.length ? `<span class="badge warn"><span title="${t("usage.nocontact.tip")}">${t("usage.nocontact", { n: nc.length })}</span> · <a class="link" href="#/contacts" aria-label="${t("pop.nocontact.cta")}" title="${t("pop.nocontact.cta")}" style="display:inline-flex;vertical-align:middle">${ic("plus")}</a></span>` : ""}</section>
   ${accts.map((a, i) => acctGroup(a, i)).join("")}
@@ -209,38 +211,59 @@ const cardsOf = (ct) => cards().filter((x) => x.contact === ct.key).map((x) => x
 function contacts() {
   const rows = D.contacts.map((c) => {
     const ok = isConn(c), un = c.tg ? `@${esc(c.tg)}` : "—";
-    const tgCell = ok ? `<button class="tglink" data-act="test" data-k="${c.key}" aria-label="${un}，${t("contacts.test")}" title="${t("contacts.test.tip")}">${un}</button>` : `<button class="tgplain" data-act="${c.isMain ? "confirm-me" : "invite"}" data-k="${c.key}" aria-label="${un}，${c.isMain ? t("contacts.confirmMe") : `${t("contacts.invite")} ${esc(c.name)}`}" title="${c.isMain ? t("contacts.confirmMe.tip") : c.pending ? t("contacts.reinvite.tip") : t("contacts.invite.tip")}${c.tg && c.tgSrc === "manual" ? `（${t("contacts.manual")}）` : ""}">${un}</button>${c.pending ? `<span class="pend" role="img" aria-label="${t("contacts.waiting")}" title="${t("contacts.waiting")}">${ic("hourglass")}</span>` : ""}`;
+    const tgCell = ok ? `<button class="tglink" data-act="test" data-k="${c.key}" aria-label="${un}，${t("contacts.test")}" title="${t("contacts.test.tip")}">${un}</button>` : `<button class="tgplain" data-act="${c.isMain ? "confirm-me" : "invite"}" data-k="${c.key}" aria-label="${un}，${c.isMain ? t("contacts.confirmMe") : `${t("contacts.invite")} ${esc(c.name)}`}" title="${c.isMain ? t("contacts.confirmMe.tip") : c.pending ? t("contacts.reinvite.tip") : t("contacts.invite.tip")}${c.tg && c.tgSrc === "manual" ? `（${t("contacts.manual")}）` : ""}">${un}</button>${c.pending ? `<span class="pend" role="img" aria-label="${t("contacts.waiting")}" data-tip-id="pend">${ic("hourglass")}</span>` : ""}`;
     return `<tr><td><span class="row" style="gap:var(--s1)"><b>${esc(c.name)}</b>${ibtn("pencil", `${t("contacts.editNick")} ${esc(c.name)}`, "edit-contact", `data-k="${c.key}"`, "ghost faint")}</span></td><td><span class="tgcell">${tgCell}${ibtn("pencil", `${t("contacts.editTg")} ${esc(c.name)}`, "edit-tg", `data-k="${c.key}"`, "ghost faint")}</span></td><td class="hide-sm" style="text-align:center"><div class="cardstack">${cardsOf(c).map((n) => { const k = cardByName(n); const l = `${accountName(k.acct)} · ${k.name}`, many = accounts().length > 1, dot = many ? `<i class="acct-dot" style="--acct:var(--acct-${D.accounts.findIndex((x) => x.id === k.acct) + 1})" aria-hidden="true">●</i> ` : ""; return `<button class="linkbtn" data-act="goto-card" data-k="${k.id}" aria-label="${t("contacts.viewCard")} ${esc(l)}" title="${esc(l)}"><span>${dot}${esc(k.name)}</span></button>`; }).join("")}</div></td><td style="text-align:right;white-space:nowrap">${c.isMain ? "" : ibtn("trash", `${t("contacts.delete")} ${esc(c.name)}`, "del", `data-k="${c.key}"`)}</td></tr>`;
   }).join("");
   return `<div><h1>${t("contacts.title")}</h1></div>
-  ${meOk() ? "" : `<div class="strip" role="note"><span class="ico" aria-hidden="true">i</span><span class="grow">${t("contacts.noneBlocked")}</span><a class="link" href="#/settings" aria-label="${t("contacts.me.connect")}" title="${t("contacts.me.connect")}" style="display:inline-flex">${ic("link")}</a></div>`}
+  ${meOk() ? "" : `<div class="strip" role="note"><span class="ico" data-tip-id="ico_info" aria-hidden="true">i</span><span class="grow">${t("contacts.noneBlocked")}</span><a class="link" href="#/settings" aria-label="${t("contacts.me.connect")}" title="${t("contacts.me.connect")}" style="display:inline-flex">${ic("link")}</a></div>`}
   <section class="group stack" aria-label="${t("contacts.title")}"><div class="row between"><h2>${t("contacts.title")}</h2><button class="btn icon primary" data-act="add" aria-label="${t("contacts.add")}" ${meOk() ? `title="${t("contacts.add")}"` : `disabled title="${t("contacts.noneBlocked")}"`}>${ic("plus")}</button></div>
-  <div style="overflow-x:auto"><table class="table"><thead><tr><th>${t("th.nick")}</th><th>Telegram</th><th class="hide-sm" style="text-align:center"><span class="thi" title="${t("th.cards")}">${ic("sim")}<span class="sr">${t("th.cards")}</span></span></th>${th("wrench", t("th.actions"), 'class="c-op" style="text-align:right"')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  <div style="overflow-x:auto"><table class="table"><thead><tr><th>${t("th.nick")}</th><th>Telegram</th><th class="hide-sm" style="text-align:center"><span class="thi" data-tip-id="th_sim">${ic("sim")}<span class="sr">${t("th.cards")}</span></span></th>${th("wrench", t("th.actions"), 'class="c-op" style="text-align:right"')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
 /* ---------- 提醒记录 ---------- */
 function events() {
-  return `<div><h1>${t("events.title")}</h1></div><section class="group">${D.events.length ? `<ul style="list-style:none;margin:0;padding:0">${D.events.map((e) => `<li class="row" style="padding:var(--s3) 0;border-bottom:1px solid var(--line)"><span class="badge evb ${e.level}" aria-hidden="true">${e.level === "ok" ? "✓" : "!"}</span><div class="grow"><b>${esc(e.title)}</b>${e.detail ? `<div class="sm muted">${esc(e.detail)}</div>` : ""}</div><span class="sm muted">${esc(e.t)}</span></li>`).join("")}</ul>` : `<p class="empty muted">${t("events.empty")}</p>`}</section>`;
+  return `<div><h1>${t("events.title")}</h1></div><section class="group">${D.events.length ? `<ul style="list-style:none;margin:0;padding:0">${D.events.map((e) => `<li class="row" style="padding:var(--s3) 0;border-bottom:1px solid var(--line)"><span class="badge evb ${e.level}" data-tip-id="ev_${e.tipk ?? e.level}">${e.level === "ok" ? "✓" : "!"}</span><div class="grow"><b>${esc(e.title)}</b>${e.detail ? `<div class="sm muted">${esc(e.detail)}</div>` : ""}</div><span class="sm muted">${esc(e.t)}</span></li>`).join("")}</ul>` : `<p class="empty muted">${t("events.empty")}</p>`}</section>`;
 }
 
 /* ---------- 基本设置 ---------- */
 function settings() {
   const st = tgState();
-  return `<h1>${t("set.title")}</h1><section class="group stack"><h2>${t("set.alerts")}</h2><div class="row between" style="padding:var(--s3) 0;flex-wrap:wrap;border-bottom:1px solid transparent"><div class="row" style="flex-wrap:wrap"><button class="btn tgstate ${tgTone()}" data-act="tg-open" aria-label="${tgName()}，${tgLabel()}，${st === "ok" ? t("set.s3.test") : t("tg.settings")}" title="${tgLabel()}，${st === "ok" ? t("set.s3.test") : t("tg.settings")}">${ic("send")}<span>${tgName()}</span></button></div><div class="row">${st === "ok" ? ibtn("swap", t("tg.settings"), "tg-settings") : ""}</div></div></section>
+  return `<h1>${t("set.title")}</h1>${hostingCard()}<section class="group stack"><h2>${t("set.alerts")}</h2><div class="row between" style="padding:var(--s3) 0;flex-wrap:wrap;border-bottom:1px solid transparent"><div class="row" style="flex-wrap:wrap"><button class="btn tgstate ${tgTone()}" data-act="tg-open" aria-label="${tgName()}，${tgLabel()}，${st === "ok" ? t("set.s3.test") : t("tg.settings")}" data-tip-id="tg_${st}">${ic("send")}<span>${tgName()}</span></button></div><div class="row">${st === "ok" ? ibtn("swap", t("tg.settings"), "tg-settings") : ""}</div></div></section>
   <section class="group stack"><h2>${t("set.collect")}</h2><form class="stack ivform" data-act="save-iv" novalidate style="gap:var(--s3)"><div class="ivgrid"><div class="field"><label for="iv" class="sr">${t("set.collect.label")}</label><input id="iv" class="num" type="number" min="1" step="any" value="${esc(ivValue)}" ${ivError ? 'aria-invalid="true" aria-describedby="iv-e"' : ""}></div><div class="field"><label for="iu" class="sr">${t("set.collect.unit")}</label><select id="iu" data-act="iv-unit"><option value="minute" ${ivUnit === "minute" ? "selected" : ""}>${t("unit.minute")}</option><option value="hour" ${ivUnit === "hour" ? "selected" : ""}>${t("unit.hour")}</option></select></div><button class="btn primary">${t("set.save")}</button></div>${ivError ? `<p class="err sm" id="iv-e" role="alert" style="color:var(--bad)">${ivError}</p>` : ""}</form></section>
   ${isWeb() ? pairingSec() : ""}`;
 }
 let ivSaved = { value: "1", unit: "hour" };
+const hostedOn = () => S.get("hosting") === "on";
+function hostingCard() {
+  const web = isWeb(), on = hostedOn(), need = !web && tgState() === "none", bad = S.get("health") === "login";
+  const swTip = need ? "host_sw_need" : on ? "host_sw_on" : "host_sw_off";
+  const sw = `<button type="button" role="switch" class="sw ${need ? "dis" : ""}" data-act="hosting-toggle" aria-checked="${on}" ${need ? 'aria-disabled="true"' : ""} aria-label="${t("set.hosting")}" data-tip-id="${swTip}"><i></i></button>`;
+  const faqLink = `<a class="btn icon ghost" href="#/faq" data-act="faq-link" data-faq="hosting" aria-label="${t("host.learn")}" data-tip-id="host_faq">${ic("circlehelp")}</a>`;
+  const ago2 = t("ago.min", { n: 2 });
+  const rows = web && on ? `<div class="row hostrows"><a class="btn icon ghost ${bad ? "tone-warn" : "tone-ok"}" href="#/usage" data-act="host-login" aria-label="${t(bad ? "login.bad" : "login.ok")}" data-tip-id="${bad ? "host_login_bad" : "host_login_ok"}">${ic(bad ? "shieldalert" : "shieldcheck")}</a><span class="meta" data-tip-id="host_last" data-tip-v="${ago2}" role="img" aria-label="${t("host.last", { n: ago2 })}">${ic("clock")}${ago2}</span><span class="meta" data-tip-id="host_clients" data-tip-v="2" role="img" aria-label="${t("host.clients", { n: 2 })}">${ic("plug")}2</span></div>` : "";
+  return `<section class="group stack" aria-label="${t("set.hosting")}"><div class="row between"><h2 class="row" style="gap:var(--s2)">${ic("server")}${t("set.hosting")}</h2><div class="row" style="gap:var(--s2)">${faqLink}${sw}</div></div>${rows}</section>`;
+}
+function hostConfirm() {
+  const d = openDialog(`<form method="dialog" class="stack"><h2>${t("host.confirm")}</h2><div class="row" style="justify-content:flex-end"><button class="btn icon" value="cancel" aria-label="${t("cancel")}" autofocus>${ic("x")}</button><button class="btn icon primary" value="ok" aria-label="${t("host.on")}">${ic("check")}</button></div></form>`);
+  d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") setTimeout(() => S.set({ hosting: "on" }), 0); });
+}
 function pairingSec() {
   return `<section class="group stack"><h2>${t("pair.title")}</h2><p class="muted">${t("pair.lead")}</p><button class="btn" style="width:fit-content" data-act="gen-pair">${pairing ? t("pair.regen") : t("pair.gen")}</button>${pairing ? `<div class="stack" style="gap:var(--s2);max-width:420px"><label class="sm muted" for="pa">${t("tg.url")}</label><input id="pa" class="inp" readonly value="https://fi.example.com"><label class="sm muted" for="pc">${t("tg.code")}</label><input id="pc" class="inp" readonly value="K7M2-XQ9F"><button class="btn" style="width:fit-content" data-act="copy-code">${t("pair.copy")}</button></div>` : ""}</section>`;
 }
 
+function faq() {
+  const open = window.FAQ_OPEN; window.FAQ_OPEN = null;
+  const rows = TIPS.doc.map((id) => { const x = TIPS.items[id]; return `<tr><td class="fic">${ic(x.icon)}</td><td>${esc(x.tip.replace("{n}", "N"))}</td><td class="muted">${esc(x.desc)}</td></tr>`; }).join("");
+  const items = TIPS.faq.map((f) => `<details class="faqitem" id="faq-${f.id}" ${open === f.id ? "open" : ""}><summary>${esc(f.q)}</summary><p class="muted">${esc(f.a)}</p></details>`).join("");
+  return `<h1>${t("nav.faq")}</h1><section class="group stack"><h2>${t("faq.icons")}</h2><div style="overflow-x:auto"><table class="table faqtable"><thead><tr><th>${t("faq.col.icon")}</th><th>${t("faq.col.name")}</th><th>${t("faq.col.desc")}</th></tr></thead><tbody>${rows}</tbody></table></div></section><section class="group stack"><h2>${t("faq.q")}</h2>${items}</section>`;
+}
 function render() {
   CH = narrow() ? CHN : CHW;
   const r = route();
-  app.innerHTML = shell({ usage, contacts, events, settings }[r]());
+  app.innerHTML = shell({ usage, contacts, events, settings, faq }[r]());
   document.title = `${t("nav." + r)} · ${t("app")}`;
   if (tgOpen) tgDialog();
+  if (r === "faq") app.querySelector(".faqitem[open]")?.scrollIntoView({ block: "center" });
   if (focusCard) { const row = app.querySelector(`tr[data-card="${focusCard}"]`); focusCard = null; if (row) { row.scrollIntoView({ block: "center" }); row.classList.add("flash"); } }
 }
 
@@ -376,7 +399,11 @@ const ctOf = (el) => D.contacts.find((x) => x.key === el.dataset.k);
 app.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]"); if (!el || el.tagName === "FORM" || el.tagName === "SELECT") return;
   const a = el.dataset.act;
+  if (el.getAttribute("aria-disabled") === "true") { e.preventDefault(); return; }
   if (a === "menu") { const panel = el.nextElementSibling; const willOpen = panel.hidden; closeMenus(); panel.hidden = !willOpen; el.setAttribute("aria-expanded", String(willOpen)); }
+  else if (a === "hosting-toggle") { if (el.getAttribute("aria-disabled") === "true") return; if (hostedOn()) S.set({ hosting: "off" }); else if (isWeb()) S.set({ hosting: "on" }); else hostConfirm(); }
+  else if (a === "host-login") { e.preventDefault(); relogin(); }
+  else if (a === "faq-link") { window.FAQ_OPEN = el.dataset.faq; }
   else if (a === "theme-set") { closeMenus(); S.set({ theme: el.dataset.v }); }
   else if (a === "toggle-alert") { const c = cardOf(el); c.alerts = c.alerts === false; render(); }
   else if (a === "fold") { collapsed.has(el.dataset.k) ? collapsed.delete(el.dataset.k) : collapsed.add(el.dataset.k); render(); }

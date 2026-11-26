@@ -44,15 +44,19 @@
     moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
     monitor: ["M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M8 21h8", "M12 17v4"],
     belloff: ["M10.268 21a2 2 0 0 0 3.464 0", "M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742", "m2 2 20 20", "M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"],
+    server: ["M4 2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z", "M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z", "M6 6h.01", "M6 18h.01"],
+    clock: ["M12 6v6l4 2", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0"],
+    circlehelp: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01"],
+    info: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", "M12 16v-4", "M12 8h.01"],
     unplug: ["m19 5 3-3", "m2 22 3-3", "M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z", "M7.5 13.5 10 11", "M10.5 16.5 13 14", "m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"]
   };
   const ic = (n) => `<svg class="i-${n}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n].map((d) => `<path d="${d}"/>`).join("")}</svg>`;
   const ibtn = (name, label, act, extra = "", cls = "ghost") => `<button class="btn icon ${cls}" data-act="${act}" ${extra} aria-label="${label}" title="${label}">${ic(name)}</button>`;
   const ilink = (name, label, href, cls = "ghost") => `<a class="btn icon ${cls}" href="${href}" aria-label="${label}" title="${label}">${ic(name)}</a>`;
-  const th = (icon, label, attrs = "", unit = "", lead = false) => `<th ${attrs}><span class="thi" title="${label}">${lead ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("key")}</span>` : ""}${ic(icon)}${unit ? `<span aria-hidden="true">${unit}</span>` : ""}<span class="sr">${label}</span></span></th>`;
+  const th = (icon, label, attrs = "", unit = "", lead = false) => `<th ${attrs}><span class="thi" data-tip-id="th_${icon}">${lead ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("key")}</span>` : ""}${ic(icon)}${unit ? `<span aria-hidden="true">${unit}</span>` : ""}<span class="sr">${label}</span></span></th>`;
   const simN = (c) => (D.cards.indexOf(c) % 6) + 1;
   const cardByName = (n) => D.cards.find((c) => c.name === n);
-  const cname = (c, slot = true) => `<span class="cardname" style="--sim:var(--sim-${simN(c)})">${c.role === "main" ? `<span class="keyicon" role="img" aria-label="主卡" title="主卡">${ic("key")}</span>` : slot ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("key")}</span>` : ""}${ic(c.kind ?? "sim")}<span class="t">${esc(c.name)}</span></span>`;
+  const cname = (c, slot = true) => `<span class="cardname" style="--sim:var(--sim-${simN(c)})">${c.role === "main" ? `<span class="keyicon" role="img" aria-label="主卡" data-tip-id="main">${ic("key")}</span>` : slot ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("key")}</span>` : ""}${ic(c.kind ?? "sim")}<span class="t">${esc(c.name)}</span></span>`;
   const cchips = (names) => `<span class="chips">${names.map((n) => { const c = cardByName(n); if (!c) return esc(n); const a = D.accounts.find((x) => x.id === c.acct); return `<span class="chip">${esc(a.name)} · ${esc(c.name)}</span>`; }).join("")}</span>`;
   const contactOf = (c) => D.contacts.find((x) => x.key === c.contact) ?? null;
   const meOk = () => S.get("setup") === "done";
@@ -78,7 +82,7 @@
   const healthBanner = () => {
     const h = health();
     if (!S.running() || h === "ok") return "";
-    return `<div class="strip ${h === "collect" ? "" : "bad"}" role="alert"><span class="ico" aria-hidden="true">!</span><span class="grow"><b>${t(`h.${h}.t`)}</b>${t(`h.${h}.b`) ? ` · ${t(`h.${h}.b`)}` : ""}</span></div>`;
+    return `<div class="strip ${h === "collect" ? "" : "bad"}" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t(`h.${h}.t`)}</b>${t(`h.${h}.b`) ? ` · ${t(`h.${h}.b`)}` : ""}</span></div>`;
   };
   const stepsLeft = () => ({ checking: 3, fresh: 3, waiting: 3, failed: 3, scanning: 2, token: 1, tg: 1 })[S.get("setup")] ?? 0;
 
@@ -91,8 +95,7 @@
     el.innerHTML = `<summary>原型控制</summary>` +
       sel(["setup", "设置进度"], setups.map((s) => [s, setupLabels[s]])) +
       sel(["health", "运行异常"], [["ok", "无异常"], ["login", "Google 登录失效"], ["collect", "更新失败"], ["telegram", "Telegram 连不上"]]) +
-      sel(["theme-ui", "外观入口"], [["overview", "概览页头"], ["topbar", "全局顶栏"]]) +
-      sel(["hdr", "账号头部"], [["a", "A 单行"], ["b", "B 两行"]]) +
+      sel(["hosting", "托管"], [["off", "关闭"], ["on", "开启"]]) +
       sel(["host", "运行环境"], [["ext", "Chrome 插件"], ["web", "网页版"]]) +
       sel(["clip", "剪贴板里有 token"], [["on", "有"], ["off", "没有"]]) +
       sel(["accts", "Fi 账号数量"], [["1", "1 个"], ["2", "2 个"]]) +
