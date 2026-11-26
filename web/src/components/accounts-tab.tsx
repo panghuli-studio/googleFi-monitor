@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Trash2, Unplug, X, User, UserCheck, Plus, ArrowLeftRight } from "lucide-react"
+import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Trash2, Unplug, X, User, UserCheck, UserPlus, Plus, ArrowLeftRight } from "lucide-react"
 
 import { CardName } from "@/components/card-name"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -112,11 +112,21 @@ function ScanMenu({ account, refresh, rescan }: { account: AccountView; refresh:
   )
 }
 
-/** A green check when the card's `tg-<id>` already maps to a contact; nothing otherwise (the server links and creates contacts). */
-function RecMark({ card, account }: { card: CardView; account: AccountView }) {
-  if (!account.detectContacts || card.role === "main" || !telegramIdOf(card.displayName)) return null
-  if (!card.contact) return null
-  return <span role="img" aria-label="已识别，在联系人列表里" title="已识别，在联系人列表里" className="ml-2 inline-flex text-(--ok)"><UserCheck className="size-[18px]" /></span>
+/** Shows whether a card's `tg-<id 或用户名>` name is already a contact (check) or still waits to be added (plus button). */
+function RecMark({ card, account, refresh }: { card: CardView; account: AccountView; refresh: () => void }) {
+  const tg = telegramIdOf(card.displayName)
+  if (!account.detectContacts || card.role === "main" || !tg) return null
+  if (card.contact) return <span role="img" aria-label="已识别，在联系人列表里" title="已识别，在联系人列表里" className="ml-2 inline-flex text-(--ok)"><UserCheck className="size-[18px]" /></span>
+  const label = `识别到 tg-${tg}，不在联系人列表，点击添加`
+  const add = async () => {
+    try {
+      await api(`/api/accounts/${account.id}/link-contacts`, { method: "POST" })
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return <button type="button" className={cn(ICON_BTN, "ml-1 align-middle")} aria-label={label} title={label} onClick={() => void add()}><UserPlus className="size-[18px]" /></button>
 }
 
 function CardTable({ state, account, refresh }: { state: AppState; account: AccountView; refresh: () => void }) {
@@ -174,7 +184,7 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
             const err = (f: string) => errors[`cards.${idx}.${f}`]
             return (
               <tr key={c.id} className="border-b last:border-b-0">
-                <td className="whitespace-nowrap p-3 font-semibold"><CardName card={c} index={idx} /><RecMark card={c} account={account} /></td>
+                <td className="whitespace-nowrap p-3 font-semibold"><CardName card={c} index={idx} /><RecMark card={c} account={account} refresh={refresh} /></td>
                 <td className="p-3"><input className={cn(FIELD, "w-[72px]")} type="number" min={1} value={v.limit} aria-label={`${c.displayName} 限额（GB）`} aria-invalid={!!err("limitGb")} onChange={(e) => patch(c, { limit: e.target.value })} /></td>
                 <td className="p-3"><input className={cn(FIELD, "w-16")} type="number" min={1} max={100} value={v.warn} aria-label={`${c.displayName} 提醒（%）`} aria-invalid={!!err("warningPercent")} onChange={(e) => patch(c, { warn: e.target.value })} /></td>
                 <td className="p-3 text-center">
@@ -239,8 +249,8 @@ function Running({ state, refresh, addAccount, collect, hideAdd }: { state: AppS
                     type="button"
                     className={cn(ICON_BTN, account.detectContacts ? TONE.ok : TONE.off)}
                     aria-pressed={account.detectContacts}
-                    aria-label={`从卡名识别联系人（名称 tg-{Telegram ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
-                    title={`从卡名识别联系人（名称 tg-{Telegram ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
+                    aria-label={`从卡名识别联系人（名称 tg-{Telegram 用户名或 ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
+                    title={`从卡名识别联系人（名称 tg-{Telegram 用户名或 ID}）：${account.detectContacts ? "已开启" : "已关闭"}`}
                     onClick={() => void setFlag(account, "detectContacts", !account.detectContacts)}
                   >
                     <ScanFace className="size-[18px]" />
