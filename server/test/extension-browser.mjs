@@ -200,6 +200,21 @@ try {
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("tabpanel", { name: "联系人" }).getByText("联系人 1", { exact: true }).waitFor();
   await options.getByRole("tab", { name: /^账号管理/ }).click();
+  {
+    const contactSelect = options.getByRole("combobox", { name: "Data SIM A 联系人", exact: true });
+    assert.deepEqual(await contactSelect.locator("option").allTextContents(), ["未设置联系人", "管理员", "联系人 1", "联系人 2"], "副卡联系人下拉含主卡联系人，主卡联系人排在最前");
+    await contactSelect.selectOption({ label: "管理员" });
+    await contactSelect.locator("xpath=ancestor::form").getByRole("button", { name: "保存", exact: true }).click();
+    let saved = null;
+    for (let i = 0; i < 50 && saved !== "admin"; i++) {
+      saved = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data.cards.find((card) => card.id === "data_a").contact;
+      if (saved !== "admin") await options.waitForTimeout(100);
+    }
+    assert.equal(saved, "admin", "副卡联系人可设为主卡联系人");
+    await options.getByRole("tab", { name: "概览", exact: true }).click();
+    await options.getByRole("tabpanel", { name: "概览", exact: true }).getByRole("row", { name: /^编辑 Data SIM A/ }).getByRole("cell", { name: "管理员", exact: true }).waitFor();
+    await options.getByRole("tab", { name: /^账号管理/ }).click();
+  }
   await options.getByRole("button", { name: "添加另一个 Fi 账号", exact: true }).click();
   await options.getByRole("dialog").getByRole("button", { name: "前往 Google Fi 登录" }).waitFor();
   assert.equal(await options.getByRole("dialog").getByRole("spinbutton").count(), 0);
