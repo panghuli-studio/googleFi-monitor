@@ -1,5 +1,5 @@
 // 虚构的示例数据。主账号 5 张卡（主卡 1）；第二个 Fi 账号用 ?set=accts:2 打开。
-// 含接近限额、没有读数、未设置联系人、已识别（卡名带 tg-用户名）、联系人已接通/待确认/未邀请的情形。
+// 含接近限额、没有读数、联系人未知、已识别（卡名带 tg-用户名）、联系人已接通/待确认/未邀请的情形。
 window.DATA = {
   accounts: [
     { id: "a1", name: "我的 Fi", recog: true, auto: true, autologin: false, cycle: { range: "11月20日 – 12月19日", daysLeft: 24, start: [11, 20], days: 30, elapsed: 7 } },
@@ -35,10 +35,13 @@ window.DATA = {
     { key: "c2", name: "我妈", tg: null, connected: false, pending: true },
     { key: "c3", name: "小王", tg: null, connected: false, pending: false }
   ],
+  // 只记异常：达到提醒阈值/限额、登录失效、采集失败或过期、通知发送失败、提醒发不出去，以及它们的「已恢复」；正常的用量记录与信息性事件不记
   events: [
-    { t: "今天 08:00", level: "warn", title: "iPad 已用 91%", detail: "提醒已生成，我妈 尚未接通", ok: true },
-    { t: "昨天 14:00", level: "ok", title: "Galaxy A55 已用 30%", detail: "已记录，未发送提醒", ok: true },
-    { t: "11月23日 02:00", level: "bad", title: "Google Fi 登录失效", detail: "已通知你；重新登录后恢复", ok: true },
-    { t: "11月20日 08:00", level: "ok", title: "新账期开始（我的 Fi）", detail: "所有卡用量归零", ok: true }
+    { t: "今天 08:00", level: "warn", title: "iPad 达到提醒阈值", detail: "9.10 / 10 GB（91%）" },
+    { t: "今天 08:00", level: "warn", title: "提醒发不出去", detail: "Moto G 联系人未知" },
+    { t: "昨天 09:12", level: "ok", title: "Google 登录失效 已恢复", detail: "" },
+    { t: "11月23日 02:00", level: "bad", title: "Google 登录失效", detail: "已通知你" },
+    { t: "11月22日 14:00", level: "bad", title: "采集过期", detail: "超过 6 小时没有读数" },
+    { t: "11月21日 20:30", level: "bad", title: "通知永久失败", detail: "我妈：Telegram 未接通" }
   ]
 };

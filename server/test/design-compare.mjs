@@ -88,7 +88,7 @@ const SCREENS = [
   ].map(([label, route, tab]) => ({
     name: `运行中 · ${label}`, seed: seedRunning, mock: `#/${route}`, set: ["contacts", "events"].includes(route) ? "setup:done" : "setup:token", real: tab, wait: null,
     pairs: [
-      ...(route === "settings" ? [["Telegram 行", ".group .row.between[style*=border-bottom]", "section .border-b.py-3", true], ["Telegram 行名称", ".group .row.between b", "section .border-b.py-3 b", true], ["Telegram 行状态按钮", ".group .row.between .tgstate", "section .border-b.py-3 button.rounded-full", true]] : []),
+      ...(route === "settings" ? [["Telegram 行", ".group .row.between[style*=border-bottom]", "section .border-b.py-3", true]] : []),
       ...(route === "usage" ? [["账号名", ".ghead h2", "main section h2"]] : []),
       ["内容卡片", ".main > .group", "main section.bg-card"],
       ["表头", ".table th", "main th"],

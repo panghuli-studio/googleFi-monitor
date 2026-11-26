@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { RefreshCw } from "lucide-react"
+import { ScanSearch } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -15,26 +15,56 @@ import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
 import { SettingsTab } from "@/components/settings-tab"
-import { api, fmtAgo, fmtDay, useAppState, type AppState, type ScanResult } from "@/lib/api"
+import { api, useAppState, type AppState, type ScanResult } from "@/lib/api"
+import type { CardFocus, GoTo } from "@/lib/usage-view"
+import { Appearance } from "./appearance"
+import { useHashTab } from "./hash-tab"
 
-function headerLine(s: AppState) {
-  const parts: string[] = []
-  if (s.cycle) {
-    const daysLeft = Math.max(0, Math.floor((s.cycle.end - s.now) / 86400))
-    parts.push(`账期 ${fmtDay(s.cycle.start)} – ${fmtDay(s.cycle.end - 1)}`, `剩 ${daysLeft} 天`)
-  }
-  parts.push(`最近采集 ${fmtAgo(s.lastSuccessAt, s.now)}`, "网页数据约延迟一天")
-  return parts.join(" · ")
-}
+const LOAD_TIMEOUT_MS = 15_000
+
+const sections = [
+  { id: "overview", title: "概览" },
+  { id: "contacts", title: "联系人" },
+  { id: "events", title: "提醒记录" },
+  { id: "settings", title: "基本设置" },
+]
+
+/** The dot on a nav item: Google login expired or a card unavailable (overview), Telegram not set up or unreachable (settings). */
+const needsAttention = (id: string, state: AppState) =>
+  id === "overview"
+    ? state.accounts.some((a) => a.loginOk === false) || state.cards.some((c) => c.status === "unavailable")
+    : id === "settings"
+      ? state.telegram.enabled && (!state.telegram.configured || !state.contacts.some((c) => c.isMain && c.connected) || Boolean(state.telegram.error))
+      : false
 
 export default function Page() {
   const { data: state, error, mutate } = useAppState()
-  const [tab, setTab] = useState("overview")
+  const [tab, selectTab] = useHashTab()
+  const [focus, setFocus] = useState<CardFocus | null>(null)
+  const goTo: GoTo = (id, opts) => {
+    selectTab(id)
+    if (opts?.cardId) setFocus({ cardId: opts.cardId, nonce: Date.now() })
+  }
   const [loginOpen, setLoginOpen] = useState(false)
   const [scanResult, setScanResult] = useState<ScanResult | null>(null)
   const [scanning, setScanning] = useState(false)
   const [collecting, setCollecting] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [stalled, setStalled] = useState(false)
   const refresh = () => void mutate()
+
+  // A request that never settles leaves SWR with neither data nor error, so the skeleton would stay forever.
+  useEffect(() => {
+    if (state) return
+    const timer = setTimeout(() => setStalled(true), LOAD_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [state, attempt])
+
+  const retry = () => {
+    setStalled(false)
+    setAttempt((n) => n + 1)
+    refresh()
+  }
 
   const scan = async () => {
     setScanning(true)
@@ -62,69 +92,64 @@ export default function Page() {
     }
   }
 
-  if (!state) {
-    return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6">
-        {error ? <p className="text-sm text-destructive">无法连接服务：{error.message}</p> : <Skeleton className="h-32 w-full" />}
-      </div>
-    )
-  }
-
-  const contactName = (k: string | null) => state.contacts.find((x) => x.key === k)?.name ?? "未选择"
+  const visible = sections.filter((s) => s.id !== "contacts" || !state || state.telegram.enabled)
+  const current = visible.find((s) => s.id === tab) ?? visible[0]
+  const failure = error ? error.message : stalled ? "加载超时" : null
 
   return (
-    <div className="min-h-svh bg-muted/40">
+    <>
       <Toaster />
-      <header className="border-b bg-background">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-          <div>
-            <h1 className="text-lg font-semibold">Google Fi 流量监控</h1>
-            <p className="text-sm text-muted-foreground">{headerLine(state)}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" disabled={collecting || !state.account.loginStored} onClick={collect}>
-              {collecting ? "采集中…" : "立即采集"}
-            </Button>
-            <Button variant="outline" size="sm" disabled={scanning || !state.account.loginStored} onClick={scan}>
-              <RefreshCw /> {scanning ? "扫描中…" : "扫描卡片"}
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
-        {state.telegram.enabled && !state.telegram.configured && state.pendingNotifications > 0 && (
-          <Alert>
-            <AlertTitle>有 {state.pendingNotifications} 条通知待发送</AlertTitle>
-            <AlertDescription>还没有填写 Telegram bot token，通知会一直保留到填写后再发送。</AlertDescription>
-          </Alert>
+      <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
+        <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong></div>
+        {state && (
+          <Button variant="ghost" size="icon" aria-label="扫描卡片" title="扫描卡片" disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan}>
+            <ScanSearch />
+          </Button>
         )}
-
-        <Tabs value={tab} onValueChange={(v) => setTab(v as string)} className="gap-6">
-          <TabsList>
-            <TabsTrigger value="overview">概览</TabsTrigger>
-            {state.telegram.enabled && <TabsTrigger value="contacts">联系人</TabsTrigger>}
-            <TabsTrigger value="events">提醒记录</TabsTrigger>
-            <TabsTrigger value="settings">设置</TabsTrigger>
+      </header>
+      <Tabs orientation="vertical" value={current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">
+        <aside className="options-aside">
+          <TabsList aria-label="监控设置导航" className="options-nav">
+            {visible.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
           </TabsList>
-          <TabsContent value="overview">
-            <Overview state={state} contactName={contactName} refresh={refresh} goTo={setTab} collect={collect} collecting={collecting} addAccount={() => setLoginOpen(true)} />
-          </TabsContent>
-          {state.telegram.enabled && (
-          <TabsContent value="contacts">
-            <ContactsTab state={state} refresh={refresh} goTo={setTab} />
-          </TabsContent>
+        </aside>
+        <main className="options-content">
+          {state && state.telegram.enabled && !state.telegram.configured && state.pendingNotifications > 0 && (
+            <Alert className="mb-6">
+              <AlertTitle>有 {state.pendingNotifications} 条通知待发送</AlertTitle>
+              <AlertDescription>还没有填写 Telegram bot token，通知会一直保留到填写后再发送。</AlertDescription>
+            </Alert>
           )}
-          <TabsContent value="events">
-            <EventsTab state={state} />
-          </TabsContent>
-          <TabsContent value="settings">
-            <SettingsTab state={state} refresh={refresh} />
-          </TabsContent>
-        </Tabs>
-      </main>
+          {(current.id !== "overview" || !state) && <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+            <h1 className="text-[1.75rem] font-semibold tracking-[-0.01em]">{current.title}</h1>
+          </div>}
+          {!state ? (
+            <div role="status">
+              {failure ? (
+                <Alert variant="destructive">
+                  <AlertTitle>无法连接服务</AlertTitle>
+                  <AlertDescription>{failure}<Button variant="outline" onClick={retry}>重试</Button></AlertDescription>
+                </Alert>
+              ) : (
+                <><Skeleton className="mb-4 h-28 w-full" /><Skeleton className="h-64 w-full" /><span className="sr-only">正在加载</span></>
+              )}
+            </div>
+          ) : (
+            <>
+              <TabsContent value="overview">
+                <Overview title={sections[0].title} state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
+              </TabsContent>
+              {state.telegram.enabled && (
+                <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={goTo} /></TabsContent>
+              )}
+              <TabsContent value="events"><EventsTab state={state} /></TabsContent>
+              <TabsContent value="settings"><SettingsTab state={state} refresh={refresh} appearance={<Appearance />} /></TabsContent>
+            </>
+          )}
+        </main>
+      </Tabs>
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} onDone={() => { refresh(); void collect() }} />
-      <ScanDialog state={state} result={scanResult} onClose={() => setScanResult(null)} onApplied={refresh} />
-    </div>
+      {state && <ScanDialog state={state} result={scanResult} onClose={() => setScanResult(null)} onApplied={refresh} />}
+    </>
   )
 }

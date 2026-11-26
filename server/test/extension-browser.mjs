@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { URL } from "node:url";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
+import { assertSameUsage, assertTotalsMatchCards, usageSnapshot } from "./gb-assert.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setAuthuser, setLoginOk, setSetting } from "../src/store.ts";
@@ -67,7 +68,7 @@ setLoginOk(db, true);
 setSetting(db, "telegram_bot_username", "sample_bot");
 const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
   fetcher: ((first, second) => (state, timeout, authuser) => (authuser === 1 ? second : first)(state, timeout))(
-    fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB })]),
+    fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }, undefined, true)]),
     fakeFetcher([variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000").replaceAll("Main Phone", "Second Main Phone").replaceAll("Data SIM", "Second Data SIM"))]),
   ),
 });
@@ -126,7 +127,7 @@ db.close();
   await pairingPage.getByLabel("配对码", { exact: true }).fill("test-pairing-code");
   assert.equal(await pairingPage.getByRole("button", { name: "粘贴 token", exact: true }).count(), 0);
   await pairingPage.setViewportSize({ width: 375, height: 812 });
-  assert.equal(await pairingPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "后台配对表单在窄屏不溢出");
+  await pairingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await pairingPage.getByRole("button", { name: "连接后台", exact: true }).scrollIntoViewIfNeeded();
   await pairingPage.screenshot({ path: join(output, "relay-pairing-375.png") });
   const pairingAxe = await new AxeBuilder({ page: pairingPage }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
@@ -171,7 +172,7 @@ try {
   context.on("serviceworker", (worker) => workerStarts.push(worker));
   const restoredWorker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   await mockFi(restoredWorker, {
-    "0": withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }),
+    "0": withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }, undefined, true),
     "1": variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000").replaceAll("Main Phone", "Second Main Phone").replaceAll("Data SIM", "Second Data SIM")),
   });
   const errors = [];
@@ -193,8 +194,8 @@ try {
   for (const group of groups) {
     await group.getByRole("button", { name: /^重命名 / }).waitFor();
     await group.getByRole("button", { name: /^(已登录|登录已失效)/ }).waitFor();
-    await group.getByRole("button", { name: /^从卡名识别联系人/ }).waitFor();
-    await group.getByRole("button", { name: /^自动扫描新卡/ }).waitFor();
+    await group.getByRole("button", { name: /^识别联系人/ }).waitFor();
+    await group.getByRole("button", { name: /^自动扫描/ }).waitFor();
   }
   const firstFold = groups[0].getByRole("button", { name: /^(折叠|展开) / });
   const secondFold = groups[1].getByRole("button", { name: /^(折叠|展开) / });
@@ -206,8 +207,65 @@ try {
   await firstFold.click();
   await groups[0].getByRole("table").waitFor({ state: "visible" });
   assert.equal(await options.getByRole("button", { name: "删除 Data SIM C", exact: true }).count(), 0);
+  {
+    const dailyState = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
+    const first = dailyState.accounts.find((a) => a.daily.length);
+    const firstCards = dailyState.cards.filter((c) => c.accountId === first.id);
+    const chart = options.locator("section").filter({ has: options.getByRole("heading", { name: "每日用量（GB）", exact: true }) });
+    const frame = chart.getByTestId("daily-chart");
+    await frame.waitFor();
+    assert.match(await frame.getAttribute("aria-label"), /^每日用量折线图：/);
+    const legend = chart.getByTestId("daily-legend");
+    assert.equal(await legend.count(), firstCards.length + 1, "图例项数 = 卡数 + 合计");
+    await legend.first().filter({ hasText: "全部卡合计" }).waitFor();
+    const lines = frame.locator("path.recharts-line-curve");
+    assert.equal(await lines.count(), firstCards.length + 1, "每条线一条曲线");
+    const sample = first.daily.filter((r) => firstCards.some((c) => typeof r[c.id] === "number")).at(-1);
+    const sampleTotal = firstCards.reduce((sum, c) => sum + (typeof sample[c.id] === "number" ? sample[c.id] : 0), 0);
+    await frame.scrollIntoViewIfNeeded();
+    const box = await frame.boundingBox();
+    assert.ok(box.width > 0 && box.height > 0, "图表容器有尺寸");
+    const tooltip = options.getByTestId("daily-tooltip");
+    const plotLeft = box.x + 40;
+    const plotWidth = box.width - 48;
+    const index = first.daily.indexOf(sample);
+    await options.mouse.move(plotLeft + (plotWidth * (index + 0.5)) / first.daily.length, box.y + box.height / 2);
+    await tooltip.waitFor();
+    const tip = await tooltip.innerText();
+    assert.ok(tip.includes("全部卡合计") && tip.includes(sampleTotal.toFixed(2)), `tooltip 含合计：${tip}`);
+    for (const c of firstCards) if (typeof sample[c.id] === "number") assert.ok(tip.includes(c.displayName) && tip.includes(sample[c.id].toFixed(2)), `tooltip 含 ${c.displayName}`);
+    const target = chart.getByRole("button", { name: firstCards[0].displayName, exact: true });
+    assert.equal(await target.getAttribute("aria-pressed"), "true", "默认全部显示");
+    await target.click();
+    await chart.locator("button[aria-pressed='false']").waitFor();
+    await options.waitForTimeout(200);
+    assert.equal(await lines.count(), firstCards.length, "点击图例后对应折线隐藏");
+    await target.click();
+    await chart.locator("button[aria-pressed='false']").waitFor({ state: "detached" });
+    assert.equal(await lines.count(), firstCards.length + 1, "再次点击恢复");
+    await options.setViewportSize({ width: 375, height: 812 });
+    await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
+    await chart.screenshot({ path: join(output, "daily-375.png") });
+    await options.setViewportSize({ width: 1280, height: 800 });
+    if (dailyState.accounts.length > 1) {
+      await chart.getByRole("combobox", { name: "账号", exact: true }).click();
+      await options.getByRole("option", { name: /Fi 账号 2/ }).click();
+      await chart.getByTestId("daily-scope").filter({ hasText: "Fi 账号 2" }).waitFor();
+    }
+    const dailyAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    assert.deepEqual(dailyAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), [], "每日用量折线图无障碍检查");
+  }
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("tabpanel", { name: "联系人" }).getByText("联系人 1", { exact: true }).waitFor();
+  {
+    const cardButton = options.getByRole("tabpanel", { name: "联系人" }).getByRole("button", { name: /^查看 / }).first();
+    await cardButton.waitFor();
+    await cardButton.focus();
+    await options.keyboard.press("Enter");
+    await options.getByRole("tab", { name: "概览", exact: true, selected: true }).waitFor();
+    await options.locator("tr[id^='card-'][data-focused]").waitFor();
+    await options.getByRole("tab", { name: "联系人", exact: true }).click();
+  }
   {
     const readCard = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data.cards.find((card) => card.id === "data_a");
     const waitCard = async (check) => { let card = await readCard(); for (let i = 0; i < 50 && !check(card); i++) { await options.waitForTimeout(100); card = await readCard(); } return card; };
@@ -307,8 +365,9 @@ try {
   await chooseUnit("分钟");
   await intervalInput.fill("1");
   await options.setViewportSize({ width: 375, height: 812 });
-  assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏下间隔表单不溢出");
+  await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await options.setViewportSize({ width: 1280, height: 800 });
+  let overviewUsage;
   for (const theme of ["light", "dark"]) {
     await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
     await options.reload();
@@ -320,6 +379,12 @@ try {
     await options.getByRole("tab", { name: "概览", exact: true }).click();
     await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
     await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
+    await options.setViewportSize({ width: 375, height: 812 });
+    await options.screenshot({ path: join(output, `overview-${theme}-375.png`), fullPage: true });
+    assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "概览窄屏不应整页横向溢出");
+    await options.setViewportSize({ width: 1280, height: 900 });
+    overviewUsage = await usageSnapshot(options);
+    assertTotalsMatchCards(overviewUsage, `概览：${theme}`);
     const overviewAxe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(overviewAxe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `概览页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "提醒记录", exact: true }).click();
@@ -331,13 +396,16 @@ try {
     await options.screenshot({ path: join(output, `contacts-${theme}-1280.png`), fullPage: true });
     await options.setViewportSize({ width: 375, height: 812 });
     await options.screenshot({ path: join(output, `contacts-${theme}-375.png`), fullPage: true });
-    assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏不应整页横向溢出");
+    await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
     await options.setViewportSize({ width: 1280, height: 900 });
     const popup = await context.newPage();
     popup.on("pageerror", (error) => errors.push(error.message));
     await popup.setViewportSize({ width: 392, height: 700 });
     await popup.goto(`chrome-extension://${id}/popup.html`);
     await popup.getByText("3.40 / 12.5 GB", { exact: true }).waitFor();
+    const popupUsage = await usageSnapshot(popup);
+    assertTotalsMatchCards(popupUsage, `弹窗：${theme}`);
+    assertSameUsage(popupUsage, overviewUsage, `弹窗与概览：${theme}`);
     assert.equal(await popup.evaluate(() => document.querySelector(".popup-shell").offsetHeight <= 600), true, "弹窗高度不超过 600px");
     await popup.screenshot({ path: join(output, `popup-${theme}.png`), fullPage: true });
     const popupAxe = await new AxeBuilder({ page: popup }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();

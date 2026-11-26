@@ -1,19 +1,22 @@
 "use client"
 
-import { useId, useState } from "react"
-import { ChevronDown, Gauge, Plus, RefreshCw, Smartphone, Plug, TriangleAlert, User } from "lucide-react"
+import { useEffect, useId, useState } from "react"
+import { Gauge, Plus, RefreshCw, Smartphone, Plug, TriangleAlert, User } from "lucide-react"
 
-import { AccountName, DetectContactsToggle, IgnoredList, LoginMenu, RecMark, ScanMenu } from "@/components/account-controls"
+import { AccountHeader } from "@/components/account-header"
+import { IgnoredList, RecMark } from "@/components/account-controls"
 import { CardConnectionStatus } from "@/components/card-connection-status"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { CardName } from "@/components/card-name"
+import { DailyChart } from "@/components/daily-chart"
 import { toast } from "sonner"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
-import { fmtAgo, fmtDay, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
-import { accountCards, accountName, bySeverity, cardsWithoutContact, daysLeft, LEVEL_TEXT, levelOf, totalGb } from "@/lib/usage-view"
+import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
+import { formatGb } from "@/lib/format-gb"
+import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo } from "@/lib/usage-view"
 
 const CHIP: Record<string, string> = {
   ok: "bg-(--ok-bg) text-(--ok)",
@@ -33,10 +36,12 @@ function Chip({ tone, title, children }: { tone: keyof typeof CHIP; title?: stri
 function ContactSelect({ state, card, refresh }: { state: AppState; card: CardView; refresh: () => void }) {
   const [saving, setSaving] = useState(false)
   const [chosen, setChosen] = useState<{ value: string; from: string | null } | null>(null)
+  const isMain = card.role === "main"
+  // 主卡联系人即管理员，必须已接通 Telegram，且不能清空；当前值即使未接通也保持可见
   const items = [...state.contacts]
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
-    .map((c) => ({ value: c.key, label: c.name }))
-  items.push({ value: "", label: "未设置联系人" })
+    .map((c) => ({ value: c.key, label: c.name, disabled: isMain && !c.connected && c.key !== card.contact }))
+  if (!isMain) items.push({ value: "", label: "未设置联系人", disabled: false })
   // 保存成功后保留所选值，直到刷新带回新的 card.contact，避免闪回旧值
   const value = chosen && chosen.from === card.contact ? chosen.value : card.contact ?? ""
   const change = async (v: string | null) => {
@@ -62,7 +67,7 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {items.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+        {items.map((c) => <SelectItem key={c.value} value={c.value} disabled={c.disabled} title={c.disabled ? "需先接通 Telegram" : undefined} className="data-disabled:pointer-events-auto">{c.label}</SelectItem>)}
       </SelectContent>
     </Select>
   )
@@ -80,11 +85,11 @@ function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; la
   )
 }
 
-export function Overview({ state, contactName, goTo, collect, collecting, refresh, title, addAccount }: {
+export function Overview({ state, goTo, focus, collect, collecting, refresh, title, addAccount }: {
   title?: string
   state: AppState
-  contactName: (k: string | null) => string
-  goTo: (tab: string) => void
+  goTo: GoTo
+  focus?: CardFocus | null
   collect: () => void
   collecting: boolean
   refresh: () => void
@@ -152,7 +157,7 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
       )}
 
       {accounts.map((account, i) => (
-        <AccountGroup key={account.id} state={state} account={account} index={i} contactName={contactName} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={collect} />
+        <AccountGroup key={account.id} state={state} account={account} index={i} focus={focus} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={collect} />
       ))}
 
       {chosen && <DailyChart state={state} account={chosen} accounts={accounts} onPick={setChartAccount} />}
@@ -162,11 +167,11 @@ export function Overview({ state, contactName, goTo, collect, collecting, refres
   )
 }
 
-function AccountGroup({ state, account, index, contactName, onEdit, refresh, relogin, rescan }: {
+function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, rescan }: {
   state: AppState
   account: AccountView
   index: number
-  contactName: (k: string | null) => string
+  focus?: CardFocus | null
   onEdit: (c: CardView) => void
   refresh: () => void
   relogin: () => void
@@ -175,34 +180,29 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
   const [expanded, setExpanded] = useState(true)
   const tableId = useId()
   const cards = accountCards(state, account)
-  const left = daysLeft(account, state.now)
   const name = accountName(state, account)
+  const [flashed, setFlashed] = useState<string | null>(null)
+
+  const [seenFocus, setSeenFocus] = useState<CardFocus | null | undefined>(null)
+  if (focus !== seenFocus) {
+    setSeenFocus(focus)
+    if (focus && cards.some((c) => c.id === focus.cardId)) {
+      setExpanded(true)
+      setFlashed(focus.cardId)
+    }
+  }
+
+  useEffect(() => {
+    if (!flashed) return
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
+    document.getElementById(`card-${flashed}`)?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" })
+    const timer = setTimeout(() => setFlashed(null), 1500)
+    return () => clearTimeout(timer)
+  }, [flashed])
+
   return (
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 text-lg">
-            <button type="button" className="inline-flex size-9 items-center justify-center rounded-full hover:bg-secondary" aria-expanded={expanded} aria-controls={tableId} aria-label={`${expanded ? "折叠" : "展开"} ${name}`} title={expanded ? "折叠" : "展开"} onClick={() => setExpanded(!expanded)}>
-              <ChevronDown className={cn("size-[18px]", !expanded && "-rotate-90")} />
-            </button>
-            <span aria-hidden style={{ color: `var(--acct-${(index % 5) + 1})` }}>●</span>
-            <AccountName state={state} account={account} refresh={refresh} />
-            <span className="text-[0.8125rem] font-normal text-muted-foreground">· {cards.length} 张卡</span>
-          </div>
-          <p className="text-[0.8125rem] text-muted-foreground">
-            {account.cycle ? `本账期 ${fmtDay(account.cycle.start)} – ${fmtDay(account.cycle.end - 1)} · 还剩 ${left} 天` : "还没有本账期的读数"}
-          </p>
-        </div>
-        <div className="flex items-center gap-1">
-          <LoginMenu account={account} refresh={refresh} relogin={relogin} />
-          <DetectContactsToggle account={account} refresh={refresh} />
-          <ScanMenu account={account} refresh={refresh} rescan={rescan} />
-        </div>
-        <p className="text-[1.75rem] font-semibold leading-tight tabular-nums">
-          {totalGb(cards).toFixed(2)}
-          <span className="ml-1 text-[0.8125rem] font-normal text-muted-foreground">GB</span>
-        </p>
-      </div>
+      <AccountHeader state={state} account={account} index={index} expanded={expanded} tableId={tableId} onToggle={() => setExpanded(!expanded)} refresh={refresh} relogin={relogin} rescan={rescan} />
       <div id={tableId} hidden={!expanded} className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
@@ -215,17 +215,17 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
           </thead>
           <tbody>
             {bySeverity(cards).map((c) => (
-              <tr key={c.id} className="border-b last:border-b-0">
+              <tr key={c.id} id={`card-${c.id}`} data-focused={flashed === c.id || undefined} className="border-b last:border-b-0 data-focused:bg-secondary">
                 <td className="whitespace-nowrap p-3 font-semibold">
                   <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={`编辑 ${c.displayName}`} onClick={() => onEdit(c)}>
                     <CardName card={c} index={state.cards.indexOf(c)} />
                   </button>
                   {c.status === "unavailable" && <span role="img" aria-label="无法更新" title={c.statusReason ?? "无法更新"} className="ml-2 inline-flex align-middle text-(--warn)"><TriangleAlert className="size-[18px]" /></span>}
-                  <RecMark card={c} account={account} refresh={refresh} />
+                  <RecMark state={state} card={c} account={account} refresh={refresh} />
                 </td>
                 <td className="p-3">
                   <div className="mb-1 flex justify-between text-[0.8125rem] tabular-nums">
-                    <span>{c.usageGb === null ? "—" : c.usageGb.toFixed(2)} / {c.limitGb} GB</span>
+                    <span>{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span>
                     <span className="text-muted-foreground">{c.percent === null ? "" : `${Math.round(c.percent)}%`}</span>
                   </div>
                   <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName}（${c.warningPercent}% 时提醒）`} />
@@ -233,7 +233,7 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
                 </td>
                 {state.telegram.enabled && (
                   <td className="hidden p-3 md:table-cell">
-                    {c.role === "main" ? (c.contact ? contactName(c.contact) : <Chip tone="warn">未设置联系人</Chip>) : <ContactSelect state={state} card={c} refresh={refresh} />}
+                    <ContactSelect state={state} card={c} refresh={refresh} />
                   </td>
                 )}
                 <td className="p-3 text-center">
@@ -244,61 +244,6 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
           </tbody>
         </table>
       </div>
-    </section>
-  )
-}
-
-/** Per-day total of the account's cards: bars take the green → yellow → red gradient by height. */
-function DailyChart({ state, account, accounts, onPick }: { state: AppState; account: AccountView; accounts: AccountView[]; onPick: (id: string) => void }) {
-  const ids = new Set(accountCards(state, account).map((c) => c.id))
-  const days = account.daily.map((row) => ({ day: String(row.day), gb: Object.entries(row).reduce((sum, [k, v]) => (ids.has(k) && typeof v === "number" ? sum + v : sum), 0) }))
-  const max = Math.max(0.1, ...days.map((d) => d.gb))
-  const slot = days.length ? 400 / days.length : 0
-  return (
-    <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold" title="Google Fi 的数据约延迟一天，最近两天还会变">每日用量（GB）</h2>
-        {accounts.length > 1 && (
-          <select
-            aria-label="账号"
-            className="min-h-9 rounded-[10px] border bg-card px-2"
-            value={account.id}
-            onChange={(e) => onPick(e.target.value)}
-          >
-            {accounts.map((a) => <option key={a.id} value={a.id}>{accountName(state, a)}</option>)}
-          </select>
-        )}
-      </div>
-      {days.length === 0 ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">还没有本账期的读数</p>
-      ) : (
-        <>
-          <svg viewBox="0 0 400 120" role="img" aria-label={`每日用量 ${accountName(state, account)}`} className="h-auto w-full">
-            <defs>
-              <linearGradient id="daily-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="10">
-                <stop offset="0" style={{ stopColor: "var(--bar-g)" }} />
-                <stop offset="0.4" style={{ stopColor: "var(--bar-g)" }} />
-                <stop offset="0.75" style={{ stopColor: "var(--bar-y)" }} />
-                <stop offset="1" style={{ stopColor: "var(--bar-r)" }} />
-              </linearGradient>
-            </defs>
-            <line x1="0" y1="110.5" x2="400" y2="110.5" style={{ stroke: "var(--border)" }} />
-            {days.map((d, i) => {
-              const h = Math.max(d.gb > 0 ? 2 : 0, (d.gb / max) * 100)
-              return (
-                <rect key={i} x={i * slot + slot * 0.15} y={110 - h} width={slot * 0.7} height={h} rx="2" fill="url(#daily-gradient)">
-                  <title>{`${d.day}：${d.gb.toFixed(2)} GB`}</title>
-                </rect>
-              )
-            })}
-          </svg>
-          <div className="flex justify-between text-[0.8125rem] text-muted-foreground">
-            <span>{days[0].day}</span>
-            <span>最高 {max.toFixed(1)} GB / 天</span>
-            <span>{days.length} 天</span>
-          </div>
-        </>
-      )}
     </section>
   )
 }

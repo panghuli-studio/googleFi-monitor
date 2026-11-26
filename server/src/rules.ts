@@ -35,4 +35,5 @@ export function isStale(lastSuccessAt: number | null, firstConfiguredAt: number,
   return nowSec - start > staleAfterSeconds(intervalHours, timeoutMinutes);
 }
 
-export const formatGb = (bytes: number) => (bytes / BYTES_PER_GB).toFixed(2);
+// Half-up on hundredths; keep in sync with web/src/lib/format-gb.ts (rules.test.ts checks both agree).
+export const formatGb = (bytes: number) => (Math.round((bytes * 100) / BYTES_PER_GB) / 100).toFixed(2);

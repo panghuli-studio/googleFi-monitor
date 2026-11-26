@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { CardName } from "@/components/card-name";
 import { UsageBar } from "@/components/usage-bar";
 import { api, fmtAgo, fmtDay, useAppState, type AppState } from "@/lib/api";
+import { formatGb } from "@/lib/format-gb";
 import { accountCards, accountName, bySeverity, cardsWithoutContact, levelOf, totalGb } from "@/lib/usage-view";
 import { useTheme } from "./theme";
 
@@ -128,14 +129,14 @@ export function Popup() {
         return <section key={account.id} aria-label={accountName(state, account)} className="overflow-hidden rounded-[14px] bg-card pb-1">
           <div className="mb-1 flex items-center justify-between gap-3 bg-secondary px-4 py-2" style={{ borderLeft: `4px solid var(--acct-${(ai % 5) + 1})` }}>
             <span><b>{accountName(state, account)}</b> {account.cycle && <span className="text-[0.8125rem] text-muted-foreground">{fmtDay(account.cycle.start)} – {fmtDay(account.cycle.end - 1)}</span>}</span>
-            <span className="tabular-nums"><b>{totalGb(cards).toFixed(2)}</b> <span className="text-[0.8125rem] text-muted-foreground">GB</span></span>
+            <span className="tabular-nums"><b>{formatGb(totalGb(cards))}</b> <span className="text-[0.8125rem] text-muted-foreground">GB</span></span>
           </div>
           {bySeverity(cards).map((c) => {
             const level = levelOf(c);
             return <div key={c.id} className={`mx-2 grid min-h-9 grid-cols-[minmax(0,1fr)_64px_86px] items-center gap-3 rounded-[10px] px-2 ${SEV[level] ?? ""}`} title={`${c.displayName}：限额 ${c.limitGb} GB，${c.warningPercent}% 提醒${c.status === "unavailable" && c.statusReason ? `；${c.statusReason}` : ""}`}>
               <span className="truncate font-medium">{level !== "ok" && <span aria-hidden style={{ color: `var(--${level})` }}>▲ </span>}<CardName card={c} index={state.cards.indexOf(c)} /><span className="sr-only">{level !== "ok" ? `，${level === "bad" ? "已达限额" : "接近限额"} ${Math.round(c.percent ?? 0)}%` : c.status === "unavailable" ? "，无法更新" : ""}</span></span>
               <UsageBar className="h-1.5" percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName}（${c.warningPercent}% 时提醒）`} />
-              <span className="whitespace-nowrap text-right text-[0.8125rem] tabular-nums" style={level !== "ok" ? { fontWeight: 600, color: `var(--${level})` } : undefined}>{c.usageGb === null ? "—" : c.usageGb.toFixed(2)} / {c.limitGb} GB</span>
+              <span className="whitespace-nowrap text-right text-[0.8125rem] tabular-nums" style={level !== "ok" ? { fontWeight: 600, color: `var(--${level})` } : undefined}>{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span>
             </div>;
           })}
         </section>;

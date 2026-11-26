@@ -27,6 +27,11 @@ const mainContact = state.contacts.find((c) => c.isMain);
 mainContact.connected = true;
 mainContact.telegramUsername = null;
 state.cards.find((c) => c.role === "main").displayName = "主卡 tg-Card_Handle";
+const dataCards = state.cards.filter((c) => c.role === "data_only");
+assert.ok(dataCards.length >= 2, "夹具需要至少两张副卡");
+dataCards[0].displayName = "tg-phenix3443";
+dataCards[1].displayName = "sanxing";
+mainContact.cardIds = [dataCards[0].id, dataCards[1].id];
 const requests = [];
 let queued = false;
 const app = new Hono();
@@ -66,7 +71,14 @@ try {
   await uninvited.getByRole("button", { name: "邀请 联系人 1", exact: true }).waitFor();
   assert.equal(await uninvited.getByText("还没邀请", { exact: true }).count(), 0);
   assert.equal(await pending.getByTitle(/^等待对方点开始/).count(), 1);
-  assert.equal(await pending.getByRole("button", { name: /邀请/ }).count(), 0);
+  await pending.getByRole("button", { name: "邀请 联系人 2", exact: true }).waitFor();
+  for (const row of [uninvited, pending, connected, page.getByRole("row").filter({ hasText: "有用户名联系人" })]) {
+    const actionCell = row.getByRole("cell").last();
+    assert.equal(await actionCell.locator("svg.lucide-send, svg.lucide-link-2").count(), 0, "操作列没有发送/邀请图标");
+    assert.equal(await actionCell.getByRole("button", { name: /邀请|发测试消息|确认本人身份/ }).count(), 0, "操作列没有邀请或发送动作");
+  }
+  assert.equal(await uninvited.getByRole("cell").last().getByRole("button").count(), 1, "操作列只有删除");
+  assert.equal(await uninvited.getByRole("cell").last().getByRole("button", { name: "删除 联系人 1", exact: true }).count(), 1);
   assert.equal(await page.getByText("已接通", { exact: true }).count(), 0);
   const colorOf = (locator) => locator.evaluate((el) => getComputedStyle(el).color);
   const ok = await page.evaluate(() => { const p = document.createElement("i"); p.style.color = "var(--ok)"; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; });
@@ -83,6 +95,25 @@ try {
   assert.equal(await connected.getByRole("button", { name: /邀请/ }).count(), 0);
   await page.screenshot({ path: join(output, "contacts-1280.png"), fullPage: true });
   await axe("联系人状态与动作无障碍检查");
+  const cardButtons = main.getByRole("button", { name: /^查看 / });
+  await cardButtons.first().waitFor();
+  assert.equal(await cardButtons.count(), 2, "多卡联系人每张卡一个按钮");
+  const [first, second] = await Promise.all([0, 1].map((i) => cardButtons.nth(i).boundingBox()));
+  assert.ok(second.y >= first.y + first.height - 1, "卡纵向堆叠成两行");
+  assert.ok(Math.abs(first.x + first.width / 2 - (second.x + second.width / 2)) <= 2, "两行水平居中对齐");
+  const headIcon = await page.getByRole("columnheader", { name: "负责的卡" }).locator("svg").boundingBox();
+  const cell = await main.getByRole("cell").nth(2).boundingBox();
+  assert.ok(Math.abs(headIcon.x + headIcon.width / 2 - (cell.x + cell.width / 2)) <= 2, "表头图标与单元格内容同轴居中");
+  assert.ok(Math.abs(first.x + first.width / 2 - (cell.x + cell.width / 2)) <= 2, "内容在单元格中居中");
+  await cardButtons.first().focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("tab", { name: /^概览/, selected: true }).waitFor();
+  const targetRow = page.locator(`#card-${dataCards[0].id}`);
+  await targetRow.waitFor();
+  await page.locator(`#card-${dataCards[0].id}[data-focused]`).waitFor();
+  await page.locator(`#card-${dataCards[0].id}:not([data-focused])`).waitFor({ timeout: 3000 });
+  await page.getByRole("tab", { name: "联系人", exact: true }).click();
+  await uninvited.getByRole("button", { name: "邀请 联系人 1", exact: true }).waitFor();
   const inviteButton = uninvited.getByRole("button", { name: "邀请 联系人 1", exact: true });
   await inviteButton.focus();
   await page.keyboard.press("Enter");
@@ -90,6 +121,13 @@ try {
   assert.equal(requests.filter((r) => r.path.endsWith("/c1/invite")).length, 1);
   await page.keyboard.press("Escape");
   await uninvited.getByTitle(/^等待对方点开始/).waitFor();
+  const invitesOf = (key) => requests.filter((r) => r.path === `/api/contacts/${key}/invite`).length;
+  const reinviteResponse = page.waitForResponse((r) => r.url().endsWith("/api/contacts/c2/invite"));
+  await pending.getByRole("button", { name: "邀请 联系人 2", exact: true }).click();
+  await reinviteResponse;
+  await page.getByRole("dialog").getByRole("heading", { name: "邀请 联系人 2", exact: true }).waitFor();
+  assert.equal(invitesOf("c2"), 1, "等待状态点击重新邀请");
+  await page.keyboard.press("Escape");
   await connected.getByRole("button", { name: "发测试消息给 已连接联系人", exact: true }).click();
   await page.getByText("测试消息已发送", { exact: true }).waitFor();
   assert.equal(requests.filter((r) => r.path === "/api/telegram/test").at(-1).body.contactKey, "c3");
@@ -97,7 +135,7 @@ try {
   await connected.getByRole("button", { name: "发测试消息给 已连接联系人", exact: true }).click();
   await page.getByText("测试消息已提交发送", { exact: true }).waitFor();
   queued = false;
-  await page.getByRole("tab", { name: "设置", exact: true }).click();
+  await page.getByRole("tab", { name: /^基本设置/ }).click();
   const testButton = page.getByRole("button", { name: "发送测试消息", exact: true });
   await testButton.waitFor();
   assert.equal(await testButton.getByText("已连接", { exact: true }).count(), 1);
@@ -116,7 +154,7 @@ try {
     main.connected = configured ? false : true;
     main.invitePending = invitePending;
     await page.reload();
-    await page.getByRole("tab", { name: "设置", exact: true }).click();
+    await page.getByRole("tab", { name: /^基本设置/ }).click();
     const connectButton = page.getByRole("button", { name: "连接设置", exact: true });
     await connectButton.getByText(text, { exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "发送测试消息", exact: true }).count(), 0);
@@ -131,10 +169,18 @@ try {
     if (configured) await dialog.getByRole("button", { name: "前往 Telegram 确认连接", exact: true }).waitFor();
     assert.equal(requests.length, before);
     await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "联系人", exact: true }).click();
+    const contactsPanel = page.getByRole("tabpanel", { name: "联系人" });
+    const target = configured
+      ? contactsPanel.getByRole("button", { name: "确认本人身份", exact: true })
+      : contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "邀请 联系人 1", exact: true });
+    await target.click();
+    await page.getByRole("tabpanel", { name: "设置" }).waitFor();
+    assert.equal(requests.length, before, configured ? "主卡未接通点击进入基本设置" : "Telegram 未配置点击进入基本设置，不发邀请");
   }
-  await page.getByRole("tab", { name: "设置", exact: true }).click();
+  await page.getByRole("tab", { name: /^基本设置/ }).click();
   await page.setViewportSize({ width: 375, height: 812 });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "settings-375.png"), fullPage: true });
   await axe("未连接状态与窄屏无障碍检查");
   console.log("Telegram 状态动作验证通过：未邀请、等待、已连接、未配置、键盘操作、375px 与无障碍；无外部消息发送。");
