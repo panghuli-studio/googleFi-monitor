@@ -69,7 +69,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
         <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]">
           <span aria-hidden className="text-(--warn)">i</span>
           <span className="grow">先连接你的 Telegram</span>
-          <button type="button" className="inline-flex text-(--brand-text)" aria-label="去连接" title="去连接" onClick={() => goTo("accounts")}><Link2 className="size-[18px]" /></button>
+          <button type="button" className="inline-flex text-(--brand-text)" aria-label="去连接" title="去连接" onClick={() => goTo("settings")}><Link2 className="size-[18px]" /></button>
         </div>
       )}
       <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label="联系人">
@@ -96,7 +96,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                 {subs.map((c) => (
                   <tr key={c.key} className="border-b last:border-b-0">
                     <td className="p-3"><b>{c.name}</b></td>
-                    <td className="p-3"><Status contact={c} onInvite={() => state.telegram.configured ? void reinvite(c) : goTo("accounts")} busy={inviting === c.key} configured={state.telegram.configured} /></td>
+                    <td className="p-3"><Status contact={c} onInvite={() => state.telegram.configured ? void reinvite(c) : goTo("settings")} busy={inviting === c.key} configured={state.telegram.configured} /></td>
                     <td className="hidden p-3 md:table-cell"><span className="inline-flex flex-wrap gap-x-3 gap-y-1">{cardLabels(state, c).map((l) => <span key={l} className="whitespace-nowrap">{l}</span>)}</span></td>
                     <td className="whitespace-nowrap p-3 text-right">
                       {c.connected && <button type="button" className={ICON_BTN} aria-label={`发测试消息给 ${c.name}`} title="发测试消息" onClick={() => void test(c)}><Send className="size-[18px]" /></button>}
