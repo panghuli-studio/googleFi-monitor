@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Trash2, Unplug, X, User, UserCheck, Plus, Repeat } from "lucide-react"
+import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Trash2, Unplug, X, User, UserCheck, Plus, ArrowLeftRight } from "lucide-react"
 
 import { CardName } from "@/components/card-name"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -279,7 +279,7 @@ function IgnoredList({ state, refresh }: { state: AppState; refresh: () => void 
       {state.ignored.map((c) => (
         <span key={c.fiDeviceId} className="inline-flex items-center gap-1">
           {c.name}
-          <button type="button" className={ICON_BTN} aria-label={`恢复 ${c.name}`} title="恢复" onClick={() => void restore(c.fiDeviceId)}><Repeat className="size-4" /></button>
+          <button type="button" className={ICON_BTN} aria-label={`恢复 ${c.name}`} title="恢复" onClick={() => void restore(c.fiDeviceId)}><ArrowLeftRight className="size-4" /></button>
         </span>
       ))}
     </p>
@@ -450,7 +450,7 @@ function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void
     <p className="flex items-center gap-1 text-muted-foreground">
       已连接到 @{bot}。
       <button type="button" className={ICON_BTN} aria-label="发送测试消息" title="发送测试消息" onClick={() => void test()}><Send className="size-[18px]" /></button>
-      <button type="button" className={ICON_BTN} aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><Repeat className="size-[18px]" /></button>
+      <button type="button" className={ICON_BTN} aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><ArrowLeftRight className="size-[18px]" /></button>
     </p>
   )
 }
