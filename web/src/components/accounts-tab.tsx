@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Trash2, Unplug, X, User, UserCheck, UserPlus, Plus, ArrowLeftRight } from "lucide-react"
+import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Plug, Trash2, Unplug, X, User, UserCheck, UserPlus, Plus, ArrowLeftRight } from "lucide-react"
 
 import { TelegramRelayConnection } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { CardName } from "@/components/card-name"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "cn"
@@ -131,16 +132,63 @@ function RecMark({ card, account, refresh }: { card: CardView; account: AccountV
   return <button type="button" className={cn(ICON_BTN, "ml-1 align-middle")} aria-label={label} title={label} onClick={() => void add()}><UserPlus className="size-[18px]" /></button>
 }
 
+function ConnectionStatus({ card, refresh }: { card: CardView; refresh: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const cancel = useRef<HTMLButtonElement>(null)
+  const submitting = useRef(false)
+  const disconnect = async () => {
+    if (submitting.current) return
+    submitting.current = true
+    setBusy(true)
+    setError("")
+    try {
+      const result = await api<{ ok: boolean }>(`/api/cards/${card.id}/disconnect`, { method: "POST" })
+      if (!result.ok) throw new Error("断开请求未获确认，请重新检查连接状态")
+      setOpen(false)
+      toast.success("已提交断开请求")
+      refresh()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      submitting.current = false
+      setBusy(false)
+    }
+  }
+  if (card.disconnected) return <span role="img" aria-label={`${card.displayName} 已断开`} title="已断开" className="inline-flex size-9 items-center justify-center text-muted-foreground"><Unplug className="size-[18px]" /></span>
+  if (card.role === "main") return <span role="img" aria-label="主卡已连接（不可断开）" title="主卡已连接，不可在此断开" className="inline-flex size-9 items-center justify-center text-(--ok)"><Plug className="size-[18px]" /></span>
+  return (
+    <AlertDialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); if (value) setError("") } }}>
+      <AlertDialogTrigger render={<button type="button" className={cn(ICON_BTN, "text-(--ok) hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`断开 ${card.displayName}`} title="已连接，点击断开" />}><Plug className="size-[18px]" /></AlertDialogTrigger>
+      <AlertDialogContent initialFocus={cancel}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>断开 {card.displayName}？</AlertDialogTitle>
+          <AlertDialogDescription>断开后，这张副卡将无法使用 Google Fi 移动数据。请确认这是你要停用的卡。</AlertDialogDescription>
+        </AlertDialogHeader>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <AlertDialogFooter>
+          <AlertDialogCancel ref={cancel} disabled={busy}>取消</AlertDialogCancel>
+          <AlertDialogAction type="button" variant="destructive" disabled={busy} onClick={() => void disconnect()}>{busy ? "正在断开…" : "确认断开"}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
 function CardTable({ state, account, refresh }: { state: AppState; account: AccountView; refresh: () => void }) {
   const cards = accountCards(state, account)
   const [draft, setDraft] = useState<Record<string, { limit: string; warn: string; auto: boolean; contact: string | null }>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const submitting = useRef(false)
   const value = (c: CardView) => draft[c.id] ?? { limit: String(c.limitGb), warn: String(c.warningPercent), auto: c.autoDisconnect, contact: c.contact }
   const patch = (c: CardView, p: Partial<ReturnType<typeof value>>) => setDraft((d) => ({ ...d, [c.id]: { ...value(c), ...p } }))
   const dirty = Object.keys(draft).length > 0
 
-  const save = async () => {
+  const save = async (input: HTMLInputElement | null) => {
+    if (submitting.current || !dirty) return
+    submitting.current = true
     setBusy(true)
     try {
       await saveConfig(state, (cfg) => {
@@ -157,26 +205,31 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
       setErrors({})
       toast.success("已保存")
       refresh()
+      input?.blur()
     } catch (e) {
       if (e instanceof ApiError && e.fields) setErrors(e.fields)
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
 
   const th = "px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground"
   return (
-    <div className="overflow-x-auto">
+    <form noValidate className="overflow-x-auto" onSubmit={(e) => {
+      e.preventDefault()
+      const active = e.currentTarget.ownerDocument.activeElement
+      void save(active instanceof HTMLInputElement ? active : null)
+    }} onKeyDown={(e) => { if (e.key === "Enter" && e.nativeEvent.isComposing) e.preventDefault() }}>
       <table className="w-full border-collapse">
         <thead>
           <tr className="border-b">
             <th className={cn(th, "min-w-[190px]")}><span className="sr-only">卡</span></th>
             <th className={th}><span className="inline-flex items-center gap-1" title="限额（GB）"><Gauge className="size-4" />GB<span className="sr-only">限额（GB）</span></span></th>
             <th className={th}><span className="inline-flex items-center gap-1" title="提醒（%）"><Bell className="size-4" />%<span className="sr-only">提醒（%）</span></span></th>
-            <th className={cn(th, "text-center")}><span title="达到限额后自动断开"><Unplug className="mx-auto size-4" /><span className="sr-only">达到限额后自动断开</span></span></th>
+            <th className={cn(th, "text-center")}><span title="连接状态"><Plug className="mx-auto size-4" /><span className="sr-only">连接状态</span></span></th>
             {state.telegram.enabled && <th className={th}><span title="联系人"><User className="size-4" /><span className="sr-only">联系人</span></span></th>}
-            <th className={cn(th, "text-center")}><span title="删除"><Trash2 className="mx-auto size-4" /><span className="sr-only">删除</span></span></th>
           </tr>
         </thead>
         <tbody>
@@ -187,12 +240,10 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
             return (
               <tr key={c.id} className="border-b last:border-b-0">
                 <td className="whitespace-nowrap p-3 font-semibold"><CardName card={c} index={idx} /><RecMark card={c} account={account} refresh={refresh} /></td>
-                <td className="p-3"><input className={cn(FIELD, "w-[72px]")} type="number" min={1} value={v.limit} aria-label={`${c.displayName} 限额（GB）`} aria-invalid={!!err("limitGb")} onChange={(e) => patch(c, { limit: e.target.value })} /></td>
-                <td className="p-3"><input className={cn(FIELD, "w-16")} type="number" min={1} max={100} value={v.warn} aria-label={`${c.displayName} 提醒（%）`} aria-invalid={!!err("warningPercent")} onChange={(e) => patch(c, { warn: e.target.value })} /></td>
+                <td className="p-3"><input className={cn(FIELD, "w-[72px]")} type="number" min={1} value={v.limit} readOnly={busy} aria-label={`${c.displayName} 限额（GB）`} aria-invalid={!!err("limitGb")} onChange={(e) => patch(c, { limit: e.target.value })} /></td>
+                <td className="p-3"><input className={cn(FIELD, "w-16")} type="number" min={1} max={100} value={v.warn} readOnly={busy} aria-label={`${c.displayName} 提醒（%）`} aria-invalid={!!err("warningPercent")} onChange={(e) => patch(c, { warn: e.target.value })} /></td>
                 <td className="p-3 text-center">
-                  <button type="button" className={cn(ICON_BTN, v.auto ? TONE.warn : TONE.off)} aria-pressed={v.auto} aria-label={`达到限额后自动断开：${v.auto ? "已开启" : "已关闭"}`} title={`达到限额后自动断开：${v.auto ? "已开启" : "已关闭"}`} onClick={() => patch(c, { auto: !v.auto })}>
-                    <Unplug className="size-[18px]" />
-                  </button>
+                  <ConnectionStatus card={c} refresh={refresh} />
                 </td>
                 {state.telegram.enabled && (
                   <td className="p-3">
@@ -206,20 +257,15 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
                     )}
                   </td>
                 )}
-                <td className="p-3 text-center">
-                  {c.role === "main" ? <span className="text-muted-foreground">—</span> : (
-                    <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.displayName}`} title="删除" onClick={() => void removeCard(state, c, refresh)}><Trash2 className="size-[18px]" /></button>
-                  )}
-                </td>
               </tr>
             )
           })}
         </tbody>
       </table>
-      <button type="button" className="mt-3 inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground hover:brightness-110 disabled:opacity-50" aria-label="保存" title="保存" disabled={busy || !dirty} onClick={() => void save()}>
+      <button type="submit" className="mt-3 inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground hover:brightness-110 disabled:opacity-50" aria-label="保存" title="保存" disabled={busy || !dirty}>
         <Check className="size-[18px]" />
       </button>
-    </div>
+    </form>
   )
 }
 
