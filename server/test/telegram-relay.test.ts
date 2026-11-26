@@ -6,6 +6,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { Hono } from "hono";
 import { GrammyError } from "grammy";
 import { TelegramRelay } from "../../extension/src/telegram-relay.ts";
+import { handleIncomingMessage } from "../src/bot.ts";
 import { createApp } from "../src/api.ts";
 import { migrate, openDb, type DB } from "../src/db.ts";
 import type { Invite } from "../src/contacts.ts";
@@ -158,14 +159,12 @@ test("different clients keep identical contact keys isolated and label authorize
   const state2 = await (await f.call("GET", "/state", undefined, second.token)).json() as RelayState;
   assert.equal(state2.contacts[0].chatId, null);
   const single = handleRelayMessage(f.db, "1001", "/usage")!;
-  assert.match(single, /电脑一/);
   assert.match(single, /插件主卡：0\.13/);
   assert.doesNotMatch(single, /电脑二私有卡/);
   assert.ok((await f.call("POST", "/messages", { contactKey: "main", text: "不可发送", dedupKey: "forged" }, second.token)).status >= 400);
   await f.connect(second, "main", "1001");
   const both = handleRelayMessage(f.db, "1001", "/usage")!;
-  assert.match(both, /电脑一/);
-  assert.match(both, /电脑二/);
+  assert.match(both, /插件主卡：0\.13/);
   assert.match(both, /电脑二私有卡：8\.00/);
   f.db.close();
 });
@@ -179,9 +178,20 @@ test("offline clients retain their last snapshot time instead of claiming fresh 
   const state = await (await f.call("GET", "/state", undefined, client.token)).json() as RelayState;
   assert.equal(state.lastSyncedAt, T);
   const text = handleRelayMessage(f.db, "1001", "/usage")!;
-  assert.match(text, /同步/);
   assert.match(text, /数据采集于 11\/25 23:40/);
-  assert.doesNotMatch(text, /刚刚|实时/);
+  assert.doesNotMatch(text, /刚刚|实时|最后同步|离线|【/);
+  f.db.close();
+});
+
+test("/usage merges web and plugin usage into one reply without source labels", async () => {
+  const f = fixture(configuredDb());
+  const client = await f.pair("电脑一");
+  await f.snapshot(client, [MAIN]);
+  await f.connect(client, "main", "1001");
+  const text = handleIncomingMessage(f.db, "1001", "/usage")!;
+  assert.match(text, /主卡：暂无采样/);
+  assert.match(text, /插件主卡：0\.13/);
+  assert.doesNotMatch(text, /【|网页版|插件：|最后同步|离线/);
   f.db.close();
 });
 

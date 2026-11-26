@@ -156,19 +156,12 @@ export function handleRelayMessage(db: DB, chatId: string, text: string, at = no
   }
   // A web invite must still be redeemed by the web contact store.
   if (cmd === "/start" && arg) return null;
-  const rows = db.prepare(`SELECT c.name, c.usage_text, c.is_main, p.id, p.name AS source_name, p.last_synced_at
-    FROM relay_contacts c JOIN relay_clients p ON p.id=c.client_id WHERE c.chat_id = ? ORDER BY p.id, c.contact_key`).all(chatId) as { name: string; usage_text: string; is_main: number; id: string; source_name: string; last_synced_at: number | null }[];
+  const rows = db.prepare(`SELECT c.usage_text
+    FROM relay_contacts c JOIN relay_clients p ON p.id=c.client_id WHERE c.chat_id = ? ORDER BY p.id, c.contact_key`).all(chatId) as { usage_text: string }[];
   if (!rows.length) return null;
   if (cmd === "/disconnect") return "下线功能尚未上线。";
   if (cmd !== "/usage") return "可用命令：\n/usage 查看已关联来源的用量\n/help 显示本帮助";
-  const sources = new Map<string, typeof rows>();
-  for (const row of rows) sources.set(row.id, [...(sources.get(row.id) ?? []), row]);
-  return [...sources.values()].map((contacts) => {
-    const source = contacts[0];
-    const stamp = source.last_synced_at === null ? "尚未同步" : new Date(source.last_synced_at * 1000).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-    const old = source.last_synced_at === null || at - source.last_synced_at > 120 ? "；插件离线或尚未同步更新，以下为最后保存的数据" : "";
-    return `【插件：${source.source_name}】\n最后同步：${stamp}（北京时间）${old}\n${[...new Set(contacts.map((ct) => ct.usage_text))].join("\n\n")}`;
-  }).join("\n\n");
+  return [...new Set(rows.map((row) => row.usage_text))].join("\n\n");
 }
 
 export async function flushRelayMessages(db: DB, sender: Sender = telegramSender, at = now()) {
