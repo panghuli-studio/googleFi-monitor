@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Activity, Check, CardSim, Copy, Link2, Pencil, Plus, Send, Trash2, X } from "lucide-react"
+import { Check, CardSim, Copy, Link2, Pencil, Plus, Send, Trash2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -35,10 +35,10 @@ function cardLabels(state: AppState, contact: ContactView) {
   })
 }
 
-function Status({ contact, onInvite, busy, configured }: { contact: ContactView; onInvite: () => void; busy: boolean; configured: boolean }) {
-  if (contact.connected) return <span className="rounded-full bg-(--ok-bg) px-2.5 py-0.5 text-[0.8125rem] text-(--ok)">已接通</span>
-  if (contact.invitePending) return <span className="rounded-full bg-(--warn-bg) px-2.5 py-0.5 text-[0.8125rem] text-(--warn)" title="接通前收不到提醒；用量达到限额时仍会抄送给你">等待对方点开始</span>
-  return <Button type="button" variant="ghost" size="icon-lg" className={ICON_BTN} aria-label={configured ? `邀请 ${contact.name}` : "先连接 Telegram"} title={configured ? `邀请 ${contact.name}` : "先连接 Telegram"} disabled={busy} aria-busy={busy} onClick={onInvite}><Send className="size-[18px]" /></Button>
+function InviteAction({ contact, onInvite, busy, configured }: { contact: ContactView; onInvite: () => void; busy: boolean; configured: boolean }) {
+  if (contact.connected || contact.invitePending) return null
+  const label = configured ? `邀请 ${contact.name}` : "先连接 Telegram"
+  return <Button type="button" variant="ghost" size="icon-lg" className={ICON_BTN} aria-label={label} title={label} disabled={busy} aria-busy={busy} onClick={onInvite}><Send className="size-[18px]" /></Button>
 }
 
 export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh: () => void; goTo: (tab: string) => void }) {
@@ -88,7 +88,6 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                 <tr className="border-b">
                   <th className={th}>昵称</th>
                   <th className={th}>Telegram 用户名</th>
-                  <th className={th}><span title="状态"><Activity className="size-4" /><span className="sr-only">状态</span></span></th>
                   <th className={cn(th, "hidden md:table-cell")}><span title="负责的卡"><CardSim className="size-4" /><span className="sr-only">负责的卡</span></span></th>
                   <th className={th}><span className="sr-only">操作</span></th>
                 </tr>
@@ -97,11 +96,16 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                 {listed.map((c) => (
                   <tr key={c.key} className="border-b last:border-b-0">
                     <td className="p-3"><span className="inline-flex items-center gap-1"><b>{c.name}</b><button type="button" className={ICON_BTN} aria-label={`编辑昵称 ${c.name}`} title="编辑昵称" onClick={() => setEditing(c)}><Pencil className="size-[18px]" /></button></span></td>
-                    <td className="p-3">{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</td>
-                    <td className="p-3">{c.isMain && !c.connected ? <button type="button" className={ICON_BTN} aria-label="确认本人身份" title="在基本设置确认本人身份" onClick={() => goTo("settings")}><Link2 className="size-[18px]" /></button> : <Status contact={c} onInvite={() => state.telegram.configured ? void reinvite(c) : goTo("settings")} busy={inviting === c.key} configured={state.telegram.configured} />}</td>
+                    <td className="p-3">
+                      {c.connected
+                        ? <button type="button" className="rounded-md font-medium text-(--ok) hover:underline" aria-label={`发测试消息给 ${c.name}`} title="已接通，点击发送测试消息" onClick={() => void test(c)}>{c.telegramUsername ? `@${c.telegramUsername}` : "已接通"}</button>
+                        : <span title={c.invitePending ? "等待对方点开始；接通前收不到提醒，用量达到限额时仍会抄送给你" : undefined}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</span>}
+                    </td>
                     <td className="hidden p-3 md:table-cell"><span className="inline-flex flex-wrap gap-x-3 gap-y-1">{cardLabels(state, c).map((l) => <span key={l} className="whitespace-nowrap">{l}</span>)}</span></td>
                     <td className="whitespace-nowrap p-3 text-right">
-                      {c.connected && <button type="button" className={ICON_BTN} aria-label={`发测试消息给 ${c.name}`} title="发测试消息" onClick={() => void test(c)}><Send className="size-[18px]" /></button>}
+                      {c.isMain && !c.connected
+                        ? <button type="button" className={ICON_BTN} aria-label="确认本人身份" title="在基本设置确认本人身份" onClick={() => goTo("settings")}><Link2 className="size-[18px]" /></button>
+                        : <InviteAction contact={c} onInvite={() => state.telegram.configured ? void reinvite(c) : goTo("settings")} busy={inviting === c.key} configured={state.telegram.configured} />}
                       {!c.isMain && <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.name}`} title="删除" onClick={() => void remove(c)}><Trash2 className="size-[18px]" /></button>}
                     </td>
                   </tr>

@@ -1,4 +1,4 @@
-/* global chrome, indexedDB, console, document, innerWidth, localStorage, URL */
+/* global chrome, indexedDB, console, document, getComputedStyle, innerWidth, localStorage, URL */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -149,7 +149,31 @@ try {
   assert.equal(await mainRow.getByRole("button", { name: /^邀请 / }).count(), 0, "主卡联系人不显示邀请");
   assert.equal(await panel.getByRole("columnheader", { name: "昵称", exact: true }).count(), 1);
   assert.equal(await panel.getByRole("columnheader", { name: "Telegram 用户名" }).count(), 1);
-  await mainRow.getByRole("cell", { name: "—", exact: true }).waitFor();
+  const connected = mainRow.getByRole("button", { name: "发测试消息给 管理员", exact: true });
+  await connected.waitFor();
+  const colors = await connected.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--ok)";
+    document.body.append(probe);
+    const ok = getComputedStyle(probe).color;
+    probe.remove();
+    return { own: getComputedStyle(el).color, ok, name: getComputedStyle(el.closest("tr").querySelector("b")).color };
+  });
+  assert.equal(colors.own, colors.ok, "已联通用户名为绿色");
+  assert.notEqual(colors.own, colors.name, "已联通与未联通颜色不同");
+  await page.evaluate(() => {
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    globalThis.__testReplies = [];
+    chrome.runtime.sendMessage = (message) => {
+      const reply = send(message);
+      if (message?.path === "/api/telegram/test") globalThis.__testReplies.push(reply.then((r) => ({ path: message.path, method: message.method, ok: Boolean(r) })));
+      return reply;
+    };
+  });
+  await connected.click();
+  await page.waitForFunction(() => globalThis.__testReplies.length > 0);
+  const replies = await page.evaluate(() => Promise.all(globalThis.__testReplies));
+  assert.deepEqual(replies.map((r) => [r.path, r.method]), [["/api/telegram/test", "POST"]], "点击已联通用户名发出测试消息请求");
   const cardsBefore = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   await mainRow.getByRole("button", { name: "编辑昵称 管理员", exact: true }).click();
   const edit = page.getByRole("dialog");

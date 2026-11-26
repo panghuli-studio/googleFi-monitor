@@ -1,4 +1,4 @@
-/* global console, document, innerWidth, structuredClone */
+/* global console, document, getComputedStyle, innerWidth, structuredClone */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -60,9 +60,11 @@ try {
   const connected = page.getByRole("row").filter({ hasText: "已连接联系人" });
   await uninvited.getByRole("button", { name: "邀请 联系人 1", exact: true }).waitFor();
   assert.equal(await uninvited.getByText("还没邀请", { exact: true }).count(), 0);
-  assert.equal(await pending.getByText("等待对方点开始", { exact: true }).count(), 1);
+  assert.equal(await pending.getByTitle(/^等待对方点开始/).count(), 1);
   assert.equal(await pending.getByRole("button", { name: /邀请/ }).count(), 0);
   assert.equal(await connected.getByText("已接通", { exact: true }).count(), 1);
+  const colorOf = (locator) => locator.evaluate((el) => getComputedStyle(el).color);
+  assert.notEqual(await colorOf(connected.getByText("已接通", { exact: true })), await colorOf(uninvited.getByText("—", { exact: true })), "已接通用绿色，未接通保持原色");
   assert.equal(await connected.getByRole("button", { name: /邀请/ }).count(), 0);
   await page.screenshot({ path: join(output, "contacts-1280.png"), fullPage: true });
   await axe("联系人状态与动作无障碍检查");
@@ -72,7 +74,7 @@ try {
   await page.getByRole("dialog").getByRole("heading", { name: "邀请 联系人 1", exact: true }).waitFor();
   assert.equal(requests.filter((r) => r.path.endsWith("/c1/invite")).length, 1);
   await page.keyboard.press("Escape");
-  await uninvited.getByText("等待对方点开始", { exact: true }).waitFor();
+  await uninvited.getByTitle(/^等待对方点开始/).waitFor();
   await connected.getByRole("button", { name: "发测试消息给 已连接联系人", exact: true }).click();
   await page.getByText("测试消息已发送", { exact: true }).waitFor();
   assert.equal(requests.filter((r) => r.path === "/api/telegram/test").at(-1).body.contactKey, "c3");
