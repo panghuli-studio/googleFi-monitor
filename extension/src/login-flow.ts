@@ -32,7 +32,7 @@ export class LoginFlow {
     for (const account of accounts) if (account.authuser !== null) candidates.add(account.authuser);
     if (!candidates.size) candidates.add(0);
     let connected = false;
-    let unavailable = false;
+    let unavailable: string | null = null;
     for (const authuser of candidates) {
       try {
         await this.svc.useAccount(authuser);
@@ -42,10 +42,10 @@ export class LoginFlow {
           await this.svc.exclusive(async () => {
             for (const account of accounts) if (account.authuser === authuser) setLoginOk(this.svc.db, false, account.id);
           });
-        } else unavailable = true;
+        } else unavailable ??= error instanceof TypeError ? "网络请求失败，请检查网络后重试" : error instanceof Error ? error.message : String(error);
       }
     }
-    if (!connected && unavailable) throw new Error("暂时无法校验 Google Fi 登录状态，请检查网络后重试");
+    if (!connected && unavailable !== null) throw new Error(`暂时无法校验 Google Fi 登录状态：${unavailable}`);
     return { connected };
   }
 
