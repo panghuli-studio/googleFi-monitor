@@ -1,4 +1,4 @@
-/* global console, document, innerWidth, structuredClone */
+/* global console, document, getComputedStyle, innerWidth, structuredClone */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
