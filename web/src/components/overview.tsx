@@ -1,9 +1,10 @@
 "use client"
 
 import { useId, useState } from "react"
-import { ChevronDown, Gauge, Plus, RefreshCw, Smartphone, Plug, TriangleAlert, User } from "lucide-react"
+import { Gauge, Plus, RefreshCw, Smartphone, Plug, TriangleAlert, User } from "lucide-react"
 
-import { AccountName, DetectContactsToggle, IgnoredList, LoginMenu, RecMark, ScanMenu } from "@/components/account-controls"
+import { AccountHeader } from "@/components/account-header"
+import { IgnoredList, RecMark } from "@/components/account-controls"
 import { CardConnectionStatus } from "@/components/card-connection-status"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { CardName } from "@/components/card-name"
@@ -13,8 +14,8 @@ import { toast } from "sonner"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
-import { fmtAgo, fmtDay, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
-import { accountCards, accountName, bySeverity, cardsWithoutContact, daysLeft, LEVEL_TEXT, levelOf, totalGb } from "@/lib/usage-view"
+import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
+import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf } from "@/lib/usage-view"
 
 const CHIP: Record<string, string> = {
   ok: "bg-(--ok-bg) text-(--ok)",
@@ -176,34 +177,10 @@ function AccountGroup({ state, account, index, onEdit, refresh, relogin, rescan 
   const [expanded, setExpanded] = useState(true)
   const tableId = useId()
   const cards = accountCards(state, account)
-  const left = daysLeft(account, state.now)
   const name = accountName(state, account)
   return (
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 text-lg">
-            <button type="button" className="inline-flex size-9 items-center justify-center rounded-full hover:bg-secondary" aria-expanded={expanded} aria-controls={tableId} aria-label={`${expanded ? "折叠" : "展开"} ${name}`} title={expanded ? "折叠" : "展开"} onClick={() => setExpanded(!expanded)}>
-              <ChevronDown className={cn("size-[18px]", !expanded && "-rotate-90")} />
-            </button>
-            <span aria-hidden style={{ color: `var(--acct-${(index % 5) + 1})` }}>●</span>
-            <AccountName state={state} account={account} refresh={refresh} />
-            <span className="text-[0.8125rem] font-normal text-muted-foreground">· {cards.length} 张卡</span>
-          </div>
-          <p className="text-[0.8125rem] text-muted-foreground">
-            {account.cycle ? `本账期 ${fmtDay(account.cycle.start)} – ${fmtDay(account.cycle.end - 1)} · 还剩 ${left} 天` : "还没有本账期的读数"}
-          </p>
-        </div>
-        <div className="flex items-center gap-1">
-          <LoginMenu account={account} refresh={refresh} relogin={relogin} />
-          <DetectContactsToggle account={account} refresh={refresh} />
-          <ScanMenu account={account} refresh={refresh} rescan={rescan} />
-        </div>
-        <p className="text-[1.75rem] font-semibold leading-tight tabular-nums">
-          {totalGb(cards).toFixed(2)}
-          <span className="ml-1 text-[0.8125rem] font-normal text-muted-foreground">GB</span>
-        </p>
-      </div>
+      <AccountHeader state={state} account={account} index={index} expanded={expanded} tableId={tableId} onToggle={() => setExpanded(!expanded)} refresh={refresh} relogin={relogin} rescan={rescan} />
       <div id={tableId} hidden={!expanded} className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
