@@ -14,7 +14,7 @@ test("invalid values are rejected and the stored config stays unchanged", () => 
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].contact = "nobody"),
     (c: ReturnType<typeof loadConfig>) => (c.cards[0].contact = null),
     (c: ReturnType<typeof loadConfig>) => (c.cards[1].role = "main"),
-    (c: ReturnType<typeof loadConfig>) => (c.intervalHours = 0.5),
+    (c: ReturnType<typeof loadConfig>) => (c.intervalHours = 0.5 / 60),
     (c: ReturnType<typeof loadConfig>) => (c.cards[2].fiDeviceId = c.cards[1].fiDeviceId),
   ]) {
     const cfg = loadConfig(db);

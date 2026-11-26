@@ -57,6 +57,8 @@ Primary Language: 中文
 
 后台连接界面与配对说明需要更新商店截图。
 
+流量更新间隔支持自定义整数分钟（最低 1 分钟），设置页截图需同步更新。
+
 ## Version History
 
 | Version | Date | Changes | Status |
