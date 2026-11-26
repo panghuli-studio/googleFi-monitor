@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { ArrowLeftRight, ClipboardPaste, Send } from "lucide-react"
 
 import { TelegramRelayConnection, TelegramRelayPairing } from "@/components/telegram-relay-connection"
+import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "cn"
 import { api, ApiError, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
@@ -21,6 +22,7 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
   telegramError?: string | null
 }) {
   const [replacing, setReplacing] = useState(false)
+  const [testing, setTesting] = useState(false)
   const main = state.contacts.find((c) => c.isMain)
   const intervals = INTERVALS.includes(state.intervalHours) ? INTERVALS : [...INTERVALS, state.intervalHours].sort((a, b) => a - b)
 
@@ -34,19 +36,19 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
     }
   }
   const test = async () => {
+    setTesting(true)
     try {
       await api("/api/telegram/test", { method: "POST", body: { contactKey: main?.key } })
       toast.success(isExtensionRuntime() ? "测试消息已提交发送" : "测试消息已发送")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
-    }
+    } finally { setTesting(false) }
   }
 
-  const telegramBadge = !state.telegram.configured
-    ? <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] text-muted-foreground">未连接</span>
-    : telegramError
-      ? <span className="rounded-full bg-(--bad-bg) px-2.5 py-0.5 text-[0.8125rem] text-(--bad)">Telegram 连不上</span>
-      : <span className="rounded-full bg-(--ok-bg) px-2.5 py-0.5 text-[0.8125rem] text-(--ok)">已连接</span>
+  const connected = state.telegram.configured && Boolean(main?.connected)
+  const connectionError = telegramError || state.telegram.error
+  const connectionText = !state.telegram.configured ? "未连接" : connectionError ? "Telegram 连不上" : connected ? "已连接" : main?.invitePending ? "等待开始" : "未连接"
+  const connectionTone = connectionError && state.telegram.configured ? "bg-(--bad-bg) text-(--bad)" : connected ? "bg-(--ok-bg) text-(--ok)" : state.telegram.configured && main?.invitePending ? "bg-(--warn-bg) text-(--warn)" : "bg-secondary text-foreground"
 
   return (
     <div className="flex flex-col gap-6">
@@ -57,18 +59,11 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
         <div className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
           <div className="flex items-center gap-3">
             <b className="min-w-[7em]">Telegram</b>
-            {telegramBadge}
+            <Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={connected ? "发送测试消息" : "去连接 Telegram"} title={connected ? "发送测试消息" : "去连接 Telegram"} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : goTo("accounts")}><Send className="size-4" /><span>{testing ? "正在发送…" : connectionText}</span></Button>
             {state.telegram.botUsername && <span className="text-[0.8125rem] text-muted-foreground">@{state.telegram.botUsername}</span>}
           </div>
           <div className="flex items-center gap-3">
-            {state.telegram.configured ? (
-              <>
-                <button type="button" className={ICON_BTN} aria-label="发送测试消息" title="发送测试消息" disabled={!main?.connected} onClick={() => void test()}><Send className="size-[18px]" /></button>
-                <button type="button" className={ICON_BTN} aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><ArrowLeftRight className="size-[18px]" /></button>
-              </>
-            ) : (
-              <button type="button" className={ICON_BTN} aria-label="去连接" title="去连接" onClick={() => goTo("accounts")}><ArrowLeftRight className="size-[18px]" /></button>
-            )}
+            {state.telegram.configured && <button type="button" className={ICON_BTN} aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><ArrowLeftRight className="size-[18px]" /></button>}
           </div>
         </div>
       </section>

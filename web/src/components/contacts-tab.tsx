@@ -4,6 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { Activity, Check, CardSim, Copy, Link2, Pencil, Plus, Send, Trash2, User, X } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CardName } from "@/components/card-name"
 import { cn } from "cn"
@@ -34,14 +35,15 @@ function cardLabels(state: AppState, contact: ContactView) {
   })
 }
 
-function Status({ contact }: { contact: ContactView }) {
+function Status({ contact, onInvite, busy, configured }: { contact: ContactView; onInvite: () => void; busy: boolean; configured: boolean }) {
   if (contact.connected) return <span className="rounded-full bg-(--ok-bg) px-2.5 py-0.5 text-[0.8125rem] text-(--ok)">已接通</span>
   if (contact.invitePending) return <span className="rounded-full bg-(--warn-bg) px-2.5 py-0.5 text-[0.8125rem] text-(--warn)" title="接通前收不到提醒；用量达到限额时仍会抄送给你">等待对方点开始</span>
-  return <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] text-muted-foreground">还没邀请</span>
+  return <Button type="button" variant="ghost" size="icon-lg" className={ICON_BTN} aria-label={configured ? `邀请 ${contact.name}` : "先连接 Telegram"} title={configured ? `邀请 ${contact.name}` : "先连接 Telegram"} disabled={busy} aria-busy={busy} onClick={onInvite}><Send className="size-[18px]" /></Button>
 }
 
 export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh: () => void; goTo: (tab: string) => void }) {
   const [adding, setAdding] = useState(false)
+  const [inviting, setInviting] = useState<string | null>(null)
   const [editing, setEditing] = useState<ContactView | null>(null)
   const [invite, setInvite] = useState<{ name: string; link: string } | null>(null)
   const subs = state.contacts.filter((c) => !c.isMain)
@@ -49,10 +51,16 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
   const th = "px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground"
 
   const reinvite = async (c: ContactView) => {
-    const r = await run(() => api<Invite>(`/api/contacts/${c.key}/invite`, { method: "POST" }))
-    if (r) { setInvite({ name: c.name, link: r.link }); refresh() }
+    setInviting(c.key)
+    try {
+      const r = await run(() => api<Invite>(`/api/contacts/${c.key}/invite`, { method: "POST" }))
+      if (r) { setInvite({ name: c.name, link: r.link }); refresh() }
+    } finally { setInviting(null) }
   }
-  const test = (c: ContactView) => void run(() => api("/api/telegram/test", { method: "POST", body: { contactKey: c.key } }), "测试消息已发送")
+  const test = async (c: ContactView) => {
+    const result = await run(() => api<{ queued?: boolean }>("/api/telegram/test", { method: "POST", body: { contactKey: c.key } }))
+    if (result) toast.success(result.queued ? "测试消息已提交发送" : "测试消息已发送")
+  }
   const remove = async (c: ContactView) => { if (await run(() => api(`/api/contacts/${c.key}`, { method: "DELETE" }))) refresh() }
 
   return (
@@ -88,12 +96,10 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                 {subs.map((c) => (
                   <tr key={c.key} className="border-b last:border-b-0">
                     <td className="p-3"><b>{c.name}</b></td>
-                    <td className="p-3"><Status contact={c} /></td>
+                    <td className="p-3"><Status contact={c} onInvite={() => state.telegram.configured ? void reinvite(c) : goTo("accounts")} busy={inviting === c.key} configured={state.telegram.configured} /></td>
                     <td className="hidden p-3 md:table-cell"><span className="inline-flex flex-wrap gap-x-3 gap-y-1">{cardLabels(state, c).map((l) => <span key={l} className="whitespace-nowrap">{l}</span>)}</span></td>
                     <td className="whitespace-nowrap p-3 text-right">
-                      {c.connected
-                        ? <button type="button" className={ICON_BTN} aria-label={`发测试消息给 ${c.name}`} title="发测试消息" onClick={() => test(c)}><Send className="size-[18px]" /></button>
-                        : <button type="button" className={ICON_BTN} aria-label={`重新邀请 ${c.name}`} title="重新邀请" onClick={() => void reinvite(c)}><Link2 className="size-[18px]" /></button>}
+                      {c.connected && <button type="button" className={ICON_BTN} aria-label={`发测试消息给 ${c.name}`} title="发测试消息" onClick={() => void test(c)}><Send className="size-[18px]" /></button>}
                       <button type="button" className={ICON_BTN} aria-label={`编辑 ${c.name}`} title="编辑" onClick={() => setEditing(c)}><Pencil className="size-[18px]" /></button>
                       <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.name}`} title="删除" onClick={() => void remove(c)}><Trash2 className="size-[18px]" /></button>
                     </td>
