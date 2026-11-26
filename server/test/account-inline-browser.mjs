@@ -18,6 +18,7 @@ bindChats(db, config.contacts);
 bindAccount(db, "100000000001");
 setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
 setLoginOk(db, true);
+db.prepare("UPDATE cards SET disconnected = 1 WHERE id = ?").run("data_b");
 setSetting(db, "telegram_bot_username", "sample_bot");
 setSetting(db, "telegram_relay_url", "https://relay.example.test");
 setSetting(db, "telegram_relay_token", "test-client-credential");
@@ -34,7 +35,7 @@ try {
   const id = new URL(worker.url()).host;
   const warm = await context.newPage();
   await warm.goto(`chrome-extension://${id}/options.html`);
-  await warm.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
+  assert.equal((await warm.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).status, 200);
   await warm.close();
   await worker.evaluate(async (bytes) => {
     await new Promise((resolve, reject) => {
@@ -72,7 +73,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`chrome-extension://${id}/options.html#accounts`);
   await page.getByRole("button", { name: "4 张卡", exact: true }).click();
-  const table = page.getByRole("table");
+  const table = page.getByRole("tabpanel", { name: "账号管理", exact: true }).getByRole("table");
   await table.getByText("副卡 A", { exact: true }).waitFor();
   const state = () => page.evaluate(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" })).data);
   const before = await state();
@@ -127,6 +128,9 @@ try {
   assert.equal(await table.getByRole("row").count(), 5);
   assert.deepEqual(await table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => row.cells.length)), [5, 5, 5, 5]);
   assert.equal((await state()).cards.length, 4);
+  const verifyConnection = async (table, view) => {
+    const beforeRequests = await page.evaluate(() => globalThis.inlineSaves.disconnects);
+    await table.getByRole("img", { name: "副卡 B 已断开", exact: true }).waitFor();
   assert.equal(await table.getByRole("button", { name: "断开 主卡", exact: true }).count(), 0);
   await table.getByRole("img", { name: "主卡已连接（不可断开）", exact: true }).waitFor();
   const disconnect = table.getByRole("button", { name: "断开 副卡 A", exact: true });
@@ -140,24 +144,39 @@ try {
   }, name);
   const connected = await tokenColor("--ok");
   assert.equal(connected.actual, connected.expected, "已连接副卡使用绿色状态图标");
+  await page.screenshot({ path: join(output, `${view}-connection.png`), fullPage: true });
   await disconnect.hover();
   const hover = await tokenColor("--bad");
   assert.equal(hover.actual, hover.expected, "副卡连接图标悬停变红");
+  await page.screenshot({ path: join(output, `${view}-connection-hover.png`), fullPage: true });
   await disconnect.click();
   const dialog = page.getByRole("alertdialog");
   await dialog.getByRole("heading", { name: "断开 副卡 A？", exact: true }).waitFor();
   await page.waitForFunction(() => document.activeElement?.textContent === "取消");
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
-  assert.equal(await page.evaluate(() => globalThis.inlineSaves.disconnects), 0);
+  assert.equal(await page.evaluate(() => globalThis.inlineSaves.disconnects), beforeRequests);
   await disconnect.click();
   await dialog.getByRole("button", { name: "确认断开", exact: true }).click();
-  await dialog.getByRole("alert").filter({ hasText: "手动下线功能尚未上线" }).waitFor();
-  assert.equal(await page.evaluate(() => globalThis.inlineSaves.disconnects), 1);
+  await page.getByText("断开连接功能待实现", { exact: true }).last().waitFor();
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => globalThis.inlineSaves.disconnects), beforeRequests, "确认待实现动作也不发出断开请求");
   const after = await state();
   assert.equal(after.cards.length, 4);
   assert.equal(after.cards.find((c) => c.id === "data_a").disconnected, false);
-  await page.screenshot({ path: join(output, "disconnect-not-released.png") });
-  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await page.screenshot({ path: join(output, `${view}-disconnect-not-released.png`) });
+  };
+  await verifyConnection(table, "accounts");
+  await page.getByRole("tab", { name: "概览", exact: true }).click();
+  await page.getByRole("tabpanel", { name: "账号管理", exact: true }).waitFor({ state: "hidden" });
+  await verifyConnection(page.getByRole("tabpanel", { name: "概览", exact: true }).getByRole("table"), "overview");
+  const overviewAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  assert.deepEqual(overviewAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), []);
+  await page.getByRole("tab", { name: "账号管理", exact: true }).click();
+  await page.getByRole("tabpanel", { name: "概览", exact: true }).waitFor({ state: "hidden" });
+  const fold = page.getByRole("button", { name: "4 张卡", exact: true });
+  await fold.waitFor();
+  if (await fold.getAttribute("aria-expanded") !== "true") await fold.click();
+  await table.getByText("副卡 A", { exact: true }).waitFor();
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await page.screenshot({ path: join(output, `accounts-${width}.png`), fullPage: true });
@@ -174,7 +193,7 @@ try {
   const darkAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   assert.deepEqual(darkAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), []);
   assert.deepEqual(errors, []);
-  console.log("账号表格回归通过：回车保存失焦、校验失败保留焦点、组词与重复回车保护、删除列移除且卡数不变、连接状态二次确认与真实409错误保留。");
+  console.log("账号表格回归通过：回车保存失焦、校验失败保留焦点、组词与重复回车保护、删除列移除且卡数不变、账号与概览复用连接状态、绿悬停红、取消不请求、断开只读与待实现提示且无断开请求。");
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

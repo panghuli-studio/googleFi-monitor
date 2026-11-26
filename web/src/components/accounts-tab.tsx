@@ -375,7 +375,7 @@ function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void
   const main = state.contacts.find((c) => c.isMain)
   const waiting = state.telegram.configured && !main?.connected && Boolean(main?.invitePending)
 
-  // The extension polls Telegram on an alarm; while the user is pressing Start, poll right away instead of waiting for it.
+  // While the user presses Start, synchronize the backend connection state without waiting for the maintenance alarm.
   useEffect(() => {
     if (!waiting || !isExtensionRuntime()) return
     const timer = setInterval(() => { void api("/api/browser/poll", { method: "POST" }).then(refresh).catch(() => {}) }, 3000)
