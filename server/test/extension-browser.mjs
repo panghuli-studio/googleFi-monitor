@@ -193,8 +193,8 @@ try {
   for (const group of groups) {
     await group.getByRole("button", { name: /^重命名 / }).waitFor();
     await group.getByRole("button", { name: /^(已登录|登录已失效)/ }).waitFor();
-    await group.getByRole("button", { name: /^从卡名识别联系人/ }).waitFor();
-    await group.getByRole("button", { name: /^自动扫描新卡/ }).waitFor();
+    await group.getByRole("button", { name: /^识别联系人/ }).waitFor();
+    await group.getByRole("button", { name: /^自动扫描/ }).waitFor();
   }
   const firstFold = groups[0].getByRole("button", { name: /^(折叠|展开) / });
   const secondFold = groups[1].getByRole("button", { name: /^(折叠|展开) / });
