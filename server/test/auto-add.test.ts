@@ -77,3 +77,22 @@ test("a tg id matching a connected contact uses it, and the switch turns detecti
   linkContactsFromNames(db, ACCOUNT);
   assert.equal(loadConfig(db).cards.find((c) => c.id === "data_a")!.contact, "c1");
 });
+
+test("a tg-<username> card name links to a contact, one contact per username and ignoring case", () => {
+  const db = configuredDb();
+  const cfg = loadConfig(db);
+  const a = cfg.cards.find((c) => c.id === "data_a")!;
+  const b = cfg.cards.find((c) => c.id === "data_b")!;
+  a.displayName = "tg-sample_tg01"; a.contact = null;
+  b.displayName = "tg-SAMPLE_TG01"; b.contact = null;
+  saveConfig(db, cfg, currentVersion(db), { allowIncomplete: true });
+  assert.equal(telegramIdFromName("tg-SampleUser"), "sampleuser");
+  assert.equal(telegramIdFromName("tg-ab"), null);
+  linkContactsFromNames(db, ACCOUNT);
+  const after = loadConfig(db);
+  const ca = after.cards.find((c) => c.id === "data_a")!.contact;
+  assert.ok(ca);
+  assert.equal(after.cards.find((c) => c.id === "data_b")!.contact, ca);
+  assert.equal((db.prepare("SELECT tg_id FROM contacts WHERE key = ?").get(ca) as { tg_id: string }).tg_id, "sample_tg01");
+  assert.equal(after.contacts.find((c) => c.key === ca)!.chatId, null);
+});
