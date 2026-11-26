@@ -1,0 +1,312 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, mock, test } from "node:test";
+import { Hono } from "hono";
+import { GrammyError } from "grammy";
+import { TelegramRelay } from "../../extension/src/telegram-relay.ts";
+import { createApp } from "../src/api.ts";
+import { openDb, type DB } from "../src/db.ts";
+import type { Invite } from "../src/contacts.ts";
+import { flushOutbox, type Sender } from "../src/notifier.ts";
+import { enqueue, insertEvent } from "../src/events.ts";
+import { createRelayApi, flushRelayMessages, handleRelayMessage, issueRelayPairing } from "../src/relay.ts";
+import type { RelayContactSnapshot, RelayPairResponse, RelayState } from "../src/relay-protocol.ts";
+import { setSetting } from "../src/store.ts";
+import { Service } from "../src/service.ts";
+import { configuredDb } from "./helpers.ts";
+
+const T = 1_800_000_000;
+const TOKEN = "123456:ABCDEFGHIJKLMNOPQRSTUVWX";
+const MAIN: RelayContactSnapshot = { key: "main", name: "管理员", isMain: true, usageText: "插件主卡：0.13 / 10 GB\n数据采集于 11/25 23:40（北京时间）" };
+const SUB: RelayContactSnapshot = { key: "sub", name: "副卡联系人", isMain: false, usageText: "插件副卡：0.04 / 10 GB\n数据采集于 11/25 23:39（北京时间）" };
+
+beforeEach(() => mock.timers.enable({ apis: ["Date"], now: T * 1000 }));
+afterEach(() => mock.timers.reset());
+
+function fixture(db: DB = openDb(":memory:")) {
+  setSetting(db, "telegram_token", TOKEN);
+  setSetting(db, "telegram_bot_username", "shared_fi_bot");
+  const sent: { chat: string; text: string }[] = [];
+  const sender: Sender = { async send(_token, chat, text) { sent.push({ chat, text }); } };
+  const app = new Hono().route("/relay", createRelayApi(db));
+  const call = (method: string, path: string, body?: unknown, token?: string) => app.request(`/relay${path}`, {
+    method,
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const pair = async (name = "这台电脑") => {
+    const pairing = issueRelayPairing(db);
+    const response = await call("POST", "/pair", { code: pairing.code, name });
+    assert.equal(response.status, 200);
+    return await response.json() as RelayPairResponse;
+  };
+  const snapshot = async (client: RelayPairResponse, contacts: RelayContactSnapshot[] = [MAIN, SUB]) => {
+    const response = await call("PUT", "/snapshot", { contacts }, client.token);
+    assert.equal(response.status, 200);
+    return await response.json() as RelayState;
+  };
+  const connect = async (client: RelayPairResponse, key: string, chat: string) => {
+    const response = await call("POST", "/invites", { contactKey: key }, client.token);
+    assert.equal(response.status, 200);
+    const invite = await response.json() as Invite;
+    assert.match(invite.link!, /^https:\/\/t\.me\/shared_fi_bot\?start=/);
+    assert.match(handleRelayMessage(db, chat, `/start ${invite.token}`)!, /已连接|已接通/);
+    return invite;
+  };
+  return { db, call, pair, snapshot, connect, sender, sent };
+}
+
+test("relay pairing is single-use, expires and never exposes the client credential in state", async () => {
+  const f = fixture();
+  const code = issueRelayPairing(f.db);
+  assert.equal(code.expiresAt - T, 600);
+  const paired = await f.call("POST", "/pair", { code: code.code, name: "我的 Chrome" });
+  assert.equal(paired.status, 200);
+  const client = await paired.json() as RelayPairResponse;
+  assert.ok(client.clientId && client.token);
+  assert.equal(client.botUsername, "shared_fi_bot");
+  assert.ok((await f.call("POST", "/pair", { code: code.code, name: "第二次" })).status >= 400);
+  const expired = issueRelayPairing(f.db);
+  mock.timers.tick(600_000);
+  assert.ok((await f.call("POST", "/pair", { code: expired.code, name: "过期" })).status >= 400);
+  const state = await f.call("GET", "/state", undefined, client.token);
+  assert.equal(state.status, 200);
+  const text = await state.text();
+  assert.ok(!text.includes(client.token));
+  assert.ok(!text.includes(TOKEN));
+  f.db.close();
+});
+
+test("relay requires a valid client credential and rejects binding identities supplied in snapshots", async () => {
+  const f = fixture();
+  const client = await f.pair();
+  for (const token of [undefined, "invalid-client-token"]) {
+    for (const [method, path, body] of [["GET", "/state", undefined], ["PUT", "/snapshot", { contacts: [MAIN] }], ["POST", "/invites", { contactKey: "main" }], ["POST", "/messages", { contactKey: "main", text: "hi", dedupKey: "1" }]] as const) {
+      assert.equal((await f.call(method, path, body, token)).status, 401, path);
+    }
+  }
+  const forged = await f.call("PUT", "/snapshot", { contacts: [{ ...MAIN, chatId: "777", connectedAt: T }] }, client.token);
+  assert.equal(forged.status, 400);
+  assert.equal((await f.call("PUT", "/snapshot", { contacts: [MAIN], storageState: { cookies: [] } }, client.token)).status, 400);
+  f.db.close();
+});
+
+test("pairing management requires the backend page origin and can revoke one client", async () => {
+  const f = fixture();
+  const svc = new Service({ db: f.db, dataDir: tmpdir(), sender: f.sender });
+  const app = createApp(svc, svc.login, { contentType: "text/plain", async render() { return ""; } }, "/nonexistent");
+  const call = (method: string, path: string, origin?: string) => app.request(path, { method, headers: { host: "fi.local", ...(origin ? { origin } : {}) } });
+  for (const origin of [undefined, "https://untrusted.example", "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]) {
+    assert.equal((await call("POST", "/api/telegram/relay/pairing", origin)).status, 403);
+  }
+  assert.equal((await call("POST", "/api/telegram/relay/pairing", "https://fi.local")).status, 200);
+  const client = await f.pair();
+  const other = await f.pair();
+  assert.equal((await call("DELETE", `/api/telegram/relay/clients/${client.clientId}`, "https://untrusted.example")).status, 403);
+  assert.equal((await call("DELETE", `/api/telegram/relay/clients/${client.clientId}`, "https://fi.local")).status, 200);
+  assert.equal((await f.call("GET", "/state", undefined, client.token)).status, 401);
+  assert.equal((await f.call("GET", "/state", undefined, other.token)).status, 200);
+  await svc.stop();
+  f.db.close();
+});
+
+test("central invitations bind the plugin contact and only expose that contact's usage", async () => {
+  const f = fixture();
+  const client = await f.pair();
+  const before = await f.snapshot(client);
+  assert.deepEqual(before.contacts.map((c) => c.chatId), [null, null]);
+  const invite = await f.connect(client, "sub", "2002");
+  const bound = await (await f.call("GET", "/state", undefined, client.token)).json() as RelayState;
+  assert.equal(bound.contacts.find((c) => c.key === "sub")?.chatId, "2002");
+  assert.equal(bound.contacts.find((c) => c.key === "sub")?.invitePending, false);
+  assert.equal(bound.contacts.find((c) => c.key === "main")?.chatId, null);
+  const own = handleRelayMessage(f.db, "2002", "/usage")!;
+  assert.match(own, /插件副卡：0\.04/);
+  assert.doesNotMatch(own, /插件主卡/);
+  assert.doesNotMatch(handleRelayMessage(f.db, "9999", "/usage") ?? "", /插件副卡|插件主卡/);
+  assert.doesNotMatch(handleRelayMessage(f.db, "9999", `/start ${invite.token}`) ?? "", /已接通/);
+  f.db.close();
+});
+
+test("a replacement or expired central invitation cannot bind another chat", async () => {
+  const f = fixture();
+  const client = await f.pair();
+  await f.snapshot(client, [MAIN]);
+  const invite = async () => await (await f.call("POST", "/invites", { contactKey: "main" }, client.token)).json() as Invite;
+  const old = await invite();
+  const current = await invite();
+  assert.doesNotMatch(handleRelayMessage(f.db, "1001", `/start ${old.token}`) ?? "", /已连接|已接通/);
+  mock.timers.tick((current.expiresAt - T) * 1000);
+  assert.doesNotMatch(handleRelayMessage(f.db, "1001", `/start ${current.token}`) ?? "", /已连接|已接通/);
+  const state = await (await f.call("GET", "/state", undefined, client.token)).json() as RelayState;
+  assert.equal(state.contacts[0].chatId, null);
+  f.db.close();
+});
+
+test("different clients keep identical contact keys isolated and label authorized sources", async () => {
+  const f = fixture();
+  const first = await f.pair("电脑一");
+  const second = await f.pair("电脑二");
+  await f.snapshot(first, [MAIN]);
+  await f.snapshot(second, [{ ...MAIN, usageText: "电脑二私有卡：8.00 GB" }]);
+  await f.connect(first, "main", "1001");
+  const state2 = await (await f.call("GET", "/state", undefined, second.token)).json() as RelayState;
+  assert.equal(state2.contacts[0].chatId, null);
+  const single = handleRelayMessage(f.db, "1001", "/usage")!;
+  assert.match(single, /电脑一/);
+  assert.match(single, /插件主卡：0\.13/);
+  assert.doesNotMatch(single, /电脑二私有卡/);
+  assert.ok((await f.call("POST", "/messages", { contactKey: "main", text: "不可发送", dedupKey: "forged" }, second.token)).status >= 400);
+  await f.connect(second, "main", "1001");
+  const both = handleRelayMessage(f.db, "1001", "/usage")!;
+  assert.match(both, /电脑一/);
+  assert.match(both, /电脑二/);
+  assert.match(both, /电脑二私有卡：8\.00/);
+  f.db.close();
+});
+
+test("offline clients retain their last snapshot time instead of claiming fresh collection", async () => {
+  const f = fixture();
+  const client = await f.pair("离线电脑");
+  await f.snapshot(client, [MAIN]);
+  await f.connect(client, "main", "1001");
+  mock.timers.tick(2 * 86_400_000);
+  const state = await (await f.call("GET", "/state", undefined, client.token)).json() as RelayState;
+  assert.equal(state.lastSyncedAt, T);
+  const text = handleRelayMessage(f.db, "1001", "/usage")!;
+  assert.match(text, /同步/);
+  assert.match(text, /数据采集于 11\/25 23:40/);
+  assert.doesNotMatch(text, /刚刚|实时/);
+  f.db.close();
+});
+
+test("repeated relay submissions and retries enqueue and send a notification only once", async () => {
+  const f = fixture();
+  const client = await f.pair();
+  await f.snapshot(client, [MAIN]);
+  await f.connect(client, "main", "1001");
+  const message = { contactKey: "main", text: "同一阈值提醒", dedupKey: "card:cycle:warning" };
+  for (let i = 0; i < 2; i++) assert.equal((await f.call("POST", "/messages", message, client.token)).status, 200);
+  const statusPath = `/messages?dedupKey=${encodeURIComponent(message.dedupKey)}`;
+  assert.deepEqual(await (await f.call("GET", statusPath, undefined, client.token)).json(), { status: "queued" });
+  const stranger = await f.pair();
+  assert.equal((await f.call("GET", statusPath, undefined, stranger.token)).status, 404);
+  await flushRelayMessages(f.db, f.sender);
+  assert.deepEqual(await (await f.call("GET", statusPath, undefined, client.token)).json(), { status: "sent" });
+  assert.deepEqual(f.sent, [{ chat: "1001", text: message.text }]);
+  assert.equal((await f.call("POST", "/messages", message, client.token)).status, 200);
+  await flushRelayMessages(f.db, f.sender);
+  assert.equal(f.sent.length, 1);
+  f.db.close();
+});
+
+test("notification deduplication is scoped to the client and rejects changed payloads", async () => {
+  const f = fixture();
+  const one = await f.pair("一");
+  const two = await f.pair("二");
+  await f.snapshot(one, [MAIN]);
+  await f.snapshot(two, [MAIN]);
+  await f.connect(one, "main", "1001");
+  await f.connect(two, "main", "1002");
+  const message = { contactKey: "main", text: "各自的提醒", dedupKey: "same-local-id" };
+  for (const client of [one, two]) assert.equal((await f.call("POST", "/messages", message, client.token)).status, 200);
+  assert.equal((await f.call("POST", "/messages", { ...message, text: "不同内容" }, one.token)).status, 409);
+  await Promise.all([flushRelayMessages(f.db, f.sender), flushRelayMessages(f.db, f.sender)]);
+  assert.deepEqual(f.sent.map((s) => s.chat).sort(), ["1001", "1002"]);
+  f.db.close();
+});
+
+test("removing a contact revokes its chat access and cancels its queued notification", async () => {
+  const f = fixture();
+  const client = await f.pair();
+  await f.snapshot(client, [MAIN, SUB]);
+  await f.connect(client, "sub", "2002");
+  assert.equal((await f.call("POST", "/messages", { contactKey: "sub", text: "应取消", dedupKey: "old-assignment" }, client.token)).status, 200);
+  await f.snapshot(client, [MAIN]);
+  assert.doesNotMatch(handleRelayMessage(f.db, "2002", "/usage") ?? "", /插件副卡/);
+  await flushRelayMessages(f.db, f.sender);
+  assert.deepEqual(f.sent, []);
+  f.db.close();
+});
+
+test("a queued notification is not redirected when its contact binds a different chat", async () => {
+  const f = fixture();
+  const client = await f.pair();
+  await f.snapshot(client, [MAIN]);
+  await f.connect(client, "main", "1001");
+  assert.equal((await f.call("POST", "/messages", { contactKey: "main", text: "旧聊天的提醒", dedupKey: "before-rebinding" }, client.token)).status, 200);
+  await f.connect(client, "main", "9999");
+  await flushRelayMessages(f.db, f.sender);
+  assert.deepEqual(f.sent, []);
+  assert.doesNotMatch(handleRelayMessage(f.db, "1001", "/usage") ?? "", /插件主卡/);
+  f.db.close();
+});
+
+test("client credentials, binding and pending messages survive a server database restart", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fi-relay-"));
+  const file = join(dir, "monitor.db");
+  try {
+    const first = fixture(openDb(file));
+    const client = await first.pair("持久电脑");
+    await first.snapshot(client, [MAIN]);
+    await first.connect(client, "main", "1001");
+    assert.equal((await first.call("POST", "/messages", { contactKey: "main", text: "重启后发送", dedupKey: "durable" }, client.token)).status, 200);
+    first.db.close();
+    const restored = fixture(openDb(file));
+    const state = await (await restored.call("GET", "/state", undefined, client.token)).json() as RelayState;
+    assert.equal(state.contacts[0].chatId, "1001");
+    assert.equal(state.lastSyncedAt, T);
+    await flushRelayMessages(restored.db, restored.sender);
+    assert.deepEqual(restored.sent, [{ chat: "1001", text: "重启后发送" }]);
+    restored.db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the extension confirms hub delivery and stops retrying failed or cancelled notifications", async () => {
+  for (const terminal of ["sent", "failed", "cancelled"] as const) {
+    const hub = fixture();
+    const local = configuredDb();
+    const app = new Hono().route("/relay", createRelayApi(hub.db));
+    const paths: string[] = [];
+    const request: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      assert.equal(url.origin, "https://hub.example");
+      paths.push(`${init?.method ?? "GET"} ${url.pathname}`);
+      return app.request(String(input), init);
+    };
+    const relay = new TelegramRelay(local, async () => {}, request);
+    await relay.pair("https://hub.example", issueRelayPairing(hub.db).code);
+    const invite = await relay.invite("c1");
+    assert.match(handleRelayMessage(hub.db, "1002", `/start ${new URL(invite.link).searchParams.get("start")}`)!, /已连接/);
+    await relay.sync();
+    const eventId = insertEvent(local, { kind: "threshold", cardId: "data_a", title: "用量提醒", detail: "用量提醒" })!;
+    enqueue(local, eventId, "contact", "c1", "用量提醒", "local-threshold");
+    const first = local.prepare("SELECT id FROM outbox WHERE event_id = ?").get(eventId) as { id: number };
+    const delivery = () => local.prepare("SELECT status, attempts FROM outbox WHERE id = ?").get(first.id) as { status: string; attempts: number };
+    assert.equal(await flushOutbox(local, relay.sender), 0);
+    assert.deepEqual(delivery(), { status: "pending", attempts: 0 });
+    if (terminal === "cancelled") {
+      const replacement = await relay.invite("c1");
+      handleRelayMessage(hub.db, "9999", `/start ${new URL(replacement.link).searchParams.get("start")}`);
+      await relay.sync();
+    }
+    const sender: Sender = terminal === "failed" ? { async send() {
+      throw new GrammyError("sendMessage refused", { ok: false, error_code: 403, description: "bot blocked" }, "sendMessage", {});
+    } } : hub.sender;
+    await flushRelayMessages(hub.db, sender);
+    mock.timers.tick(31_000);
+    await flushOutbox(local, relay.sender);
+    assert.deepEqual(delivery(), { status: terminal, attempts: 1 });
+    const reads = paths.length;
+    mock.timers.tick(3_600_000);
+    await flushOutbox(local, relay.sender);
+    assert.equal(paths.length, reads, "最终发送状态不能永远作为待发送重新轮询");
+    assert.equal(hub.sent.length, terminal === "sent" ? 1 : 0);
+    local.close();
+    hub.db.close();
+  }
+});
