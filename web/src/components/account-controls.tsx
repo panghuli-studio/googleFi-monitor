@@ -9,7 +9,7 @@ import { cn } from "cn"
 import { api, isExtensionRuntime, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { accountName, telegramIdOf } from "@/lib/usage-view"
 
-export const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+export const ICON_BTN = "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-transparent text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
 const MENU = "w-auto min-w-40 whitespace-nowrap"
 const TONE ={ ok: "text-(--ok)", bad: "text-(--bad)", off: "text-muted-foreground" }
 
@@ -41,7 +41,7 @@ export function AccountName({ state, account, refresh }: { state: AppState; acco
   if (!editing) {
     return (
       <div className="flex items-center gap-1">
-        <h2 className="min-w-0 break-words font-semibold">{accountName(state, account)}</h2>
+        <h2 className="min-w-0 truncate font-semibold" title={accountName(state, account)}>{accountName(state, account)}</h2>
         <button type="button" className={cn(ICON_BTN, "text-muted-foreground opacity-60 hover:opacity-100 focus-visible:opacity-100")} aria-label={`重命名 ${accountName(state, account)}`} title="重命名" onClick={() => { setValue(accountName(state, account)); setEditing(true) }}><Pencil className="size-[18px]" /></button>
       </div>
     )

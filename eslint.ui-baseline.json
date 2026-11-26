@@ -1,7 +1,6 @@
 {
   "extension/src/popup.tsx": 7,
   "web/src/components/account-controls.tsx": 10,
-  "web/src/components/account-header.tsx": 1,
   "web/src/components/card-connection-status.tsx": 1,
   "web/src/components/contacts-tab.tsx": 15,
   "web/src/components/daily-chart.tsx": 1,

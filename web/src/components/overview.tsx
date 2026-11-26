@@ -1,10 +1,11 @@
 "use client"
 
 import { useEffect, useId, useState } from "react"
-import { Gauge, Plus, RefreshCw, Smartphone, Plug, TriangleAlert, User } from "lucide-react"
+import { Gauge, Plus, RefreshCw, Smartphone, TriangleAlert, User, Wrench } from "lucide-react"
 
 import { AccountHeader } from "@/components/account-header"
 import { IgnoredList, RecMark } from "@/components/account-controls"
+import { CardAlertToggle } from "@/components/card-alert-toggle"
 import { CardConnectionStatus } from "@/components/card-connection-status"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { CardName } from "@/components/card-name"
@@ -41,7 +42,7 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
   const items = [...state.contacts]
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
     .map((c) => ({ value: c.key, label: c.name, disabled: isMain && !c.connected && c.key !== card.contact }))
-  if (!isMain) items.push({ value: "", label: "未设置联系人", disabled: false })
+  if (!isMain) items.push({ value: "", label: "未知", disabled: false })
   // 保存成功后保留所选值，直到刷新带回新的 card.contact，避免闪回旧值
   const value = chosen && chosen.from === card.contact ? chosen.value : card.contact ?? ""
   const change = async (v: string | null) => {
@@ -63,7 +64,7 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
   }
   return (
     <Select items={items} value={value} disabled={saving} onValueChange={(v) => void change(v)}>
-      <SelectTrigger size="sm" aria-label={`联系人 ${card.displayName}`} aria-busy={saving} className={cn("w-full min-w-32", value === "" && "border-(--warn) bg-(--warn-bg) text-(--warn)")}>
+      <SelectTrigger size="sm" aria-label={`联系人 ${card.displayName}`} aria-busy={saving} className={cn(value === "" && "border-(--warn) bg-(--warn-bg) text-(--warn)")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -204,13 +205,13 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
       <AccountHeader state={state} account={account} index={index} expanded={expanded} tableId={tableId} onToggle={() => setExpanded(!expanded)} refresh={refresh} relogin={relogin} rescan={rescan} />
       <div id={tableId} hidden={!expanded} className="overflow-x-auto">
-        <table className="w-full border-collapse">
+        <table className="w-full border-collapse md:table-fixed">
           <thead className="max-md:hidden">
             <tr>
-              <IconTh icon={Smartphone} label="卡" className="min-w-[190px]" lead />
+              <IconTh icon={Smartphone} label="卡" className="w-[30%] min-w-[190px]" lead />
               <IconTh icon={Gauge} label="用量" className="w-[34%]" />
-              {state.telegram.enabled && <IconTh icon={User} label="联系人" className="hidden md:table-cell" />}
-              <IconTh icon={Plug} label="连接状态" className="text-center" />
+              {state.telegram.enabled && <IconTh icon={User} label="联系人" className="hidden w-[24%] md:table-cell" />}
+              <IconTh icon={Wrench} label="操作" className="w-28 text-center" />
             </tr>
           </thead>
           <tbody>
@@ -237,7 +238,10 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
                   </td>
                 )}
                 <td className="p-3 text-center max-md:col-start-2 max-md:row-start-1 max-md:p-0">
-                  <CardConnectionStatus card={c} />
+                  <span className="inline-flex items-center justify-end">
+                    <CardAlertToggle state={state} card={c} refresh={refresh} />
+                    <CardConnectionStatus card={c} />
+                  </span>
                 </td>
               </tr>
             ))}

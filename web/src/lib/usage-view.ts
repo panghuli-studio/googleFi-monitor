@@ -22,7 +22,21 @@ export const totalGb = (cards: CardView[]) => cards.reduce((sum, c) => sum + (c.
 
 export const daysLeft = (account: AccountView, now: number) => (account.cycle ? Math.max(0, Math.ceil((account.cycle.end - now) / 86400)) : null)
 
-export const cardsWithoutContact = (state: AppState) => state.cards.filter((c) => c.role === "data_only" && !c.contact)
+export const cardsWithoutContact = (state: AppState) => state.cards.filter((c) => c.role === "data_only" && !c.contact && c.alertsEnabled)
+
+/** The account's cycle: used over the sum of its cards' limits. Cards without a reading for this cycle add nothing to `used`. */
+export const periodUsage = (cards: CardView[]) => {
+  const used = cards.reduce((sum, c) => sum + (c.usageGb ?? 0), 0)
+  const limit = cards.reduce((sum, c) => sum + c.limitGb, 0)
+  return { used, limit, percent: limit > 0 ? (used / limit) * 100 : 0 }
+}
+
+/** `11/20–12/19`: the cycle's first and last day in Fi's time zone. */
+export const cycleRange = (account: AccountView) => {
+  if (!account.cycle) return null
+  const day = (sec: number) => new Date(sec * 1000).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", month: "numeric", day: "numeric" })
+  return `${day(account.cycle.start)}–${day(account.cycle.end - 1)}`
+}
 
 /** The three first-run steps; the accounts page shows the checklist until all are done. */
 export const setupSteps = (state: AppState) => [

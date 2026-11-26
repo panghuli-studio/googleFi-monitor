@@ -286,6 +286,7 @@ export const MIGRATIONS: string[] = [
   `,
   `ALTER TABLE relay_contacts ADD COLUMN telegram_username TEXT;`,
   `UPDATE contacts SET name = substr(name, 4) WHERE tg_id IS NOT NULL AND lower(name) = 'tg-' || tg_id;`,
+  `ALTER TABLE cards ADD COLUMN alerts_enabled INTEGER NOT NULL DEFAULT 1;`,
 ];
 
 
