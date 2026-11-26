@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react"
 import { AccountName, DetectContactsToggle, LoginMenu, ScanMenu } from "@/components/account-controls"
 import { cn } from "cn"
 import { fmtDay, type AccountView, type AppState } from "@/lib/api"
+import { formatGb } from "@/lib/format-gb"
 import { accountCards, accountName, daysLeft, totalGb } from "@/lib/usage-view"
 
 export function AccountHeader({ state, account, index, expanded, tableId, onToggle, refresh, relogin, rescan }: {
@@ -41,7 +42,7 @@ export function AccountHeader({ state, account, index, expanded, tableId, onTogg
         <DetectContactsToggle account={account} refresh={refresh} />
         <ScanMenu account={account} refresh={refresh} rescan={rescan} />
         <p className="ml-3 text-[1.75rem] font-semibold leading-tight tabular-nums">
-          {totalGb(cards).toFixed(2)}
+          {formatGb(totalGb(cards))}
           <span className="ml-1 text-[0.8125rem] font-normal text-muted-foreground">GB</span>
         </p>
       </div>

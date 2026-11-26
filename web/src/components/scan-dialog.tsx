@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { api, type AppState, type ScanResult } from "@/lib/api"
+import { formatGb } from "@/lib/format-gb"
 
 /** Shows a scan result; new cards are added only after the user confirms. */
 export function ScanDialog({ state, result, onClose, onApplied }: { state: AppState; result: ScanResult | null; onClose: () => void; onApplied: () => void }) {
@@ -54,7 +55,7 @@ export function ScanDialog({ state, result, onClose, onApplied }: { state: AppSt
               <TableRow key={c.fiDeviceId}>
                 <TableCell className="font-medium">{c.name}</TableCell>
                 <TableCell>{c.role === "main" ? "主卡" : "Data-only SIM"}</TableCell>
-                <TableCell className="tabular-nums">{c.usageGb.toFixed(2)} GB</TableCell>
+                <TableCell className="tabular-nums">{formatGb(c.usageGb)} GB</TableCell>
                 <TableCell>
                   {c.roleConflict ? (
                     <Badge variant="destructive">类型与配置冲突</Badge>

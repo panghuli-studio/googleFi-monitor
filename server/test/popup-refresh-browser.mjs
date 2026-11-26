@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { URL } from "node:url";
 import { performance } from "node:perf_hooks";
 import { chromium } from "playwright";
+import { assertSameUsage, assertTotalsMatchCards, usageSnapshot } from "./gb-assert.mjs";
 
 const html = await readFile(new URL("./fixtures/account-2026-11.html", import.meta.url), "utf8");
 const names = ["Main Phone", "Data SIM A", "Data SIM B", "Data SIM C"];
@@ -125,11 +126,17 @@ try {
   const overviewUrl = `chrome-extension://${cached.id}/options.html#overview`;
   const gear = (page) => page.getByRole("button", { name: "打开概览", exact: true });
   assert.equal(await failing.getByRole("button", { name: "设置", exact: true }).count(), 0);
+  const popupUsage = await usageSnapshot(failing);
+  assertTotalsMatchCards(popupUsage, "弹窗");
   const optionsOpened = cached.context.waitForEvent("page");
   await gear(failing).click();
   const opened = await optionsOpened;
   await opened.waitForURL(overviewUrl);
   await opened.getByRole("tab", { name: "概览", exact: true }).and(opened.locator("[aria-selected=true]")).waitFor();
+  await opened.getByText(/ \/ [\d.]+ GB$/).first().waitFor();
+  const overviewUsage = await usageSnapshot(opened);
+  assertTotalsMatchCards(overviewUsage, "概览");
+  assertSameUsage(popupUsage, overviewUsage, "弹窗与概览");
   await opened.getByRole("tab", { name: /^基本设置/ }).click();
   await opened.getByRole("tab", { name: /^基本设置/ }).and(opened.locator("[aria-selected=true]")).waitFor();
   const pagesBefore = cached.context.pages().length;

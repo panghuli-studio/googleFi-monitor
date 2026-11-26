@@ -7,6 +7,7 @@ import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "cn"
 import type { AccountView, AppState } from "@/lib/api"
+import { formatGb } from "@/lib/format-gb"
 import { accountCards, accountName } from "@/lib/usage-view"
 
 const TOTAL = "total"
@@ -40,12 +41,12 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
         any = true
       }
     }
-    if (any) out[TOTAL] = Number(sum.toFixed(2))
+    if (any) out[TOTAL] = Number(formatGb(sum))
     return out
   })
   const points = rows.filter((r) => typeof r[TOTAL] === "number")
   const peak = points.reduce<Row | null>((best, r) => (best === null || (r[TOTAL] as number) > (best[TOTAL] as number) ? r : best), null)
-  const summary = peak ? `${accountName(state, account)}，最高 ${peak.day} ${(peak[TOTAL] as number).toFixed(2)} GB，共 ${points.length} 天` : ""
+  const summary = peak ? `${accountName(state, account)}，最高 ${peak.day} ${formatGb(peak[TOTAL] as number)} GB，共 ${points.length} 天` : ""
   const accountItems = accounts.map((a) => ({ value: a.id, label: accountName(state, a) }))
   const visible = series.filter((s) => !hiddenKeys.includes(s.key))
 
@@ -117,7 +118,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
           <ul className="sr-only" aria-label="每日用量数据">
             {points.map((r) => (
               <li key={String(r.day)}>
-                {r.day}：{series.filter((s) => typeof r[s.key] === "number").map((s) => `${s.label} ${(r[s.key] as number).toFixed(2)} GB`).join("，")}
+                {r.day}：{series.filter((s) => typeof r[s.key] === "number").map((s) => `${s.label} ${formatGb(r[s.key] as number)} GB`).join("，")}
               </li>
             ))}
           </ul>
@@ -142,7 +143,7 @@ function DailyTooltip({ active, payload, label, series }: { active?: boolean; pa
               <span aria-hidden className="size-2 rounded-full" style={{ background: s.color }} />
               {s.label}
             </span>
-            <span className="tabular-nums">{v.toFixed(2)}</span>
+            <span className="tabular-nums">{formatGb(v)}</span>
           </div>
         )
       })}
