@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { DB } from "./db.ts";
-import { listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
+import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
 import { mainDeviceReplacement, readAccount, saveStorageState } from "./collector.ts";
 import { closeIncident, latestSample, openIncidents, reevaluateAll } from "./events.ts";
 import type { LoginSession } from "./login.ts";
@@ -325,6 +325,14 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
     for (const [key, column] of [["autoScan", "auto_scan"], ["detectContacts", "detect_contacts"], ["openLogin", "open_login"]] as const) {
       if (typeof b[key] === "boolean") db.prepare(`UPDATE accounts SET ${column} = ? WHERE id = ?`).run(b[key] ? 1 : 0, id);
     }
+    if (b.detectContacts === true && id !== UNBOUND_ACCOUNT) linkContactsFromNames(db, id);
+    return c.json({ ok: true });
+  });
+
+  app.post("/api/accounts/:id/link-contacts", (c) => {
+    const id = c.req.param("id");
+    if (!hasAccount(db, id) || id === UNBOUND_ACCOUNT) return c.json({ error: "账号不存在" }, 404);
+    linkContactsFromNames(db, id);
     return c.json({ ok: true });
   });
 
