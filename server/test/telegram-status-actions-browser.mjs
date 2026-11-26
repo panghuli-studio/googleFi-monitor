@@ -21,8 +21,8 @@ state.telegram = { ...state.telegram, configured: true, botUsername: "fixture_bo
 state.contacts.find((c) => c.key === "c1").connected = false;
 state.contacts.find((c) => c.key === "c2").connected = false;
 state.contacts.find((c) => c.key === "c2").invitePending = true;
-state.contacts.push({ key: "c3", name: "已连接联系人", isMain: false, cardIds: [], connected: true, connectedAt: 1, invitePending: false, inviteExpiresAt: null, telegramUsername: null });
-state.contacts.push({ key: "c4", name: "有用户名联系人", isMain: false, cardIds: [], connected: true, connectedAt: 1, invitePending: false, inviteExpiresAt: null, telegramUsername: "verified_user" });
+state.contacts.push({ key: "c3", name: "已连接联系人", isMain: false, cardIds: [], connected: true, connectedAt: 1, invitePending: false, inviteExpiresAt: null, telegramUsername: null, telegramSource: null });
+state.contacts.push({ key: "c4", name: "有用户名联系人", isMain: false, cardIds: [], connected: true, connectedAt: 1, invitePending: false, inviteExpiresAt: null, telegramUsername: "verified_user", telegramSource: "verified" });
 const mainContact = state.contacts.find((c) => c.isMain);
 mainContact.connected = true;
 mainContact.telegramUsername = null;
@@ -67,14 +67,14 @@ try {
   const connected = page.getByRole("row").filter({ hasText: "已连接联系人" });
   await uninvited.getByRole("button", { name: "邀请 联系人 1", exact: true }).waitFor();
   assert.equal(await uninvited.getByText("还没邀请", { exact: true }).count(), 0);
-  assert.equal(await pending.getByTitle(/^等待对方点开始/).count(), 1);
+  assert.equal(await pending.getByRole("img", { name: "等待对方点开始" }).count(), 1);
   await pending.getByRole("button", { name: "邀请 联系人 2", exact: true }).waitFor();
   for (const row of [uninvited, pending, connected, page.getByRole("row").filter({ hasText: "有用户名联系人" })]) {
     const actionCell = row.getByRole("cell").last();
     assert.equal(await actionCell.locator("svg.lucide-send, svg.lucide-link-2").count(), 0, "操作列没有发送/邀请图标");
     assert.equal(await actionCell.getByRole("button", { name: /邀请|发测试消息|确认本人身份/ }).count(), 0, "操作列没有邀请或发送动作");
   }
-  assert.equal(await uninvited.getByRole("cell").last().getByRole("button").count(), 1, "操作列只有删除");
+  assert.deepEqual(await uninvited.getByRole("cell").last().getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["编辑 联系人 1", "删除 联系人 1"], "操作列只有编辑和删除");
   assert.equal(await uninvited.getByRole("cell").last().getByRole("button", { name: "删除 联系人 1", exact: true }).count(), 1);
   assert.equal(await page.getByText("已接通", { exact: true }).count(), 0);
   const colorOf = (locator) => locator.evaluate((el) => getComputedStyle(el).color);
@@ -85,9 +85,9 @@ try {
   assert.equal(await sendBtn(verified).textContent(), "@verified_user");
   assert.equal(await colorOf(sendBtn(verified)), ok);
   assert.equal(await sendBtn(main).textContent(), "@card_handle", "无 tg_id 时用主卡卡名里的 handle");
-  assert.equal(await colorOf(sendBtn(main)), ok);
+  assert.notEqual(await colorOf(sendBtn(main)), ok, "来自卡名的 handle 未验证，不是绿色");
   assert.equal(await sendBtn(connected).textContent(), "—");
-  assert.equal(await colorOf(sendBtn(connected)), ok, "取不到用户名时显示绿色的 —");
+  assert.equal(await colorOf(sendBtn(connected)), ok, "已接通但没有用户名：绿色的 —");
   assert.notEqual(await colorOf(uninvited.getByText("—", { exact: true })), ok, "未接通保持原色");
   assert.equal(await connected.getByRole("button", { name: /邀请/ }).count(), 0);
   await page.screenshot({ path: join(output, "contacts-1280.png"), fullPage: true });
@@ -117,7 +117,7 @@ try {
   await page.getByRole("dialog").getByRole("heading", { name: "邀请 联系人 1", exact: true }).waitFor();
   assert.equal(requests.filter((r) => r.path.endsWith("/c1/invite")).length, 1);
   await page.keyboard.press("Escape");
-  await uninvited.getByTitle(/^等待对方点开始/).waitFor();
+  await uninvited.getByRole("img", { name: "等待对方点开始" }).waitFor();
   const invitesOf = (key) => requests.filter((r) => r.path === `/api/contacts/${key}/invite`).length;
   const reinviteResponse = page.waitForResponse((r) => r.url().endsWith("/api/contacts/c2/invite"));
   await pending.getByRole("button", { name: "邀请 联系人 2", exact: true }).click();

@@ -351,6 +351,29 @@ try {
     await options.getByRole("tab", { name: "联系人", exact: true }).click();
   }
   {
+    const contactsPanel = options.getByRole("tabpanel", { name: "联系人" });
+    assert.equal(await contactsPanel.getByRole("heading").count(), 0, "联系人卡片内没有重复标题");
+    const rows = contactsPanel.getByRole("row").filter({ has: options.getByRole("button", { name: /^编辑 / }) });
+    assert.equal(await rows.count(), 3, "每个联系人一行");
+    for (let i = 0; i < 3; i++) assert.equal(await rows.nth(i).getByRole("button", { name: /^编辑 / }).count(), 1, "每行一个编辑入口");
+    const readContacts = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data.contacts;
+    const waitContact = async (key, check) => { let c; for (let i = 0; i < 50; i++) { c = (await readContacts()).find((x) => x.key === key); if (check(c)) break; await options.waitForTimeout(100); } return c; };
+    await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "编辑 联系人 1", exact: true }).click();
+    const edit = options.getByRole("dialog");
+    await edit.getByRole("textbox", { name: "Telegram", exact: true }).fill("@Typed_User");
+    await edit.getByRole("button", { name: "保存", exact: true }).click();
+    await edit.waitFor({ state: "hidden" });
+    const typed = await waitContact("c1", (c) => c?.telegramUsername === "typed_user");
+    assert.equal(typed.telegramUsername, "typed_user");
+    assert.equal(typed.telegramSource, "manual", "手填用户名在扩展里标 manual");
+    await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button").filter({ hasText: "@typed_user" }).waitFor();
+    await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "编辑 联系人 1", exact: true }).click();
+    await edit.getByRole("textbox", { name: "Telegram", exact: true }).fill("");
+    await edit.getByRole("button", { name: "保存", exact: true }).click();
+    await edit.waitFor({ state: "hidden" });
+    assert.equal((await waitContact("c1", (c) => c?.telegramUsername === null)).telegramSource, null, "清空后没有来源");
+  }
+  {
     const readCard = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data.cards.find((card) => card.id === "data_a");
     const waitCard = async (check) => { let card = await readCard(); for (let i = 0; i < 50 && !check(card); i++) { await options.waitForTimeout(100); card = await readCard(); } return card; };
     await options.getByRole("tab", { name: "概览", exact: true }).click();

@@ -394,11 +394,11 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
 
     // Chat bindings come only from invites, so a stale page can't overwrite or forge them.
     const bound = new Map(
-      (db.prepare("SELECT key, chat_id, connected_at, tg_id FROM contacts").all() as { key: string; chat_id: string | null; connected_at: number | null; tg_id: string | null }[]).map((r) => [r.key, r]),
+      (db.prepare("SELECT key, chat_id, connected_at, tg_id, tg_source FROM contacts").all() as { key: string; chat_id: string | null; connected_at: number | null; tg_id: string | null; tg_source: string | null }[]).map((r) => [r.key, r]),
     );
     db.prepare("DELETE FROM contacts").run();
-    const insContact = db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at, tg_id) VALUES (?, ?, ?, ?, ?)");
-    for (const c of cfg.contacts) insContact.run(c.key, c.name.trim(), bound.get(c.key)?.chat_id ?? null, bound.get(c.key)?.connected_at ?? null, bound.get(c.key)?.tg_id ?? null);
+    const insContact = db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at, tg_id, tg_source) VALUES (?, ?, ?, ?, ?, ?)");
+    for (const c of cfg.contacts) insContact.run(c.key, c.name.trim(), bound.get(c.key)?.chat_id ?? null, bound.get(c.key)?.connected_at ?? null, bound.get(c.key)?.tg_id ?? null, bound.get(c.key)?.tg_source ?? null);
     const keepContacts = new Set(cfg.contacts.map((c) => c.key));
     for (const k of bound.keys()) if (!keepContacts.has(k)) db.prepare("DELETE FROM invites WHERE contact_key = ?").run(k);
 

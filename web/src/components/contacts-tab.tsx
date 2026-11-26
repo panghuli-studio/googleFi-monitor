@@ -1,19 +1,23 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactElement } from "react"
 import { toast } from "sonner"
-import { Check, CardSim, Copy, Link2, Pencil, Plus, Trash2, X } from "lucide-react"
+import { Check, CardSim, Copy, Hourglass, Link2, Pencil, Plus, Trash2, User, Wrench, X } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CardName } from "@/components/card-name"
+import { ContactEditDialog } from "@/components/contact-edit-dialog"
+import { IconButton } from "@/components/contact-icon-button"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Field, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "cn"
 import { api, type AppState, type ContactView, type Invite } from "@/lib/api"
 import { accountName, connectedHandle, type GoTo } from "@/lib/usage-view"
-
-const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
-const BTN = "inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border px-4 font-medium hover:bg-secondary"
-const BTN_PRIMARY = "inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border border-primary bg-primary px-4 font-medium text-primary-foreground hover:brightness-110 disabled:opacity-50"
 
 async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> {
   try {
@@ -26,14 +30,27 @@ async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined>
   }
 }
 
-/** "账号 · 卡名" for every data-only card the contact is responsible for. */
-function cardLabels(state: AppState, contact: ContactView) {
-  return contact.cardIds.map((id) => {
+function Tip({ text, children }: { text: string; children: ReactElement }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={children} />
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** Every data-only card the contact is responsible for, with the account's colour index when there are several accounts. */
+function cardRefs(state: AppState, contact: ContactView) {
+  return contact.cardIds.flatMap((id) => {
     const card = state.cards.find((c) => c.id === id)
-    const account = state.accounts.find((a) => a.id === card?.accountId)
-    return { id, label: card ? `${account ? accountName(state, account) : ""} · ${card.displayName}` : id }
+    if (!card) return []
+    const account = state.accounts.find((a) => a.id === card.accountId)
+    const accountIndex = account ? state.accounts.indexOf(account) : -1
+    return [{ id, name: card.displayName, label: `${account ? accountName(state, account) : ""} · ${card.displayName}`, accountIndex, accountTitle: account ? accountName(state, account) : "" }]
   })
 }
+
+const UNVERIFIED_TIP: Record<string, string> = { manual: "手动填写，未验证", name: "来自卡名，未验证" }
 
 export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh: () => void; goTo: GoTo }) {
   const [adding, setAdding] = useState(false)
@@ -42,7 +59,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
   const [invite, setInvite] = useState<{ name: string; link: string } | null>(null)
   const listed = state.contacts
   const meOk = state.contacts.some((c) => c.isMain && c.connected)
-  const th = "px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground"
+  const manyAccounts = state.accounts.length > 1
 
   const reinvite = async (c: ContactView) => {
     setInviting(c.key)
@@ -58,83 +75,102 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
   const remove = async (c: ContactView) => { if (await run(() => api(`/api/contacts/${c.key}`, { method: "DELETE" }))) refresh() }
 
   return (
-    <div className="flex flex-col gap-6">
-      {!meOk && (
-        <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]">
-          <span aria-hidden className="text-(--warn)">i</span>
-          <span className="grow">先连接你的 Telegram</span>
-          <button type="button" className="inline-flex text-(--brand-text)" aria-label="去连接" title="去连接" onClick={() => goTo("settings")}><Link2 className="size-[18px]" /></button>
-        </div>
-      )}
-      <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label="联系人">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">联系人</h2>
-          <button type="button" className="inline-flex size-9 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground hover:brightness-110 disabled:opacity-50" aria-label="添加联系人" title={meOk ? "添加联系人" : "先连接你的 Telegram"} disabled={!meOk} onClick={() => setAdding(true)}>
-            <Plus className="size-[18px]" />
-          </button>
-        </div>
-        {listed.length === 0 ? (
-          <p className="text-muted-foreground">还没有联系人</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b">
-                  <th className={th}>昵称</th>
-                  <th className={th}>Telegram</th>
-                  <th className={cn(th, "hidden text-center md:table-cell")}><span className="inline-flex items-center justify-center" title="负责的卡"><CardSim className="size-4" /><span className="sr-only">负责的卡</span></span></th>
-                  <th className={th}><span className="sr-only">操作</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {listed.map((c) => (
-                  <tr key={c.key} className="border-b last:border-b-0">
-                    <td className="p-3"><span className="inline-flex items-center gap-1"><b>{c.name}</b><button type="button" className={ICON_BTN} aria-label={`编辑昵称 ${c.name}`} title="编辑昵称" onClick={() => setEditing(c)}><Pencil className="size-[18px]" /></button></span></td>
-                    <td className="p-3">
-                      {c.connected
-                        ? <button type="button" className="rounded-md font-medium text-(--ok) hover:underline" aria-label={`${connectedHandle(state, c) ? `@${connectedHandle(state, c)}，` : ""}发测试消息给 ${c.name}`} title="已接通，点击发送测试消息" onClick={() => void test(c)}>{connectedHandle(state, c) ? `@${connectedHandle(state, c)}` : "—"}</button>
-                        : <Button type="button" variant="ghost" size="sm" className="h-auto cursor-pointer rounded-md px-1 py-0.5 font-normal hover:bg-transparent hover:underline" aria-label={c.isMain ? "确认本人身份" : `邀请 ${c.name}`} title={c.isMain ? "去基本设置确认本人身份" : c.invitePending ? "等待对方点开始，点击重新邀请" : "点击发送邀请"} disabled={inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</Button>}
-                    </td>
-                    <td className="hidden p-3 md:table-cell">
-                      <div className="flex flex-col items-center gap-0.5">
-                        {cardLabels(state, c).map(({ id, label }) => <Button key={id} type="button" variant="link" size="sm" className="h-auto max-w-56 min-w-0 px-1 py-0.5 font-normal" aria-label={`查看 ${label}`} title={label} onClick={() => goTo("overview", { cardId: id })}><span className="truncate">{label}</span></Button>)}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap p-3 text-right">
-                      {!c.isMain && <button type="button" className={cn(ICON_BTN, "hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`删除 ${c.name}`} title="删除" onClick={() => void remove(c)}><Trash2 className="size-[18px]" /></button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <TooltipProvider delay={300}>
+      <div className="flex flex-col gap-6">
+        {!meOk && (
+          <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]">
+            <span aria-hidden className="text-(--warn)">i</span>
+            <span className="grow">先连接你的 Telegram</span>
+            <IconButton label="去连接" icon={<Link2 className="size-[18px]" />} className="size-8 text-(--brand-text)" onClick={() => goTo("settings")} />
           </div>
         )}
-      </section>
-      <ContactDialog open={adding} onOpenChange={setAdding} state={state} onSaved={(inv) => { refresh(); if (inv) setInvite(inv) }} />
-      <ContactDialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} state={state} contact={editing ?? undefined} onSaved={() => refresh()} />
-      <InviteDialog invite={invite} onClose={() => setInvite(null)} />
-    </div>
+        <section className="flex flex-col rounded-[20px] bg-card p-6 max-md:p-3" aria-label="联系人">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2">昵称</TableHead>
+                <TableHead className="h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2">Telegram</TableHead>
+                <TableHead className="hidden h-auto px-3 py-2 text-center text-[0.8125rem] text-muted-foreground md:table-cell"><Tip text="负责的卡"><span role="img" aria-label="负责的卡" tabIndex={0} className="inline-flex"><CardSim className="size-4" /></span></Tip></TableHead>
+                <TableHead className="h-auto w-px px-3 py-2 text-center text-[0.8125rem] text-muted-foreground max-md:px-2"><Tip text="操作"><span role="img" aria-label="操作" tabIndex={0} className="inline-flex"><Wrench className="size-4" /></span></Tip></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {listed.map((c) => {
+                const handle = connectedHandle(state, c)
+                const source = c.telegramSource === "verified" ? null : (c.telegramSource ?? (handle ? "name" : null))
+                const note = source ? UNVERIFIED_TIP[source] : undefined
+                return (
+                  <TableRow key={c.key} className="text-[0.9375rem] hover:bg-transparent">
+                    <TableCell className="p-3 max-md:px-2"><span className="block max-w-36 truncate font-semibold">{c.name}</span></TableCell>
+                    <TableCell className="p-3 max-md:px-2">
+                      {c.connected ? (
+                        <Tip text={note ? `已接通，点击发送测试消息（${note}）` : "已接通，点击发送测试消息"}>
+                          <Button type="button" variant="ghost" size="sm" className={cn("-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-medium hover:bg-transparent hover:underline", !note && "text-(--ok) hover:text-(--ok)")} aria-label={`${handle ? `@${handle}，` : ""}发测试消息给 ${c.name}`} onClick={() => void test(c)}>{handle ? `@${handle}` : "—"}</Button>
+                        </Tip>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          <Tip text={`${c.isMain ? "去基本设置确认本人身份" : c.invitePending ? "等待对方点开始，点击重新邀请" : "点击发送邀请"}${c.telegramUsername && c.telegramSource && c.telegramSource !== "verified" ? `（${UNVERIFIED_TIP[c.telegramSource]}）` : ""}`}>
+                            <Button type="button" variant="ghost" size="sm" className="-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-normal hover:bg-transparent hover:underline" aria-label={`${c.telegramUsername ? `@${c.telegramUsername}，` : ""}${c.isMain ? "确认本人身份" : `邀请 ${c.name}`}`} disabled={inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</Button>
+                          </Tip>
+                          {c.invitePending && (
+                            <Tip text="等待对方点开始"><span role="img" aria-label="等待对方点开始" tabIndex={0} className="inline-flex text-(--warn)"><Hourglass className="size-4" /></span></Tip>
+                          )}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden p-3 md:table-cell">
+                      <div className="flex flex-col items-center gap-0.5">
+                        {cardRefs(state, c).map((r) => (
+                          <Button key={r.id} type="button" variant="ghost" size="sm" className="h-auto max-w-56 min-w-0 gap-1.5 rounded-md px-1 py-0.5 font-normal text-muted-foreground hover:bg-transparent hover:text-(--brand-text) hover:underline" aria-label={`查看 ${r.label}`} title={r.label} onClick={() => goTo("overview", { cardId: r.id })}>
+                            {manyAccounts && <span title={r.accountTitle} aria-hidden className="text-[0.625rem] leading-none" style={{ color: `var(--acct-${(r.accountIndex % 5) + 1})` }}>●</span>}
+                            <span className="truncate">{r.name}</span>
+                          </Button>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell className="w-px p-3 max-md:px-2">
+                      <div className="flex items-center justify-end">
+                        <IconButton label={`编辑 ${c.name}`} tip="编辑" icon={<Pencil className="size-[18px]" />} onClick={() => setEditing(c)} />
+                        {c.isMain
+                          ? <IconButton label={`删除 ${c.name}（主卡联系人，先给主卡换联系人）`} tip="主卡联系人，先给主卡换联系人" icon={<Trash2 className="size-[18px]" />} disabled />
+                          : <IconButton label={`删除 ${c.name}`} tip="删除" icon={<Trash2 className="size-[18px]" />} danger onClick={() => void remove(c)} />}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+          {listed.length === 0 && <div role="img" aria-label="还没有联系人" className="flex flex-col items-center gap-3 px-4 py-12 text-muted-foreground"><User className="size-10" /></div>}
+          <div data-testid="add-row" className="flex justify-end border-t px-3 pt-2 max-md:px-2">
+            <IconButton outline label="添加联系人" tip={meOk ? "添加联系人" : "先连接 Telegram"} icon={<Plus className="size-[18px]" />} disabled={!meOk} onClick={() => setAdding(true)} />
+          </div>
+        </section>
+        <AddContactDialog open={adding} onOpenChange={setAdding} state={state} onSaved={(inv) => { refresh(); setInvite(inv) }} />
+        <ContactEditDialog contact={editing} onClose={() => setEditing(null)} onSaved={refresh} />
+        <InviteDialog invite={invite} onClose={() => setInvite(null)} />
+      </div>
+    </TooltipProvider>
   )
 }
 
-/** Add (name + the cards the contact looks after, then an invite link) or edit (same fields, no new link). */
-function ContactDialog({ open, onOpenChange, state, contact, onSaved }: {
+/** Name plus the cards the contact looks after; saving returns an invite link. */
+function AddContactDialog({ open, onOpenChange, state, onSaved }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   state: AppState
-  contact?: ContactView
-  onSaved: (invite?: { name: string; link: string }) => void
+  onSaved: (invite: { name: string; link: string }) => void
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>{open && <ContactForm key={contact?.key ?? "new"} state={state} contact={contact} onClose={() => onOpenChange(false)} onSaved={onSaved} />}</DialogContent>
+      <DialogContent>{open && <AddForm state={state} onClose={() => onOpenChange(false)} onSaved={onSaved} />}</DialogContent>
     </Dialog>
   )
 }
 
-function ContactForm({ state, contact, onClose, onSaved }: { state: AppState; contact?: ContactView; onClose: () => void; onSaved: (invite?: { name: string; link: string }) => void }) {
-  const [name, setName] = useState(contact?.name ?? "")
-  const [picked, setPicked] = useState<Set<string>>(new Set(contact?.cardIds ?? []))
+function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => void; onSaved: (invite: { name: string; link: string }) => void }) {
+  const [name, setName] = useState("")
+  const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const dataCards = state.cards.filter((c) => c.role === "data_only")
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
@@ -142,42 +178,38 @@ function ContactForm({ state, contact, onClose, onSaved }: { state: AppState; co
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true)
-    const body = contact ? { name: name.trim() } : { name: name.trim(), cardIds: [...picked] }
-    if (contact) {
-      if (await run(() => api(`/api/contacts/${contact.key}`, { method: "PUT", body }), "已保存")) { onSaved(); onClose() }
-    } else {
-      const inv = await run(() => api<Invite>("/api/contacts", { method: "POST", body }))
-      if (inv) { onSaved({ name: body.name, link: inv.link }); onClose() }
-    }
+    const body = { name: name.trim(), cardIds: [...picked] }
+    const inv = await run(() => api<Invite>("/api/contacts", { method: "POST", body }))
+    if (inv) { onSaved({ name: body.name, link: inv.link }); onClose() }
     setBusy(false)
   }
 
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
-      <DialogHeader><DialogTitle>{contact ? "编辑昵称" : "添加联系人"}</DialogTitle></DialogHeader>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="contact-name">昵称</label>
-        <input id="contact-name" required className="min-h-10 rounded-[14px] border bg-card px-3" value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
-      {!contact && <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+      <DialogHeader><DialogTitle>添加联系人</DialogTitle></DialogHeader>
+      <Field>
+        <FieldLabel htmlFor="contact-name">昵称</FieldLabel>
+        <Input id="contact-name" required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
         <legend className="p-0 text-[0.8125rem] text-muted-foreground">负责的卡</legend>
         <div className="flex flex-col rounded-[14px] border">
           {dataCards.map((c) => (
-            <label key={c.id} className="flex items-center gap-3 border-t px-4 py-3 first:border-t-0">
-              <input type="checkbox" checked={picked.has(c.id)} onChange={() => toggle(c.id)} />
+            <Label key={c.id} className="flex items-center gap-3 border-t px-4 py-3 first:border-t-0">
+              <Checkbox checked={picked.has(c.id)} onCheckedChange={() => toggle(c.id)} />
               <span className="inline-flex min-w-0 items-center gap-1">
                 {state.accounts.length > 1 && <span className="text-muted-foreground">{accountName(state, state.accounts.find((a) => a.id === c.accountId)!)} ·</span>}
                 <CardName card={c} index={state.cards.indexOf(c)} keySlot={false} />
               </span>
-            </label>
+            </Label>
           ))}
           {dataCards.length === 0 && <p className="px-4 py-3 text-[0.8125rem] text-muted-foreground">没有副卡</p>}
         </div>
-      </fieldset>}
-      <div className="flex justify-end gap-3">
-        <button type="button" className={BTN} onClick={onClose}>取消</button>
-        <button type="submit" className={BTN_PRIMARY} disabled={busy || !name.trim()}>{contact ? "保存" : "添加并生成邀请链接"}</button>
-      </div>
+      </fieldset>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>取消</Button>
+        <Button type="submit" disabled={busy || !name.trim()}>添加并生成邀请链接</Button>
+      </DialogFooter>
     </form>
   )
 }
@@ -195,17 +227,17 @@ function InviteDialog({ invite, onClose }: { invite: { name: string; link: strin
   }
   return (
     <Dialog open={!!invite} onOpenChange={(o) => { if (!o) { setCopied(false); onClose() } }}>
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         {invite && (
           <div className="flex flex-col gap-4">
             <DialogHeader><DialogTitle>邀请 {invite.name}</DialogTitle></DialogHeader>
             <p className="text-muted-foreground">把链接发给对方，对方点「开始」后自动接通。24 小时内有效，仅限一次。</p>
             <div className="flex items-center gap-3">
-              <input readOnly value={invite.link} aria-label="邀请链接" className="min-h-10 grow rounded-[14px] border bg-background px-3" onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" className={cn(ICON_BTN, "border-border")} aria-label="复制" title={copied ? "已复制" : "复制"} onClick={() => void copy()}>{copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />}</button>
+              <Input readOnly value={invite.link} aria-label="邀请链接" className="grow" onFocus={(e) => e.currentTarget.select()} />
+              <IconButton outline label="复制" tip={copied ? "已复制" : "复制"} icon={copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />} onClick={() => void copy()} />
             </div>
             <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p className="text-[0.8125rem] text-muted-foreground">等待对方点「开始」…</p></div>
-            <div className="flex justify-end"><button type="button" className={cn(ICON_BTN, "border-border")} aria-label="关闭" title="关闭" onClick={onClose}><X className="size-[18px]" /></button></div>
+            <div className="flex justify-end"><IconButton outline label="关闭" icon={<X className="size-[18px]" />} onClick={onClose} /></div>
           </div>
         )}
       </DialogContent>

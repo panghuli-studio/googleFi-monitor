@@ -369,6 +369,12 @@ try {
   await page.reload();
   await mainRow().getByRole("img", { name: "已识别，在联系人列表里", exact: true }).waitFor();
   assert.equal(await mainRow().getByRole("button", { name: /识别到 tg-/ }).count(), 0);
+  const manual = await page.evaluate(async (c) => (await chrome.runtime.sendMessage({ type: "monitor:request", path: `/api/contacts/${c.key}`, method: "PUT", body: { name: c.name, telegramUsername: "owner_main" } })).status, mainContact);
+  assert.equal(manual, 200);
+  await page.reload();
+  await mainRow().getByRole("combobox", { name: /^联系人 主卡/ }).waitFor();
+  assert.equal((await state()).contacts.find((c) => c.key === mainContact.key).telegramSource, "manual");
+  assert.equal(await mainRow().getByRole("img", { name: "已识别，在联系人列表里", exact: true }).count(), 0, "手填的用户名与卡名一致也不显示已识别");
   assert.equal(await putMain({ contact: other.key }), 200);
   await page.reload();
   await mainRow().getByRole("combobox", { name: /^联系人 主卡/ }).filter({ hasText: other.name }).waitFor();
