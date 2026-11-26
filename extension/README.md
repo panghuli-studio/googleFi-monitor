@@ -36,3 +36,12 @@ npm run test:extension
 ```
 
 最后一项构建完整扩展，在独立 Chromium 配置中验证实际扩展页面、浏览器重启后的数据恢复、深浅主题、窄屏及无障碍。只使用脱敏样本，不访问真实账号或发送真实 Telegram 消息。截图保存在 `.scratch/extension-visual/`。真实用户 Chrome 登录及采集需要另行现场验证，自动检查不能替代它。
+
+账期切换回归（独立 Chromium，脱敏四卡样本）：
+
+```bash
+npm run build:extension
+node server/test/extension-rollover-browser.mjs
+```
+
+验证新账期仅上报一天、摘要包含历史用量、主卡本期无记录时仍能识别登录并自动同步，且只发一次账户页 GET。2026-11-26 已另行在用户 Chrome 验证真实四卡恢复采集。
