@@ -4,6 +4,8 @@ import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Bell, Check, ChevronDown, ClipboardPaste, Gauge, RefreshCw, ScanFace, Send, ShieldAlert, ShieldCheck, Pencil, Trash2, Unplug, X, User, UserCheck, UserPlus, Plus, ArrowLeftRight } from "lucide-react"
 
+import { TelegramRelayConnection } from "@/components/telegram-relay-connection"
+import { Button } from "@/components/ui/button"
 import { CardName } from "@/components/card-name"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "cn"
@@ -412,11 +414,13 @@ function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void
   const test = async () => {
     try {
       await api("/api/telegram/test", { method: "POST", body: { contactKey: main?.key } })
-      toast.success("测试消息已发送")
+      toast.success(isExtensionRuntime() ? "测试消息已提交发送" : "测试消息已发送")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     }
   }
+
+  if (isExtensionRuntime() && (!state.telegram.configured || replacing)) return <TelegramRelayConnection refresh={refresh} initialUrl={state.telegram.relayUrl ?? ""} />
 
   if (!state.telegram.configured || replacing) {
     return (
@@ -444,12 +448,12 @@ function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void
     return (
       <>
         <p className="text-muted-foreground">机器人 @{bot} 已就绪</p>
+        {state.telegram.error && <p role="alert" className="text-sm text-destructive">{state.telegram.error}</p>}
         {main?.invitePending ? (
-          <>
-            <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p>等待你在 Telegram 里点「开始」…</p></div>
-            <button type="button" className={cn(BTN, "w-fit")} onClick={() => void connect()}><RefreshCw className="size-[18px]" />重新连接</button>
-            {state.telegram.error && <p role="alert" className="rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem] text-(--bad)">{state.telegram.error}</p>}
-          </>
+          <div className="flex flex-col gap-3">
+            <p role="status" className="text-muted-foreground">等待 Telegram 接通，收到确认后这里会自动更新。</p>
+            <Button type="button" variant="outline" className="w-fit" onClick={() => void connect()}>重新打开连接</Button>
+          </div>
         ) : (
           <button type="button" className={cn(BTN_PRIMARY, "w-fit")} onClick={() => void connect()}>在 Telegram 里连接 ↗</button>
         )}

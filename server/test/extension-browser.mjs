@@ -19,6 +19,14 @@ async function mockFi(worker, pages) {
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return originalFetch(input, init);
+      if (url.origin === "https://relay.example.test") {
+        if (url.pathname === "/relay/snapshot") {
+          const { contacts } = JSON.parse(init.body);
+          return Response.json({ botUsername: "sample_bot", lastSyncedAt: Math.floor(Date.now() / 1000), contacts: contacts.map((c, i) => ({ key: c.key, chatId: String(1001 + i), connectedAt: 1, invitePending: false, inviteExpiresAt: null })) });
+        }
+        if (url.pathname === "/relay/messages") return Response.json({ ok: true, status: "queued" });
+        throw new Error("Unexpected relay request in test");
+      }
       if (url.origin !== "https://fi.google.com") throw new Error("Unexpected external request in test");
       const authuser = url.searchParams.get("authuser");
       globalThis.fiSessionReads.push(authuser);
@@ -54,7 +62,6 @@ bindAccount(db, "100000000001");
 setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
 setLoginOk(db, true);
 setSetting(db, "telegram_bot_username", "sample_bot");
-setSetting(db, "telegram_token", "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ");
 const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
   fetcher: ((first, second) => (state, timeout, authuser) => (authuser === 1 ? second : first)(state, timeout))(
     fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB })]),
@@ -62,6 +69,8 @@ const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async
   ),
 });
 assert.equal((await svc.collectNow()).ok, true);
+setSetting(db, "telegram_relay_url", "https://relay.example.test");
+setSetting(db, "telegram_relay_token", "test-client-credential");
 const bytes = Array.from(db.export());
 db.close();
 {

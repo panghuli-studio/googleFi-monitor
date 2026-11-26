@@ -4,9 +4,10 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, ClipboardPaste, Send } from "lucide-react"
 
+import { TelegramRelayConnection, TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "cn"
-import { api, ApiError, saveConfig, type AppState } from "@/lib/api"
+import { api, ApiError, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
 
 const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-secondary disabled:opacity-50"
 const SELECT = "min-h-10 rounded-[14px] border bg-card px-3"
@@ -35,7 +36,7 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
   const test = async () => {
     try {
       await api("/api/telegram/test", { method: "POST", body: { contactKey: main?.key } })
-      toast.success("测试消息已发送")
+      toast.success(isExtensionRuntime() ? "测试消息已提交发送" : "测试消息已发送")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     }
@@ -89,7 +90,8 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
         </section>
       )}
 
-      <ReplaceBotDialog open={replacing} onOpenChange={setReplacing} refresh={refresh} />
+      {!isExtensionRuntime() && <TelegramRelayPairing />}
+      {isExtensionRuntime() ? <Dialog open={replacing} onOpenChange={setReplacing}><DialogContent><DialogHeader><DialogTitle>连接网页版后台</DialogTitle></DialogHeader><TelegramRelayConnection initialUrl={state.telegram.relayUrl ?? ""} refresh={() => { refresh(); setReplacing(false) }} /></DialogContent></Dialog> : <ReplaceBotDialog open={replacing} onOpenChange={setReplacing} refresh={refresh} />}
     </div>
   )
 }
