@@ -205,7 +205,7 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
       <AccountHeader state={state} account={account} index={index} expanded={expanded} tableId={tableId} onToggle={() => setExpanded(!expanded)} refresh={refresh} relogin={relogin} rescan={rescan} />
       <div id={tableId} hidden={!expanded} className="overflow-x-auto">
         <table className="w-full border-collapse">
-          <thead>
+          <thead className="max-md:hidden">
             <tr>
               <IconTh icon={Smartphone} label="卡" className="min-w-[190px]" lead />
               <IconTh icon={Gauge} label="用量" className="w-[34%]" />
@@ -215,18 +215,18 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
           </thead>
           <tbody>
             {bySeverity(cards).map((c) => (
-              <tr key={c.id} id={`card-${c.id}`} data-focused={flashed === c.id || undefined} className="border-b last:border-b-0 data-focused:bg-secondary">
-                <td className="whitespace-nowrap p-3 font-semibold">
+              <tr key={c.id} id={`card-${c.id}`} data-focused={flashed === c.id || undefined} className="border-b last:border-b-0 data-focused:bg-secondary max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-2 max-md:px-1 max-md:py-3">
+                <td className="min-w-0 whitespace-nowrap p-3 font-semibold max-md:col-start-1 max-md:row-start-1 max-md:p-0">
                   <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={`编辑 ${c.displayName}`} onClick={() => onEdit(c)}>
                     <CardName card={c} index={state.cards.indexOf(c)} />
                   </button>
                   {c.status === "unavailable" && <span role="img" aria-label="无法更新" title={c.statusReason ?? "无法更新"} className="ml-2 inline-flex align-middle text-(--warn)"><TriangleAlert className="size-[18px]" /></span>}
                   <RecMark state={state} card={c} account={account} refresh={refresh} />
                 </td>
-                <td className="p-3">
-                  <div className="mb-1 flex justify-between text-[0.8125rem] tabular-nums">
-                    <span>{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span>
-                    <span className="text-muted-foreground">{c.percent === null ? "" : `${Math.round(c.percent)}%`}</span>
+                <td className="p-3 max-md:col-span-2 max-md:row-start-2 max-md:p-0">
+                  <div className="mb-1 flex justify-between gap-3 text-[0.8125rem] tabular-nums">
+                    <span className="whitespace-nowrap">{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span>
+                    <span className="whitespace-nowrap text-muted-foreground">{c.percent === null ? "" : `${Math.round(c.percent)}%`}</span>
                   </div>
                   <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName}（${c.warningPercent}% 时提醒）`} />
                   {c.status === "unavailable" && c.statusReason && <p className="mt-1 text-xs text-muted-foreground">{c.statusReason}</p>}
@@ -236,7 +236,7 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
                     <ContactSelect state={state} card={c} refresh={refresh} />
                   </td>
                 )}
-                <td className="p-3 text-center">
+                <td className="p-3 text-center max-md:col-start-2 max-md:row-start-1 max-md:p-0">
                   <CardConnectionStatus card={c} />
                 </td>
               </tr>
