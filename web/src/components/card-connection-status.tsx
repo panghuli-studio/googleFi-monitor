@@ -24,7 +24,7 @@ export function CardConnectionStatus({ card }: { card: CardView }) {
       <AlertDialogContent initialFocus={cancel}>
         <AlertDialogHeader>
           <AlertDialogTitle>断开 {card.displayName}？</AlertDialogTitle>
-          <AlertDialogDescription>断开后，这张副卡将无法使用 Google Fi 移动数据。请确认这是你要停用的卡。</AlertDialogDescription>
+          <AlertDialogDescription>断开连接功能待实现，当前确认操作不会改变此卡的连接状态。</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel ref={cancel}>取消</AlertDialogCancel>
