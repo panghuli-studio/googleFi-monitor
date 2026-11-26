@@ -79,3 +79,18 @@ test("auto-disconnect migration: data-only SIMs on, main lines off, and new card
     { id: "main_01", auto_disconnect: 0 },
   ]);
 });
+
+test("contact-name migration strips tg- only from names that equal tg-<tg_id>", () => {
+  const db = openDb(":memory:", MIGRATIONS.length - 1);
+  db.prepare(
+    `INSERT INTO contacts (key, name, chat_id, tg_id) VALUES
+      ('c1', 'tg-zhx60403', '', 'zhx60403'),
+      ('c2', 'TG-BotByte', '', 'botbyte'),
+      ('c3', '老王', '', 'wang12345'),
+      ('c4', 'tg-other', '', 'wang12345'),
+      ('c5', 'tg-nobody', '', NULL)`,
+  ).run();
+  migrate(db);
+  const names = Object.fromEntries((db.prepare("SELECT key, name FROM contacts").all() as { key: string; name: string }[]).map((r) => [r.key, r.name]));
+  assert.deepEqual(names, { c1: "zhx60403", c2: "BotByte", c3: "老王", c4: "tg-other", c5: "tg-nobody" });
+});

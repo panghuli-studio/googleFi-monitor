@@ -97,6 +97,23 @@ test("a tg-<username> card name links to a contact, one contact per username and
   assert.equal(after.contacts.find((c) => c.key === ca)!.chatId, null);
 });
 
+test("a card named only tg-<username> creates a contact named without the prefix", () => {
+  const db = configuredDb();
+  const cfg = loadConfig(db);
+  const a = cfg.cards.find((c) => c.id === "data_a")!;
+  a.displayName = "tg-Zhx60403"; a.contact = null;
+  saveConfig(db, cfg, currentVersion(db), { allowIncomplete: true });
+  linkContactsFromNames(db, ACCOUNT);
+  const after = loadConfig(db);
+  const contact = after.contacts.find((c) => c.key === after.cards.find((x) => x.id === "data_a")!.contact)!;
+  assert.equal(contact.name, "Zhx60403");
+  assert.equal((db.prepare("SELECT tg_id FROM contacts WHERE key = ?").get(contact.key) as { tg_id: string }).tg_id, "zhx60403");
+  a.contact = null;
+  saveConfig(db, after, currentVersion(db), { allowIncomplete: true });
+  linkContactsFromNames(db, ACCOUNT);
+  assert.equal(loadConfig(db).cards.find((c) => c.id === "data_a")!.contact, contact.key);
+});
+
 
 test("known card names always follow Fi while preserving thresholds and contacts", async () => {
   const db = configuredDb();
