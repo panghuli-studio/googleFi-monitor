@@ -67,7 +67,7 @@ export function linkContactsFromNames(db: DB, accountId: string) {
       const used = new Set(cfg.contacts.map((c) => c.key));
       while (used.has(`contact_${n}`)) n++;
       key = `contact_${n}`;
-      cfg.contacts.push({ key, name: card.displayName.replace(TG_ID, "").replace(/[\s·\-_]+$/, "").trim() || `tg-${tg}`, chatId: null });
+      cfg.contacts.push({ key, name: card.displayName.replace(TG_ID, "").replace(/[\s·\-_]+$/, "").trim() || TG_ID.exec(card.displayName)![1], chatId: null });
       created.set(tg, key);
     }
     card.contact = key;
