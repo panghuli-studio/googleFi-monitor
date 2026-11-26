@@ -182,7 +182,7 @@ try {
     await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
     await options.reload();
     await options.getByRole("tab", { name: "基本设置", exact: true }).click();
-    await options.getByRole("heading", { name: "检查频率", exact: true }).waitFor();
+    await options.getByRole("heading", { name: "流量更新间隔", exact: true }).waitFor();
     await options.screenshot({ path: join(output, `settings-${theme}-1280.png`), fullPage: true });
     const axe = await new AxeBuilder({ page: options }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(axe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), [], `设置页无障碍检查：${theme}`);

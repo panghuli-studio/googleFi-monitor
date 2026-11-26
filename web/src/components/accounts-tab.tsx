@@ -108,7 +108,7 @@ function ScanMenu({ account, refresh, rescan }: { account: AccountView; refresh:
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup value={account.autoScan ? "on" : "off"} onValueChange={(v) => void setFlag(account, "autoScan", v === "on")}>
           <DropdownMenuRadioItem value="off">自动扫描新卡：关闭</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="on">自动扫描新卡：开启（随检查频率）</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="on">自动扫描新卡：开启（随流量更新间隔）</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

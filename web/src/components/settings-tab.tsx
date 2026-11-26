@@ -6,13 +6,13 @@ import { ArrowLeftRight, ClipboardPaste, Send } from "lucide-react"
 
 import { TelegramRelayConnection, TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "cn"
 import { api, ApiError, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
 
 const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent hover:bg-secondary disabled:opacity-50"
-const SELECT = "min-h-10 rounded-[14px] border bg-card px-3"
-const INTERVALS = [2, 6, 12, 24]
 
 export function SettingsTab({ state, refresh, goTo, appearance, telegramError }: {
   state: AppState
@@ -24,17 +24,6 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
   const [replacing, setReplacing] = useState(false)
   const [testing, setTesting] = useState(false)
   const main = state.contacts.find((c) => c.isMain)
-  const intervals = INTERVALS.includes(state.intervalHours) ? INTERVALS : [...INTERVALS, state.intervalHours].sort((a, b) => a - b)
-
-  const setInterval = async (hours: number) => {
-    try {
-      await saveConfig(state, (cfg) => { cfg.intervalHours = hours })
-      toast.success("已保存")
-      refresh()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e))
-    }
-  }
   const test = async () => {
     setTesting(true)
     try {
@@ -69,15 +58,7 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
       </section>
       )}
 
-      <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
-        <h2 className="text-lg font-semibold">检查频率</h2>
-        <div>
-          <label htmlFor="iv" className="sr-only">检查频率</label>
-          <select id="iv" className={cn(SELECT, "w-full max-w-[420px]")} value={state.intervalHours} title="Google Fi 的数据约延迟一天，检查更勤不会更及时，只会增加被风控的可能。" onChange={(e) => void setInterval(Number(e.target.value))}>
-            {intervals.map((n) => <option key={n} value={n}>每 {n} 小时</option>)}
-          </select>
-        </div>
-      </section>
+      <UsageIntervalForm key={state.intervalHours} state={state} refresh={refresh} />
 
       {appearance && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-card p-6">
@@ -90,6 +71,39 @@ export function SettingsTab({ state, refresh, goTo, appearance, telegramError }:
       {isExtensionRuntime() ? <Dialog open={replacing} onOpenChange={setReplacing}><DialogContent><DialogHeader><DialogTitle>连接网页版后台</DialogTitle></DialogHeader><TelegramRelayConnection initialUrl={state.telegram.relayUrl ?? ""} refresh={() => { refresh(); setReplacing(false) }} /></DialogContent></Dialog> : <ReplaceBotDialog open={replacing} onOpenChange={setReplacing} refresh={refresh} />}
     </div>
   )
+}
+
+function UsageIntervalForm({ state, refresh }: { state: AppState; refresh: () => void }) {
+  const [minutes, setMinutes] = useState(String(Math.round(state.intervalHours * 60)))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+  const save = async () => {
+    const value = Number(minutes)
+    if (!minutes.trim() || !Number.isInteger(value) || value < 1) {
+      setError("请输入至少 1 分钟的整数间隔")
+      return
+    }
+    setSaving(true)
+    setError("")
+    try {
+      await saveConfig(state, (cfg) => { cfg.intervalHours = value / 60 })
+      toast.success("流量更新间隔已保存")
+      refresh()
+    } catch (e) { setError(e instanceof Error ? e.message : "保存失败，请重试") }
+    finally { setSaving(false) }
+  }
+  return <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
+    <h2 className="text-lg font-semibold">流量更新间隔</h2>
+    <form noValidate className="flex max-w-[420px] flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
+      <Label htmlFor="usage-interval">更新间隔（分钟）</Label>
+      <div className="flex items-center gap-3">
+        <Input id="usage-interval" type="number" min={1} step={1} required disabled={saving} value={minutes} aria-invalid={Boolean(error)} aria-describedby={error ? "usage-interval-error usage-interval-help" : "usage-interval-help"} onChange={(e) => { setMinutes(e.target.value); setError("") }} />
+        <Button type="submit" disabled={saving}>{saving ? "保存中…" : "保存"}</Button>
+      </div>
+      <p id="usage-interval-help" className="text-sm text-muted-foreground">每隔 {Math.round(state.intervalHours * 60)} 分钟自动更新流量。</p>
+      {error && <p id="usage-interval-error" role="alert" className="text-sm text-destructive">{error}</p>}
+    </form>
+  </section>
 }
 
 function ReplaceBotDialog({ open, onOpenChange, refresh }: { open: boolean; onOpenChange: (o: boolean) => void; refresh: () => void }) {
