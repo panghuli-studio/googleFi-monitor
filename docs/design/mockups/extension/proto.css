@@ -347,3 +347,41 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 .selic { display: inline-flex; color: var(--sim); }
 .selic svg { width: 16px; height: 16px; }
 @media (max-width: 760px) { .chart-head .chartsel { flex-basis: 100%; } .chartsel .ctsel { max-width: 100%; } }
+
+/* 账号头：网格，宽屏 A 单行、B 两行；窄屏两行（名称 + 总用量 / 账期 + 图标按钮） */
+.ghead { display: grid; align-items: center; gap: var(--s1) var(--s3); }
+.ghead.ha { grid-template-columns: auto 1fr auto auto; grid-template-areas: "n c i t"; }
+.ghead.hb { grid-template-columns: 1fr auto auto; grid-template-areas: "n i t" "c . ."; }
+.ghead .hn { grid-area: n; min-width: 0; flex-wrap: nowrap; gap: var(--s2); }
+.ghead .hn h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ghead .hc { grid-area: c; gap: var(--s4); white-space: nowrap; }
+.ghead.hb .hc { padding-left: 44px; }
+.ghead .hi { grid-area: i; justify-self: end; }
+.ghead .ht { grid-area: t; justify-self: end; }
+@media (max-width: 760px) {
+  .ghead.ha, .ghead.hb { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n t" "c i"; }
+  .ghead .hc, .ghead.hb .hc { padding-left: 0; }
+  .table.cards td.nm { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .table.cards td.nm .cardlink { min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  .table.cards td.nm .rec { margin-left: 0; flex: none; }
+  .chart text { font-size: 12.5px; }
+}
+/* 卡表固定列宽：多个账号的表上下对齐 */
+@media (min-width: 761px) {
+  .table.cards { table-layout: fixed; }
+  .table.cards th.c-card { width: 40%; }
+  .table.cards th.c-use { width: 30%; }
+  .table.cards th.c-ct { width: 22%; }
+  .table.cards th.c-cn { width: 8%; }
+  .table.cards td.nm { overflow: hidden; text-overflow: ellipsis; }
+}
+/* 联系人页：负责的卡用次要色，悬停才出现品牌色；等待中的沙漏 */
+.linkbtn { color: var(--fg-2); }
+.linkbtn:hover { color: var(--brand-text); }
+.linkbtn .acct-dot { font-style: normal; }
+.pend { display: inline-flex; vertical-align: middle; margin-left: var(--s1); color: var(--warn); }
+.pend svg { width: 16px; height: 16px; }
+/* 弹窗：合并提醒条，缩短用量条让卡名完整 */
+.strip .nclink { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; }
+.strip .nclink svg { width: 16px; height: 16px; color: var(--brand-text); }
+.crow { grid-template-columns: minmax(0, 1fr) 48px 74px; gap: var(--s2); }

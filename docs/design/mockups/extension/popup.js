@@ -50,18 +50,17 @@ function alertBanner() {
 }
 function cardRows(list) {
   return list.map((c) => { const lv = level(c); const st = lv === "ok" ? "" : `，${levelText(c)} ${P.pct(c)}%`;
-    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${esc(c.name)}：限额 ${c.limit} GB，${c.warn}% 提醒"><span class="cname">${lv !== "ok" ? `<span aria-hidden="true" style="color:var(--${lv})">▲ </span>` : ""}${cname(c)}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
+    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${esc(c.name)}：限额 ${c.limit} GB，${c.warn}% 提醒"><span class="cname">${lv !== "ok" ? `<span aria-hidden="true" style="color:var(--${lv})">▲ </span>` : ""}${cname(c, false)}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
 }
 function strips() {
   const worst = sorted().find((c) => level(c) !== "ok");
-  const out = [];
-  if (worst && S.get("health") === "ok") {
-    const note = alertNote(worst);
-    out.push(`<div class="strip ${level(worst) === "bad" ? "bad" : ""}" role="alert"><span class="ico" aria-hidden="true">▲</span><span class="grow"><b>${esc(worst.name)} 已用 ${P.pct(worst)}%</b> · ${note}</span></div>`);
-  }
   const nc = noContact();
-  if (nc.length) out.push(`<div class="strip" role="note"><span class="ico" aria-hidden="true">i</span><span class="grow">${t("pop.nocontact", { n: nc.length })}</span><a class="footicon" style="color:var(--brand-text)" href="${goto("#/contacts")}" aria-label="${t("pop.nocontact.cta")}" title="${t("pop.nocontact.cta")}">${ic("plus")}</a></div>`);
-  return out.join("");
+  const alert = worst && S.get("health") === "ok" ? worst : null;
+  if (!alert && !nc.length) return "";
+  const lv = alert ? level(alert) : "warn";
+  const aPart = alert ? `<span role="alert" title="${esc(alert.name)} ${t("pop.alert.t", { name: "", p: P.pct(alert) }).trim()} · ${alertNote(alert)}"><span class="ico" aria-hidden="true">▲</span> ${esc(alert.name.replace(/ tg-.*/, ""))} ${P.pct(alert)}%</span>` : "";
+  const nPart = nc.length ? `<a class="nclink" href="${goto("#/contacts")}" title="${t("pop.nocontact", { n: nc.length })} · ${t("pop.nocontact.cta")}"><span class="ico" aria-hidden="true">i</span> ${t("pop.nocontact", { n: nc.length })} ${ic("plus")}</a>` : "";
+  return `<div class="strip ${lv === "bad" ? "bad" : ""}">${aPart}${aPart && nPart ? '<span aria-hidden="true">·</span>' : ""}${nPart}</div>`;
 }
 function runView() {
   const groups = P.accounts().map((a, i) => `<section class="group acct" style="--acct:var(--acct-${i + 1})" aria-label="${esc(a.name)}"><div class="acct-head"><span><b>${esc(a.name)}</b> <span class="sm muted">${a.cycle.range}</span></span><span class="num"><b>${total(a.id)}</b> <span class="sm muted">GB</span></span></div>${cardRows(sorted(a.id))}</section>`).join("");
