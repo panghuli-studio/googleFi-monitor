@@ -2,19 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { ArrowLeftRight, Check, ClipboardPaste, Send } from "lucide-react"
+import { ArrowLeftRight, Check, ClipboardPaste, Copy, ExternalLink, Hourglass, LoaderCircle, RefreshCw, Send, TriangleAlert } from "lucide-react"
 
 import { TelegramRelayConnection } from "@/components/telegram-relay-connection"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { api, ApiError, isExtensionRuntime, type AppState, type Invite } from "@/lib/api"
-import { ICON_BTN } from "@/components/account-controls"
-
-const BTN = "inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border px-4 font-medium hover:bg-secondary"
-const BTN_PRIMARY = "inline-flex min-h-10 items-center justify-center gap-2 rounded-[14px] border border-primary bg-primary px-4 font-medium text-primary-foreground hover:brightness-110 disabled:opacity-50"
 
 export function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void }) {
   const [token, setToken] = useState("")
   const [busy, setBusy] = useState(false)
+  const [manual, setManual] = useState(false)
   const [bad, setBad] = useState(false)
   const [replacing, setReplacing] = useState(false)
   const bot = state.telegram.botUsername
@@ -22,14 +20,14 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
   const needsConfirm = state.telegram.configured && !main?.connected
   const waiting = needsConfirm && Boolean(main?.invitePending)
   const [link, setLink] = useState<string | null>(null)
-  const [linkError, setLinkError] = useState("")
+  const [linkError, setLinkError] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const preparing = needsConfirm && isExtensionRuntime() && !link && !linkError
 
   // The extension prepares the confirmation link as soon as the dialog opens, so the user gets a real anchor and no popup has to be opened after an await.
   const prepare = useCallback(async () => {
     try { setLink((await api<Invite>("/api/contacts/main/invite", { method: "POST" })).link) }
-    catch (e) { setLinkError(e instanceof Error ? e.message : "无法生成确认链接") }
+    catch { setLinkError(true) }
     finally { setRetrying(false) }
   }, [])
   const prepared = useRef(false)
@@ -52,10 +50,12 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
     try {
       await api("/api/telegram/token", { method: "PUT", body: { token: value } })
       setToken("")
+      setManual(false)
       setReplacing(false)
       refresh()
     } catch (e) {
       setBad(true)
+      setManual(true)
       toast.error(e instanceof ApiError ? e.message : String(e))
     } finally {
       setBusy(false)
@@ -66,13 +66,15 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
       const text = await navigator.clipboard.readText()
       await save(text)
     } catch {
-      toast.error("无法读取剪贴板，请在下面手动输入")
+      setManual(true)
+      toast.error("无法读取剪贴板，请手动输入")
     }
   }
-  const connect = async () => {
+  const generate = async (openChat: boolean) => {
     try {
       const invite = await api<Invite>("/api/contacts/main/invite", { method: "POST" })
-      window.open(invite.link, "_blank", "noopener")
+      setLink(invite.link)
+      if (openChat) window.open(invite.link, "_blank", "noopener")
       refresh()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
@@ -86,65 +88,69 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
       toast.error(e instanceof Error ? e.message : String(e))
     }
   }
+  const copy = () => {
+    if (link) void navigator.clipboard.writeText(link).then(() => toast.success("链接已复制"), () => toast.error("无法复制"))
+  }
 
   if (isExtensionRuntime() && (!state.telegram.configured || replacing)) return <TelegramRelayConnection refresh={refresh} initialUrl={state.telegram.relayUrl ?? ""} />
 
   if (!state.telegram.configured || replacing) {
     return (
-      <>
-        <p className="text-muted-foreground">在 BotFather 创建机器人，复制 token 后点「粘贴 token」</p>
+      <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => void paste()}><ClipboardPaste className="size-[18px]" />粘贴 token</button>
-          <a className={BTN} href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">打开 BotFather ↗</a>
+          <Button type="button" disabled={busy} onClick={() => void paste()}><ClipboardPaste />粘贴 token</Button>
+          <a className={buttonVariants({ variant: "outline" })} href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">BotFather<ExternalLink /></a>
         </div>
-        <details open={bad}>
-          <summary className="cursor-pointer text-[0.8125rem] text-muted-foreground">或手动输入</summary>
-          <form className="mt-3 flex items-start gap-3" onSubmit={(e) => { e.preventDefault(); void save(token) }}>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="tok" className="sr-only">机器人 token</label>
-              <input id="tok" type="password" autoComplete="off" placeholder="粘贴 BotFather 给你的 token" className="min-h-10 w-72 rounded-[14px] border bg-card px-3" value={token} aria-invalid={bad} aria-describedby={bad ? "tok-e" : undefined} onChange={(e) => setToken(e.target.value)} />
-              {bad && <span id="tok-e" className="text-[0.8125rem] text-(--bad)">这个 token 不对，请重新复制。</span>}
+        <p className="text-sm text-muted-foreground">在 BotFather 创建机器人，复制 token</p>
+        {manual && (
+          <form className="flex items-start gap-3" onSubmit={(e) => { e.preventDefault(); void save(token) }}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <Input id="tok" type="password" autoComplete="off" aria-label="机器人 token" value={token} aria-invalid={bad} aria-describedby={bad ? "tok-e" : undefined} onChange={(e) => setToken(e.target.value)} />
+              {bad && <span id="tok-e" role="alert" className="text-[0.8125rem] text-(--bad)">token 不对</span>}
             </div>
-            <button type="submit" className="inline-flex size-10 items-center justify-center rounded-full border border-primary bg-primary text-primary-foreground disabled:opacity-50" aria-label="保存并验证" title="保存并验证" disabled={busy || !token.trim()}><Check className="size-[18px]" /></button>
+            <Button type="submit" size="icon-lg" aria-label="保存并验证" title="保存并验证" disabled={busy || !token.trim()}><Check /></Button>
           </form>
-        </details>
-      </>
+        )}
+      </div>
     )
   }
   if (!main?.connected) {
     return (
-      <>
-        <p className="text-muted-foreground">{isExtensionRuntime() ? "后台已连接，" : ""}机器人 @{bot} 已就绪，请在 Telegram 中确认身份。</p>
+      <div className="flex flex-col gap-3">
         {state.telegram.error && <p role="alert" className="text-sm text-destructive">{state.telegram.error}</p>}
         {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
-        {isExtensionRuntime() ? (
-          <div className="flex flex-col gap-3">
-            {link ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <a className={BTN_PRIMARY} href={link} target="_blank" rel="noopener noreferrer">前往 Telegram 确认连接</a>
-                <button type="button" className={BTN} onClick={() => { void navigator.clipboard.writeText(link).then(() => toast.success("链接已复制"), () => toast.error("无法复制，请使用左侧按钮打开")) }}>复制链接</button>
-              </div>
-            ) : preparing ? <p role="status" className="text-muted-foreground">正在准备确认链接…</p> : null}
-            {linkError && <div className="flex flex-col gap-2"><p role="alert" className="text-sm text-destructive">{linkError}</p><Button type="button" variant="outline" className="w-fit" disabled={retrying} onClick={() => { setRetrying(true); setLinkError(""); void prepare() }}>重新生成链接</Button></div>}
-            {link && <p role="status" className="text-muted-foreground">待 Telegram 确认，请在打开的聊天中点“开始”。</p>}
+        {isExtensionRuntime() && linkError ? (
+          <div role="alert" className="flex items-center gap-2">
+            <TriangleAlert className="size-[18px] text-(--bad)" />
+            <span>无法生成链接</span>
+            <Button type="button" variant="outline" size="icon-lg" aria-label="重新生成链接" title="重新生成链接" disabled={retrying} onClick={() => { setRetrying(true); setLinkError(false); void prepare() }}><RefreshCw /></Button>
           </div>
+        ) : preparing ? (
+          <p role="status" className="flex items-center gap-2 text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /><span className="sr-only">正在准备链接</span></p>
         ) : (
           <>
-            {main?.invitePending && <p role="status" className="text-muted-foreground">待 Telegram 确认，请在打开的聊天中点“开始”。</p>}
-            <Button type="button" className="w-fit" onClick={() => void connect()}>前往 Telegram 确认连接</Button>
+            <div className="flex flex-wrap items-center gap-3">
+              {isExtensionRuntime() && link
+                ? <a className={buttonVariants()} href={link} target="_blank" rel="noopener noreferrer"><Send />前往 Telegram 确认</a>
+                : <Button type="button" onClick={() => void generate(true)}><Send />前往 Telegram 确认</Button>}
+              {link && <Button type="button" variant="outline" size="icon-lg" aria-label="复制链接" title="复制链接" onClick={copy}><Copy /></Button>}
+              {link && <Button type="button" variant="outline" size="icon-lg" aria-label="重新生成链接" title="重新生成链接" onClick={() => isExtensionRuntime() ? void prepare() : void generate(false)}><RefreshCw /></Button>}
+            </div>
+            {(link || waiting) && <p role="status" className="flex items-center gap-1 text-sm text-muted-foreground"><Hourglass className="size-4" />点“开始”</p>}
           </>
         )}
-      </>
+      </div>
     )
   }
   return (
-    <>
-    <p className="flex items-center gap-1 text-muted-foreground">
-      已连接到 @{bot}。
-      <button type="button" className={ICON_BTN} aria-label="发送测试消息" title="发送测试消息" onClick={() => void test()}><Send className="size-[18px]" /></button>
-      <button type="button" className={ICON_BTN} aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><ArrowLeftRight className="size-[18px]" /></button>
-    </p>
-    {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
-    </>
+    <div className="flex flex-col gap-2">
+      <p className="flex items-center gap-2">
+        <Check className="size-[18px] text-(--ok)" />
+        <b>@{bot}</b>
+        <Button type="button" variant="ghost" size="icon-lg" aria-label="发送测试消息" title="发送测试消息" onClick={() => void test()}><Send /></Button>
+        <Button type="button" variant="ghost" size="icon-lg" aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><ArrowLeftRight /></Button>
+      </p>
+      {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
+    </div>
   )
 }

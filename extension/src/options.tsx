@@ -3,7 +3,7 @@ import useSWR from "swr";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AppearanceMenu } from "@/components/appearance-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
@@ -14,7 +14,7 @@ import { SettingsTab } from "@/components/settings-tab";
 import { api, useAppState, type AppState } from "@/lib/api";
 import type { CardFocus, GoTo } from "@/lib/usage-view";
 import { BrowserLogin } from "./login-dialog";
-import { useTheme, type Theme } from "./theme";
+import { useTheme } from "./theme";
 
 const sections = [
   { id: "overview", title: "概览", description: "" },
@@ -79,6 +79,7 @@ export function Options() {
     <Toaster theme={theme} />
     <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
       <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong><span className="text-[0.8125rem] text-muted-foreground">0.1.0</span></div>
+      <AppearanceMenu mode={theme} onChange={setTheme} />
     </header>
     <Tabs orientation="vertical" value={tab} onValueChange={(value) => selectTab(String(value))} className="options-layout">
       <aside className="options-aside">
@@ -87,17 +88,15 @@ export function Options() {
         </TabsList>
       </aside>
       <main className="options-content">
-        {(tab !== "overview" || !state) && <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <h1 className="text-[1.75rem] font-semibold tracking-[-0.01em]">{current.title}</h1>
-        </div>}
+        <h1 className="sr-only">{current.title}</h1>
         {!state ? <div role="status">{error ? <Alert variant="destructive"><AlertTitle>无法读取本机监控数据</AlertTitle><AlertDescription>{error.message}<Button variant="outline" onClick={refresh}>重试</Button></AlertDescription></Alert> : <><Skeleton className="mb-4 h-28 w-full" /><Skeleton className="h-64 w-full" /><span className="sr-only">正在加载</span></>}</div> : <>
           <TabsContent value="overview">
-            <Overview title={current.title} state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLogin(true)} />
+            <Overview state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLogin(true)} />
           </TabsContent>
           <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={goTo} /></TabsContent>
           <TabsContent value="events"><EventsTab state={state} /></TabsContent>
           <TabsContent value="settings">
-            <SettingsTab state={state} refresh={refresh} telegramError={browserStatus?.telegramError} appearance={<Select value={theme} onValueChange={(value) => setTheme(value as Theme)}><SelectTrigger aria-label="颜色模式" className="min-h-10 w-[180px] rounded-[14px]"><SelectValue>{theme === "system" ? "跟随系统" : theme === "light" ? "浅色" : "深色"}</SelectValue></SelectTrigger><SelectContent><SelectItem value="system">跟随系统</SelectItem><SelectItem value="light">浅色</SelectItem><SelectItem value="dark">深色</SelectItem></SelectContent></Select>} />
+            <SettingsTab state={state} refresh={refresh} telegramError={browserStatus?.telegramError} />
           </TabsContent>
         </>}
         <BrowserLogin open={login} onOpenChange={setLogin} onDone={refresh} />

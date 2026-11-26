@@ -32,7 +32,6 @@ const PROBES = {
   导航容器: ["[role=tablist]", ["width", "rowGap", "paddingLeft", "backgroundColor"]],
   导航项: ["[data-slot=tabs-trigger]", ["height", "paddingLeft", "paddingRight", "columnGap", "fontSize", "fontWeight", "borderRadius", "color", "justifyContent"]],
   导航选中项: ["[data-slot=tabs-trigger][data-active]", ["backgroundColor", "color"]],
-  页面标题: ["main h1", ["fontSize", "fontWeight", "letterSpacing", "lineHeight", "marginBottom"]],
   内容区: ["main", ["width", "paddingLeft", "color"]],
   页面: ["body", ["fontSize", "lineHeight", "fontFamily", "backgroundColor", "color"]],
 };

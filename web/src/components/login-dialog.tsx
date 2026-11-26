@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import { Check, Keyboard, LoaderCircle, SendHorizontal, TriangleAlert, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { api } from "@/lib/api"
 import type RFBType from "@novnc/novnc"
 
@@ -23,6 +24,7 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   const [phase, setPhase] = useState<Phase>("starting")
   const [error, setError] = useState<string | null>(null)
   const [text, setText] = useState("")
+  const [typing, setTyping] = useState(false)
   const [remoteCopy, setRemoteCopy] = useState("")
 
   useEffect(() => {
@@ -88,44 +90,47 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   }
 
   return (
-    <DialogContent className="sm:max-w-4xl">
+    <DialogContent showCloseButton={false} className="sm:max-w-4xl">
       <DialogHeader>
         <DialogTitle>登录 Google</DialogTitle>
-        <DialogDescription>
-          下面是服务器上临时打开的一个真实浏览器。像平时一样登录 Google（包括二次验证），看到 Google Fi 账户页后点“登录完成”。关掉这个窗口不会中断登录，重新打开会接着上次的画面；要放弃请点“取消”。15 分钟无操作会自动关闭。
-        </DialogDescription>
       </DialogHeader>
       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border bg-muted">
         <div ref={screen} className="absolute inset-0" />
-        {phase === "starting" && <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">正在启动浏览器…</p>}
+        {phase === "starting" && <p role="status" className="absolute inset-0 flex items-center justify-center text-muted-foreground"><LoaderCircle className="size-6 animate-spin" /><span className="sr-only">正在启动浏览器</span></p>}
         {phase === "error" && (
-          <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-destructive">{error ?? "与登录浏览器的连接已断开，请关闭后重试"}</p>
+          <p role="alert" className="absolute inset-0 flex items-center justify-center gap-2 p-6 text-center text-sm text-(--bad)"><TriangleAlert className="size-4 shrink-0" />{error ?? "连接已断开"}</p>
         )}
       </div>
-      <div className="flex gap-2">
-        <Input
-          aria-label="要输入到远程浏览器的文字"
-          placeholder="在这里粘贴（如账号、验证码），点“发送”后输入到远程浏览器当前的输入框"
-          value={text}
-          disabled={phase !== "ready"}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && sendText()}
-        />
-        <Button variant="secondary" disabled={phase !== "ready" || !text} onClick={sendText}>
-          发送
-        </Button>
-      </div>
+      {typing && (
+        <div className="flex gap-2">
+          <Input
+            aria-label="要输入到远程浏览器的文字"
+            value={text}
+            disabled={phase !== "ready"}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && sendText()}
+          />
+          <Button variant="secondary" size="icon-lg" aria-label="发送" title="发送" disabled={phase !== "ready" || !text} onClick={sendText}>
+            <SendHorizontal />
+          </Button>
+        </div>
+      )}
       {remoteCopy && (
         <Input aria-label="远程浏览器里复制的文字" readOnly value={remoteCopy} onFocus={(e) => e.target.select()} />
       )}
-      <DialogFooter>
-        <Button variant="outline" onClick={cancel}>
-          取消
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="ghost" size="icon-lg" aria-label="输入文字" title="输入文字" aria-pressed={typing} onClick={() => setTyping((v) => !v)}>
+          <Keyboard />
         </Button>
-        <Button disabled={phase !== "ready"} onClick={finish}>
-          {phase === "finishing" ? "正在校验…" : "登录完成"}
-        </Button>
-      </DialogFooter>
+        <div className="flex gap-2">
+          <Button variant="outline" size="icon-lg" aria-label="取消" title="取消" onClick={cancel}>
+            <X />
+          </Button>
+          <Button size="icon-lg" aria-label="登录完成" title="登录完成" disabled={phase !== "ready"} aria-busy={phase === "finishing"} onClick={finish}>
+            {phase === "finishing" ? <LoaderCircle className="animate-spin" /> : <Check />}
+          </Button>
+        </div>
+      </div>
     </DialogContent>
   )
 }
