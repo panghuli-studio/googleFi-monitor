@@ -132,7 +132,8 @@ try {
     const beforeRequests = await page.evaluate(() => globalThis.inlineSaves.disconnects);
     await table.getByRole("img", { name: "副卡 B 已断开", exact: true }).waitFor();
   assert.equal(await table.getByRole("button", { name: "断开 主卡", exact: true }).count(), 0);
-  await table.getByRole("img", { name: "主卡已连接（不可断开）", exact: true }).waitFor();
+  assert.equal(await table.locator("tbody tr", { hasText: "主卡" }).first().locator("svg.lucide-plug").count(), 0, "主卡行连接格留空");
+  assert.ok(await table.getByRole("button", { name: /^断开 副卡/ }).count() >= 1, "副卡行仍有连接按钮");
   const disconnect = table.getByRole("button", { name: "断开 副卡 A", exact: true });
   const tokenColor = async (name) => disconnect.evaluate((el, name) => {
     const probe = document.createElement("span");
@@ -193,7 +194,7 @@ try {
   const darkAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   assert.deepEqual(darkAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), []);
   assert.deepEqual(errors, []);
-  console.log("账号表格回归通过：回车保存失焦、校验失败保留焦点、组词与重复回车保护、删除列移除且卡数不变、账号与概览复用连接状态、绿悬停红、取消不请求、断开只读与待实现提示且无断开请求。");
+  console.log("账号表格回归通过：回车保存失焦、校验失败保留焦点、组词与重复回车保护、删除列移除且卡数不变、账号与概览复用连接状态、绿悬停红、取消不请求、主卡行无连接按钮、副卡待实现提示且无断开请求。");
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });
