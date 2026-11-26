@@ -173,7 +173,7 @@ try {
   const renamed = panel.getByRole("region", { name: "工作账号", exact: true });
   await renamed.getByRole("heading", { name: "工作账号", exact: true }).waitFor();
   assert.equal((await state()).accounts[0].name, "工作账号");
-  for (const name of [/^已登录|^登录已失效/, /^从卡名识别联系人/, /^自动扫描新卡/]) await renamed.getByRole("button", { name }).waitFor();
+  for (const name of [/^已登录|^登录已失效/, /^识别联系人/, /^自动扫描/]) await renamed.getByRole("button", { name }).waitFor();
   await page.screenshot({ path: join(output, "overview-account-controls.png"), fullPage: true });
   assert.equal(await table.getByRole("columnheader", { name: "删除", exact: true }).count(), 0);
   assert.equal(await table.getByRole("columnheader", { name: "状态", exact: true }).count(), 0, "概览没有状态列");
@@ -228,6 +228,27 @@ try {
     await page.screenshot({ path: join(output, `overview-${width}.png`), fullPage: true });
     await page.evaluate(() => document.querySelectorAll("section[aria-label='Notifications alt+T'], ol.toaster").forEach((el) => { el.style.display = "none"; }));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}px 无横向溢出`);
+    for (const name of [/^已登录|^登录已失效/, /^识别联系人/, /^自动扫描/, /^(折叠|展开) /, /^重命名 /]) {
+      const button = renamed.getByRole("button", { name });
+      await button.waitFor();
+      const box = await button.boundingBox();
+      assert.ok(box.width >= 36 && box.height >= 36, `${width}px 头部按钮 ${name} 命中区域 ≥36px（${box.width}x${box.height}）`);
+      assert.ok(box.x >= 0 && box.x + box.width <= width, `${width}px 头部按钮 ${name} 在视口内`);
+    }
+    const [loginBox, scanBox] = await Promise.all([renamed.getByRole("button", { name: /^已登录|^登录已失效/ }).boundingBox(), renamed.getByRole("button", { name: /^自动扫描/ }).boundingBox()]);
+    assert.ok(scanBox.x > loginBox.x, `${width}px 操作按钮成组排列`);
+    await page.screenshot({ path: join(output, `header-${width}-light.png`), clip: await renamed.boundingBox() });
+    await renamed.getByRole("button", { name: /^已登录|^登录已失效/ }).click();
+    const menu = page.getByRole("menu");
+    await menu.waitFor();
+    assert.deepEqual(await menu.getByRole("menuitem").allInnerTexts(), ["重新登录"]);
+    await menu.getByRole("menuitemcheckbox", { name: "失效时自动登录" }).waitFor();
+    const menuBox = await menu.boundingBox();
+    assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= width, `${width}px 登录菜单不溢出`);
+    for (const item of await menu.locator("[role^=menuitem]").all()) assert.ok((await item.boundingBox()).height < 40, `${width}px 菜单项单行`);
+    await page.screenshot({ path: join(output, `header-${width}-menu.png`) });
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     assert.deepEqual(axe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })), []);
   }
