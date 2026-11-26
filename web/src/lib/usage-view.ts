@@ -33,5 +33,5 @@ export const setupSteps = (state: AppState) => [
 ]
 export const setupDone = (state: AppState) => setupSteps(state).every(Boolean)
 
-/** The Telegram id written into a card name as `tg-<id>`, as the server reads it. */
-export const telegramIdOf = (name: string) => /\btg-(\d{5,})\b/i.exec(name)?.[1] ?? null
+/** The Telegram id or username written into a card name as `tg-<handle>`, as the server reads it. */
+export const telegramIdOf = (name: string) => /\btg-([A-Za-z0-9_]{5,32})\b/i.exec(name)?.[1].toLowerCase() ?? null
