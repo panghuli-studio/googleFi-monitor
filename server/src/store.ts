@@ -313,7 +313,7 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
     if (mains.length > 1) errors.adminContact = "账号下出现多张主卡，无法确定管理员，管理通知暂停";
     else if (mains.length === 1 && !mains[0].contact) errors.adminContact ??= "主卡必须选择联系人（主卡联系人即管理员）";
   }
-  if (!finite(cfg.intervalHours) || cfg.intervalHours < 1 / 60) errors.intervalHours = "流量更新间隔至少 1 分钟";
+  if (!finite(cfg.intervalHours) || cfg.intervalHours < 1 / 60 || cfg.intervalHours > 24 || cfg.intervalHours !== Math.round(cfg.intervalHours * 60) / 60) errors.intervalHours = "流量更新间隔须为 1–1440 分钟的整数";
   if (!finite(cfg.timeoutMinutes) || cfg.timeoutMinutes < 1 || cfg.timeoutMinutes > 60) errors.timeoutMinutes = "采集超时须在 1–60 分钟";
   const ids = new Set<string>();
   const fiIds = new Set<string>();

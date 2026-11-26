@@ -79,8 +79,8 @@ function UsageIntervalForm({ state, refresh }: { state: AppState; refresh: () =>
   const [error, setError] = useState("")
   const save = async () => {
     const value = Number(minutes)
-    if (!minutes.trim() || !Number.isInteger(value) || value < 1) {
-      setError("请输入至少 1 分钟的整数间隔")
+    if (!minutes.trim() || !Number.isInteger(value) || value < 1 || value > 1440) {
+      setError("请输入 1–1440 分钟的整数间隔")
       return
     }
     setSaving(true)
@@ -97,10 +97,10 @@ function UsageIntervalForm({ state, refresh }: { state: AppState; refresh: () =>
     <form noValidate className="flex max-w-[420px] flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
       <Label htmlFor="usage-interval">更新间隔（分钟）</Label>
       <div className="flex items-center gap-3">
-        <Input id="usage-interval" type="number" min={1} step={1} required disabled={saving} value={minutes} aria-invalid={Boolean(error)} aria-describedby={error ? "usage-interval-error usage-interval-help" : "usage-interval-help"} onChange={(e) => { setMinutes(e.target.value); setError("") }} />
+        <Input id="usage-interval" type="number" min={1} max={1440} step={1} required disabled={saving} value={minutes} aria-invalid={Boolean(error)} aria-describedby={error ? "usage-interval-error usage-interval-help" : "usage-interval-help"} onChange={(e) => { setMinutes(e.target.value); setError("") }} />
         <Button type="submit" disabled={saving}>{saving ? "保存中…" : "保存"}</Button>
       </div>
-      <p id="usage-interval-help" className="text-sm text-muted-foreground">每隔 {Math.round(state.intervalHours * 60)} 分钟自动更新流量。</p>
+      <p id="usage-interval-help" className="text-sm text-muted-foreground">每隔 {Math.round(state.intervalHours * 60)} 分钟自动更新流量。可设置 1–1440 分钟。</p>
       {error && <p id="usage-interval-error" role="alert" className="text-sm text-destructive">{error}</p>}
     </form>
   </section>
