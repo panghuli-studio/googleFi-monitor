@@ -7,20 +7,20 @@ import { Hono } from "hono";
 import { GrammyError } from "grammy";
 import { TelegramRelay } from "../../extension/src/telegram-relay.ts";
 import { createApp } from "../src/api.ts";
-import { openDb, type DB } from "../src/db.ts";
+import { migrate, openDb, type DB } from "../src/db.ts";
 import type { Invite } from "../src/contacts.ts";
 import { flushOutbox, type Sender } from "../src/notifier.ts";
 import { enqueue, insertEvent } from "../src/events.ts";
 import { createRelayApi, flushRelayMessages, handleRelayMessage, issueRelayPairing } from "../src/relay.ts";
 import type { RelayContactSnapshot, RelayPairResponse, RelayState } from "../src/relay-protocol.ts";
-import { setSetting } from "../src/store.ts";
+import { getSetting, setSetting } from "../src/store.ts";
 import { Service } from "../src/service.ts";
 import { configuredDb } from "./helpers.ts";
 
 const T = 1_800_000_000;
 const TOKEN = "123456:ABCDEFGHIJKLMNOPQRSTUVWX";
-const MAIN: RelayContactSnapshot = { key: "main", name: "管理员", isMain: true, usageText: "插件主卡：0.13 / 10 GB\n数据采集于 11/25 23:40（北京时间）" };
-const SUB: RelayContactSnapshot = { key: "sub", name: "副卡联系人", isMain: false, usageText: "插件副卡：0.04 / 10 GB\n数据采集于 11/25 23:39（北京时间）" };
+const MAIN: RelayContactSnapshot = { key: "main", name: "管理员", isMain: true, scopeKey: "1".repeat(64), usageText: "插件主卡：0.13 / 10 GB\n数据采集于 11/25 23:40（北京时间）" };
+const SUB: RelayContactSnapshot = { key: "sub", name: "副卡联系人", isMain: false, scopeKey: "2".repeat(64), usageText: "插件副卡：0.04 / 10 GB\n数据采集于 11/25 23:39（北京时间）" };
 
 beforeEach(() => mock.timers.enable({ apis: ["Date"], now: T * 1000 }));
 afterEach(() => mock.timers.reset());
@@ -90,6 +90,9 @@ test("relay requires a valid client credential and rejects binding identities su
   const forged = await f.call("PUT", "/snapshot", { contacts: [{ ...MAIN, chatId: "777", connectedAt: T }] }, client.token);
   assert.equal(forged.status, 400);
   assert.equal((await f.call("PUT", "/snapshot", { contacts: [MAIN], storageState: { cookies: [] } }, client.token)).status, 400);
+  for (const scopeKey of [undefined, "short", "g".repeat(64)]) {
+    assert.equal((await f.call("PUT", "/snapshot", { contacts: [{ ...MAIN, scopeKey }] }, client.token)).status, 400);
+  }
   f.db.close();
 });
 
@@ -309,4 +312,141 @@ test("the extension confirms hub delivery and stops retrying failed or cancelled
     local.close();
     hub.db.close();
   }
+});
+
+test("changing a retained contact's card scope cancels old queued messages only for that client", async () => {
+  const f = fixture();
+  const one = await f.pair("变更范围的电脑");
+  const two = await f.pair("另一台电脑");
+  for (const client of [one, two]) await f.snapshot(client, [MAIN]);
+  await f.connect(one, "main", "1001");
+  await f.connect(two, "main", "1002");
+  const message = { contactKey: "main", text: "旧卡范围的提醒", dedupKey: "old-card-scope" };
+  for (const client of [one, two]) assert.equal((await f.call("POST", "/messages", message, client.token)).status, 200);
+  await f.snapshot(one, [{ ...MAIN, scopeKey: "3".repeat(64), usageText: "只剩另一张卡" }]);
+  const status = `/messages?dedupKey=${message.dedupKey}`;
+  assert.deepEqual(await (await f.call("GET", status, undefined, one.token)).json(), { status: "cancelled" });
+  assert.deepEqual(await (await f.call("GET", status, undefined, two.token)).json(), { status: "queued" });
+  await flushRelayMessages(f.db, f.sender);
+  assert.deepEqual(f.sent, [{ chat: "1002", text: message.text }]);
+  f.db.close();
+});
+
+test("updating usage in an unchanged card scope preserves an already queued reminder", async () => {
+  const f = fixture();
+  const client = await f.pair();
+  await f.snapshot(client, [MAIN]);
+  await f.connect(client, "main", "1001");
+  const message = { contactKey: "main", text: "有效范围的提醒", dedupKey: "stable-card-scope" };
+  assert.equal((await f.call("POST", "/messages", message, client.token)).status, 200);
+  await f.snapshot(client, [{ ...MAIN, usageText: "插件主卡：0.99 / 10 GB，采集时间已更新" }]);
+  await flushRelayMessages(f.db, f.sender);
+  assert.deepEqual(f.sent, [{ chat: "1001", text: message.text }]);
+  f.db.close();
+});
+
+test("a client can revoke its own pairing without retaining invites, queued messages or access to another client", async () => {
+  const f = fixture();
+  const one = await f.pair("已撤销电脑");
+  const two = await f.pair("保留电脑");
+  for (const client of [one, two]) await f.snapshot(client, [MAIN]);
+  await f.connect(one, "main", "1001");
+  await f.connect(two, "main", "1002");
+  const invite = await (await f.call("POST", "/invites", { contactKey: "main" }, one.token)).json() as Invite;
+  assert.equal((await f.call("POST", "/messages", { contactKey: "main", text: "撤销后不能投递", dedupKey: "revoked" }, one.token)).status, 200);
+  assert.equal((await f.call("DELETE", "/client", { clientId: two.clientId }, one.token)).status, 200);
+  assert.equal((await f.call("GET", "/state", undefined, one.token)).status, 401);
+  const other = await f.call("GET", "/state", undefined, two.token);
+  assert.equal(other.status, 200);
+  assert.equal(((await other.json()) as RelayState).contacts[0].chatId, "1002");
+  const third = await f.pair("主动解除配对");
+  assert.equal((await f.call("DELETE", "/client", undefined, third.token)).status, 200);
+  assert.equal((await f.call("GET", "/state", undefined, third.token)).status, 401);
+  assert.doesNotMatch(handleRelayMessage(f.db, "1001", `/start ${invite.token}`) ?? "", /已连接|已接通/);
+  assert.doesNotMatch(handleRelayMessage(f.db, "1001", "/usage") ?? "", /插件主卡/);
+  await flushRelayMessages(f.db, f.sender);
+  assert.deepEqual(f.sent, []);
+  f.db.close();
+});
+
+test("upgrading schema 11 preserves pairing and cancels old unscoped messages on the first snapshot", async () => {
+  const f = fixture(openDb(":memory:", 11));
+  const client = await f.pair("旧版本电脑");
+  f.db.prepare("INSERT INTO relay_contacts (client_id, contact_key, name, is_main, usage_text, chat_id, connected_at) VALUES (?, 'main', '管理员', 1, '旧摘要', '1001', ?)").run(client.clientId, T);
+  f.db.prepare("INSERT INTO relay_messages (client_id, contact_key, chat_id, dedup_key, text, next_attempt_at) VALUES (?, 'main', '1001', 'pre-migration', '没有范围记录的旧提醒', ?)").run(client.clientId, T);
+  migrate(f.db);
+  assert.ok(Number(f.db.pragma("user_version", { simple: true })) >= 12);
+  const before = await (await f.call("GET", "/state", undefined, client.token)).json() as RelayState;
+  assert.equal(before.contacts[0].chatId, "1001");
+  await f.snapshot(client, [MAIN]);
+  const after = await (await f.call("GET", "/state", undefined, client.token)).json() as RelayState;
+  assert.equal(after.contacts[0].chatId, "1001");
+  await flushRelayMessages(f.db, f.sender);
+  assert.deepEqual(f.sent, []);
+  assert.deepEqual(await (await f.call("GET", "/messages?dedupKey=pre-migration", undefined, client.token)).json(), { status: "cancelled" });
+  f.db.close();
+});
+
+test("a scope revoked during the first network send prevents later messages in that batch from being sent", async () => {
+  const f = fixture();
+  const client = await f.pair();
+  await f.snapshot(client, [MAIN, SUB]);
+  await f.connect(client, "main", "1001");
+  await f.connect(client, "sub", "2002");
+  for (const [contactKey, dedupKey] of [["main", "first"], ["sub", "second"]]) {
+    assert.equal((await f.call("POST", "/messages", { contactKey, text: dedupKey, dedupKey }, client.token)).status, 200);
+  }
+  const sent: string[] = [];
+  await flushRelayMessages(f.db, { async send(_token, chat) {
+    sent.push(chat);
+    if (sent.length === 1) await f.snapshot(client, [MAIN, { ...SUB, scopeKey: "4".repeat(64) }]);
+  } });
+  assert.deepEqual(sent, ["1001"]);
+  assert.deepEqual(await (await f.call("GET", "/messages?dedupKey=second", undefined, client.token)).json(), { status: "cancelled" });
+  f.db.close();
+});
+
+test("an unsuccessful re-pair preserves the working client and a successful re-pair revokes its old source", async () => {
+  const f = fixture();
+  const local = configuredDb();
+  const app = new Hono().route("/relay", createRelayApi(f.db));
+  const request: typeof fetch = async (input, init) => app.request(String(input), init);
+  const relay = new TelegramRelay(local, async () => {}, request);
+  await relay.pair("https://hub.example", issueRelayPairing(f.db).code);
+  const oldToken = getSetting(local, "telegram_relay_token")!;
+  assert.ok(oldToken);
+  const invite = await relay.invite("c1");
+  handleRelayMessage(f.db, "1002", `/start ${new URL(invite.link).searchParams.get("start")}`);
+  await relay.sync();
+  await assert.rejects(() => relay.pair("https://hub.example", "expired-code"));
+  assert.equal((await f.call("GET", "/state", undefined, oldToken)).status, 200);
+  assert.equal((local.prepare("SELECT chat_id FROM contacts WHERE key='c1'").get() as { chat_id: string }).chat_id, "1002");
+  const result = await relay.pair("https://hub.example", issueRelayPairing(f.db).code);
+  assert.equal(result.cleanupWarning, null);
+  assert.equal((await f.call("GET", "/state", undefined, oldToken)).status, 401);
+  assert.doesNotMatch(handleRelayMessage(f.db, "1002", "/usage") ?? "", /副卡 A/);
+  assert.equal((local.prepare("SELECT chat_id FROM contacts WHERE key='c1'").get() as { chat_id: string | null }).chat_id, null);
+  local.close();
+  f.db.close();
+});
+
+test("a failed old-client revocation leaves a visible cleanup warning without losing the new pairing", async () => {
+  const f = fixture();
+  const local = configuredDb();
+  const app = new Hono().route("/relay", createRelayApi(f.db));
+  let blockRevocation = false;
+  const request: typeof fetch = async (input, init) => {
+    if (blockRevocation && init?.method === "DELETE") return new Response(JSON.stringify({ error: "中心不可达" }), { status: 503 });
+    return app.request(String(input), init);
+  };
+  const relay = new TelegramRelay(local, async () => {}, request);
+  await relay.pair("https://hub.example", issueRelayPairing(f.db).code);
+  blockRevocation = true;
+  const result = await relay.pair("https://hub.example", issueRelayPairing(f.db).code);
+  assert.match(result.cleanupWarning ?? "", /旧后台.*尚未撤销/);
+  assert.equal(relay.state().configured, true);
+  assert.match(relay.state().cleanupWarning ?? "", /旧后台.*尚未撤销/);
+  await relay.sync();
+  local.close();
+  f.db.close();
 });

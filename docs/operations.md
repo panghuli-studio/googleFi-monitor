@@ -67,6 +67,8 @@ docker run -d --name googlefi-monitor --shm-size=1g -p 127.0.0.1:8080:8080 -v go
 
 后台管理 API 的 `GET /api/telegram/relay/clients` 列出已配对客户端的名称和最后同步时间；受控管理页面可用 `DELETE /api/telegram/relay/clients/:id` 解除配对。删除后该客户端的旧凭据立即失效，其他客户端不受影响。客户端凭据丢失或电脑不再使用时应解除对应配对。
 
+插件成功重新配对后会自动解除旧来源，防止机器人继续显示旧数据。新配对失败不会破坏现有连接；若出现“旧后台的连接尚未撤销”提示，新连接仍然可用，但需到原后台解除对应旧客户端。不要把这个提示当作旧来源已清理完成。
+
 ## 登录维护
 
 - 失效时（页面红色提示“Google 登录失效”，管理员收到 Telegram 通知），在“设置”页点“登录 Google”，在弹出的浏览器里重新登录，点“登录完成”。
@@ -145,13 +147,15 @@ kubectl exec <pod> -- rm /data/backup.db
 
 Flux 的 `flux-system/googlefi-monitor` 每 10 分钟从 `panghuli-studio/home-lab` 的 `main` 同步 `projects/googlefi-monitor/test`。该目录的 `app.yaml` 使用 `imagePullPolicy: Never`，`kustomization.yaml` 当时指定 `main-b362595`。镜像由 `nuc` 构建后人工导入 `vm-149` 的 containerd；当前没有可依赖的自动构建工作流或可用 GHCR 包。直接给 Deployment 执行 `set image` 不是持久发布方法，会被 GitOps 覆盖。
 
-这次程序会把线上数据库从 schema 3 迁移到 schema 11。升级前必须具备以下条件，再执行已获批准的发布：
+这次程序会把线上数据库从 schema 3 迁移到 schema 12。升级前必须具备以下条件，再执行已获批准的发布：
 
 1. 使用仍在运行的旧镜像里的 `backup` 命令取得一致性备份；保存到数据卷之外，校验可打开、`PRAGMA integrity_check` 返回 `ok`，并记录备份校验和与 schema 版本。备份包含 Google 登录态和机器人 token，只放受控位置，不提交仓库、不打印内容。不要在写入中的数据库上仅复制单个 `.db` 文件。
 2. 保留可恢复的 schema 3 备份及旧镜像。核验时节点缓存旧 tag 为 `main-b362595`，containerd 镜像清单索引摘要为 `sha256:a2bb0e1eaccab76267096b8c4b2e651a7e2b63bc8f6110147da43af2d9fe6179`；它与 Kubernetes 显示的镜像配置摘要不是同一口径，不能混用。
 3. 从通过测试的提交构建 `linux/amd64` 镜像，使用固定新 tag，导入实际运行节点的 Kubernetes containerd 镜像命名空间，并核对完整镜像名、tag 和摘要。`Never` 策略不会自动从仓库补拉缺失镜像。
 4. 在 `home-lab` 的 GitOps 配置里更新为节点已具备的新镜像 tag，再让 Flux 应用；确保旧接收进程先退出，不能让旧扩展继续直接轮询同一个机器人。后台保留 token，插件用新的中心配对流程连接。
 5. 验证服务健康、数据库版本和联系人状态，再通过受控测试确认插件邀请能由后台兑换、插件能同步绑定结果；查询用量应标明数据来源与采集/同步时间。生产 Telegram 消息测试另需明确授权，不作为普通构建测试执行。
+
+已有 schema 11 中心数据库升级到 schema 12 时，配对凭据及聊天绑定保留；新增范围指纹先为空。插件首次同步范围后，会取消此前没有匹配范围指纹的旧待发提醒，不转投给新范围。普通采样数值更新不会取消范围未变的提醒。
 
 若需要回滚，先停止新进程，再恢复升级前的 schema 3 一致性备份，并让 GitOps 配置指回旧镜像，然后启动并核验。**只退镜像而不恢复旧数据库不构成可靠回滚。** 回滚会丢失升级后新增的配对、绑定、事件和采样，应保留故障版本数据库副本用于受控排查。
 
