@@ -81,6 +81,14 @@ test("same recipient for contact and admin gets a single message", async () => {
   assert.equal(outbox(db).length, 1);
 });
 
+test("a data-only card may belong to the admin contact; the action message reaches that chat once", async () => {
+  const db = configuredDb((cfg) => { cfg.cards.find((c) => c.id === "data_a")!.contact = "admin"; });
+  assert.equal(loadConfig(db).cards.find((c) => c.id === "data_a")!.contact, "admin");
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 10.5 * GiB })]));
+  const o = outbox(db).filter((x) => x.card_id === "data_a");
+  assert.deepEqual(o.map((x) => [x.contact_key, x.target_kind]), [["admin", "contact"]]);
+});
+
 test("warning then action produces both levels; a later downward revision does not resend", async () => {
   const db = configuredDb();
   await collectRound(db, fakeFetcher([withUsage({ [DATA_A]: 9.5 * GiB })]));

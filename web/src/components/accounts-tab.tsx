@@ -207,7 +207,7 @@ function CardTable({ state, account, refresh }: { state: AppState; account: Acco
                     ) : (
                       <select className={cn(FIELD, "max-w-[11rem]")} value={v.contact ?? ""} aria-label={`${c.displayName} 联系人`} aria-invalid={!!err("contact")} onChange={(e) => patch(c, { contact: e.target.value || null })}>
                         <option value="">未设置联系人</option>
-                        {state.contacts.filter((x) => !x.isMain).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
+                        {[...state.contacts].sort((a, b) => Number(b.isMain) - Number(a.isMain)).map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
                       </select>
                     )}
                   </td>
