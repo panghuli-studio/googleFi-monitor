@@ -7,6 +7,7 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import type { DB } from "./db.ts";
 import { INVITE_TTL_SECONDS, verifiedTelegramUsername, type Invite } from "./contacts.ts";
 import { classifyError, telegramSender, type Sender } from "./notifier.ts";
+import { hostingEnabled, hostingStatus } from "./hosting.ts";
 import { getSetting, now } from "./store.ts";
 import type { RelayContactSnapshot, RelayPairing, RelayState } from "./relay-protocol.ts";
 
@@ -83,6 +84,7 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
     return paired ? c.json(paired) : c.json({ error: "配对码无效、已使用或已过期，请重新生成" }, 400);
   });
   app.get("/state", (c) => c.json(relayState(db, c.get("clientId"))));
+  app.get("/hosting", (c) => hostingEnabled(db) ? c.json(hostingStatus(db)) : c.json({ error: "托管状态未开启" }, 404));
   app.delete("/client", (c) => {
     db.prepare("DELETE FROM relay_clients WHERE id = ?").run(c.get("clientId"));
     void onClientRevoked?.();
