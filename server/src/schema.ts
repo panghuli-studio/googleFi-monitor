@@ -280,6 +280,10 @@ export const MIGRATIONS: string[] = [
     FOREIGN KEY (client_id, contact_key) REFERENCES relay_contacts(client_id, contact_key) ON DELETE CASCADE
   );
   `,
+  `
+  ALTER TABLE relay_contacts ADD COLUMN scope_key TEXT NOT NULL DEFAULT '';
+  ALTER TABLE relay_messages ADD COLUMN scope_key TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 

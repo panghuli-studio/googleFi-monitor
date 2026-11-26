@@ -48,16 +48,16 @@ function snapshot(body: unknown): RelayContactSnapshot[] | null {
   if (!isObject(body) || !exactKeys(body, ["contacts"]) || !Array.isArray(body.contacts) || body.contacts.length > 100) return null;
   const keys = new Set<string>();
   for (const contact of body.contacts) {
-    if (!isObject(contact) || !exactKeys(contact, ["key", "name", "isMain", "usageText"]) || !str(contact.key, 100) || !str(contact.name, 100) || typeof contact.isMain !== "boolean" || !str(contact.usageText, 3500) || keys.has(contact.key)) return null;
+    if (!isObject(contact) || !exactKeys(contact, ["key", "name", "isMain", "scopeKey", "usageText"]) || !str(contact.key, 100) || !str(contact.name, 100) || typeof contact.isMain !== "boolean" || typeof contact.scopeKey !== "string" || !/^[a-f0-9]{64}$/.test(contact.scopeKey) || !str(contact.usageText, 3500) || keys.has(contact.key)) return null;
     keys.add(contact.key);
   }
   return body.contacts as RelayContactSnapshot[];
 }
 
-export function createRelayApi(db: DB) {
+export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   const app = new Hono<{ Variables: { clientId: string } }>();
   app.use("*", bodyLimit({ maxSize: 400_000, onError: (c) => c.json({ error: "同步内容过大" }, 413) }));
-  app.use("*", cors({ origin: (origin) => /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : null, allowMethods: ["GET", "POST", "PUT", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type"], maxAge: 600 }));
+  app.use("*", cors({ origin: (origin) => /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : null, allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type"], maxAge: 600 }));
   app.onError(() => new Response(JSON.stringify({ error: "Telegram 后台暂时不可用" }), { status: 503, headers: { "Content-Type": "application/json" } }));
   app.use("*", async (c, next) => {
     if (c.req.path.endsWith("/pair")) return next();
@@ -83,6 +83,11 @@ export function createRelayApi(db: DB) {
     return paired ? c.json(paired) : c.json({ error: "配对码无效、已使用或已过期，请重新生成" }, 400);
   });
   app.get("/state", (c) => c.json(relayState(db, c.get("clientId"))));
+  app.delete("/client", (c) => {
+    db.prepare("DELETE FROM relay_clients WHERE id = ?").run(c.get("clientId"));
+    void onClientRevoked?.();
+    return c.json({ ok: true });
+  });
   app.put("/snapshot", async (c) => {
     const contacts = snapshot(await c.req.json().catch(() => null));
     if (!contacts) return c.json({ error: "联系人摘要格式不正确，不能包含登录信息或设备标识" }, 400);
@@ -91,9 +96,12 @@ export function createRelayApi(db: DB) {
       const old = db.prepare("SELECT contact_key FROM relay_contacts WHERE client_id = ?").all(id) as { contact_key: string }[];
       const keys = new Set(contacts.map((ct) => ct.key));
       for (const row of old) if (!keys.has(row.contact_key)) db.prepare("DELETE FROM relay_contacts WHERE client_id = ? AND contact_key = ?").run(id, row.contact_key);
-      const upsert = db.prepare(`INSERT INTO relay_contacts (client_id, contact_key, name, is_main, usage_text) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT (client_id, contact_key) DO UPDATE SET name=excluded.name, is_main=excluded.is_main, usage_text=excluded.usage_text`);
-      for (const ct of contacts) upsert.run(id, ct.key, ct.name, ct.isMain ? 1 : 0, ct.usageText);
+      const upsert = db.prepare(`INSERT INTO relay_contacts (client_id, contact_key, name, is_main, scope_key, usage_text) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (client_id, contact_key) DO UPDATE SET name=excluded.name, is_main=excluded.is_main, scope_key=excluded.scope_key, usage_text=excluded.usage_text`);
+      for (const ct of contacts) {
+        upsert.run(id, ct.key, ct.name, ct.isMain ? 1 : 0, ct.scopeKey, ct.usageText);
+        db.prepare("UPDATE relay_messages SET status='cancelled' WHERE client_id=? AND contact_key=? AND status='queued' AND scope_key<>?").run(id, ct.key, ct.scopeKey);
+      }
       db.prepare("UPDATE relay_clients SET last_synced_at = ? WHERE id = ?").run(now(), id);
     })();
     return c.json(relayState(db, id));
@@ -116,11 +124,11 @@ export function createRelayApi(db: DB) {
     const body: unknown = await c.req.json().catch(() => null);
     if (!isObject(body) || !exactKeys(body, ["contactKey", "text", "dedupKey"]) || !str(body.contactKey, 100) || !str(body.text, 4096) || !str(body.dedupKey, 200)) return c.json({ error: "通知格式不正确" }, 400);
     const id = c.get("clientId");
-    const contact = db.prepare("SELECT chat_id FROM relay_contacts WHERE client_id = ? AND contact_key = ?").get(id, body.contactKey) as { chat_id: string | null } | undefined;
+    const contact = db.prepare("SELECT chat_id, scope_key FROM relay_contacts WHERE client_id = ? AND contact_key = ?").get(id, body.contactKey) as { chat_id: string | null; scope_key: string } | undefined;
     if (!contact?.chat_id) return c.json({ error: "联系人尚未连接 Telegram" }, 409);
     const prior = db.prepare("SELECT contact_key, text, status FROM relay_messages WHERE client_id = ? AND dedup_key = ?").get(id, body.dedupKey) as { contact_key: string; text: string; status: string } | undefined;
     if (prior && (prior.contact_key !== body.contactKey || prior.text !== body.text)) return c.json({ error: "通知标识冲突" }, 409);
-    if (!prior) db.prepare("INSERT INTO relay_messages (client_id, contact_key, chat_id, dedup_key, text, next_attempt_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, body.contactKey, contact.chat_id, body.dedupKey, body.text, now());
+    if (!prior) db.prepare("INSERT INTO relay_messages (client_id, contact_key, chat_id, scope_key, dedup_key, text, next_attempt_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, body.contactKey, contact.chat_id, contact.scope_key, body.dedupKey, body.text, now());
     const status = prior?.status ?? "queued";
     return c.json({ ok: status === "queued" || status === "sent", status });
   });
@@ -172,11 +180,14 @@ export async function flushRelayMessages(db: DB, sender: Sender = telegramSender
 async function deliverRelayMessages(db: DB, sender: Sender, at: number) {
   const token = getSetting(db, "telegram_token");
   if (!token) return;
-  const rows = db.prepare(`SELECT m.id, m.text, m.chat_id, m.attempts, c.chat_id AS current_chat
-    FROM relay_messages m JOIN relay_contacts c ON c.client_id=m.client_id AND c.contact_key=m.contact_key
-    WHERE m.status='queued' AND m.next_attempt_at <= ? ORDER BY m.id LIMIT 50`).all(at) as { id: number; text: string; chat_id: string; current_chat: string | null; attempts: number }[];
+  const rows = db.prepare(`SELECT id, text, chat_id, scope_key, attempts FROM relay_messages
+    WHERE status='queued' AND next_attempt_at <= ? ORDER BY id LIMIT 50`).all(at) as { id: number; text: string; chat_id: string; scope_key: string; attempts: number }[];
   for (const row of rows) {
-    if (!row.current_chat || row.current_chat !== row.chat_id) {
+    // A previous network send can yield long enough for a snapshot to revoke the next queued recipient.
+    const current = db.prepare(`SELECT m.status, c.chat_id, c.scope_key FROM relay_messages m
+      JOIN relay_contacts c ON c.client_id=m.client_id AND c.contact_key=m.contact_key WHERE m.id=?`).get(row.id) as { status: string; chat_id: string | null; scope_key: string } | undefined;
+    if (!current || current.status !== "queued") continue;
+    if (!current.chat_id || current.chat_id !== row.chat_id || row.scope_key !== current.scope_key) {
       db.prepare("UPDATE relay_messages SET status='cancelled' WHERE id=?").run(row.id);
       continue;
     }
