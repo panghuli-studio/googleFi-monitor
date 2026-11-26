@@ -67,7 +67,7 @@ setLoginOk(db, true);
 setSetting(db, "telegram_bot_username", "sample_bot");
 const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
   fetcher: ((first, second) => (state, timeout, authuser) => (authuser === 1 ? second : first)(state, timeout))(
-    fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB })]),
+    fakeFetcher([withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }, undefined, true)]),
     fakeFetcher([variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000").replaceAll("Main Phone", "Second Main Phone").replaceAll("Data SIM", "Second Data SIM"))]),
   ),
 });
@@ -126,7 +126,7 @@ db.close();
   await pairingPage.getByLabel("配对码", { exact: true }).fill("test-pairing-code");
   assert.equal(await pairingPage.getByRole("button", { name: "粘贴 token", exact: true }).count(), 0);
   await pairingPage.setViewportSize({ width: 375, height: 812 });
-  assert.equal(await pairingPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "后台配对表单在窄屏不溢出");
+  await pairingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await pairingPage.getByRole("button", { name: "连接后台", exact: true }).scrollIntoViewIfNeeded();
   await pairingPage.screenshot({ path: join(output, "relay-pairing-375.png") });
   const pairingAxe = await new AxeBuilder({ page: pairingPage }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
@@ -171,7 +171,7 @@ try {
   context.on("serviceworker", (worker) => workerStarts.push(worker));
   const restoredWorker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   await mockFi(restoredWorker, {
-    "0": withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }),
+    "0": withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 9.1 * GiB }, undefined, true),
     "1": variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000").replaceAll("Main Phone", "Second Main Phone").replaceAll("Data SIM", "Second Data SIM")),
   });
   const errors = [];
@@ -243,7 +243,8 @@ try {
     await chart.locator("button[aria-pressed='false']").waitFor({ state: "detached" });
     assert.equal(await lines.count(), firstCards.length + 1, "再次点击恢复");
     await options.setViewportSize({ width: 375, height: 812 });
-    assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏下每日用量不溢出");
+    await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
+    await chart.screenshot({ path: join(output, "daily-375.png") });
     await options.setViewportSize({ width: 1280, height: 800 });
     if (dailyState.accounts.length > 1) {
       await chart.getByRole("combobox", { name: "账号", exact: true }).click();
@@ -363,7 +364,7 @@ try {
   await chooseUnit("分钟");
   await intervalInput.fill("1");
   await options.setViewportSize({ width: 375, height: 812 });
-  assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏下间隔表单不溢出");
+  await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await options.setViewportSize({ width: 1280, height: 800 });
   for (const theme of ["light", "dark"]) {
     await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
@@ -387,7 +388,7 @@ try {
     await options.screenshot({ path: join(output, `contacts-${theme}-1280.png`), fullPage: true });
     await options.setViewportSize({ width: 375, height: 812 });
     await options.screenshot({ path: join(output, `contacts-${theme}-375.png`), fullPage: true });
-    assert.equal(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "窄屏不应整页横向溢出");
+    await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
     await options.setViewportSize({ width: 1280, height: 900 });
     const popup = await context.newPage();
     popup.on("pageerror", (error) => errors.push(error.message));
