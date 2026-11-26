@@ -1,16 +1,18 @@
 "use client"
 
 import { useId, useState } from "react"
-import { Activity, ChevronDown, Gauge, Plus, RefreshCw, Smartphone, Plug, User } from "lucide-react"
+import { ChevronDown, Gauge, Plus, RefreshCw, Smartphone, Plug, TriangleAlert, User } from "lucide-react"
 
 import { AccountName, DetectContactsToggle, IgnoredList, LoginMenu, RecMark, ScanMenu } from "@/components/account-controls"
 import { CardConnectionStatus } from "@/components/card-connection-status"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { CardName } from "@/components/card-name"
-import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
+
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
-import { fmtAgo, fmtDay, type AccountView, type AppState, type CardView } from "@/lib/api"
+import { fmtAgo, fmtDay, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { accountCards, accountName, bySeverity, cardsWithoutContact, daysLeft, LEVEL_TEXT, levelOf, totalGb } from "@/lib/usage-view"
 
 const CHIP: Record<string, string> = {
@@ -28,12 +30,42 @@ function Chip({ tone, title, children }: { tone: keyof typeof CHIP; title?: stri
   )
 }
 
-function StatusChip({ card }: { card: CardView }) {
-  if (card.status === "disconnected") return <Chip tone="muted">已断开</Chip>
-  if (card.status === "unavailable") return <Chip tone="muted" title={card.statusReason ?? undefined}>无法更新</Chip>
-  if (card.status === "no_data") return <Chip tone="muted">还没有读数</Chip>
-  const level = levelOf(card)
-  return <Chip tone={level}>{level !== "ok" && "▲ "}{LEVEL_TEXT[level]}</Chip>
+function ContactSelect({ state, card, refresh }: { state: AppState; card: CardView; refresh: () => void }) {
+  const [saving, setSaving] = useState(false)
+  const [chosen, setChosen] = useState<{ value: string; from: string | null } | null>(null)
+  const items = [...state.contacts]
+    .sort((a, b) => Number(b.isMain) - Number(a.isMain))
+    .map((c) => ({ value: c.key, label: c.name }))
+  items.push({ value: "", label: "未设置联系人" })
+  // 保存成功后保留所选值，直到刷新带回新的 card.contact，避免闪回旧值
+  const value = chosen && chosen.from === card.contact ? chosen.value : card.contact ?? ""
+  const change = async (v: string | null) => {
+    const next = v ?? ""
+    if (next === value) return
+    setChosen({ value: next, from: card.contact })
+    setSaving(true)
+    try {
+      await saveConfig(state, (cfg) => {
+        cfg.cards[state.cards.findIndex((x) => x.id === card.id)].contact = next || null
+      })
+      refresh()
+    } catch (e) {
+      setChosen(null)
+      toast.error(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Select items={items} value={value} disabled={saving} onValueChange={(v) => void change(v)}>
+      <SelectTrigger size="sm" aria-label={`联系人 ${card.displayName}`} aria-busy={saving} className={cn("w-full min-w-32", value === "" && "border-(--warn) bg-(--warn-bg) text-(--warn)")}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  )
 }
 
 function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; label: string; className?: string; lead?: boolean }) {
@@ -149,9 +181,13 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-lg">
+          <div className="flex flex-wrap items-center gap-2 text-lg">
+            <button type="button" className="inline-flex size-9 items-center justify-center rounded-full hover:bg-secondary" aria-expanded={expanded} aria-controls={tableId} aria-label={`${expanded ? "折叠" : "展开"} ${name}`} title={expanded ? "折叠" : "展开"} onClick={() => setExpanded(!expanded)}>
+              <ChevronDown className={cn("size-[18px]", !expanded && "-rotate-90")} />
+            </button>
             <span aria-hidden style={{ color: `var(--acct-${(index % 5) + 1})` }}>●</span>
             <AccountName state={state} account={account} refresh={refresh} />
+            <span className="text-[0.8125rem] font-normal text-muted-foreground">· {cards.length} 张卡</span>
           </div>
           <p className="text-[0.8125rem] text-muted-foreground">
             {account.cycle ? `本账期 ${fmtDay(account.cycle.start)} – ${fmtDay(account.cycle.end - 1)} · 还剩 ${left} 天` : "还没有本账期的读数"}
@@ -167,10 +203,6 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
           <span className="ml-1 text-[0.8125rem] font-normal text-muted-foreground">GB</span>
         </p>
       </div>
-      <Button type="button" variant="outline" className="w-fit" aria-expanded={expanded} aria-controls={tableId} onClick={() => setExpanded(!expanded)}>
-        {cards.length} 张卡
-        <ChevronDown className={cn(expanded && "rotate-180")} />
-      </Button>
       <div id={tableId} hidden={!expanded} className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
@@ -178,7 +210,6 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
               <IconTh icon={Smartphone} label="卡" className="min-w-[190px]" lead />
               <IconTh icon={Gauge} label="用量" className="w-[34%]" />
               {state.telegram.enabled && <IconTh icon={User} label="联系人" className="hidden md:table-cell" />}
-              <IconTh icon={Activity} label="状态" />
               <IconTh icon={Plug} label="连接状态" className="text-center" />
             </tr>
           </thead>
@@ -189,6 +220,7 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
                   <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={`编辑 ${c.displayName}`} onClick={() => onEdit(c)}>
                     <CardName card={c} index={state.cards.indexOf(c)} />
                   </button>
+                  {c.status === "unavailable" && <span role="img" aria-label="无法更新" title={c.statusReason ?? "无法更新"} className="ml-2 inline-flex align-middle text-(--warn)"><TriangleAlert className="size-[18px]" /></span>}
                   <RecMark card={c} account={account} refresh={refresh} />
                 </td>
                 <td className="p-3">
@@ -201,10 +233,9 @@ function AccountGroup({ state, account, index, contactName, onEdit, refresh, rel
                 </td>
                 {state.telegram.enabled && (
                   <td className="hidden p-3 md:table-cell">
-                    {c.contact ? contactName(c.contact) : <Chip tone="warn">未设置联系人</Chip>}
+                    {c.role === "main" ? (c.contact ? contactName(c.contact) : <Chip tone="warn">未设置联系人</Chip>) : <ContactSelect state={state} card={c} refresh={refresh} />}
                   </td>
                 )}
-                <td className="p-3"><StatusChip card={c} /></td>
                 <td className="p-3 text-center">
                   <CardConnectionStatus card={c} />
                 </td>

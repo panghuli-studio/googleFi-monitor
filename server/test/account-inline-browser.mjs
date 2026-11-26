@@ -78,8 +78,9 @@ try {
   const table = panel.getByRole("table");
   await table.getByText("副卡 A", { exact: true }).waitFor();
   const state = () => page.evaluate(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" })).data);
-  const fold = panel.getByRole("button", { name: "4 张卡", exact: true });
+  const fold = panel.getByRole("button", { name: /^(折叠|展开) / });
   assert.equal(await fold.getAttribute("aria-expanded"), "true");
+  assert.equal(await fold.getAttribute("aria-label"), "折叠 我的 Fi");
   await fold.click();
   await table.waitFor({ state: "hidden" });
   await fold.click();
@@ -136,6 +137,34 @@ try {
   await submit.click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal((await state()).cards.find((c) => c.id === "data_a").contact, null);
+  const inline = table.getByRole("combobox", { name: "联系人 副卡 A", exact: true });
+  await inline.waitFor();
+  assert.equal(await table.getByRole("combobox", { name: /^联系人 主卡/ }).count(), 0, "主卡行联系人只读，没有下拉");
+  assert.equal((await inline.innerText()).trim(), "未设置联系人");
+  await inline.click();
+  await page.getByRole("option").first().waitFor();
+  const options = await page.getByRole("option").allInnerTexts();
+  assert.equal(options[0], mainContact.name, "主卡联系人排第一");
+  assert.equal(options.at(-1), "未设置联系人");
+  for (const c of before.contacts) assert.ok(options.includes(c.name), `选项含 ${c.name}`);
+  const saveDone = page.evaluate(() => new Promise((resolve) => {
+    const original = chrome.runtime.sendMessage;
+    chrome.runtime.sendMessage = async (message) => {
+      const response = await original.call(chrome.runtime, message);
+      if (message.path === "/api/config" && message.method === "PUT") { chrome.runtime.sendMessage = original; resolve(response.status); }
+      return response;
+    };
+  }));
+  await page.getByRole("option", { name: mainContact.name, exact: true }).click();
+  assert.equal(await saveDone, 200, "PUT /api/config 返回 200");
+  await inline.filter({ hasText: mainContact.name }).waitFor();
+  await page.locator("[role=combobox][aria-label='联系人 副卡 A'][aria-busy=false]").waitFor();
+  assert.equal((await state()).cards.find((c) => c.id === "data_a").contact, mainContact.key, "/api/state 已变");
+  await inline.click();
+  await page.getByRole("option", { name: "未设置联系人", exact: true }).click();
+  await table.getByRole("combobox", { name: "联系人 副卡 A", exact: true }).filter({ hasText: "未设置联系人" }).waitFor();
+  const cleared = await (async () => { for (let i = 0; i < 50; i++) { const c = (await state()).cards.find((x) => x.id === "data_a").contact; if (c === null) return true; await page.waitForTimeout(100); } return false; })();
+  assert.equal(cleared, true, "选未设置联系人可清空");
   const renameGroup = panel.getByRole("region", { name: "我的 Fi", exact: true });
   assert.ok(await panel.getByRole("button", { name: /^重命名 / }).count() >= 1, "账号分组有改名");
   await renameGroup.getByRole("button", { name: /^重命名 / }).click();
@@ -147,9 +176,11 @@ try {
   for (const name of [/^已登录|^登录已失效/, /^从卡名识别联系人/, /^自动扫描新卡/]) await renamed.getByRole("button", { name }).waitFor();
   await page.screenshot({ path: join(output, "overview-account-controls.png"), fullPage: true });
   assert.equal(await table.getByRole("columnheader", { name: "删除", exact: true }).count(), 0);
+  assert.equal(await table.getByRole("columnheader", { name: "状态", exact: true }).count(), 0, "概览没有状态列");
+  assert.equal(await table.getByText("正常", { exact: true }).count(), 0, "正常状态不显示徽标");
   assert.equal(await table.getByRole("button", { name: /^删除 / }).count(), 0);
   assert.equal(await table.getByRole("row").count(), 5);
-  assert.deepEqual(await table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => row.cells.length)), [5, 5, 5, 5]);
+  assert.deepEqual(await table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => row.cells.length)), [4, 4, 4, 4]);
   assert.equal((await state()).cards.length, 4);
   const verifyConnection = async (table, view) => {
     const beforeRequests = await page.evaluate(() => globalThis.inlineSaves.disconnects);
