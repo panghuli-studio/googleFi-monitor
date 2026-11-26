@@ -246,7 +246,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
         reevaluateAll(db);
         return v;
       });
-      svc.schedule();
+      await svc.schedule();
       void svc.flush();
       void svc.bot.syncCommands();
       return c.json({ version });
