@@ -1,7 +1,7 @@
 import { Api, GrammyError, HttpError } from "grammy";
 import type { DB } from "./db.ts";
 import { closeIncident, isIncidentOpen, openIncident } from "./events.ts";
-import { allAdminContacts, getSetting, now, telegramEnabled } from "./store.ts";
+import { adminContact, allAdminContacts, getSetting, now, telegramEnabled } from "./store.ts";
 
 export interface Sender {
   requiresToken?: boolean;
@@ -46,12 +46,13 @@ interface OutboxRow {
   attempts: number;
   incident_key: string | null;
   card_id: string | null;
+  account_id: string | null;
 }
 
 /** Cancels a pending message whose recipient is no longer responsible for it. */
 function stillValid(db: DB, row: OutboxRow): boolean {
   if (row.target_kind === "admin") {
-    if (!allAdminContacts(db).includes(row.contact_key)) return false;
+    if (row.account_id ? adminContact(db, row.account_id) !== row.contact_key : !allAdminContacts(db).includes(row.contact_key)) return false;
   } else if (row.card_id) {
     const card = db.prepare("SELECT contact FROM cards WHERE id = ?").get(row.card_id) as { contact: string | null } | undefined;
     if (!card || card.contact !== row.contact_key) return false;
@@ -66,8 +67,10 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
   if ((!token && sender.requiresToken !== false) || !telegramEnabled(db)) return 0;
   const rows = db
     .prepare(
-      `SELECT o.id, o.event_id, o.target_kind, o.contact_key, o.text, o.attempts, e.incident_key, e.card_id
+      `SELECT o.id, o.event_id, o.target_kind, o.contact_key, o.text, o.attempts, e.incident_key, e.card_id, COALESCE(i.account_id, card.account_id) AS account_id
        FROM outbox o JOIN events e ON e.id = o.event_id
+       LEFT JOIN incidents i ON i.key = e.incident_key
+       LEFT JOIN cards card ON card.id = e.card_id
        WHERE o.status = 'pending' AND o.next_attempt_at <= ? ORDER BY o.id LIMIT 50`,
     )
     .all(nowSec) as OutboxRow[];

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { GrammyError, HttpError } from "grammy";
 import { test } from "node:test";
+import { openIncident } from "../src/events.ts";
 import { collectRound } from "../src/collector.ts";
 import { classifyError, flushOutbox, sendTestMessage } from "../src/notifier.ts";
-import { setSetting } from "../src/store.ts";
-import { configuredDb, DATA_A, fakeFetcher, GiB, outbox, withUsage } from "./helpers.ts";
+import { allAdminContacts, currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
+import { ACCOUNT, configuredDb, DATA_A, fakeFetcher, GiB, outbox, withUsage } from "./helpers.ts";
 
 const grammyError = (code: number) =>
   new GrammyError("Call to 'sendMessage' failed!", { ok: false, error_code: code, description: "x" }, "sendMessage", {});
@@ -70,4 +71,22 @@ test("error classification", () => {
   assert.equal(classifyError(grammyError(400)), "permanent");
   assert.equal(classifyError(grammyError(403)), "permanent");
   assert.equal(classifyError(new HttpError("network", new Error("ECONNRESET"))), "temporary");
+});
+
+
+test("an admin who moved to another account cannot receive queued alerts from the old account", async () => {
+  const db = configuredDb();
+  setSetting(db, "telegram_token", "1:abc");
+  openIncident(db, "login", ACCOUNT, "old account login expired", { accountId: ACCOUNT });
+  const cfg = loadConfig(db);
+  cfg.cards.push({ ...cfg.cards[0], id: "other_main", fiDeviceId: "device-other-main", accountId: "other-account" });
+  cfg.cards.find((card) => card.id === "main")!.contact = "c1";
+  cfg.adminContacts = ["c1", "admin"];
+  saveConfig(db, cfg, currentVersion(db));
+  assert.ok(allAdminContacts(db).includes("admin"));
+  let sent = 0;
+  await flushOutbox(db, { send: async () => { sent++; } });
+  assert.equal(sent, 0);
+  assert.equal(outbox(db)[0].status, "cancelled");
+  db.close();
 });
