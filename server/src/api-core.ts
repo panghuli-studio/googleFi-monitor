@@ -44,7 +44,13 @@ export interface LoginController {
 
 const tz = "America/Los_Angeles";
 
-export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { bot: Pick<Service["bot"], "syncCommands"> };
+export interface TelegramBridge {
+  state(): { configured: boolean; last4: null; botUsername: string | null; relayUrl: string | null; error: string | null };
+  inviteStatus(key: string): { pending: boolean; expiresAt: number | null };
+  invite(key: string): Promise<{ contactKey: string; link: string; expiresAt: number }>;
+}
+
+export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { bot: Pick<Service["bot"], "syncCommands">; telegram?: TelegramBridge };
 
 /** One account's current billing cycle and its per-day usage, one column per card. Accounts have different cycles, so never mix them. */
 function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
@@ -146,14 +152,14 @@ export function buildState(svc: ApiService) {
     accounts,
     ignored: listIgnored(db),
     account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
-    telegram: { enabled: telegramEnabled(db), error: getSetting(db, "telegram_error"), configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") },
+    telegram: { enabled: telegramEnabled(db), error: getSetting(db, "telegram_error"), ...(svc.telegram?.state() ?? { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") }) },
     autoDisconnect: { available: false, enabled: false },
     intervalHours: cfg.intervalHours,
     timeoutMinutes: cfg.timeoutMinutes,
     adminContacts: cfg.adminContacts,
     contacts: cfg.contacts.map((ct) => {
       const row = db.prepare("SELECT connected_at FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null } | undefined;
-      const invite = inviteStatus(db, ct.key, t);
+      const invite = svc.telegram?.inviteStatus(ct.key) ?? inviteStatus(db, ct.key, t);
       return {
         key: ct.key,
         name: ct.name,
@@ -347,12 +353,13 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
     }
   });
 
-  // The bot belongs to the Chrome extension; a server database has Telegram switched off.
-  app.use("/api/telegram/*", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: "机器人只在 Chrome 扩展里使用" }, 409)));
-  app.use("/api/contacts/*", async (c, next) => (c.req.method === "GET" || telegramEnabled(db) ? next() : c.json({ error: "机器人只在 Chrome 扩展里使用" }, 409)));
-  app.post("/api/contacts", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: "机器人只在 Chrome 扩展里使用" }, 409)));
+  // An explicitly disabled Telegram integration must not create or change chat bindings.
+  app.use("/api/telegram/*", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
+  app.use("/api/contacts/*", async (c, next) => (c.req.method === "GET" || telegramEnabled(db) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
+  app.post("/api/contacts", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
 
   app.put("/api/telegram/token", async (c) => {
+    if (svc.telegram) return c.json({ error: "请连接网页版后台，机器人密钥由后台管理" }, 409);
     const b = await body<{ token: string }>(c);
     // Pasted tokens can carry whitespace and invisible characters that Telegram rejects.
     const token = (b.token ?? "").replace(/[\s\u200b-\u200f\u2060\ufeff]/g, "");
@@ -388,6 +395,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
 
   app.post("/api/contacts/main/invite", (c) =>
     contactRoute(c, () => {
+      if (svc.telegram) return svc.telegram.invite(ensureMainContact(db));
       if (!getSetting(db, "telegram_bot_username")) throw new ContactError("请先设置 Telegram bot token");
       return inviteBody(issueInvite(db, ensureMainContact(db)));
     }),
@@ -395,8 +403,9 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
   app.post("/api/contacts", async (c) => {
     const b = await body<{ name: string; cardIds: string[] }>(c);
     return contactRoute(c, () => {
-      if (!getSetting(db, "telegram_bot_username")) throw new ContactError("请先设置 Telegram bot token");
-      return inviteBody(issueInvite(db, createContact(db, String(b.name ?? ""), b.cardIds ?? [])));
+      if (!svc.telegram && !getSetting(db, "telegram_bot_username")) throw new ContactError("请先设置 Telegram bot token");
+      const key = createContact(db, String(b.name ?? ""), b.cardIds ?? []);
+      return svc.telegram ? svc.telegram.invite(key) : inviteBody(issueInvite(db, key));
     });
   });
   app.put("/api/contacts/:key", async (c) => {
@@ -404,13 +413,13 @@ export function createApi(svc: ApiService, login: LoginController, metrics: { co
     return contactRoute(c, () => updateContact(db, c.req.param("key"), String(b.name ?? ""), b.cardIds));
   });
   app.delete("/api/contacts/:key", (c) => contactRoute(c, () => deleteContact(db, c.req.param("key"))));
-  app.post("/api/contacts/:key/invite", (c) => contactRoute(c, () => inviteBody(issueInvite(db, c.req.param("key")))));
+  app.post("/api/contacts/:key/invite", (c) => contactRoute(c, () => svc.telegram ? svc.telegram.invite(c.req.param("key")) : inviteBody(issueInvite(db, c.req.param("key")))));
 
   app.post("/api/telegram/test", async (c) => {
     const b = await body<{ contactKey: string }>(c);
     try {
-      await sendTestMessage(db, b.contactKey, svc.sender);
-      return c.json({ ok: true });
+      const result = await sendTestMessage(db, b.contactKey, svc.sender);
+      return c.json({ ok: true, ...result });
     } catch (err) {
       return c.json({ error: errorMessage(err) }, 400);
     }

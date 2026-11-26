@@ -26,12 +26,12 @@ Primary Language: 中文
 
 | Permission | Type | Justification |
 |---|---|---|
-| alarms | permissions | Schedule account usage collection and check incoming Telegram invitation messages while Chrome is running. |
+| alarms | permissions | Schedule account usage collection and synchronize contact connection status with the user-selected backend while Chrome is running. |
 | notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. |
 | https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. |
-| https://api.telegram.org/* | host_permissions | Validate the user-provided bot, receive contact invitation responses and usage commands, and deliver configured usage alerts to connected contacts. |
+| https://*/* | optional_host_permissions | Allow the user to connect their own HTTPS backend. At pairing, request access only to the exact backend origin they enter, to synchronize authorized usage summaries and contact bindings and queue reminders. No other website access is granted by default. |
 
-不申请 tabs、cookies、下载或所有网站权限。打开设置与 Fi 页面不需要读取其他标签页。IndexedDB 不需要 storage 权限。
+不申请 tabs、cookies 或下载权限。可选 HTTPS 来源模式用于用户自建后台，连接时只申请用户输入的具体来源；不默认获得所有网站访问权。打开设置与 Fi 页面不需要读取其他标签页。IndexedDB 不需要 storage 权限。
 
 打开弹窗时，利用现有 Fi 网站权限查询已打开的账户页，取得账号序号，并携带 Chrome 管理的会话校验账户页；校验成功后复用同一份页面同步卡片和用量，无需先从插件发起登录或手动扫描。遵守账号的自动扫描开关及手动删除记录。无 Fi 标签页时检查已登记账号，初次使用则检查默认账号。网络异常不当作退出登录，不新增权限。
 
@@ -39,9 +39,9 @@ Primary Language: 中文
 
 ## Privacy & Data Use
 
-账户页仅在后台解析，不保存原始 HTML。配置、用量历史、联系人、邀请散列和机器人密钥仅保存在本扩展的本机数据库中。Google 登录由 Chrome 管理，扩展不导出或保存 Cookie。机器人密钥不在界面或配置导出中回显。
+账户页仅在后台解析，不保存原始 HTML。配置、用量历史、联系人和后台连接凭据保存在本扩展的本机数据库中。机器人密钥只由后台保存，插件不再向 Telegram 接收消息。升级时已有机器人密钥不会发送到后台；成功配对后删除插件里的旧密钥。Google 登录由 Chrome 管理，扩展不导出或保存 Cookie。机器人密钥不在界面或配置导出中回显。
 
-向 Google Fi 发账户页读取请求；向 Telegram 验证机器人、接收联系人消息、发送用量提醒和配置机器人菜单。提醒及命令回复包含对应联系人有权查看的卡片名称、用量和事件信息。不使用分析、广告或追踪服务，不向其他服务上传数据。
+向 Google Fi 发账户页读取请求；向用户指定并授权的后台同步每位联系人有权查看的卡片名称、用量摘要、采集时间和联系人绑定信息，并提交提醒。后台统一接收 Telegram 消息、处理邀请、查询并发送通知。Cookie、Google 登录凭据、完整 SIM ID 和原始账户 HTML 不上传。浏览器关闭时机器人可查询后台最近收到的摘要，回复注明采集时间。不使用分析、广告或追踪服务。
 
 ## Privacy Policy
 
@@ -54,6 +54,8 @@ Primary Language: 中文
 ## Developer Info
 
 发布者信息尚未准备。
+
+后台连接界面与配对说明需要更新商店截图。
 
 ## Version History
 

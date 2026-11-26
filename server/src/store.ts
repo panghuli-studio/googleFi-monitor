@@ -185,10 +185,6 @@ export function takeTelegramToken(db: DB): string | null {
   return token;
 }
 
-/**
- * The Telegram bot belongs to the Chrome extension: the server database sets `telegram_enabled` to 0, so it never
- * polls, sends, or asks for contacts. Any database without the setting (the extension's) has the bot on.
- */
 export function telegramEnabled(db: DB): boolean {
   return getSetting(db, "telegram_enabled") !== "0";
 }
