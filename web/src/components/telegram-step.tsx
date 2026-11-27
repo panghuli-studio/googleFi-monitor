@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { ArrowLeftRight, Check, ClipboardPaste, Copy, ExternalLink, Hourglass, LoaderCircle, RefreshCw, Send, TriangleAlert } from "lucide-react"
 
 import { TelegramRelayConnection } from "@/components/telegram-relay-connection"
+import { IconButton } from "@/components/icon-tip"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { api, ApiError, isExtensionRuntime, type AppState, type Invite } from "@/lib/api"
@@ -108,7 +109,7 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
               <Input id="tok" type="password" autoComplete="off" aria-label="机器人 token" value={token} aria-invalid={bad} aria-describedby={bad ? "tok-e" : undefined} onChange={(e) => setToken(e.target.value)} />
               {bad && <span id="tok-e" role="alert" className="text-[0.8125rem] text-(--bad)">token 不对</span>}
             </div>
-            <Button type="submit" size="icon-lg" aria-label="保存并验证" title="保存并验证" disabled={busy || !token.trim()}><Check /></Button>
+            <IconButton type="submit" tip="verify" variant="default" disabled={busy || !token.trim()} icon={<Check />} />
           </form>
         )}
       </div>
@@ -123,7 +124,7 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
           <div role="alert" className="flex items-center gap-2">
             <TriangleAlert className="size-[18px] text-(--bad)" />
             <span>无法生成链接</span>
-            <Button type="button" variant="outline" size="icon-lg" aria-label="重新生成链接" title="重新生成链接" disabled={retrying} onClick={() => { setRetrying(true); setLinkError(false); void prepare() }}><RefreshCw /></Button>
+            <IconButton tip="regen_link" variant="outline" disabled={retrying} icon={<RefreshCw />} onClick={() => { setRetrying(true); setLinkError(false); void prepare() }} />
           </div>
         ) : preparing ? (
           <p role="status" className="flex items-center gap-2 text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /><span className="sr-only">正在准备链接</span></p>
@@ -133,8 +134,8 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
               {isExtensionRuntime() && link
                 ? <a className={buttonVariants()} href={link} target="_blank" rel="noopener noreferrer"><Send />前往 Telegram 确认</a>
                 : <Button type="button" onClick={() => void generate(true)}><Send />前往 Telegram 确认</Button>}
-              {link && <Button type="button" variant="outline" size="icon-lg" aria-label="复制链接" title="复制链接" onClick={copy}><Copy /></Button>}
-              {link && <Button type="button" variant="outline" size="icon-lg" aria-label="重新生成链接" title="重新生成链接" onClick={() => isExtensionRuntime() ? void prepare() : void generate(false)}><RefreshCw /></Button>}
+              {link && <IconButton tip="copy" label="复制链接" variant="outline" icon={<Copy />} onClick={copy} />}
+              {link && <IconButton tip="regen_link" variant="outline" icon={<RefreshCw />} onClick={() => isExtensionRuntime() ? void prepare() : void generate(false)} />}
             </div>
             {(link || waiting) && <p role="status" className="flex items-center gap-1 text-sm text-muted-foreground"><Hourglass className="size-4" />点“开始”</p>}
           </>
@@ -147,8 +148,8 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
       <p className="flex items-center gap-2">
         <Check className="size-[18px] text-(--ok)" />
         <b>@{bot}</b>
-        <Button type="button" variant="ghost" size="icon-lg" aria-label="发送测试消息" title="发送测试消息" onClick={() => void test()}><Send /></Button>
-        <Button type="button" variant="ghost" size="icon-lg" aria-label="更换机器人" title="更换机器人" onClick={() => setReplacing(true)}><ArrowLeftRight /></Button>
+        <IconButton tip="test" label="发送测试消息" icon={<Send />} onClick={() => void test()} />
+        <IconButton tip="swap_bot" icon={<ArrowLeftRight />} onClick={() => setReplacing(true)} />
       </p>
       {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
     </div>

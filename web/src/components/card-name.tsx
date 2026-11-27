@@ -1,5 +1,6 @@
 import { CardSim, KeyRound, Smartphone, Tablet, Watch } from "lucide-react"
 
+import { IconTip } from "@/components/icon-tip"
 import type { CardView } from "@/lib/api"
 
 /** Fi pages carry no device type, so the icon is a guess from the name; unknown data-only lines get a SIM. */
@@ -15,9 +16,9 @@ export function CardName({ card, index, keySlot = true }: { card: CardView; inde
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5" style={{ ["--sim" as string]: `var(--sim-${(index % 6) + 1})` }}>
       {card.role === "main" ? (
-        <span role="img" aria-label="主卡" title="主卡" className="inline-flex text-muted-foreground">
+        <IconTip id="main" className="text-muted-foreground">
           <KeyRound className="size-4" />
-        </span>
+        </IconTip>
       ) : (
         keySlot && <span aria-hidden className="invisible inline-flex"><KeyRound className="size-4" /></span>
       )}

@@ -12,8 +12,7 @@ import { CardName } from "@/components/card-name"
 import { DailyChart } from "@/components/daily-chart"
 import { toast } from "sonner"
 
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { IconButton, IconTip } from "@/components/icon-tip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
@@ -76,14 +75,13 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
   )
 }
 
-function IconTh({ icon: Icon, label, className, lead }: { icon: typeof Gauge; label: string; className?: string; lead?: boolean }) {
+function IconTh({ icon: Icon, tip, className, lead }: { icon: typeof Gauge; tip: "th_smartphone" | "th_gauge" | "th_user" | "th_wrench"; className?: string; lead?: boolean }) {
   return (
     <th className={cn("border-b px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground", className)}>
-      <span className="relative inline-flex items-center gap-1" title={label}>
+      <IconTip id={tip} className="items-center gap-1">
         {lead && <span aria-hidden className="invisible inline-flex size-4" />}
         <Icon className="size-4" />
-        <span className="sr-only">{label}</span>
-      </span>
+      </IconTip>
     </th>
   )
 }
@@ -109,13 +107,9 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="ml-auto flex items-center gap-3">
-          <Button type="button" variant="outline" size="icon-lg" className="rounded-full" aria-label="添加另一个 Fi 账号" title="添加另一个 Fi 账号" disabled={accounts.length >= 5} onClick={addAccount}>
-            <Plus />
-          </Button>
+          <IconButton tip="add_acct" label="添加另一个 Fi 账号" variant="outline" icon={<Plus />} disabled={accounts.length >= 5} onClick={addAccount} />
           <span className="text-[0.8125rem] text-muted-foreground">上次更新 {fmtAgo(state.lastSuccessAt, state.now)}</span>
-          <Button type="button" size="icon-lg" className="rounded-full" aria-label="立即更新" title="立即更新" disabled={collecting || !canCollect} aria-busy={collecting} onClick={collect}>
-            <RefreshCw className={collecting ? "animate-spin" : ""} />
-          </Button>
+          <IconButton tip="update" variant="default" className="hover:bg-primary/80" icon={<RefreshCw className={collecting ? "animate-spin" : ""} />} disabled={collecting || !canCollect} aria-busy={collecting} onClick={collect} />
         </div>
       </div>
 
@@ -133,13 +127,8 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
         )}
         {noContact.length > 0 && (
           <Chip tone="warn">
-            <Tooltip>
-              <TooltipTrigger delay={300} render={<span tabIndex={0} />}>{noContact.length} 张卡联系人未知</TooltipTrigger>
-              <TooltipContent>提醒发不出去</TooltipContent>
-            </Tooltip>
-            <Button type="button" variant="ghost" size="icon-xs" className="size-5 text-(--brand-text)" aria-label="去添加" title="去添加" onClick={() => goTo("contacts")}>
-              <Plus />
-            </Button>
+            <IconTip id="no_contact" label={null} render={<span tabIndex={0} />}>{noContact.length} 张卡联系人未知</IconTip>
+            <IconButton tip="go_add" label="去添加" size="icon-xs" className="size-5 text-(--brand-text)" icon={<Plus />} onClick={() => goTo("contacts")} />
           </Chip>
         )}
       </section>
@@ -201,10 +190,10 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
         <table className="w-full border-collapse md:table-fixed">
           <thead className="max-md:hidden">
             <tr>
-              <IconTh icon={Smartphone} label="卡" className="w-[30%] min-w-[190px]" lead />
-              <IconTh icon={Gauge} label="用量" className="w-[34%]" />
-              {state.telegram.enabled && <IconTh icon={User} label="联系人" className="hidden w-[24%] md:table-cell" />}
-              <IconTh icon={Wrench} label="操作" className="w-28 text-center" />
+              <IconTh icon={Smartphone} tip="th_smartphone" className="w-[30%] min-w-[190px]" lead />
+              <IconTh icon={Gauge} tip="th_gauge" className="w-[34%]" />
+              {state.telegram.enabled && <IconTh icon={User} tip="th_user" className="hidden w-[24%] md:table-cell" />}
+              <IconTh icon={Wrench} tip="th_wrench" className="w-28 text-center" />
             </tr>
           </thead>
           <tbody>
@@ -214,7 +203,7 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
                   <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={`编辑 ${c.displayName}`} onClick={() => onEdit(c)}>
                     <CardName card={c} index={state.cards.indexOf(c)} />
                   </button>
-                  {c.status === "unavailable" && <span role="img" aria-label="无法更新" title={c.statusReason ?? "无法更新"} className="ml-2 inline-flex align-middle text-(--warn)"><TriangleAlert className="size-[18px]" /></span>}
+                  {c.status === "unavailable" && <IconTip id="unavail" className="ml-2 align-middle text-(--warn)"><TriangleAlert className="size-[18px]" /></IconTip>}
                   <RecMark state={state} card={c} account={account} refresh={refresh} />
                 </td>
                 <td className="p-3 max-md:col-span-2 max-md:row-start-2 max-md:p-0">

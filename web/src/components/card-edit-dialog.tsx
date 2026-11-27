@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { Trash2 } from "lucide-react"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
+import { IconButton } from "@/components/icon-tip"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -109,9 +110,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
       <DialogFooter>
         {card.role === "data_only" && (
           <AlertDialog>
-            <AlertDialogTrigger render={<Button variant="ghost" size="icon" className="mr-auto hover:text-destructive" aria-label={`删除 ${card.displayName}`} />}>
-              <Trash2 />
-            </AlertDialogTrigger>
+            <AlertDialogTrigger render={<IconButton tip="del" label={`删除 ${card.displayName}`} size="icon" className="mr-auto" danger icon={<Trash2 />} />} />
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>删除 {card.displayName}？</AlertDialogTitle>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { CalendarDays, Hourglass } from "lucide-react"
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { IconTip } from "@/components/icon-tip"
 import { UsageBar } from "@/components/usage-bar"
 import type { AccountView, CardView } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
@@ -27,38 +27,40 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
   const left = daysLeft(account, now)
   const reading = `${formatGb(used)} / ${limit} GB（${Math.round(percent)}%）`
   return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger
-        delay={300}
-        closeOnClick={false}
-        render={
-          <div
-            ref={trigger}
-            role="progressbar"
-            tabIndex={0}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.min(Math.round(percent), 100)}
-            aria-label={`周期用量 ${formatGb(used)} / ${limit} GB，${Math.round(percent)}%，剩余 ${left} 天`}
-            data-testid="period-bar"
-            className="w-full cursor-default rounded-md py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:w-50"
-            onPointerDown={(e) => { touch.current = e.pointerType === "touch" }}
-            onClick={() => { if (touch.current) setOpen((o) => !o) }}
-          />
-        }
-      >
-        <UsageBar decorative percent={percent} warningPercent={90} />
-      </TooltipTrigger>
-      <TooltipContent className="flex-col items-start gap-0.5">
-        <b className="font-semibold tabular-nums">{reading}</b>
-        <span className="inline-flex items-center gap-1">
-          <CalendarDays className="size-3.5" aria-hidden />
-          {range}
-          <span aria-hidden>·</span>
-          <Hourglass className="size-3.5" aria-hidden />
-          {left} 天
+    <IconTip
+      id="period_bar"
+      open={open}
+      onOpenChange={setOpen}
+      closeOnClick={false}
+      render={
+        <div
+          ref={trigger}
+          role="progressbar"
+          tabIndex={0}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.min(Math.round(percent), 100)}
+          aria-label={`周期用量 ${formatGb(used)} / ${limit} GB，${Math.round(percent)}%，剩余 ${left} 天`}
+          data-testid="period-bar"
+          className="w-full cursor-default rounded-md py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:w-50"
+          onPointerDown={(e) => { touch.current = e.pointerType === "touch" }}
+          onClick={() => { if (touch.current) setOpen((o) => !o) }}
+        />
+      }
+      content={
+        <span className="flex flex-col items-start gap-0.5">
+          <b className="font-semibold tabular-nums">{reading}</b>
+          <span className="inline-flex items-center gap-1">
+            <CalendarDays className="size-3.5" aria-hidden />
+            {range}
+            <span aria-hidden>·</span>
+            <Hourglass className="size-3.5" aria-hidden />
+            {left} 天
+          </span>
         </span>
-      </TooltipContent>
-    </Tooltip>
+      }
+    >
+      <UsageBar decorative percent={percent} warningPercent={90} />
+    </IconTip>
   )
 }

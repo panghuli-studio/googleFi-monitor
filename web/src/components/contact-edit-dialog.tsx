@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { IconTip } from "@/components/icon-tip"
 import { api, type ContactView } from "@/lib/api"
 
 export const TG_HINT = "5–32 位字母、数字或下划线"
@@ -78,10 +78,7 @@ function EditForm({ contact, onClose, onSaved }: { contact: ContactView; onClose
             onBlur={() => setTouched(true)}
           />
           {verified && (
-            <Tooltip>
-              <TooltipTrigger render={<span role="img" aria-label="已由 Telegram 验证" tabIndex={0} className="inline-flex text-muted-foreground" />}><Lock className="size-4" /></TooltipTrigger>
-              <TooltipContent>已由 Telegram 验证</TooltipContent>
-            </Tooltip>
+            <IconTip id="tg_verified" label="已由 Telegram 验证" className="text-muted-foreground"><Lock className="size-4" /></IconTip>
           )}
         </div>
         {touched && bad && <FieldError id="contact-tg-error">{TG_HINT}</FieldError>}
