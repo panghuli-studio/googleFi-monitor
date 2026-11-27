@@ -629,3 +629,7 @@ dialog .remote { aspect-ratio: 16 / 10; border-radius: 11.2px; }
 .btn.cntbtn { min-height: 28px; padding: 0 var(--s2); gap: 4px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg-2); font-size: var(--t-sm); }
 .btn.cntbtn:hover { background: var(--surface-2); color: var(--fg); }
 .btn.cntbtn svg { width: 14px; height: 14px; }
+
+/* 概览卡表不显示表头（用户 2026-11-27）：表头行压成 0 高度，列宽仍由它决定，列名留给读屏 */
+.table.nohead thead th { height: 0; padding-top: 0; padding-bottom: 0; border: 0; line-height: 0; overflow: hidden; }
+.table.nohead thead th .thi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
