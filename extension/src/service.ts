@@ -5,8 +5,8 @@ import { collectAccount, collectRound, type PageFetcher } from "../../server/src
 import { closeIncident, openIncident, reevaluateAll } from "../../server/src/events.ts";
 import { flushOutbox, type Sender } from "../../server/src/notifier.ts";
 import { LoginRequiredError, parseAccountHtml } from "../../server/src/parser.ts";
-import { isStale } from "../../server/src/rules.ts";
-import { configReadiness, getSetting, listAccounts, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
+import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "../../server/src/account-schedule.ts";
+import { getSetting, listAccounts, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
 import type { PortableDatabase } from "./database.ts";
 import { BrowserHosting } from "./hosting.ts";
 import { TelegramRelay } from "./telegram-relay.ts";
@@ -15,7 +15,7 @@ import type { FetchResult } from "../../server/src/fetcher.ts";
 
 export interface MonitorHost {
   persist(): Promise<void>;
-  alarm(name: string, periodMinutes: number): Promise<void>;
+  alarm(name: string, periodMinutes: number, delayMinutes?: number): Promise<void>;
   clearAlarm(name: string): Promise<void>;
   openFi(authuser: number): Promise<void>;
   /** Shows a desktop notification; `id` makes repeats replace each other. */
@@ -55,14 +55,16 @@ export class BrowserMonitor implements ApiService {
     this.environment = deps.environment;
     this.host = host;
     this.accountFetcher = deps.accountFetcher ?? ((authuser, timeout) => this.fetchPage(authuser, timeout));
-    this.fetcher = async (...args) => {
-      if (this.hosting.enabled()) throw new Error("托管中，本机采集已停止");
-      return deps.fetcher ? deps.fetcher(...args) : this.accountFetcher(args[2] ?? this.authuser(), args[1]);
+    this.fetcher = async (state, timeout, authuser) => {
+      if (!this.localActive()) throw new Error("托管模式已暂停本机采集");
+      return deps.fetcher ? deps.fetcher(state, timeout, authuser) : this.accountFetcher(authuser ?? this.authuser(), timeout);
     };
     this.telegram = new TelegramRelay(db, () => host.persist(), undefined, deps.environment);
     this.hosting = new BrowserHosting(db, this.telegram, () => host.persist());
     this.sender = deps.sender ?? this.telegram.sender;
   }
+
+  localActive() { return getSetting(this.db, "browser_hosting_enabled") !== "1"; }
 
   authuser() { return primaryAccount(this.db)?.authuser ?? 0; }
 
@@ -76,8 +78,8 @@ export class BrowserMonitor implements ApiService {
 
   async useAccount(authuser: number) {
     if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw new Error("账号序号必须为 0–99 的整数");
-    const count = await this.exclusive(async () => {
-      if (this.hosting.enabled()) throw new Error("托管中，请在网页版管理 Google Fi 账号");
+    const cards = await this.exclusive(async () => {
+      if (!this.localActive()) throw new Error("托管模式已暂停本机采集");
       const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
       const parsed = parseAccountHtml(page.html, page.finalUrl);
       registerAccount(this.db, parsed.accountId, authuser);
@@ -92,7 +94,7 @@ export class BrowserMonitor implements ApiService {
     });
     await this.schedule();
     void this.telegramTask(() => this.telegram.sync());
-    return { ok: true, cards: count };
+    return { ok: true, cards };
   }
 
   loginStorageState() { return getSetting(this.db, "storage_state") ? browserState : null; }
@@ -103,25 +105,46 @@ export class BrowserMonitor implements ApiService {
     });
   }
 
-  async collectNow() {
-    const result = await this.exclusive(async () => {
-      if (this.hosting.enabled()) {
-        const data = await this.hosting.sync();
-        return { ok: true, cards: data.cards.length };
-      }
-      return collectRound(this.db, this.fetcher, this.loginStorageState());
+  async collectNow(accountId?: string) {
+    const result = await this.exclusive(() => {
+      if (!this.localActive()) throw new Error("托管模式已暂停本机采集");
+      return collectRound(this.db, this.fetcher, this.loginStorageState(), accountId ? [accountId] : undefined);
     });
-    if (this.hosting.enabled()) return result;
     await this.syncTelegram();
     await this.flush();
     return result;
   }
 
+  async collectAutomatic(accountId?: string) {
+    const result = await this.exclusive(() => {
+      const ids = this.localActive() ? dueAccountIds(this.db, now(), accountId) : [];
+      return ids.length ? collectRound(this.db, this.fetcher, this.loginStorageState(), ids) : Promise.resolve({ ok: true, cards: 0 });
+    });
+    await this.schedule();
+    if (this.localActive()) { await this.syncTelegram(); await this.flush(); }
+    return result;
+  }
+
   async schedule() {
     await this.scheduling.runExclusive(async () => {
-      if (!this.hosting.enabled() && configReadiness(this.db).ready) await this.host.alarm("monitor:collect", loadConfig(this.db).intervalHours * 60);
-      else await this.host.clearAlarm("monitor:collect");
+      await this.host.clearAlarm("monitor:collect");
+      const previous = JSON.parse(getSetting(this.db, "browser_collect_alarms") ?? "[]") as string[];
+      const names: string[] = [];
+      if (this.localActive()) {
+        const time = now();
+        for (const account of listAccounts(this.db)) {
+          const at = accountCollectionAt(this.db, account, time);
+          if (at === null) continue;
+          const name = `monitor:collect:${encodeURIComponent(account.id)}`;
+          names.push(name);
+          const period = accountIntervalMinutes(this.db, account)!;
+          await this.host.alarm(name, period, Math.max(0.5, (at - time) / 60));
+        }
+      }
+      for (const name of previous) if (!names.includes(name)) await this.host.clearAlarm(name);
+      setSetting(this.db, "browser_collect_alarms", JSON.stringify(names));
       await this.host.alarm("monitor:maintenance", 0.5);
+      await this.host.persist();
     });
   }
 
@@ -175,24 +198,23 @@ export class BrowserMonitor implements ApiService {
   }
 
   async maintain() {
-    if (this.hosting.enabled()) {
-      try { await this.hosting.sync(); } catch { /* The saved error and snapshot remain available offline. */ }
-      return;
-    }
+    if (!this.localActive()) { await this.schedule(); return; }
     await this.exclusive(async () => {
-      if (this.hosting.enabled()) return;
+      if (!this.localActive()) return;
       reevaluateAll(this.db);
-      if (!configReadiness(this.db).ready) return;
-      const cfg = loadConfig(this.db);
-      const cards = listCards(this.db);
+      const active = new Set(listAccounts(this.db).filter((account) => accountReadiness(this.db, account).ready || accountIntervalMinutes(this.db, account) === null).map((account) => account.id));
+      const cards = listCards(this.db).filter((card) => active.has(card.accountId));
       for (const accountId of new Set(cards.map((c) => c.accountId))) {
         const stale = cards.filter((card) => {
           if (card.accountId !== accountId) return false;
           const row = this.db.prepare("SELECT last_success_at FROM card_state WHERE card_id = ?").get(card.id) as { last_success_at: number | null } | undefined;
-          return isStale(row?.last_success_at ?? null, card.firstConfiguredAt, now(), cfg.intervalHours, cfg.timeoutMinutes);
+          return cardIsStale(this.db, card, row?.last_success_at ?? null, now());
         });
         if (stale.length) openIncident(this.db, "stale", accountId, "部分卡已超过采集有效期，请检查浏览器网络和 Google 登录状态。");
-        else closeIncident(this.db, "stale", accountId, "所有卡已恢复采集。");
+        else {
+          const account = listAccounts(this.db).find((account) => account.id === accountId)!;
+          closeIncident(this.db, "stale", accountId, accountIntervalMinutes(this.db, account) === null ? "已关闭自动更新，停止检查采集有效期。" : "所有卡已恢复采集。");
+        }
       }
     });
     await this.syncTelegram();

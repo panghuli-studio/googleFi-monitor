@@ -1,8 +1,9 @@
+import { cardIsStale } from "./account-schedule.ts";
 import { collectDefaultMetrics, Counter, Gauge, Registry } from "prom-client";
 import type { DB } from "./db.ts";
 import { latestSample } from "./events.ts";
 import { hostingEnabled } from "./hosting.ts";
-import { isStale, limitBytes, staleAfterSeconds } from "./rules.ts";
+import { limitBytes, staleAfterSeconds } from "./rules.ts";
 import { configReadiness, listAccounts, listCards, loadConfig, now } from "./store.ts";
 
 const INCIDENT_TYPES = ["login", "account_mismatch", "inventory", "card_failure", "stale", "unconfigured", "not_ready", "notify_failed"] as const;
@@ -108,7 +109,7 @@ export function createMetrics(db: DB) {
           | { last_success_at: number | null; last_ok: number | null; consecutive_failures: number }
           | undefined;
         consecutiveFailures.set(labels, st?.consecutive_failures ?? 0);
-        if (!card.disconnected) cardStale.set(labels, Number(isStale(st?.last_success_at ?? null, card.firstConfiguredAt, t, cfg.intervalHours, cfg.timeoutMinutes)));
+        if (!card.disconnected) cardStale.set(labels, Number(cardIsStale(db, card, st?.last_success_at ?? null, t)));
         if (st?.last_ok !== null && st?.last_ok !== undefined) success.set(labels, st.last_ok);
         if (st?.last_success_at) lastSuccess.set(labels, st.last_success_at);
         const s = latestSample(db, card.id);

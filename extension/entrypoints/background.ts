@@ -28,12 +28,14 @@ async function updateBadge(svc: BrowserMonitor) {
 
 async function initialize() {
   const bytes = await loadEnvironmentDatabase(hostingEnvironment, (key) => get<Uint8Array>(key), (key, value) => set(key, value), { locateFile: () => `${browser.runtime.getURL("/")}sql-wasm.wasm` });
+  for (const alarm of await browser.alarms.getAll()) if (alarm.name === "monitor:collect" || alarm.name.startsWith("monitor:collect:")) await browser.alarms.clear(alarm.name);
   const db = await openPortableDb(bytes, { locateFile: () => `${browser.runtime.getURL("/")}sql-wasm.wasm` });
   const svc = new BrowserMonitor(db, {
     persist: () => set(environmentDatabaseKey(hostingEnvironment.environment), db.export()),
-    async alarm(name, periodInMinutes) {
+    async alarm(name, periodInMinutes, delayInMinutes = periodInMinutes) {
       const existing = await browser.alarms.get(name);
-      if (!existing || existing.periodInMinutes !== periodInMinutes) await browser.alarms.create(name, { periodInMinutes, delayInMinutes: periodInMinutes });
+      const deadline = Date.now() + delayInMinutes * 60_000;
+      if (!existing || existing.periodInMinutes !== periodInMinutes || (name.startsWith("monitor:collect:") && Math.abs(existing.scheduledTime - deadline) > 60_000)) await browser.alarms.create(name, { periodInMinutes, delayInMinutes });
     },
     async clearAlarm(name) { await browser.alarms.clear(name); },
     async notify(id, title, message) {
@@ -146,7 +148,8 @@ export default defineBackground(() => {
   });
   browser.alarms.onAlarm.addListener(async ({ name }) => {
     const { svc } = await ready;
-    if (name === "monitor:collect") await svc.collectNow();
+    if (name === "monitor:collect") await svc.collectAutomatic();
+    if (name.startsWith("monitor:collect:")) await svc.collectAutomatic(decodeURIComponent(name.slice("monitor:collect:".length)));
     if (name === "monitor:maintenance") await svc.maintain();
     await updateBadge(svc);
   });

@@ -1,7 +1,7 @@
 import { cycleAndDaily } from "./api-core.ts";
+import { cardIsStale } from "./account-schedule.ts";
 import type { DB } from "./db.ts";
 import { latestSample } from "./events.ts";
-import { isStale } from "./rules.ts";
 import { configReadiness, getSetting, listAccounts, listCards, loadConfig, now, setSetting } from "./store.ts";
 
 import type { HostingStatus } from "./hosting-protocol.ts";
@@ -42,7 +42,7 @@ export function hostingStatus(db: DB, t = now()): HostingStatus {
       lastSuccessAt,
       collectionOk: st?.last_ok === null || st?.last_ok === undefined ? null : st.last_ok === 1,
       disconnected: card.disconnected,
-      stale: isStale(lastSuccessAt, card.firstConfiguredAt, t, cfg.intervalHours, cfg.timeoutMinutes),
+      stale: cardIsStale(db, card, lastSuccessAt, t),
     };
   });
   return { version: 1, enabled: true, intervalHours: cfg.intervalHours, timeoutMinutes: cfg.timeoutMinutes, now: t, ready: readiness.ready, missing: readiness.missing, accounts, cards };
