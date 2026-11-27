@@ -80,3 +80,9 @@
 | 导航红点（基本设置） | 含本机浏览器检测到的 Telegram 错误 | 只含服务端状态里的 Telegram 错误 | 网页版没有 `/api/browser/status` | 项目负责人（本次需求） |
 | 主题实现 | `extension/src/theme.ts` | `next-themes`，同一个 `googlefi-theme` 存储键 | 网页版静态导出需要在首屏前设置主题，避免闪烁；行为一致：默认跟随系统，选择保存在本地 | 项目负责人（本次需求） |
 | 页面字体栈 | `system-ui, "PingFang SC", STHeiti, sans-serif`（计算值） | `system-ui, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif` | 两端打包出的声明相同（`extension/dist` 的 CSS 里可见），计算值不同的原因未查明（推测与扩展页的字体回退有关，未验证）；首选字体同为 `system-ui`，比对脚本每个场景仍报 1 处 | 已知限制 |
+
+## 统一提示与 FAQ
+
+使用现有 Base UI 的 Tooltip、Button、Table 和 Accordion 实现已定稿的提示与 FAQ；未新增依赖。真实界面额外需要扫描卡片、远程登录文字输入、Telegram 用户名来源等提示，文案登记在 `web/src/lib/tips.ts` 的补充键中。托管 FAQ 说明当前网页版已接入、插件模式尚未上线；设计稿同步显示该限制。
+
+图标说明表展示常见图标及状态；其他操作按钮提示复用相同字典。已断开的卡不执行恢复，断开执行器仍未接入。

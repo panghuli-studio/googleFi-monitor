@@ -4,10 +4,8 @@ import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { Plug, Unplug } from "lucide-react"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
+import { IconButton, IconTip } from "@/components/icon-tip"
 import type { CardView } from "@/lib/api"
-import { cn } from "cn"
-
-const ICON_BTN = "inline-flex size-9 items-center justify-center rounded-full border border-transparent text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
 
 export function CardConnectionStatus({ card }: { card: CardView }) {
   const [open, setOpen] = useState(false)
@@ -17,10 +15,10 @@ export function CardConnectionStatus({ card }: { card: CardView }) {
     toast.info("断开连接功能待实现")
   }
   if (card.role === "main") return <span aria-hidden className="inline-flex size-9" />
-  if (card.disconnected) return <span role="img" aria-label={`${card.displayName} 已断开`} title="已断开" className="inline-flex size-9 items-center justify-center text-muted-foreground"><Unplug className="size-[18px]" /></span>
+  if (card.disconnected) return <IconTip id="conn_off" label={`${card.displayName} 已断开`} className="size-9 items-center justify-center text-muted-foreground"><Unplug className="size-[18px]" /></IconTip>
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<button type="button" className={cn(ICON_BTN, "text-(--ok) hover:bg-(--bad-bg) hover:text-(--bad)")} aria-label={`断开 ${card.displayName}`} title="已连接，点击断开" />}><Plug className="size-[18px]" /></AlertDialogTrigger>
+      <AlertDialogTrigger render={<IconButton tip="conn_on" label={`断开 ${card.displayName}`} icon={<Plug className="size-[18px]" />} className="text-(--ok) hover:bg-(--bad-bg) hover:text-(--bad)" />} />
       <AlertDialogContent initialFocus={cancel}>
         <AlertDialogHeader>
           <AlertDialogTitle>断开 {card.displayName}？</AlertDialogTitle>

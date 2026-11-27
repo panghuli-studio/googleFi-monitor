@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, type ReactElement } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Check, CardSim, Copy, Hourglass, Link2, Pencil, Plus, Trash2, User, Wrench, X } from "lucide-react"
 
 import { CardName } from "@/components/card-name"
 import { ContactEditDialog } from "@/components/contact-edit-dialog"
-import { IconButton } from "@/components/contact-icon-button"
+import { IconButton, IconTip } from "@/components/icon-tip"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -14,7 +14,6 @@ import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "cn"
 import { api, type AppState, type ContactView, type Invite } from "@/lib/api"
 import { accountName, connectedHandle, type GoTo } from "@/lib/usage-view"
@@ -30,15 +29,6 @@ async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined>
   }
 }
 
-function Tip({ text, children }: { text: string; children: ReactElement }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipContent>{text}</TooltipContent>
-    </Tooltip>
-  )
-}
-
 /** Every data-only card the contact is responsible for, with the account's colour index when there are several accounts. */
 function cardRefs(state: AppState, contact: ContactView) {
   return contact.cardIds.flatMap((id) => {
@@ -50,7 +40,7 @@ function cardRefs(state: AppState, contact: ContactView) {
   })
 }
 
-const UNVERIFIED_TIP: Record<string, string> = { manual: "手动填写，未验证", name: "来自卡名，未验证" }
+const UNVERIFIED_TIP: Record<string, "tg_manual" | "tg_name"> = { manual: "tg_manual", name: "tg_name" }
 
 export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh: () => void; goTo: GoTo }) {
   const [adding, setAdding] = useState(false)
@@ -75,13 +65,13 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
   const remove = async (c: ContactView) => { if (await run(() => api(`/api/contacts/${c.key}`, { method: "DELETE" }))) refresh() }
 
   return (
-    <TooltipProvider delay={300}>
+    <>
       <div className="flex flex-col gap-6">
         {!meOk && (
           <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]">
             <span aria-hidden className="text-(--warn)">i</span>
             <span className="grow">先连接你的 Telegram</span>
-            <IconButton label="去连接" icon={<Link2 className="size-[18px]" />} className="size-8 text-(--brand-text)" onClick={() => goTo("settings")} />
+            <IconButton tip="go_connect" label="去连接" icon={<Link2 className="size-[18px]" />} className="size-8 text-(--brand-text)" onClick={() => goTo("settings")} />
           </div>
         )}
         <section className="flex flex-col rounded-[20px] bg-card p-6 max-md:p-3" aria-label="联系人">
@@ -90,8 +80,8 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
               <TableRow className="hover:bg-transparent">
                 <TableHead className="h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2">昵称</TableHead>
                 <TableHead className="h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2">Telegram</TableHead>
-                <TableHead className="hidden h-auto px-3 py-2 text-center text-[0.8125rem] text-muted-foreground md:table-cell"><Tip text="负责的卡"><span role="img" aria-label="负责的卡" tabIndex={0} className="inline-flex"><CardSim className="size-4" /></span></Tip></TableHead>
-                <TableHead className="h-auto w-px px-3 py-2 text-center text-[0.8125rem] text-muted-foreground max-md:px-2"><Tip text="操作"><span role="img" aria-label="操作" tabIndex={0} className="inline-flex"><Wrench className="size-4" /></span></Tip></TableHead>
+                <TableHead className="hidden h-auto px-3 py-2 text-center text-[0.8125rem] text-muted-foreground md:table-cell"><IconTip id="th_sim"><CardSim className="size-4" /></IconTip></TableHead>
+                <TableHead className="h-auto w-px px-3 py-2 text-center text-[0.8125rem] text-muted-foreground max-md:px-2"><IconTip id="th_wrench"><Wrench className="size-4" /></IconTip></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -104,16 +94,12 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     <TableCell className="p-3 max-md:px-2"><span className="block max-w-36 truncate font-semibold">{c.name}</span></TableCell>
                     <TableCell className="p-3 max-md:px-2">
                       {c.connected ? (
-                        <Tip text={note ? `已接通，点击发送测试消息（${note}）` : "已接通，点击发送测试消息"}>
-                          <Button type="button" variant="ghost" size="sm" className={cn("-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-medium hover:bg-transparent hover:underline", !note && "text-(--ok) hover:text-(--ok)")} aria-label={`${handle ? `@${handle}，` : ""}发测试消息给 ${c.name}`} onClick={() => void test(c)}>{handle ? `@${handle}` : "—"}</Button>
-                        </Tip>
+                        <IconTip id={source ? UNVERIFIED_TIP[source] : "tg_ok"} render={<Button type="button" variant="ghost" size="sm" className={cn("-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-medium hover:bg-transparent hover:underline", !note && "text-(--ok) hover:text-(--ok)")} aria-label={`${handle ? `@${handle}，` : ""}发测试消息给 ${c.name}`} onClick={() => void test(c)} />}>{handle ? `@${handle}` : "—"}</IconTip>
                       ) : (
                         <span className="inline-flex items-center gap-1">
-                          <Tip text={`${c.isMain ? "去基本设置确认本人身份" : c.invitePending ? "等待对方点开始，点击重新邀请" : "点击发送邀请"}${c.telegramUsername && c.telegramSource && c.telegramSource !== "verified" ? `（${UNVERIFIED_TIP[c.telegramSource]}）` : ""}`}>
-                            <Button type="button" variant="ghost" size="sm" className="-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-normal hover:bg-transparent hover:underline" aria-label={`${c.telegramUsername ? `@${c.telegramUsername}，` : ""}${c.isMain ? "确认本人身份" : `邀请 ${c.name}`}`} disabled={inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</Button>
-                          </Tip>
+                          <IconTip id={c.isMain ? "tg_confirm_me" : c.invitePending ? "tg_reinvite" : "tg_invite"} render={<Button type="button" variant="ghost" size="sm" className="-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-normal hover:bg-transparent hover:underline" aria-label={`${c.telegramUsername ? `@${c.telegramUsername}，` : ""}${c.isMain ? "确认本人身份" : `邀请 ${c.name}`}`} disabled={inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))} />}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</IconTip>
                           {c.invitePending && (
-                            <Tip text="等待对方点开始"><span role="img" aria-label="等待对方点开始" tabIndex={0} className="inline-flex text-(--warn)"><Hourglass className="size-4" /></span></Tip>
+                            <IconTip id="pend" className="text-(--warn)"><Hourglass className="size-4" /></IconTip>
                           )}
                         </span>
                       )}
@@ -130,10 +116,10 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     </TableCell>
                     <TableCell className="w-px p-3 max-md:px-2">
                       <div className="flex items-center justify-end">
-                        <IconButton label={`编辑 ${c.name}`} tip="编辑" icon={<Pencil className="size-[18px]" />} onClick={() => setEditing(c)} />
+                        <IconButton label={`编辑 ${c.name}`} tip="edit" icon={<Pencil className="size-[18px]" />} onClick={() => setEditing(c)} />
                         {c.isMain
-                          ? <IconButton label={`删除 ${c.name}（主卡联系人，先给主卡换联系人）`} tip="主卡联系人，先给主卡换联系人" icon={<Trash2 className="size-[18px]" />} disabled />
-                          : <IconButton label={`删除 ${c.name}`} tip="删除" icon={<Trash2 className="size-[18px]" />} danger onClick={() => void remove(c)} />}
+                          ? <IconButton label={`删除 ${c.name}（主卡联系人，先给主卡换联系人）`} tip="del_main" icon={<Trash2 className="size-[18px]" />} disabled />
+                          : <IconButton label={`删除 ${c.name}`} tip="del" icon={<Trash2 className="size-[18px]" />} danger onClick={() => void remove(c)} />}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -141,16 +127,16 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
               })}
             </TableBody>
           </Table>
-          {listed.length === 0 && <div role="img" aria-label="还没有联系人" className="flex flex-col items-center gap-3 px-4 py-12 text-muted-foreground"><User className="size-10" /></div>}
+          {listed.length === 0 && <div className="flex justify-center px-4 py-12 text-muted-foreground"><IconTip id="empty_contacts"><User className="size-10" /></IconTip></div>}
           <div data-testid="add-row" className="flex justify-end border-t px-3 pt-2 max-md:px-2">
-            <IconButton outline label="添加联系人" tip={meOk ? "添加联系人" : "先连接 Telegram"} icon={<Plus className="size-[18px]" />} disabled={!meOk} onClick={() => setAdding(true)} />
+            <IconButton outline label="添加联系人" tip={meOk ? "add_contact" : "add_blocked"} icon={<Plus className="size-[18px]" />} disabled={!meOk} onClick={() => setAdding(true)} />
           </div>
         </section>
         <AddContactDialog open={adding} onOpenChange={setAdding} state={state} onSaved={(inv) => { refresh(); setInvite(inv) }} />
         <ContactEditDialog contact={editing} onClose={() => setEditing(null)} onSaved={refresh} />
         <InviteDialog invite={invite} onClose={() => setInvite(null)} />
       </div>
-    </TooltipProvider>
+    </>
   )
 }
 
@@ -234,10 +220,10 @@ function InviteDialog({ invite, onClose }: { invite: { name: string; link: strin
             <p className="text-muted-foreground">把链接发给对方，对方点「开始」后自动接通。24 小时内有效，仅限一次。</p>
             <div className="flex items-center gap-3">
               <Input readOnly value={invite.link} aria-label="邀请链接" className="grow" onFocus={(e) => e.currentTarget.select()} />
-              <IconButton outline label="复制" tip={copied ? "已复制" : "复制"} icon={copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />} onClick={() => void copy()} />
+              <IconButton outline label="复制" tip={copied ? "copied" : "copy"} icon={copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />} onClick={() => void copy()} />
             </div>
             <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p className="text-[0.8125rem] text-muted-foreground">等待对方点「开始」…</p></div>
-            <div className="flex justify-end"><IconButton outline label="关闭" icon={<X className="size-[18px]" />} onClick={onClose} /></div>
+            <div className="flex justify-end"><IconButton outline tip="close" label="关闭" icon={<X className="size-[18px]" />} onClick={onClose} /></div>
           </div>
         )}
       </DialogContent>

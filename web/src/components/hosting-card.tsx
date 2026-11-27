@@ -5,22 +5,16 @@ import useSWR from "swr"
 import { toast } from "sonner"
 import { CircleHelp, Clock, Plug, Server, ShieldAlert, ShieldCheck } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { IconButton, IconTip } from "@/components/icon-tip"
+import { faqHref } from "@/components/icon-tip"
+import type { TipId } from "@/lib/tips"
 import { api, fmtAgo, type AppState } from "@/lib/api"
 
 interface RelayClient { id: string; name: string; lastSyncedAt: number | null }
 
-function Meta({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger delay={300} render={<span role="img" aria-label={label} tabIndex={0} className="inline-flex items-center gap-1 text-[0.8125rem] text-muted-foreground" />}>
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  )
+function Meta({ tip, v, label, children }: { tip: TipId; v: string | number; label: string; children: React.ReactNode }) {
+  return <IconTip id={tip} v={v} label={label} className="items-center gap-1 text-[0.8125rem] text-muted-foreground">{children}</IconTip>
 }
 
 /** Web form only: the switch is `PUT /api/hosting`; the extension's hosting mode is a later phase and has no switch yet. */
@@ -47,23 +41,15 @@ export function HostingCard({ state, relogin }: { state: AppState; relogin: () =
       <div className="flex items-center justify-between gap-3">
         <h2 id="hosting-title" className="flex items-center gap-2 text-lg font-semibold"><Server className="size-5" />托管</h2>
         <div className="flex items-center gap-3">
-          <Tooltip>
-            <TooltipTrigger delay={300} render={<span role="img" aria-label="托管说明：由服务器定时采集用量" tabIndex={0} className="inline-flex text-muted-foreground" />}><CircleHelp className="size-[18px]" /></TooltipTrigger>
-            <TooltipContent>由服务器定时采集用量</TooltipContent>
-          </Tooltip>
-          <Switch aria-label="托管" checked={enabled} disabled={saving || hosting.isLoading} onCheckedChange={(next) => void toggle(next)} />
+          <IconTip id="host_faq" label="托管说明：由服务器定时采集用量" render={<a href={faqHref("hosting")} className="inline-flex rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50" />}><CircleHelp className="size-[18px]" /></IconTip>
+          <IconTip id={enabled ? "host_sw_on" : "host_sw_off"} render={<Switch aria-label="托管" checked={enabled} disabled={saving || hosting.isLoading} onCheckedChange={(next) => void toggle(next)} />} />
         </div>
       </div>
       {enabled && (
         <div className="flex flex-wrap items-center gap-4">
-          <Tooltip>
-            <TooltipTrigger delay={300} render={<Button type="button" variant="ghost" size="icon" aria-label={loginLabel} className={loginBad ? "text-(--bad)" : "text-(--ok)"} onClick={relogin} />}>
-              {loginBad ? <ShieldAlert /> : <ShieldCheck />}
-            </TooltipTrigger>
-            <TooltipContent>{loginBad ? "登录已失效，点击重新登录" : "已登录"}</TooltipContent>
-          </Tooltip>
-          <Meta label={`最近采集成功 ${fmtAgo(state.lastSuccessAt, state.now)}`}><Clock className="size-4" />{fmtAgo(state.lastSuccessAt, state.now)}</Meta>
-          <Meta label={`已配对插件 ${paired} 个`}><Plug className="size-4" />{paired}</Meta>
+          <IconButton tip={loginBad ? "host_login_bad" : "host_login_ok"} label={loginLabel} size="icon" className={loginBad ? "text-(--bad)" : "text-(--ok)"} icon={loginBad ? <ShieldAlert /> : <ShieldCheck />} onClick={relogin} />
+          <Meta tip="host_last" v={fmtAgo(state.lastSuccessAt, state.now)} label={`最近采集成功 ${fmtAgo(state.lastSuccessAt, state.now)}`}><Clock className="size-4" />{fmtAgo(state.lastSuccessAt, state.now)}</Meta>
+          <Meta tip="host_clients" v={paired} label={`已配对插件 ${paired} 个`}><Plug className="size-4" />{paired}</Meta>
         </div>
       )}
     </section>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Check, Keyboard, LoaderCircle, SendHorizontal, TriangleAlert, X } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/icon-tip"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { api } from "@/lib/api"
@@ -110,25 +110,17 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && sendText()}
           />
-          <Button variant="secondary" size="icon-lg" aria-label="发送" title="发送" disabled={phase !== "ready" || !text} onClick={sendText}>
-            <SendHorizontal />
-          </Button>
+          <IconButton tip="send_text" label="发送" variant="secondary" disabled={phase !== "ready" || !text} icon={<SendHorizontal />} onClick={sendText} />
         </div>
       )}
       {remoteCopy && (
         <Input aria-label="远程浏览器里复制的文字" readOnly value={remoteCopy} onFocus={(e) => e.target.select()} />
       )}
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="icon-lg" aria-label="输入文字" title="输入文字" aria-pressed={typing} onClick={() => setTyping((v) => !v)}>
-          <Keyboard />
-        </Button>
+        <IconButton tip="type_text" label="输入文字" aria-pressed={typing} icon={<Keyboard />} onClick={() => setTyping((v) => !v)} />
         <div className="flex gap-2">
-          <Button variant="outline" size="icon-lg" aria-label="取消" title="取消" onClick={cancel}>
-            <X />
-          </Button>
-          <Button size="icon-lg" aria-label="登录完成" title="登录完成" disabled={phase !== "ready"} aria-busy={phase === "finishing"} onClick={finish}>
-            {phase === "finishing" ? <LoaderCircle className="animate-spin" /> : <Check />}
-          </Button>
+          <IconButton tip="close" label="取消" variant="outline" icon={<X />} onClick={cancel} />
+          <IconButton tip="login_done" label="登录完成" variant="default" disabled={phase !== "ready"} aria-busy={phase === "finishing"} icon={phase === "finishing" ? <LoaderCircle className="animate-spin" /> : <Check />} onClick={finish} />
         </div>
       </div>
     </DialogContent>

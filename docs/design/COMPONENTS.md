@@ -27,7 +27,8 @@
 | 折叠（账号块、令牌说明） | `Collapsible`（缺则 `shadcn add collapsible`） | 默认收起的次要内容 | 重要内容不折叠；多项互斥用 `Accordion` | 展开/收起、`aria-expanded`、键盘 |
 | 菜单（登录、扫描、更多） | `DropdownMenu`（`DropdownMenuItem`、`DropdownMenuCheckboxItem`、`DropdownMenuSeparator`） | 一个图标收纳 2 个以上相关动作；可勾选项用 `CheckboxItem` | 单个动作直接放按钮；不手写 `role="menu"` | 聚焦、方向键、禁用项、选中 |
 | 折线图（用量统计） | `components/ui/chart`（`ChartContainer`，底层 Recharts）；提示框是同样式的普通 `div`，因为要按悬停的线和键盘位置自行定位 | 多序列随时间的用量 | 不手写 `<svg>` 画图；单个数字用文字；不放图例，靠颜色加线型区分 | 空、加载、悬停折线加粗并提示被悬停的线、日期和当天各线数值，键盘左右键换日期、上下键换折线 |
-| 图标提示（title 悬停说明） | `Tooltip` | 图标按钮的补充说明 | 不承载唯一信息（触屏看不到），仍要 `aria-label` | 聚焦时也显示 |
+| 图标提示 | `icon-tip.tsx` 的 `IconTip` / `IconButton`，底层 `Tooltip` + `Button` | 文案集中于 `lib/tips.ts`，FAQ 共用同一来源 | 保留 `aria-label`；禁用按钮用 `aria-disabled` 拦截动作，仍可聚焦查看原因 | 悬停 300ms、键盘聚焦、Esc 关闭；可进入提示内的 FAQ 链接 |
+| 常见问题 | `faq-page.tsx`：`Table` + `Accordion` | 导航底部问号；图标说明和折叠问答 | `#/faq/<条目>` 展开对应条目；弹窗通过选项页打开 | 方向键与 Enter 使用组件默认键盘交互 |
 | 周期用量进度条（账号头部） | 业务组件 `account-period-bar.tsx`：`Tooltip` + `usage-bar.tsx`（装饰条）；触发器是带 `role=progressbar`、`tabIndex=0` 的 div | 账号本周期已用 ÷ 账号套餐流量（`planGb`，用户填）；没填时回退为各卡限额之和；详情放 tooltip | 不在条上写数字；无本账期读数时不显示 | 悬停、键盘聚焦、触屏点按开关（再点或点外部关闭）、`aria-label` 含用量与剩余天数 |
 | 账号改名弹窗（账号名旁铅笔） | 业务组件 `account-controls.tsx` 的 `AccountName`：`Dialog` + `Field`、`FieldLabel`、`Input`（账号名称；套餐流量 `type="number"`，右侧 GB 单位文字）+ `Button` 取消、保存；触发器 `Button` `ghost` `icon-lg` + lucide `Pencil` | 改账号名称和套餐流量（GB，整数 1–10000，可空） | 不用行内输入框；不写说明文字 | 聚焦落在账号名称、校验错误一行（`FieldError`，`aria-invalid`）且弹窗不关、保存中禁用、`Esc` 关闭、关闭后焦点回到铅笔；名称没改不发送 `name` |
 | 卡告警开关（卡行铃铛） | 业务组件 `card-alert-toggle.tsx`：`Button`（`ghost`、`icon-lg`）+ `Tooltip`，图标 lucide `Bell` / `BellOff` | 每张卡立即生效的开关，关闭后该卡完全静音 | 不加确认框；不放进编辑弹窗 | `aria-pressed`、`aria-label` 告警、tooltip 写当前状态、命中区 36px、保存失败回滚并提示 |

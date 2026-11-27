@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toaster } from "@/components/ui/sonner"
 import { ContactsTab } from "@/components/contacts-tab"
+import { FaqNavTrigger, FaqTab } from "@/components/faq-page"
+import { IconButton } from "@/components/icon-tip"
 import { EventsTab } from "@/components/events-tab"
 import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
@@ -27,6 +29,7 @@ const sections = [
   { id: "contacts", title: "联系人" },
   { id: "events", title: "提醒记录" },
   { id: "settings", title: "基本设置" },
+  { id: "faq", title: "常见问题" },
 ]
 
 /** The dot on a nav item: Google login expired or a card unavailable (overview), Telegram not set up or unreachable (settings). */
@@ -94,6 +97,7 @@ export default function Page() {
 
   const visible = sections.filter((s) => s.id !== "contacts" || !state || state.telegram.enabled)
   const current = visible.find((s) => s.id === tab) ?? visible[0]
+  const navItems = visible.filter((s) => s.id !== "faq")
   const failure = error ? error.message : stalled ? "加载超时" : null
 
   return (
@@ -103,9 +107,7 @@ export default function Page() {
         <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong></div>
         <div className="flex items-center gap-1">
           {state && (
-            <Button variant="ghost" size="icon" aria-label="扫描卡片" title="扫描卡片" disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan}>
-              <ScanSearch />
-            </Button>
+            <IconButton tip="scan_cards" label="扫描卡片" size="icon" icon={<ScanSearch />} disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan} />
           )}
           <Appearance />
         </div>
@@ -113,7 +115,8 @@ export default function Page() {
       <Tabs orientation="vertical" value={current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">
         <aside className="options-aside">
           <TabsList aria-label="监控设置导航" className="options-nav">
-            {visible.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
+            {navItems.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
+            <FaqNavTrigger />
           </TabsList>
         </aside>
         <main className="options-content">
@@ -145,6 +148,7 @@ export default function Page() {
               )}
               <TabsContent value="events"><EventsTab state={state} /></TabsContent>
               <TabsContent value="settings"><SettingsTab state={state} refresh={refresh} relogin={() => setLoginOpen(true)} /></TabsContent>
+              <TabsContent value="faq"><FaqTab /></TabsContent>
             </>
           )}
         </main>

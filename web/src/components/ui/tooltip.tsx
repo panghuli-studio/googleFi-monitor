@@ -21,7 +21,8 @@ function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
 }
 
 function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+  // 渲染已有控件时保留其 data-slot，否则会覆盖 TabsTrigger 的布局选择器。
+  return <TooltipPrimitive.Trigger {...(!props.render ? { "data-slot": "tooltip-trigger" } : {})} {...props} />
 }
 
 function TooltipContent({

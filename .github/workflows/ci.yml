@@ -38,8 +38,6 @@ jobs:
     name: playwright 浏览器脚本
     runs-on: [self-hosted, Linux, X64, panghuli-lxd]
     timeout-minutes: 30
-    # 还没在 runner 上证明稳定；稳定后去掉 continue-on-error 并设为必需检查
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -58,7 +56,7 @@ jobs:
       - name: 浏览器脚本
         run: |
           status=0
-          for f in extension account-inline telegram-owner-confirm telegram-status-actions popup-refresh web-shell; do
+          for f in extension account-inline faq faq-web telegram-owner-confirm telegram-status-actions popup-refresh web-shell; do
             echo "::group::$f"
             node "server/test/$f-browser.mjs" || { echo "::error::$f-browser.mjs 失败"; status=1; }
             echo "::endgroup::"
