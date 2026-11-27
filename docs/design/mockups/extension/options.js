@@ -35,14 +35,11 @@ function loginMenu(a, bad) {
 }
 // 立即更新用量放在每个账号行：各账号分开采集，更新时间各不相同（用户 2026-11-27 删掉了页头那份）；更新时间只放在悬停提示里
 function updBtn(a, i) {
-  const busy = S.get("busy") === "1";
+  const busy = S.get("busy") === "1", on = a.autoUpd !== false;
   const when = t("acct.last", { t: ago(i === 0 ? 0 : 5) });
-  return `<button class="btn icon ghost" data-act="update" data-k="${a.id}" aria-label="${t("pop.update")} ${esc(a.name)}，${when}" data-tip-id="acct_update" data-tip-v="${when}" ${busy ? "disabled" : ""}>${busy ? '<span class="spin"></span>' : ic("refresh")}</button>`;
-}
-function scanMenu(a) {
-  const st = a.auto ? t("scan.state.on") : t("scan.state.off");
-  const items = mitem("rescan", a.id, "search", t("scan.now")) + msep + mradio("auto-set", a.id, !a.auto, `${t("scan.auto")}：${t("scan.off")}`, 0) + mradio("auto-set", a.id, a.auto, `${t("scan.auto")}：${t("scan.on")}`, 1);
-  return menu(`scanbtn ${tone(a.auto)}`, "search", `${t("scan.auto")}：${st}`, items, a.auto ? "scan_on" : "scan_off", hostedLock());
+  const items = mitem("update", a.id, "refresh", t("pop.update")) + msep + `<button role="menuitemcheckbox" aria-checked="${on}" data-act="toggle-autoupd" data-k="${a.id}">${on ? ic("check") : ""}<span>${t("upd.auto")}</span></button>`;
+  const dis = hostedLock();
+  return `<span class="menuwrap"><button class="btn icon ghost updbtn ${dis ? "dis" : ""}" aria-haspopup="menu" aria-expanded="false" data-act="menu" aria-label="${t("pop.update")} ${esc(a.name)}，${when}，${t("upd.auto")}：${on ? t("scan.on") : t("scan.off")}" ${dis ? 'aria-disabled="true"' : ""} data-tip-id="${dis ? "hosted" : on ? "upd_auto_on" : "upd_auto_off"}" data-tip-v="${when}" ${busy ? "disabled" : ""}>${busy ? '<span class="spin"></span>' : ic("refresh")}${on ? `<sup class="autotag" aria-hidden="true">auto</sup>` : ""}</button><div class="menupanel" role="menu" hidden>${items}</div></span>`;
 }
 
 const THEME_ICON = { system: "monitor", light: "sun", dark: "moon" };
@@ -100,8 +97,9 @@ function acctGroup(a, i) {
   const busy = S.get("busy") === "1";
   const nameBlock = `<span class="row" style="gap:var(--s1)"><h2>${esc(a.name)}</h2>${ibtn("pencil", `${t("acct.rename")} ${esc(a.name)}`, "rename-start", `data-k="${a.id}"`, "ghost faint dim")}</span>`;
   const fold = `<button class="btn icon ghost" data-act="fold" data-k="${a.id}" aria-expanded="${open}" aria-controls="${tid}" aria-label="${open ? t("fold") : t("unfold")} ${esc(a.name)}" title="${open ? t("fold") : t("unfold")}"><span class="chev ${open ? "" : "shut"}">${ic("chevron")}</span></button>`;
-  const cnt = `<span class="meta" role="img" aria-label="${t("pop.cards", { n: cs.length })}" data-tip-id="cards_n" data-tip-v="${cs.length}">${ic("sim")}${cs.length}</span>`;
-  const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${scanMenu(a)}${updBtn(a, i)}</div>`;
+  // 卡数可点：点一下重新扫描这个账号的卡（用户 2026-11-27）
+  const cnt = `<button class="btn ghost meta cntbtn" data-act="rescan" data-k="${a.id}" aria-label="${t("pop.cards", { n: cs.length })}，${t("scan.now")}" data-tip-id="cards_n" data-tip-v="${cs.length}" ${hostedLock() ? 'aria-disabled="true"' : ""}>${ic("sim")}${cs.length}</button>`;
+  const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${updBtn(a, i)}</div>`;
   const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot dotc" role="img" data-tip-id="acct" aria-label="${esc(a.name)}" style="--acct:var(--acct-${i + 1})"></span>${nameBlock}${cnt}</div><div class="hc">${periodBar(a, cs)}</div>${icons}</div>`;
   const rows = cs.map((c) => `<tr data-card="${c.id}"><td class="nm"><button class="cardlink" data-act="edit-card" data-k="${c.id}" aria-label="${t("edit")} ${esc(c.name)}"><b>${cname(c)}</b></button>${unavailable(c) ? `<span class="warnic" role="img" aria-label="${t("card.unavail")}" data-tip-id="unavail">${ic("alert")}</span>` : ""}${recMark(c, a)}</td>
     <td><div class="row between sm num"><span>${c.used.toFixed(2)} / ${c.limit} GB</span><span class="muted">${pct(c)}%</span></div>${cardBar(c)}${unavailable(c) ? `<p class="sm muted">${t("card.unavail.why")}</p>` : ""}</td>
@@ -333,7 +331,8 @@ function dcDialog(c) {
 function scanDialog(a) {
   const extra = D.scanNew[a.id] && !scanned.has(a.id) ? D.scanNew[a.id] : null;
   const list = [...cards(a.id), ...(extra ? [extra] : [])];
-  const d = openDialog(`<form method="dialog" class="stack"><h2>${t("scan.result")}</h2><p class="muted sm">${extra ? t("scan.found", { n: 1 }) : t("scan.none")}${t("scan.keep")}</p><div style="overflow-x:auto"><table class="table"><thead><tr><th>${t("scan.col.name")}</th><th>${t("scan.col.type")}</th><th>${t("scan.col.used")}</th><th>${t("scan.col.state")}</th></tr></thead><tbody>${list.map((c) => `<tr><td class="nm">${esc(c.name)}</td><td>${c.role === "main" ? t("scan.main") : "Data-only SIM"}</td><td class="num">${c.used.toFixed(2)} GB</td><td><span class="badge ${c === extra ? "brand" : ""}">${c === extra ? t("scan.new") : t("scan.configured")}</span></td></tr>`).join("")}</tbody></table></div><div class="row dfoot"><button class="btn" value="cancel" autofocus>${t("close")}</button>${extra ? `<button class="btn primary" value="ok">${t("scan.add", { n: 1 })}</button>` : ""}</div></form>`, null, { x: true, cls: "w672 scandlg" });
+  const d = openDialog(`<form method="dialog" class="stack"><h2>${t("scan.result")}</h2><p class="muted sm">${extra ? t("scan.found", { n: 1 }) : t("scan.none")}${t("scan.keep")}</p><div style="overflow-x:auto"><table class="table"><thead><tr><th>${t("scan.col.name")}</th><th>${t("scan.col.type")}</th><th>${t("scan.col.used")}</th><th>${t("scan.col.state")}</th></tr></thead><tbody>${list.map((c) => `<tr><td class="nm">${esc(c.name)}</td><td>${c.role === "main" ? t("scan.main") : "Data-only SIM"}</td><td class="num">${c.used.toFixed(2)} GB</td><td><span class="badge ${c === extra ? "brand" : ""}">${c === extra ? t("scan.new") : t("scan.configured")}</span></td></tr>`).join("")}</tbody></table></div><label class="row sm" style="gap:var(--s2)"><input type="checkbox" data-autoscan ${a.auto ? "checked" : ""}>${t("scan.auto")}</label><div class="row dfoot"><button class="btn" value="cancel" autofocus>${t("close")}</button>${extra ? `<button class="btn primary" value="ok">${t("scan.add", { n: 1 })}</button>` : ""}</div></form>`, null, { x: true, cls: "w672 scandlg" });
+  d.querySelector("[data-autoscan]").addEventListener("change", (e) => { a.auto = e.target.checked; });
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok" && extra) { D.cards.push({ ...extra }); scanned.add(a.id); setTimeout(render, 0); toastMsg(t("scan.added", { n: 1 })); } });
 }
 function loginDialog() {
@@ -466,6 +465,7 @@ app.addEventListener("click", (e) => {
   else if (a === "relogin") { closeMenus(); relogin(); }
   else if (a === "rescan") { closeMenus(); const acct = acctOf(el); const b = app.querySelector(".scanbtn"); b?.classList.add("spin"); setTimeout(() => { b?.classList.remove("spin"); scanDialog(acct); }, 900); }
   else if (a === "autologin-set") { acctOf(el).autologin = el.dataset.v === "1"; render(); }
+  else if (a === "toggle-autoupd") { closeMenus(); const ac = acctOf(el); ac.autoUpd = ac.autoUpd === false; render(); }
   else if (a === "auto-set") { acctOf(el).auto = el.dataset.v === "1"; render(); }
   else if (a === "toggle-rec") { const ac = acctOf(el); ac.recog = !ac.recog; render(); }
   else if (a === "update") {
