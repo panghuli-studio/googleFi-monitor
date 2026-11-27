@@ -1,0 +1,131 @@
+// 托管网站与插件托管卡片新增的文案、图标与提示。沿用插件原型的 t()、TIPS 和 ic()，只追加不改原有条目。
+Object.assign(window.I, {
+  "hd.site.tag": "Google Fi 副卡用量提醒",
+  "hd.site.ts": "人机验证（Turnstile）",
+  "hd.site.ts.wait": "正在验证…",
+  "hd.site.ts.ok": "验证通过",
+  "hd.site.ts.fail": "验证失败",
+  "hd.site.google": "使用 Google 登录",
+  "hd.site.denied": "这个 Google 账号还没有开通",
+  "hd.site.error": "登录没有完成",
+  "hd.site.expired": "登录已过期，请重新登录",
+  "hd.site.unconf": "这台后台还没有配置好",
+  "hd.site.ext": "安装 Chrome 插件",
+  "hd.site.src": "源码与自建",
+  "hd.site.switch": "换个账号",
+  "hd.site.retry": "重试",
+
+  "nav.admin": "成员",
+  "hd.fi.login": "登录 Google Fi",
+  "hd.env.test": "测试环境",
+  "hd.me": "我的账号",
+  "hd.logout": "退出登录",
+
+  "hd.bot.title": "Telegram 机器人",
+  "hd.bot.official": "官方机器人",
+  "hd.bot.custom": "我的机器人",
+  "hd.bot.switch.t": "换成{to}？",
+  "hd.bot.switch.b": "所有联系人都要重新邀请，没送出的提醒会取消。",
+  "hd.bot.switch.go": "换",
+
+  "hd.ext.title": "Chrome 插件",
+  "hd.ext.none": "还没有插件连接到这里",
+  "hd.ext.unpair.t": "解除 {name}？",
+  "hd.ext.unpair.b": "这个插件会回到本机采集，要用托管需在插件里重新开启。",
+  "hd.ext.unpair.go": "解除",
+
+  "hd.pair.title": "连接 Chrome 插件？",
+  "hd.pair.code": "插件上显示的代码",
+  "hd.pair.b": "插件将显示这里的用量，不再自己采集。",
+  "hd.pair.no": "拒绝",
+  "hd.pair.yes": "连接",
+  "hd.pair.done": "插件已连接",
+  "hd.pair.expired": "连接请求已过期，请在插件里重新开启托管",
+
+  "hd.admin.title": "成员",
+  "hd.admin.email": "邮箱",
+  "hd.admin.add": "添加成员",
+  "hd.admin.bad": "邮箱格式不对",
+  "hd.admin.dup": "已经在名单里",
+  "hd.admin.del.t": "移除 {email}？",
+  "hd.admin.del.b": "对方立即退出登录，这台后台停止替他采集和发提醒。",
+  "hd.admin.del.go": "移除",
+  "hd.admin.added": "已添加 {email}",
+
+  "hd.host.title": "托管",
+  "hd.host.on.t": "开启托管",
+  "hd.host.official": "官方后台",
+  "hd.host.custom": "自建后台",
+  "hd.host.url": "后台地址",
+  "hd.host.urlBad": "请填 https:// 开头的地址",
+  "hd.host.cost": "开启后插件停止本机采集，用量与联系人昵称会发到这个后台。",
+  "hd.host.connect": "连接",
+  "hd.host.waiting": "在打开的网页里点「连接」，代码一致即可",
+  "hd.host.reopen": "重新打开网页",
+  "hd.host.change": "更换后台",
+  "hd.host.off.t": "关闭托管？",
+  "hd.host.off.b": "插件恢复本机采集，后台的数据不会删除。",
+  "hd.host.off.go": "关闭托管",
+  "hd.host.ok": "托管已开启"
+});
+
+Object.assign(window.TIPS.items, {
+  hd_account: { icon: "user", tip: "我的账号", desc: "当前登录的 Google 账号与退出" },
+  hd_env: { icon: "server", tip: "测试环境", desc: "这是测试环境，数据与正式环境分开" },
+  hd_ext_unpair: { icon: "trash", tip: "解除", desc: "解除这个插件的连接" },
+  hd_ext_sync: { icon: "clock", tip: "最近同步 {n}", desc: "插件最近一次读取这里数据的时间" },
+  hd_m_ok: { icon: "shieldcheck", tip: "Fi 登录正常", desc: "该成员的 Google Fi 登录有效" },
+  hd_m_bad: { icon: "shieldalert", tip: "Fi 登录失效", desc: "该成员需要重新登录 Google Fi" },
+  hd_m_none: { icon: "shieldalert", tip: "还没登录 Fi", desc: "该成员还没有登录 Google Fi" },
+  hd_m_last: { icon: "clock", tip: "最近采集 {n}", desc: "最近一次成功采集的时间" },
+  hd_m_env: { icon: "lock", tip: "部署时设置，不能在这里移除", desc: "部署配置里的管理员" },
+  hd_m_self: { icon: "user", tip: "当前账号，不能移除", desc: "这是你自己" },
+  hd_m_del: { icon: "trash", tip: "移除", desc: "移除这个成员" },
+  hd_m_admin: { icon: "key", tip: "管理员", desc: "可以管理成员" },
+  hd_m_cards: { icon: "sim", tip: "{n} 张卡", desc: "该成员监控的卡数" },
+  hd_m_bot: { icon: "send", tip: "{n}", desc: "该成员用的机器人" },
+  hd_site_ok: { icon: "server", tip: "后台正常，点击打开网站", desc: "后台在线，数据来自后台" },
+  hd_site_off: { icon: "server", tip: "后台连不上，显示的是旧数据", desc: "后台离线时只显示最后一次同步的数据" },
+  hd_site_login: { icon: "server", tip: "后台的 Fi 登录失效，点击去登录", desc: "需要在网站上重新登录 Google Fi" },
+  hd_site_gone: { icon: "server", tip: "连接已被解除，点击重新连接", desc: "后台解除了这个插件" },
+  hd_change: { icon: "swap", tip: "更换后台", desc: "连接另一个托管后台" },
+  hd_managed: { icon: "server", tip: "在网站管理", desc: "开启托管后，这项在托管网站上管理" },
+  hd_ro: { icon: "server", tip: "托管中，在网站修改", desc: "开启托管后，卡片设置在托管网站上修改" },
+  hd_gh: { icon: "server", tip: "源码与自建", desc: "开源仓库，可以自己部署后台" },
+  hd_chrome: { icon: "plug", tip: "安装 Chrome 插件", desc: "不用托管时，插件也能单独工作" },
+  hd_ts: { icon: "shieldcheck", tip: "人机验证", desc: "先通过验证才能登录" }
+});
+window.TIPS.faq.push(
+  { id: "official", q: "官方后台和自建后台有什么区别？", a: "官方后台由开发者运营，开通后才能登录。自建后台用开源代码部署在你自己的服务器上，数据只在你那里。" },
+  { id: "botchoice", q: "官方机器人和我的机器人怎么选？", a: "官方机器人不用设置，直接邀请联系人。想用自己名字的机器人时，在 BotFather 建一个，把 token 填进来。" }
+);
+
+// 原型的 ic() 只认自己的图标表，新增图标按同样的格式写在这里
+window.HIC = (() => {
+  const P = {
+    external: ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
+    logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
+    github: ["M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4", "M9 18c-4.51 2-5-2-7-2"],
+    chrome: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0", "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0", "M21.17 8H12", "M3.95 6.06 8.54 14", "M10.88 21.94 15.46 14"]
+  };
+  return (n) => `<svg class="i-${n}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n].map((d) => `<path d="${d}"/>`).join("")}</svg>`;
+})();
+
+// 原型状态补充键：?set= 里可直接写，原型控制面板里也能切
+window.hostedState = (defaults) => {
+  const q = new URLSearchParams(location.search).get("set") ?? "";
+  const got = Object.fromEntries(q.split(",").filter(Boolean).map((kv) => kv.split(":")));
+  return Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, got[k] ?? v]));
+};
+window.addControls = (rows, drop = []) => {
+  const el = document.getElementById("ctl"); if (!el) return;
+  drop.forEach((k) => el.querySelector(`select[data-k="${k}"]`)?.closest("label")?.remove());
+  const tail = el.querySelector("span.muted");
+  for (const [k, name, opts] of rows) {
+    const l = document.createElement("label");
+    l.innerHTML = `${name}<select data-k="${k}">${opts.map(([v, n]) => `<option value="${v}">${n}</option>`).join("")}</select>`;
+    el.insertBefore(l, tail);
+  }
+  const sync = () => el.querySelectorAll("select").forEach((s) => { s.value = S.get(s.dataset.k); });
+  document.addEventListener("proto:state", sync); sync();
+};
