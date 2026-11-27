@@ -9,7 +9,7 @@ Object.assign(window.I, {
   "hd.site.ts.ok": "验证通过",
   "hd.site.ts.fail": "验证失败",
   "hd.site.google": "使用 Google 登录",
-  "hd.site.denied": "这个 Google 账号还没有开通",
+  "hd.site.denied": "这个 Google 账号不在白名单里，请联系管理员添加",
   "hd.site.error": "登录没有完成",
   "hd.site.expired": "登录已过期，请重新登录",
   "hd.site.unconf": "这台后台还没有配置好",
@@ -165,7 +165,7 @@ Object.assign(I, {
 Object.assign(I,{"web.empty.contacts":"还没有联系人","web.empty.events":"还没有提醒记录","web.add.contact":"添加联系人","web.state.empty":"空列表","web.not.launched":"Disconnect 尚未上线"});
 
 Object.assign(I, {
- "nav.admin":"白名单", "nav.admin-settings":"平台设置", "nav.admin-status":"运行状态",
+ "nav.admin":"白名单", "nav.admin-settings":"平台设置",
  "web.platform.area":"平台管理", "web.platform.title":"托管平台", "web.platform.origin":"平台地址", "web.platform.bot":"官方机器人", "web.platform.access":"准入方式", "web.platform.allowlist":"Google 登录 · 邮箱白名单", "web.platform.config":"由部署配置管理", "web.platform.environment":"运行环境", "web.platform.prod":"正式环境", "web.platform.test":"测试环境",
  "web.platform.api":"平台服务", "web.platform.db":"数据库", "web.platform.telegram":"官方通知服务", "web.platform.ok":"可用", "web.platform.statusHint":"仅显示平台组件的运行状态。", "web.platform.users":"返回用户空间"
 });
@@ -177,4 +177,10 @@ Object.assign(I, {
  "web.platform.warn": "异常", "web.platform.bad": "不可用", "web.platform.allok": "全部可用", "web.platform.somebad": "有组件异常",
  "web.platform.checked": "刚刚检查", "web.platform.recheck": "重新检查", "web.platform.rechecked": "已重新检查",
  "hd.site.links": "更多", "hd.site.ok": "验证通过", "hd.site.privacy.close": "关闭"
+});
+
+Object.assign(I, {
+ "web.admin.nick": "昵称", "web.admin.tg": "Telegram ID", "web.admin.tg.bad": "Telegram ID 是 5 到 15 位的数字", "web.admin.edit": "编辑",
+ "web.pset.deploy": "部署", "web.pset.idle": "空闲多久退出", "web.pset.max": "最长保持登录", "web.pset.days": "天",
+ "web.pset.bad": "请填大于 0 的整数", "web.pset.order": "空闲天数不能超过最长天数", "web.copy": "复制", "web.copied": "已复制", "web.saved": "已保存"
 });

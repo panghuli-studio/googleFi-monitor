@@ -30,7 +30,7 @@
     else if (st === "denied") body = `${msg("denied")}<button class="btn" data-act="retry">${t("hd.site.switch")}</button>`;
     else if (st === "error") body = `${msg("error")}<button class="btn" data-act="retry">${ic("refresh")}${t("hd.site.retry")}</button>`;
     else body = `${st === "expired" ? msg("expired") : ""}<button class="gbtn" data-act="google" ${st === "redirecting" ? 'disabled aria-busy="true"' : ""}>${st === "redirecting" ? '<span class="spin"></span>' : G}<span>${t("hd.site.google")}</span></button>`;
-    const foot = `<nav class="lfoot" aria-label="${t("hd.site.links")}"><a href="#" data-act="docs">${hic("github")}${t("hd.site.src")}</a><a href="#" data-act="privacy">${t("web.privacy")}</a></nav>`;
+    const foot = `<nav class="lfoot" aria-label="${t("hd.site.links")}"><a href="#" data-act="privacy">${t("web.privacy")}</a></nav>`;
     return `<main class="landing"><div class="lcard group">
       <div class="lhead"><span class="brand-icon" aria-hidden="true">◉</span><div class="titles"><h1>${t("app")}</h1><p class="tag sm">${t("hd.site.tag")}</p></div>${envTag()}</div>
       <div class="lbody">${body}</div>
