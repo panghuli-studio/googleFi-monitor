@@ -46,7 +46,8 @@ export interface LoginController {
 const tz = "America/Los_Angeles";
 
 export interface TelegramBridge {
-  state(): { configured: boolean; last4: null; botUsername: string | null; relayUrl: string | null; error: string | null; cleanupWarning: string | null };
+  state(): { transport?: "direct"; configured: boolean; last4: string | null; botUsername: string | null; relayUrl: string | null; error: string | null; cleanupWarning: string | null };
+  configure?(token: string): Promise<{ botUsername: string; last4: string }>;
   inviteStatus(key: string): { pending: boolean; expiresAt: number | null };
   invite(key: string): Promise<{ contactKey: string; link: string; expiresAt: number }>;
 }
@@ -383,18 +384,32 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     }
   });
 
+  app.put("/api/telegram/enabled", async (c) => {
+    const b = await body<{ enabled: boolean }>(c);
+    if (typeof b.enabled !== "boolean") return c.json({ error: "enabled 必须为布尔值" }, 400);
+    await svc.exclusive(async () => { setSetting(db, "telegram_enabled", b.enabled ? "1" : "0"); });
+    await svc.tokenChanged();
+    await svc.schedule();
+    return c.json({ enabled: b.enabled });
+  });
+
   // An explicitly disabled Telegram integration must not create or change chat bindings.
-  app.use("/api/telegram/*", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
+  app.use("/api/telegram/*", async (c, next) => (telegramEnabled(db) || (c.req.path === "/api/telegram/token" && svc.telegram?.configure) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
   app.use("/api/contacts/*", async (c, next) => (c.req.method === "GET" || telegramEnabled(db) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
   app.post("/api/contacts", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
 
   app.put("/api/telegram/token", async (c) => {
-    if (svc.telegram) return c.json({ error: "请连接网页版后台，机器人密钥由后台管理" }, 409);
+    if (svc.telegram && !svc.telegram.configure) return c.json({ error: "请连接网页版后台，机器人密钥由后台管理" }, 409);
     const b = await body<{ token: string }>(c);
     // Pasted tokens can carry whitespace and invisible characters that Telegram rejects.
     const token = (b.token ?? "").replace(/[\s\u200b-\u200f\u2060\ufeff]/g, "");
     if (!/^\d+:[\w-]{20,}$/.test(token)) return c.json({ error: "token 格式不对，应形如 123456:ABC…" }, 400);
     try {
+      if (svc.telegram?.configure) {
+        const result = await svc.telegram.configure(token);
+        await svc.tokenChanged();
+        return c.json(result);
+      }
       const me = await verifyToken(token);
       setSetting(db, "telegram_token", token);
       setSetting(db, "telegram_bot_username", me.username);
