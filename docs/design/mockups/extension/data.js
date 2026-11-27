@@ -1,9 +1,10 @@
 // 虚构的示例数据。主账号 5 张卡（主卡 1）；第二个 Fi 账号用 ?set=accts:2 打开。
+// 账号的 plan 是用户填的套餐流量（GB，整数 1–10000，可空）：我的 Fi 填了 100，家人 Fi 没填（进度条回退为各卡限额之和）。
 // 含接近限额、没有读数、联系人未知、已识别（卡名带 tg-用户名）、联系人已接通/待确认/未邀请的情形。
 // 卡的 alerts 字段缺省为开；只有 Apple Watch 演示关闭态
 window.DATA = {
   accounts: [
-    { id: "a1", name: "我的 Fi", recog: true, auto: true, autologin: false, cycle: { range: "11月20日 – 12月19日", daysLeft: 24, start: [11, 20], days: 30, elapsed: 7 } },
+    { id: "a1", name: "我的 Fi", plan: 100, recog: true, auto: true, autologin: false, cycle: { range: "11月20日 – 12月19日", daysLeft: 24, start: [11, 20], days: 30, elapsed: 7 } },
     { id: "a2", name: "家人 Fi", recog: true, auto: false, autologin: false, cycle: { range: "11月8日 – 12月7日", daysLeft: 12, start: [11, 8], days: 30, elapsed: 19 } }
   ],
   cards: [

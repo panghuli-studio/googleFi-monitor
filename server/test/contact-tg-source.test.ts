@@ -28,7 +28,7 @@ function setup() {
 }
 
 test("migration marks tg_id sources conservatively: verified only with a chat and a real username", () => {
-  const db = openDb(":memory:", MIGRATIONS.length - 1);
+  const db = openDb(":memory:", MIGRATIONS.findIndex((m) => m.includes("ADD COLUMN tg_source")));
   db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at, tg_id) VALUES ('a', 'A', '1', 1, 'alice_tg'), ('b', 'B', NULL, NULL, 'bob_tg'), ('c', 'C', '3', 1, '123456789'), ('d', 'D', '4', 1, NULL)").run();
   migrate(db);
   assert.equal(db.pragma("user_version", { simple: true }), MIGRATIONS.length);
