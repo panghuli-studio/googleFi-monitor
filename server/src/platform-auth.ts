@@ -19,8 +19,10 @@ export interface PlatformAuthOptions {
 }
 
 export interface PlatformUser { id: string; email: string; admin: boolean; sessionId: string }
-export interface AllowedEntry { email: string; admin: boolean; source: "environment" | "database"; createdAt: number | null; nickname: string; tgId: string }
-export interface MemberProfileInput { nickname?: unknown; tgId?: unknown }
+export interface AllowedEntry { email: string; admin: boolean; source: "environment" | "database"; createdAt: number | null; nickname: string; tgId: string; tags: string[] }
+export interface MemberProfileInput { nickname?: unknown; tgId?: unknown; tags?: unknown }
+export const MAX_MEMBER_TAGS = 5;
+export const MAX_TAG_LENGTH = 10;
 export interface SessionSettings { idleDays: number; maxDays: number }
 export interface PlatformAuthStatus {
   configured: boolean;
@@ -45,6 +47,8 @@ export interface PlatformAuth {
   addAllowed(actor: PlatformUser, email: string, profile?: MemberProfileInput): AllowedEntry;
   updateMember(actor: PlatformUser, email: string, profile: MemberProfileInput): AllowedEntry;
   removeAllowed(actor: PlatformUser, email: string): void;
+  renameTag(actor: PlatformUser, from: string, to: unknown): void;
+  deleteTag(actor: PlatformUser, tag: string): void;
   sessionSettings(actor: PlatformUser): SessionSettings;
   setSessionSettings(actor: PlatformUser, input: { idleDays?: unknown; maxDays?: unknown }): SessionSettings;
   close(): void;
@@ -107,7 +111,27 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
     if (tgId && !/^\d{5,15}$/.test(tgId)) throw new PlatformAuthError("Telegram ID 是 5 到 15 位的数字", 400);
     return tgId;
   };
-  const entryOf = (email: string, admin: boolean, createdAt: number | null): AllowedEntry => ({ email, admin, source: admin ? "environment" : "database", createdAt, ...profileOf(email) });
+  const tagsOf = (email: string) => (db.prepare("SELECT tag FROM platform_member_tag WHERE email = ? ORDER BY rowid").all(email) as { tag: string }[]).map((row) => row.tag);
+  const parseTag = (value: unknown) => {
+    if (typeof value !== "string") throw new PlatformAuthError("标签格式不对", 400);
+    const tag = value.trim().replace(/^#/, "");
+    if (!tag) throw new PlatformAuthError("标签不能为空", 400);
+    if ([...tag].length > MAX_TAG_LENGTH) throw new PlatformAuthError(`标签最长 ${MAX_TAG_LENGTH} 个字`, 400);
+    return tag;
+  };
+  const parseTags = (value: unknown) => {
+    if (!Array.isArray(value)) throw new PlatformAuthError("标签格式不对", 400);
+    const tags = value.map(parseTag);
+    if (new Set(tags).size !== tags.length) throw new PlatformAuthError("已经有这个标签", 400);
+    if (tags.length > MAX_MEMBER_TAGS) throw new PlatformAuthError(`每位成员最多 ${MAX_MEMBER_TAGS} 个标签`, 400);
+    return tags;
+  };
+  const saveTags = (email: string, tags: string[]) => {
+    db.prepare("DELETE FROM platform_member_tag WHERE email = ?").run(email);
+    const insert = db.prepare("INSERT INTO platform_member_tag (email, tag) VALUES (?, ?)");
+    for (const tag of tags) insert.run(email, tag);
+  };
+  const entryOf = (email: string, admin: boolean, createdAt: number | null): AllowedEntry => ({ email, admin, source: admin ? "environment" : "database", createdAt, ...profileOf(email), tags: tagsOf(email) });
 
   const isAdmin = (email: string) => configured && admins.has(normalizeEmail(email));
   const isAllowed = (email: string) => configured && (isAdmin(email) || Boolean(db.prepare("SELECT 1 FROM platform_allowlist WHERE email = ?").get(normalizeEmail(email))));
@@ -207,12 +231,14 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
       if (!validEmail(email)) throw new PlatformAuthError("请输入有效邮箱", 400);
       const nickname = profile.nickname === undefined ? "" : parseNickname(profile.nickname);
       const tgId = profile.tgId === undefined ? "" : parseTgId(profile.tgId);
+      const tags = profile.tags === undefined ? [] : parseTags(profile.tags);
       db.transaction(() => {
         if (!isAllowed(email)) {
           if ((db.prepare("SELECT COUNT(*) AS n FROM platform_allowlist").get() as { n: number }).n >= 500) throw new PlatformAuthError("内测白名单已达 500 人上限", 409);
           db.prepare("INSERT INTO platform_allowlist (email, created_at) VALUES (?, ?)").run(email, Math.floor(Date.now() / 1000));
         }
         if (nickname || tgId) db.prepare("INSERT INTO platform_member_profile (email, nickname, tg_id) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET nickname = excluded.nickname, tg_id = excluded.tg_id").run(email, nickname, tgId);
+        if (profile.tags !== undefined) saveTags(email, tags);
       })();
       if (admins.has(email)) return entryOf(email, true, null);
       const row = db.prepare("SELECT created_at AS createdAt FROM platform_allowlist WHERE email = ?").get(email) as { createdAt: number };
@@ -226,7 +252,11 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
       const current = profileOf(email);
       const nickname = profile.nickname === undefined ? current.nickname : parseNickname(profile.nickname);
       const tgId = profile.tgId === undefined ? current.tgId : parseTgId(profile.tgId);
-      db.prepare("INSERT INTO platform_member_profile (email, nickname, tg_id) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET nickname = excluded.nickname, tg_id = excluded.tg_id").run(email, nickname, tgId);
+      const tags = profile.tags === undefined ? null : parseTags(profile.tags);
+      db.transaction(() => {
+        db.prepare("INSERT INTO platform_member_profile (email, nickname, tg_id) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET nickname = excluded.nickname, tg_id = excluded.tg_id").run(email, nickname, tgId);
+        if (tags) saveTags(email, tags);
+      })();
       if (admins.has(email)) return entryOf(email, true, null);
       const row = db.prepare("SELECT created_at AS createdAt FROM platform_allowlist WHERE email = ?").get(email) as { createdAt: number };
       return entryOf(email, false, row.createdAt);
@@ -239,8 +269,22 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
       db.transaction(() => {
         db.prepare("DELETE FROM platform_allowlist WHERE email = ?").run(email);
         db.prepare("DELETE FROM platform_member_profile WHERE email = ?").run(email);
+        db.prepare("DELETE FROM platform_member_tag WHERE email = ?").run(email);
         db.prepare('DELETE FROM "session" WHERE "userId" IN (SELECT id FROM "user" WHERE lower(email) = ?)').run(email);
       })();
+    },
+    renameTag(actor, from, to) {
+      requireAdmin(actor);
+      const next = parseTag(to);
+      const exists = (tag: string) => Boolean(db.prepare("SELECT 1 FROM platform_member_tag WHERE tag = ? LIMIT 1").get(tag));
+      if (!exists(from)) throw new PlatformAuthError("没有这个标签", 404);
+      if (next === from) return;
+      if (exists(next)) throw new PlatformAuthError("已经有这个标签", 409);
+      db.prepare("UPDATE platform_member_tag SET tag = ? WHERE tag = ?").run(next, from);
+    },
+    deleteTag(actor, tag) {
+      requireAdmin(actor);
+      if (!db.prepare("DELETE FROM platform_member_tag WHERE tag = ?").run(tag).changes) throw new PlatformAuthError("没有这个标签", 404);
     },
     sessionSettings(actor) { requireAdmin(actor); return { ...sessionCfg }; },
     setSessionSettings(actor, input) {

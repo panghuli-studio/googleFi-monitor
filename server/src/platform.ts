@@ -278,14 +278,24 @@ export class HostingPlatform {
     app.get("/platform/me", async (c) => { const user = c.get("platformUser"); return c.json({ id: user.id, email: user.email, admin: user.admin }); });
     app.get("/platform/allowlist", async (c) => c.json({ entries: this.options.auth.listAllowlist(c.get("platformUser")) }));
     app.post("/platform/allowlist", async (c) => {
-      const body = await c.req.json().catch(() => null) as { email?: unknown; nickname?: unknown; tgId?: unknown } | null;
+      const body = await c.req.json().catch(() => null) as { email?: unknown; nickname?: unknown; tgId?: unknown; tags?: unknown } | null;
       if (typeof body?.email !== "string") return c.json({ error: "请输入邮箱" }, 400);
       return c.json(this.options.auth.addAllowed(c.get("platformUser"), body.email, body));
     });
     app.patch("/platform/allowlist/:email", async (c) => {
-      const body = await c.req.json().catch(() => null) as { nickname?: unknown; tgId?: unknown } | null;
+      const body = await c.req.json().catch(() => null) as { nickname?: unknown; tgId?: unknown; tags?: unknown } | null;
       if (!body || typeof body !== "object") return c.json({ error: "请求内容无效" }, 400);
       return c.json(this.options.auth.updateMember(c.get("platformUser"), c.req.param("email"), body));
+    });
+    app.patch("/platform/tags/:tag", async (c) => {
+      const body = await c.req.json().catch(() => null) as { name?: unknown } | null;
+      if (!body || typeof body !== "object") return c.json({ error: "请求内容无效" }, 400);
+      this.options.auth.renameTag(c.get("platformUser"), c.req.param("tag"), body.name);
+      return c.json({ ok: true });
+    });
+    app.delete("/platform/tags/:tag", async (c) => {
+      this.options.auth.deleteTag(c.get("platformUser"), c.req.param("tag"));
+      return c.json({ ok: true });
     });
     app.get("/platform/settings", async (c) => c.json(this.options.auth.sessionSettings(c.get("platformUser"))));
     app.put("/platform/settings", async (c) => {

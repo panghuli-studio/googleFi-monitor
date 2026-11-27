@@ -259,3 +259,57 @@ test("session lifetime settings are admin-only, validated, applied to new sessio
     assert.deepEqual(auth.sessionSettings(admin), { idleDays: 3, maxDays: 10 }, "settings survive a restart");
   } finally { auth.close(); }
 });
+
+test("member tags are validated, ordered, persisted, shared across members and dropped on removal", async () => {
+  const opts = options();
+  let auth = await createPlatformAuth(opts);
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    assert.deepEqual(auth.listAllowlist(admin)[0].tags, []);
+    const added = auth.addAllowed(admin, "member@example.com", { tags: [" 朋友 ", "#测试"] });
+    assert.deepEqual(added.tags, ["朋友", "测试"], "trimmed, leading # dropped, order kept");
+    assert.deepEqual(auth.updateMember(admin, "member@example.com", { nickname: "A" }).tags, ["朋友", "测试"], "omitted tags stay unchanged");
+    assert.deepEqual(auth.updateMember(admin, "member@example.com", { tags: ["测试", "家人"] }).tags, ["测试", "家人"], "tags are replaced as a whole");
+    assert.deepEqual(auth.updateMember(admin, "admin@example.com", { tags: ["测试"] }).tags, ["测试"], "environment admins can be tagged too");
+    for (const tags of [["a", "a"], ["1", "2", "3", "4", "5", "6"], ["字".repeat(11)], [""], ["#"], [1], "x", null]) assert.throws(() => auth.updateMember(admin, "member@example.com", { tags }), asError(400), JSON.stringify(tags));
+    assert.deepEqual(auth.listAllowlist(admin).find((e) => e.email === "member@example.com")!.tags, ["测试", "家人"], "rejected input changes nothing");
+    assert.throws(() => auth.addAllowed(admin, "bad@example.com", { tags: ["a", "a"] }), asError(400));
+    assert.equal(auth.isAllowed("bad@example.com"), false, "a rejected tag list must not leave the member added");
+    const memberLogin = await flow(auth, "member@example.com");
+    const member = (await auth.user(sessionRequest(auth, memberLogin.cookie)))!;
+    assert.throws(() => auth.updateMember(member, "member@example.com", { tags: [] }), asError(403));
+    assert.throws(() => auth.renameTag(member, "测试", "x"), asError(403));
+    assert.throws(() => auth.deleteTag(member, "测试"), asError(403));
+    auth.close();
+    auth = await createPlatformAuth(opts);
+    const again = await flow(auth, "admin@example.com");
+    const admin2 = (await auth.user(sessionRequest(auth, again.cookie)))!;
+    assert.deepEqual(auth.listAllowlist(admin2).find((e) => e.email === "member@example.com")!.tags, ["测试", "家人"], "tags survive a restart");
+    auth.removeAllowed(admin2, "member@example.com");
+    assert.deepEqual(auth.addAllowed(admin2, "member@example.com").tags, [], "removal drops the member's tags");
+  } finally { auth.close(); }
+});
+
+test("renaming or deleting a tag applies to every member and respects the rules", async () => {
+  const auth = await createPlatformAuth(options());
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    auth.addAllowed(admin, "a@example.com", { tags: ["朋友", "测试"] });
+    auth.addAllowed(admin, "b@example.com", { tags: ["测试"] });
+    const tagsOf = (email: string) => auth.listAllowlist(admin).find((e) => e.email === email)!.tags;
+    auth.renameTag(admin, "测试", "内测");
+    assert.deepEqual([tagsOf("a@example.com"), tagsOf("b@example.com")], [["朋友", "内测"], ["内测"]], "rename reaches every member and keeps order");
+    assert.throws(() => auth.renameTag(admin, "内测", "朋友"), asError(409), "renaming into an existing tag is refused");
+    assert.throws(() => auth.renameTag(admin, "内测", "字".repeat(11)), asError(400));
+    assert.throws(() => auth.renameTag(admin, "内测", " "), asError(400));
+    assert.throws(() => auth.renameTag(admin, "没有", "x"), asError(404));
+    auth.renameTag(admin, "内测", "内测");
+    assert.deepEqual(tagsOf("b@example.com"), ["内测"], "renaming to the same name is a no-op");
+    auth.deleteTag(admin, "内测");
+    assert.deepEqual([tagsOf("a@example.com"), tagsOf("b@example.com")], [["朋友"], []], "delete removes the tag from every member only");
+    assert.equal(auth.isAllowed("b@example.com"), true, "members stay in the allowlist");
+    assert.throws(() => auth.deleteTag(admin, "内测"), asError(404));
+  } finally { auth.close(); }
+});
