@@ -118,6 +118,7 @@ export const TIP_ITEMS = {
   tg_name: { icon: "send", tip: "来自卡名，未验证", desc: "从卡名识别的用户名，未经机器人验证", faq: "tgsrc" },
   tg_invite: { icon: "send", tip: "点击发送邀请", desc: "向这位联系人发送 Telegram 邀请", faq: "tgcolor" },
   tg_reinvite: { icon: "send", tip: "点击重新邀请", desc: "邀请还没人点开始，重新发一次", faq: "tgcolor" },
+  admin_locked: { icon: "lock", tip: "部署管理员，不可移除", desc: "由部署配置指定的管理员，不能在这里移除" },
   tg_confirm_me: { icon: "send", tip: "去确认本人身份", desc: "去基本设置在 Telegram 里确认", faq: "tgcolor" },
 } as const satisfies Record<string, TipItem>
 
