@@ -28,15 +28,21 @@ const msep = `<div class="menusep" role="separator"></div>`;
 function loginMenu(a, bad) {
   const label = bad ? t("login.bad") : t("login.ok");
   const auto = isWeb() ? "" : msep + mradio("autologin-set", a.id, !a.autologin, `${t("login.auto")}：${t("scan.off")}`, 0) + mradio("autologin-set", a.id, a.autologin, `${t("login.auto")}：${t("login.on")}`, 1);
-  // 登录状态用图标加文字（用户 2026-11-27：只有盾牌图标看不出是登录态）；失效时直接点它去重新登录，不再藏进菜单
+  // 状态只用图标颜色区分，不加文字（用户 2026-11-27）：绿盾已登录，红盾失效；失效时点一下直接去重新登录，不再藏进菜单
   const dis = hostedLock();
-  if (bad) return `<button class="btn loginst bad ${dis ? "dis" : ""}" data-act="relogin" data-k="${a.id}" aria-label="${label}" ${dis ? 'aria-disabled="true"' : ""} data-tip-id="${dis ? "hosted" : "login_bad"}">${ic("shieldalert")}<span>${t("login.badShort")}</span></button>`;
-  return `<span class="menuwrap"><button class="btn ghost loginst ok ${dis ? "dis" : ""}" aria-haspopup="menu" aria-expanded="false" data-act="menu" aria-label="${label}" ${dis ? 'aria-disabled="true"' : ""} data-tip-id="${dis ? "hosted" : "login_ok"}">${ic("shieldcheck")}<span>${t("login.ok")}</span></button><div class="menupanel" role="menu" hidden>${mitem("relogin", a.id, "shieldcheck", t("set.s1.redo")) + auto}</div></span>`;
+  if (bad) return `<button class="btn icon ghost tone-bad ${dis ? "dis" : ""}" data-act="relogin" data-k="${a.id}" aria-label="${label}" ${dis ? 'aria-disabled="true"' : ""} data-tip-id="${dis ? "hosted" : "login_bad"}">${ic("shieldalert")}</button>`;
+  return menu("tone-ok", "shieldcheck", label, mitem("relogin", a.id, "shieldcheck", t("set.s1.redo")) + auto, "login_ok", dis);
+}
+// 立即更新用量放在每个账号行：各账号分开采集，更新时间各不相同（用户 2026-11-27 删掉了页头那份）；更新时间只放在悬停提示里
+function updBtn(a, i) {
+  const busy = S.get("busy") === "1";
+  const when = t("acct.last", { t: ago(i === 0 ? 0 : 5) });
+  return `<button class="btn icon ghost" data-act="update" data-k="${a.id}" aria-label="${t("pop.update")} ${esc(a.name)}，${when}" data-tip-id="acct_update" data-tip-v="${when}" ${busy ? "disabled" : ""}>${busy ? '<span class="spin"></span>' : ic("refresh")}</button>`;
 }
 function scanMenu(a) {
   const st = a.auto ? t("scan.state.on") : t("scan.state.off");
-  const items = mitem("rescan", a.id, "refresh", t("scan.now")) + msep + mradio("auto-set", a.id, !a.auto, `${t("scan.auto")}：${t("scan.off")}`, 0) + mradio("auto-set", a.id, a.auto, `${t("scan.auto")}：${t("scan.on")}`, 1);
-  return menu(`scanbtn ${tone(a.auto)}`, "refresh", `${t("scan.auto")}：${st}`, items, a.auto ? "scan_on" : "scan_off", hostedLock());
+  const items = mitem("rescan", a.id, "search", t("scan.now")) + msep + mradio("auto-set", a.id, !a.auto, `${t("scan.auto")}：${t("scan.off")}`, 0) + mradio("auto-set", a.id, a.auto, `${t("scan.auto")}：${t("scan.on")}`, 1);
+  return menu(`scanbtn ${tone(a.auto)}`, "search", `${t("scan.auto")}：${st}`, items, a.auto ? "scan_on" : "scan_off", hostedLock());
 }
 
 const THEME_ICON = { system: "monitor", light: "sun", dark: "moon" };
@@ -95,7 +101,7 @@ function acctGroup(a, i) {
   const nameBlock = `<span class="row" style="gap:var(--s1)"><h2>${esc(a.name)}</h2>${ibtn("pencil", `${t("acct.rename")} ${esc(a.name)}`, "rename-start", `data-k="${a.id}"`, "ghost faint dim")}</span>`;
   const fold = `<button class="btn icon ghost" data-act="fold" data-k="${a.id}" aria-expanded="${open}" aria-controls="${tid}" aria-label="${open ? t("fold") : t("unfold")} ${esc(a.name)}" title="${open ? t("fold") : t("unfold")}"><span class="chev ${open ? "" : "shut"}">${ic("chevron")}</span></button>`;
   const cnt = `<span class="meta" role="img" aria-label="${t("pop.cards", { n: cs.length })}" data-tip-id="cards_n" data-tip-v="${cs.length}">${ic("sim")}${cs.length}</span>`;
-  const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${scanMenu(a)}</div>`;
+  const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${scanMenu(a)}${updBtn(a, i)}</div>`;
   const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot dotc" role="img" data-tip-id="acct" aria-label="${esc(a.name)}" style="--acct:var(--acct-${i + 1})"></span>${nameBlock}${cnt}</div><div class="hc">${periodBar(a, cs)}</div>${icons}</div>`;
   const rows = cs.map((c) => `<tr data-card="${c.id}"><td class="nm"><button class="cardlink" data-act="edit-card" data-k="${c.id}" aria-label="${t("edit")} ${esc(c.name)}"><b>${cname(c)}</b></button>${unavailable(c) ? `<span class="warnic" role="img" aria-label="${t("card.unavail")}" data-tip-id="unavail">${ic("alert")}</span>` : ""}${recMark(c, a)}</td>
     <td><div class="row between sm num"><span>${c.used.toFixed(2)} / ${c.limit} GB</span><span class="muted">${pct(c)}%</span></div>${cardBar(c)}${unavailable(c) ? `<p class="sm muted">${t("card.unavail.why")}</p>` : ""}</td>
@@ -205,7 +211,7 @@ function usage() {
   const accts = accounts();
   const ca = accts.find((a) => a.id === chartAcct) ?? accts[0];
   return `<div class="row between" style="flex-wrap:wrap;justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1>
-    <div class="row">${hostedLock() ? `<span class="meta" role="img" data-tip-id="hosted" aria-label="${t("tip.hosted")}">${ic("server")}</span>` : ""}${busy === "2" ? `<span class="row sm muted" role="status"><span class="spin"></span>${t("acct.waiting")}</span>` : ""}${addBtn}<span class="sm muted">${t("pop.last", { t: ago(0) })}</span><button class="btn icon primary" data-act="update" aria-label="${t("pop.update")}" title="${t("pop.update")}" ${busy === "1" ? "disabled" : ""}>${busy === "1" ? '<span class="spin"></span>' : ic("refresh")}</button></div></div>
+    <div class="row">${hostedLock() ? `<span class="meta" role="img" data-tip-id="hosted" aria-label="${t("tip.hosted")}">${ic("server")}</span>` : ""}${busy === "2" ? `<span class="row sm muted" role="status"><span class="spin"></span>${t("acct.waiting")}</span>` : ""}${addBtn}</div></div>
   ${healthBanner()}
   <section class="group row" style="flex-wrap:wrap;gap:var(--s3)" aria-label="状态">${worst ? `<span class="badge ${level(worst)}">${ICON[level(worst)]}${t("usage.warn", { name: esc(worst.name), p: pct(worst) })}</span>` : `<span class="badge ok">✓ ${t("usage.ok")}</span>`}${nc.length ? `<span class="badge warn"><span tabindex="0" data-tip-id="no_contact">${t("usage.nocontact", { n: nc.length })}</span><a class="link badgeplus" href="#/contacts" aria-label="${t("pop.nocontact.cta")}" data-tip-id="go_add">${ic("plus")}</a></span>` : ""}</section>
   ${accts.map((a, i) => acctGroup(a, i)).join("")}
