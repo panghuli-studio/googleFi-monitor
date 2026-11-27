@@ -167,3 +167,6 @@
 .tgtext:hover { color: var(--ok); text-decoration: underline; }
 .tgtext:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .tgtext svg { width: 16px; height: 16px; color: var(--fg-2); }
+
+.badge.tglink { border: 0; font: inherit; background: var(--surface-2); }
+.objlist li:has(> .av) .metas { gap: var(--s4); margin-right: var(--s4); }

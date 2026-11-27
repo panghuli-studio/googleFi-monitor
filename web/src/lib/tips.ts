@@ -124,7 +124,6 @@ export const TIP_ITEMS = {
   hd_m_env: { icon: "lock", tip: "部署时设置，不能在这里移除", desc: "部署配置里的管理员" },
   hd_m_self: { icon: "user", tip: "当前账号，不能移除", desc: "这是你自己" },
   hd_m_del: { icon: "trash", tip: "移除", desc: "移除这个成员" },
-  hd_m_tg: { icon: "send", tip: "在 Telegram 打开聊天", desc: "点击调起 Telegram，打开和这个成员的聊天" },
   hd_m_tgcopy: { icon: "copy", tip: "复制 Telegram ID", desc: "复制这个成员的 Telegram ID" },
   tg_confirm_me: { icon: "send", tip: "去确认本人身份", desc: "去基本设置在 Telegram 里确认", faq: "tgcolor" },
 } as const satisfies Record<string, TipItem>

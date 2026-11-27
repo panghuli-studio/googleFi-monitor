@@ -63,7 +63,7 @@ function adminPage() {
       : `<button class="btn icon ghost" data-act="del-member" data-k="${esc(m.email)}" aria-label="${t("hd.admin.del.go")} ${esc(m.email)}" data-tip-id="hd_m_del">${ic("trash")}</button>`;
     const edit = `<button class="btn icon ghost" data-act="edit-member" data-k="${esc(m.email)}" aria-label="${t("web.admin.edit")} ${esc(m.email)}" data-tip-id="pencil">${ic("pencil")}</button>`;
     const role = m.admin ? `<span class="badge brand">${ic("key")}${t("web.role.admin")}</span>` : `<span class="badge">${t("web.role.member")}</span>`;
-    const tg = m.tg ? `<span class="tgid"><a class="badge tglink" href="tg://user?id=${esc(m.tg)}" aria-label="${t("web.admin.tg.open", { id: esc(m.tg) })}" data-tip-id="hd_m_tg">${ic("send")}<span class="num">${esc(m.tg)}</span></a><button class="btn icon ghost" data-act="copy-val" data-v="${esc(m.tg)}" aria-label="${t("web.admin.tg.copy")} ${esc(m.tg)}" data-tip-id="hd_m_tgcopy">${ic("copy")}</button></span>` : "";
+    const tg = m.tg ? `<button type="button" class="badge tglink" data-act="copy-val" data-v="${esc(m.tg)}" aria-label="${t("web.admin.tg.copy")} ${esc(m.tg)}" data-tip-id="hd_m_tgcopy">${ic("send")}<span class="num">${esc(m.tg)}</span></button>` : "";
     const name = m.nick ? `<b>${esc(m.nick)}</b><span class="sm muted"> · ${esc(m.email)}</span>` : esc(m.email);
     if (editing === m.email) return `<li class="editing">${memberForm()}</li>`;
     return `<li><span class="av" aria-hidden="true">${esc((m.nick || m.email)[0].toUpperCase())}</span><span class="who">${name}</span><span class="metas">${role}${tg}</span><span class="ops">${edit}${del}</span></li>`;

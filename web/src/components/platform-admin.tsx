@@ -61,12 +61,9 @@ export function AdminAllowlist() {
         return <li key={m.email} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-2.5 last:border-b-0">
           <span aria-hidden className="grid size-7 flex-none place-items-center rounded-full bg-secondary text-sm font-semibold text-primary">{(m.nickname || m.email)[0].toUpperCase()}</span>
           <span className="min-w-0 flex-1 basis-40 truncate">{m.nickname ? <><b>{m.nickname}</b><span className="text-sm text-muted-foreground"> · {m.email}</span></> : m.email}</span>
-          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span className="mr-2 flex items-center gap-4 text-sm text-muted-foreground">
             {m.admin ? <Badge className="h-6 gap-1.5 bg-primary/10 px-2.5 text-sm text-primary"><Key aria-hidden />管理员</Badge> : <Badge variant="secondary" className="h-6 px-2.5 text-sm">成员</Badge>}
-            {m.tgId && <span className="flex items-center gap-1">
-              <IconTip id="hd_m_tg" label={`在 Telegram 打开 ${m.tgId} 的聊天`} render={<a href={`tg://user?id=${m.tgId}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-secondary px-2.5 text-secondary-foreground hover:bg-(--ok-bg) hover:text-(--ok)" />}><Send aria-hidden className="size-3.5" /><span className="tabular-nums">{m.tgId}</span></IconTip>
-              <IconButton tip="hd_m_tgcopy" label={`复制 Telegram ID ${m.tgId}`} size="icon" icon={<Copy />} onClick={() => void copy(m.tgId)} />
-            </span>}
+            {m.tgId && <IconTip id="hd_m_tgcopy" label={`复制 Telegram ID ${m.tgId}`} render={<Button type="button" variant="secondary" size="sm" className="h-7 gap-1.5 rounded-full px-2.5 hover:bg-(--ok-bg) hover:text-(--ok)" onClick={() => void copy(m.tgId)} />}><Send aria-hidden className="size-3.5" /><span className="tabular-nums">{m.tgId}</span></IconTip>}
           </span>
           <span className="flex items-center">
             <IconButton tip="edit" label={`编辑 ${m.email}`} size="icon" icon={<Pencil />} onClick={() => setEditing(m.email)} />
