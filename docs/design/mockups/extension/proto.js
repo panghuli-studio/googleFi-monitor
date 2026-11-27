@@ -23,7 +23,10 @@
     tablet: ["M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z", "M12 18h.01"],
     watch: ["M12 10v2.2l1.6 1", "M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0", "m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05", "m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"],
     key: ["m21 2-9.6 9.6", "m15.5 7.5 3 3L22 7l-3-3", "M13 15.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"],
-    sim: ["M14 2H8a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6Z", "M9 12h6v6H9Z", "M9 15h6", "M12 12v6"],
+    sim: ["M12 14v4", "M14.172 2a2 2 0 0 1 1.414.586l3.828 3.828A2 2 0 0 1 20 7.828V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M8 14h8", "M10 10h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z"],
+    keyround: ["M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z", "M17 7.5a.5.5 0 1 1-1 0 .5.5 0 0 1 1 0"],
+    scansearch: ["M3 7V5a2 2 0 0 1 2-2h2", "M17 3h2a2 2 0 0 1 2 2v2", "M21 17v2a2 2 0 0 1-2 2h-2", "M7 21H5a2 2 0 0 1-2-2v-2", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0", "m16 16-1.9-1.9"],
+    keyboard: ["M10 8h.01", "M12 12h.01", "M14 8h.01", "M16 12h.01", "M18 8h.01", "M6 8h.01", "M7 16h10", "M8 12h.01", "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"],
     user: ["M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"],
     gauge: ["m12 14 4-4", "M3.34 19a10 10 0 1 1 17.32 0"],
     bell: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"],
@@ -53,10 +56,10 @@
   const ic = (n) => `<svg class="i-${n}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n].map((d) => `<path d="${d}"/>`).join("")}</svg>`;
   const ibtn = (name, label, act, extra = "", cls = "ghost") => `<button class="btn icon ${cls}" data-act="${act}" ${extra} aria-label="${label}" title="${label}">${ic(name)}</button>`;
   const ilink = (name, label, href, cls = "ghost") => `<a class="btn icon ${cls}" href="${href}" aria-label="${label}" title="${label}">${ic(name)}</a>`;
-  const th = (icon, label, attrs = "", unit = "", lead = false) => `<th ${attrs}><span class="thi" data-tip-id="th_${icon}">${lead ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("key")}</span>` : ""}${ic(icon)}${unit ? `<span aria-hidden="true">${unit}</span>` : ""}<span class="sr">${label}</span></span></th>`;
+  const th = (icon, label, attrs = "", unit = "", lead = false) => `<th ${attrs}><span class="thi" data-tip-id="th_${icon}">${lead ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("keyround")}</span>` : ""}${ic(icon)}${unit ? `<span aria-hidden="true">${unit}</span>` : ""}<span class="sr">${label}</span></span></th>`;
   const simN = (c) => (D.cards.indexOf(c) % 6) + 1;
   const cardByName = (n) => D.cards.find((c) => c.name === n);
-  const cname = (c, slot = true) => `<span class="cardname" style="--sim:var(--sim-${simN(c)})">${c.role === "main" ? `<span class="keyicon" role="img" aria-label="主卡" data-tip-id="main">${ic("key")}</span>` : slot ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("key")}</span>` : ""}${ic(c.kind ?? "sim")}<span class="t">${esc(c.name)}</span></span>`;
+  const cname = (c, slot = true) => `<span class="cardname" style="--sim:var(--sim-${simN(c)})">${c.role === "main" ? `<span class="keyicon" role="img" aria-label="主卡" data-tip-id="main">${ic("keyround")}</span>` : slot ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("keyround")}</span>` : ""}${ic(c.kind ?? "sim")}<span class="t">${esc(c.name)}</span></span>`;
   const cchips = (names) => `<span class="chips">${names.map((n) => { const c = cardByName(n); if (!c) return esc(n); const a = D.accounts.find((x) => x.id === c.acct); return `<span class="chip">${esc(a.name)} · ${esc(c.name)}</span>`; }).join("")}</span>`;
   const contactOf = (c) => D.contacts.find((x) => x.key === c.contact) ?? null;
   const meOk = () => S.get("setup") === "done";
@@ -79,10 +82,12 @@
     return bad ? { text: String(bad), cls: "bad" } : warn ? { text: String(warn), cls: "warn" } : null;
   };
   const health = () => S.get("health");
-  const healthBanner = () => {
+  // 弹窗只显示标题和警示图标；设置页显示「!」、标题与详情（同 popup.tsx 与 overview.tsx）
+  const healthBanner = (pop = false) => {
     const h = health();
     if (!S.running() || h === "ok") return "";
-    return `<div class="strip ${h === "collect" ? "" : "bad"}" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t(`h.${h}.t`)}</b>${t(`h.${h}.b`) ? ` · ${t(`h.${h}.b`)}` : ""}</span></div>`;
+    if (pop) return `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">${ic("alert")}</span><span class="grow">${t(`inc.${h}`)}</span></div>`;
+    return `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t(`inc.${h}`)}</b> · ${t(`inc.${h}.d`)}</span></div>`;
   };
   const stepsLeft = () => ({ checking: 3, fresh: 3, waiting: 3, failed: 3, scanning: 2, token: 1, tg: 1 })[S.get("setup")] ?? 0;
 
