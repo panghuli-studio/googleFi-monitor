@@ -170,3 +170,18 @@
 
 .badge.tglink { border: 0; font: inherit; background: var(--surface-2); }
 .objlist li:has(> .av) .metas { gap: var(--s4); margin-right: var(--s4); }
+
+/* 白名单行内编辑：各个位置原地变成输入框 */
+.objlist li.editing { display: block; }
+.memrow { display: grid; grid-template-columns: 28px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s2) var(--s3); align-items: start; width: 100%; }
+.memrow .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--brand-text); font-weight: 600; font-size: var(--t-sm); margin-top: 6px; }
+.memrow .cell { min-width: 0; display: grid; gap: var(--s1); }
+.memrow .rowops { display: flex; gap: var(--s1); }
+.objlist li.addrow { min-height: 44px; }
+@media (max-width: 760px) {
+  .memrow { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s1); }
+  .memrow .av { display: none; }
+  .memrow .inp { padding-inline: var(--s2); font-size: var(--t-sm); text-overflow: ellipsis; }
+  .memrow .btn.icon { width: 32px; min-width: 32px; }
+}
+.memrow .inp { width: 100%; min-width: 0; }
