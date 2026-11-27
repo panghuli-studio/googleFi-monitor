@@ -103,3 +103,11 @@
  .web-prototype .objlist li:has(> .who:first-child) .who, .web-prototype .objlist li:has(> .who:first-child) .metas { grid-column:1; }
  .web-prototype .objlist li:has(> .who:first-child) .ops { grid-column:2; }
 }
+
+.platform-config { margin:0; }
+.platform-config > div { display:grid; grid-template-columns:140px minmax(0,1fr); gap:var(--s4); padding:var(--s3) 0; border-bottom:1px solid var(--line); }
+.platform-config dt { color:var(--fg-2); }
+.platform-config dd { margin:0; overflow-wrap:anywhere; }
+.platform-components { list-style:none; padding:0; margin:0; }
+.platform-components li { display:flex; align-items:center; justify-content:space-between; gap:var(--s3); padding:var(--s3) 0; border-bottom:1px solid var(--line); }
+@media(max-width:760px) { .platform-config > div { grid-template-columns:1fr; gap:var(--s1); } }
