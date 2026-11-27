@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { IconButton, IconTip } from "@/components/icon-tip"
 import { cn } from "cn"
 import { api, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
 
@@ -49,13 +49,10 @@ export function SettingsTab({ state, refresh, relogin, telegramError }: {
         <h2 className="text-lg font-semibold">告警设置</h2>
         {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-transparent py-3">
-          <Tooltip>
-            <TooltipTrigger delay={300} render={<Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={`${telegramLabel}，${connectionText}，${connected ? "发送测试消息" : "连接设置"}`} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : setSetupOpen(true)} />}>
-              <Send className="size-4" /><span>{telegramLabel}</span>
-            </TooltipTrigger>
-            <TooltipContent>{connectionText}</TooltipContent>
-          </Tooltip>
-          {connected && <Button type="button" variant="ghost" size="icon" aria-label="连接设置" title="连接设置" onClick={() => setSetupOpen(true)}><ArrowLeftRight /></Button>}
+          <IconTip id={!state.telegram.configured ? "tg_none" : connectionError ? "tg_error" : connected ? "tg_ok" : "tg_pending"} render={<Button type="button" variant="ghost" size="sm" className={cn("gap-1.5 rounded-full px-2.5 text-[0.8125rem]", connectionTone)} aria-label={`${telegramLabel}，${connectionText}，${connected ? "发送测试消息" : "连接设置"}`} disabled={testing} aria-busy={testing} onClick={() => connected ? void test() : setSetupOpen(true)} />}>
+            <Send className="size-4" /><span>{telegramLabel}</span>
+          </IconTip>
+          {connected && <IconButton tip="tg_settings" size="icon" icon={<ArrowLeftRight />} onClick={() => setSetupOpen(true)} />}
         </div>
       </section>
       )}

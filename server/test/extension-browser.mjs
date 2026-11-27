@@ -215,7 +215,7 @@ try {
   assert.equal(await options.getByRole("button", { name: "删除 Data SIM C", exact: true }).count(), 0);
   {
     const periodState = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
-    const tip = options.locator("[data-slot=tooltip-content]");
+    const tip = options.locator("[data-slot=tooltip-content][data-open]");
     const bars = options.getByTestId("period-bar");
     assert.equal(await bars.count(), periodState.accounts.filter((a) => a.cycle).length, "每个有账期的账号一条周期用量进度条");
     for (const [i, account] of periodState.accounts.entries()) {
@@ -238,7 +238,10 @@ try {
       await options.mouse.move(0, 0);
       await tip.waitFor({ state: "hidden" });
       await groups[i].getByRole("button", { name: /^重命名 / }).focus();
-      await options.keyboard.press("Tab");
+      for (let n = 0; n < 4; n++) {
+        await options.keyboard.press("Tab");
+        if (await bar.evaluate((el) => el === document.activeElement)) break;
+      }
       await bar.and(options.locator(":focus")).waitFor();
       await tip.filter({ hasText: `${used} / ${limit} GB（${pct}%）` }).waitFor();
       await options.keyboard.press("Escape");
@@ -284,7 +287,7 @@ try {
     await options.waitForFunction(() => getComputedStyle(document.querySelector("tbody tr")).display !== "grid");
   }
   {
-    const tip = options.locator("[data-slot=tooltip-content]");
+    const tip = options.locator("[data-slot=tooltip-content][data-open]");
     const strip = options.getByRole("region", { name: "状态", exact: true });
     await strip.getByText(/Data SIM B 已用/).waitFor();
     const alertState = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
@@ -663,7 +666,7 @@ try {
       const recovered = options.getByTestId("event-row").filter({ hasText: "已恢复" }).first().getByTestId("event-icon");
       assert.equal(await recovered.getAttribute("aria-label"), "已恢复");
       await recovered.hover();
-      await options.locator("[data-slot=tooltip-content]").filter({ hasText: "已恢复" }).waitFor();
+      await options.locator("[data-slot=tooltip-content][data-open]").filter({ hasText: "已恢复" }).waitFor();
       await options.mouse.move(0, 0);
     }
     await options.screenshot({ path: join(output, `events-${theme}-1280.png`), fullPage: true });

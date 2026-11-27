@@ -196,7 +196,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
   return (
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 className="text-lg font-semibold" title="Google Fi 的数据约延迟一天，最近两天还会变">用量统计</h2>
+        <h2 className="text-lg font-semibold">用量统计</h2>
         <div className="flex flex-wrap items-center gap-2 max-sm:basis-full">
           <Select items={accountItems} value={account.id} disabled={accounts.length < 2} onValueChange={(v) => v && onPick(v)}>
             <SelectTrigger size="sm" aria-label="账号" data-testid="chart-account">

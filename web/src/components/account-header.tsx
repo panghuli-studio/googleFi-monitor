@@ -4,7 +4,7 @@ import { CardSim, ChevronDown } from "lucide-react"
 
 import { AccountName, DetectContactsToggle, LoginMenu, ScanMenu } from "@/components/account-controls"
 import { AccountPeriodBar } from "@/components/account-period-bar"
-import { Button } from "@/components/ui/button"
+import { IconButton, IconTip } from "@/components/icon-tip"
 import { cn } from "cn"
 import { type AccountView, type AppState } from "@/lib/api"
 import { accountCards, accountName } from "@/lib/usage-view"
@@ -26,15 +26,13 @@ export function AccountHeader({ state, account, index, expanded, tableId, onTogg
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1 md:grid-cols-[auto_minmax(0,1fr)_auto]">
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 text-lg max-md:gap-1">
-        <Button type="button" variant="ghost" size="icon-lg" className="rounded-full text-muted-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted" aria-expanded={expanded} aria-controls={tableId} aria-label={`${expanded ? "折叠" : "展开"} ${name}`} title={expanded ? "折叠" : "展开"} onClick={onToggle}>
-          <ChevronDown className={cn("size-[18px]", !expanded && "-rotate-90")} />
-        </Button>
-        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: `var(--acct-${(index % 5) + 1})` }} />
+        <IconButton tip={expanded ? "fold_open" : "fold_shut"} label={`${expanded ? "折叠" : "展开"} ${name}`} aria-expanded={expanded} aria-controls={tableId} className="text-muted-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted" icon={<ChevronDown className={cn("size-[18px]", !expanded && "-rotate-90")} />} onClick={onToggle} />
+        <IconTip id="acct" label={name} className="shrink-0"><span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: `var(--acct-${(index % 5) + 1})` }} /></IconTip>
         <AccountName state={state} account={account} refresh={refresh} />
-        <span role="img" aria-label={count} title={count} className="inline-flex shrink-0 items-center gap-1 text-[0.8125rem] font-normal text-muted-foreground">
+        <IconTip id="cards_n" v={cards.length} label={count} className="shrink-0 items-center gap-1 text-[0.8125rem] font-normal text-muted-foreground">
           <CardSim className="size-4" aria-hidden />
           {cards.length}
-        </span>
+        </IconTip>
       </div>
       <div className="row-start-2 md:col-start-2 md:row-start-1">
         <AccountPeriodBar account={account} cards={cards} now={state.now} />

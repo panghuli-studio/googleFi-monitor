@@ -2,18 +2,18 @@
 
 import { Check, TriangleAlert } from "lucide-react"
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { IconTip } from "@/components/icon-tip"
 import { useEvents, type AppState, type EventRow } from "@/lib/api"
 import { cn } from "cn"
 
 /** Same kinds as the server's EVENT_KINDS; each maps to the icon and the one-line meaning shown on hover. */
 const KIND = {
-  card_warning: { icon: TriangleAlert, tone: "bg-(--warn-bg) text-(--warn)", tip: "提醒" },
-  notify_blocked: { icon: TriangleAlert, tone: "bg-(--warn-bg) text-(--warn)", tip: "提醒" },
-  card_action: { icon: TriangleAlert, tone: "bg-(--bad-bg) text-(--bad)", tip: "异常" },
-  incident_open: { icon: TriangleAlert, tone: "bg-(--bad-bg) text-(--bad)", tip: "异常" },
-  incident_recover: { icon: Check, tone: "bg-(--ok-bg) text-(--ok)", tip: "已恢复" },
-  cycle_start: { icon: Check, tone: "bg-secondary text-(--ok)", tip: "新账期" },
+  card_warning: { icon: TriangleAlert, tone: "bg-(--warn-bg) text-(--warn)", tip: "ev_warn" },
+  notify_blocked: { icon: TriangleAlert, tone: "bg-(--warn-bg) text-(--warn)", tip: "ev_warn" },
+  card_action: { icon: TriangleAlert, tone: "bg-(--bad-bg) text-(--bad)", tip: "ev_bad" },
+  incident_open: { icon: TriangleAlert, tone: "bg-(--bad-bg) text-(--bad)", tip: "ev_bad" },
+  incident_recover: { icon: Check, tone: "bg-(--ok-bg) text-(--ok)", tip: "ev_ok" },
+  cycle_start: { icon: Check, tone: "bg-secondary text-(--ok)", tip: "ev_cycle" },
 } as const
 
 /** "今天 08:00", "昨天 14:00", "11月23日 02:00" in Beijing time. */
@@ -49,12 +49,9 @@ export function EventsTab({ state }: { state: AppState }) {
             const { icon: Icon, tone, tip } = KIND[e.kind as keyof typeof KIND]
             return (
               <li key={e.id} data-testid="event-row" className="flex items-center gap-3 border-b py-3">
-                <Tooltip>
-                  <TooltipTrigger render={<span role="img" aria-label={tip} data-testid="event-icon" className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full", tone)} />}>
-                    <Icon aria-hidden className="size-3.5" />
-                  </TooltipTrigger>
-                  <TooltipContent>{tip}</TooltipContent>
-                </Tooltip>
+                <IconTip id={tip} render={<span role="img" tabIndex={0} data-testid="event-icon" className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full", tone)} />}>
+                  <Icon aria-hidden className="size-3.5" />
+                </IconTip>
                 <div className="min-w-0 grow">
                   <b className="block truncate">{e.title}</b>
                   {e.detail && <div className="text-[0.8125rem] text-muted-foreground">{e.detail}{deliveryNote(e.deliveries)}</div>}

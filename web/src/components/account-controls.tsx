@@ -2,18 +2,17 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { ArrowLeftRight, LogIn, Pencil, RefreshCw, ScanFace, ShieldAlert, ShieldCheck, UserCheck, UserPlus } from "lucide-react"
+import { Undo2, LogIn, Pencil, RefreshCw, ScanFace, ShieldAlert, ShieldCheck, UserCheck, UserPlus } from "lucide-react"
 
+import { IconButton, IconTip } from "@/components/icon-tip"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { cn } from "cn"
 import { api, isExtensionRuntime, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { accountName, telegramIdOf } from "@/lib/usage-view"
 
-export const ICON_BTN = "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-transparent text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
 const MENU = "w-auto min-w-40 whitespace-nowrap"
 const TONE ={ ok: "text-(--ok)", bad: "text-(--bad)", off: "text-muted-foreground" }
 
@@ -39,9 +38,7 @@ export function AccountName({ state, account, refresh }: { state: AppState; acco
   return (
     <div className="flex items-center gap-1">
       <h2 className="min-w-0 truncate font-semibold" title={name}>{name}</h2>
-      <Button type="button" variant="ghost" size="icon-lg" className="rounded-full text-muted-foreground opacity-60 hover:opacity-100 focus-visible:opacity-100" aria-label={`重命名 ${name}`} title="重命名" onClick={() => setOpen(true)}>
-        <Pencil className="size-[18px]" />
-      </Button>
+      <IconButton tip="rename" label={`重命名 ${name}`} icon={<Pencil className="size-[18px]" />} className="text-muted-foreground opacity-60 hover:opacity-100 focus-visible:opacity-100" onClick={() => setOpen(true)} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>{open && <AccountForm account={account} name={name} onClose={() => setOpen(false)} refresh={refresh} />}</DialogContent>
       </Dialog>
@@ -102,12 +99,9 @@ export function LoginMenu({ account, refresh, relogin }: { account: AccountView;
   const setFlag = useFlag(refresh)
   const bad = account.loginOk === false
   const label = bad ? "登录已失效" : "已登录"
-  const [open, setOpen] = useState(false)
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger render={<button type="button" className={cn(ICON_BTN, bad ? TONE.bad : TONE.ok)} aria-label={label} title={open ? undefined : label} />}>
-        {bad ? <ShieldAlert className="size-[18px]" /> : <ShieldCheck className="size-[18px]" />}
-      </DropdownMenuTrigger>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<IconButton tip={bad ? "login_bad" : "login_ok"} label={label} icon={bad ? <ShieldAlert className="size-[18px]" /> : <ShieldCheck className="size-[18px]" />} className={bad ? TONE.bad : TONE.ok} />} />
       <DropdownMenuContent align="start" className={MENU}>
         <DropdownMenuItem onClick={relogin}><LogIn /> 重新登录</DropdownMenuItem>
         {isExtensionRuntime() && (
@@ -121,12 +115,9 @@ export function LoginMenu({ account, refresh, relogin }: { account: AccountView;
 export function ScanMenu({ account, refresh, rescan }: { account: AccountView; refresh: () => void; rescan: () => void }) {
   const setFlag = useFlag(refresh)
   const st = `自动扫描：${account.autoScan ? "已开启" : "已关闭"}`
-  const [open, setOpen] = useState(false)
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger render={<button type="button" className={cn(ICON_BTN, account.autoScan ? TONE.ok : TONE.off)} aria-label={st} title={open ? undefined : st} />}>
-        <RefreshCw className="size-[18px]" />
-      </DropdownMenuTrigger>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<IconButton tip={account.autoScan ? "scan_on" : "scan_off"} label={st} icon={<RefreshCw className="size-[18px]" />} className={account.autoScan ? TONE.ok : TONE.off} />} />
       <DropdownMenuContent align="end" className={MENU}>
         <DropdownMenuItem onClick={rescan}><RefreshCw /> 立即扫描</DropdownMenuItem>
         <DropdownMenuCheckboxItem checked={account.autoScan} onCheckedChange={(v) => void setFlag(account, "autoScan", v)}>自动扫描</DropdownMenuCheckboxItem>
@@ -139,7 +130,7 @@ export function ScanMenu({ account, refresh, rescan }: { account: AccountView; r
 export function RecMark({ state, card, account, refresh }: { state: AppState; card: CardView; account: AccountView; refresh: () => void }) {
   const tg = telegramIdOf(card.displayName)
   if (!account.detectContacts || !tg) return null
-  const recognized = <span role="img" aria-label="已识别，在联系人列表里" title="已识别，在联系人列表里" className="ml-2 inline-flex text-(--ok)"><UserCheck className="size-[18px]" /></span>
+  const recognized = <IconTip id="rec_ok" label="已识别，在联系人列表里" className="ml-2 text-(--ok)"><UserCheck className="size-[18px]" /></IconTip>
   // 主卡联系人即管理员，不自动创建；手填的用户名不算数，只在来源为 verified 或 name 且与卡名一致时显示已识别
   if (card.role === "main") {
     const owner = state.contacts.find((c) => c.key === card.contact)
@@ -155,7 +146,7 @@ export function RecMark({ state, card, account, refresh }: { state: AppState; ca
       toast.error(e instanceof Error ? e.message : String(e))
     }
   }
-  return <button type="button" className={cn(ICON_BTN, "ml-1 align-middle")} aria-label={label} title={label} onClick={() => void add()}><UserPlus className="size-[18px]" /></button>
+  return <IconButton tip="rec_add" label={label} icon={<UserPlus className="size-[18px]" />} className="ml-1 align-middle" onClick={() => void add()} />
 }
 
 
@@ -176,7 +167,7 @@ export function IgnoredList({ state, refresh }: { state: AppState; refresh: () =
       {state.ignored.map((c) => (
         <span key={c.fiDeviceId} className="inline-flex items-center gap-1">
           {c.name}
-          <button type="button" className={ICON_BTN} aria-label={`恢复 ${c.name}`} title="恢复" onClick={() => void restore(c.fiDeviceId)}><ArrowLeftRight className="size-4" /></button>
+          <IconButton tip="restore" label={`恢复 ${c.name}`} icon={<Undo2 className="size-4" />} onClick={() => void restore(c.fiDeviceId)} />
         </span>
       ))}
     </p>
@@ -188,8 +179,6 @@ export function DetectContactsToggle({ account, refresh }: { account: AccountVie
   const setFlag = useFlag(refresh)
   const label = `识别联系人：${account.detectContacts ? "已开启" : "已关闭"}`
   return (
-    <button type="button" className={cn(ICON_BTN, account.detectContacts ? TONE.ok : TONE.off)} aria-pressed={account.detectContacts} aria-label={label} title={label} onClick={() => void setFlag(account, "detectContacts", !account.detectContacts)}>
-      <ScanFace className="size-[18px]" />
-    </button>
+    <IconButton tip={account.detectContacts ? "rec_on" : "rec_off"} label={label} aria-pressed={account.detectContacts} icon={<ScanFace className="size-[18px]" />} className={account.detectContacts ? TONE.ok : TONE.off} onClick={() => void setFlag(account, "detectContacts", !account.detectContacts)} />
   )
 }
