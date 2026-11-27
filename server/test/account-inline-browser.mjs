@@ -1,4 +1,4 @@
-/* global chrome, indexedDB, console, Response, document, getComputedStyle, innerWidth */
+/* global chrome, indexedDB, console, Response, document, getComputedStyle, innerWidth, innerHeight */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -19,6 +19,18 @@ bindAccount(db, "100000000001");
 setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
 setLoginOk(db, true);
 db.prepare("UPDATE cards SET disconnected = 1 WHERE id = ?").run("data_b");
+{
+  // The period bar only exists once an account has a sample in the current cycle.
+  const nowSec = Math.floor(Date.now() / 1000);
+  const start = nowSec - 7 * 86400;
+  const dayStarts = JSON.stringify(Array.from({ length: 30 }, (_, i) => start + i * 86400));
+  for (const [id, gb] of [["main", 1.25], ["data_a", 3.4], ["data_b", 0.5], ["data_c", 2.1]]) {
+    const card = config.cards.find((c) => c.id.startsWith(id));
+    if (!card) continue;
+    const daily = JSON.stringify(Array.from({ length: 7 }, () => Number((gb / 7).toFixed(4))));
+    db.prepare("INSERT INTO samples (round_id, card_id, collected_at, cycle_start, cycle_end, usage_bytes, day_starts, device_daily) VALUES (1, ?, ?, ?, ?, ?, ?, ?)").run(card.id, nowSec, start, start + 30 * 86400, Math.round(gb * 1024 ** 3), dayStarts, daily);
+  }
+}
 db.prepare("INSERT INTO contacts (key, name) VALUES ('c9', '未接通联系人')").run();
 db.prepare("UPDATE contacts SET tg_id = 'owner_main' WHERE key = 'admin'").run();
 setSetting(db, "telegram_bot_username", "sample_bot");
@@ -214,12 +226,136 @@ try {
   assert.deepEqual((await state()).adminContacts, [mainContact.key]);
   const renameGroup = panel.getByRole("region", { name: "我的 Fi", exact: true });
   assert.ok(await panel.getByRole("button", { name: /^重命名 / }).count() >= 1, "账号分组有改名");
-  await renameGroup.getByRole("button", { name: /^重命名 / }).click();
-  await renameGroup.getByLabel("账号名称", { exact: true }).fill("工作账号");
-  await renameGroup.getByLabel("账号名称", { exact: true }).press("Enter");
+  const tipBox = page.locator("[data-slot=tooltip-content]");
+  const periodNumbers = async (planGb) => {
+    const st = await state();
+    const account = st.accounts[0];
+    const cards = st.cards.filter((c) => c.accountId === account.id);
+    const cents = cards.reduce((sum, c) => sum + Math.round((c.usageGb ?? 0) * 100), 0);
+    const sumLimit = cards.reduce((sum, c) => sum + c.limitGb, 0);
+    const denominator = planGb ?? sumLimit;
+    const used = (cents / 100).toFixed(2);
+    const pct = Math.round(cents / 100 / denominator * 100);
+    const left = Math.max(0, Math.ceil((account.cycle.end - st.now) / 86400));
+    return { used, denominator, sumLimit, pct, left, text: `${used} / ${denominator} GB（${pct}%）`, aria: `周期用量 ${used} / ${denominator} GB，${pct}%，剩余 ${left} 天`, valuenow: String(Math.min(pct, 100)) };
+  };
+  const expectBar = async (group, planGb, why) => {
+    const n = await periodNumbers(planGb);
+    const bar = group.getByTestId("period-bar");
+    await page.waitForFunction((aria) => document.querySelector("[data-testid=period-bar]")?.getAttribute("aria-label") === aria, n.aria);
+    assert.equal(await bar.getAttribute("aria-valuenow"), n.valuenow, `${why}：进度值`);
+    await bar.hover();
+    await tipBox.filter({ hasText: n.text }).waitFor();
+    assert.equal((await tipBox.innerText()).split("\n")[0].trim(), n.text, `${why}：tooltip 第一行`);
+    await page.mouse.move(0, 0);
+    await tipBox.waitFor({ state: "hidden" });
+    return n;
+  };
+  const beforePlan = await expectBar(renameGroup, null, "没填套餐流量回退为各卡限额之和");
+  assert.equal(beforePlan.denominator, beforePlan.sumLimit);
+  await page.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    globalThis.accountPuts = [];
+    chrome.runtime.sendMessage = async (message) => {
+      if (/^\/api\/accounts\/[^/]+$/.test(message.path) && message.method === "PUT") globalThis.accountPuts.push(message.body);
+      return original(message);
+    };
+  });
+  const openRename = async (group) => {
+    await group.getByRole("button", { name: /^重命名 / }).click();
+    const dlg = page.getByRole("dialog");
+    await dlg.waitFor();
+    return { dlg, name: dlg.getByLabel("账号名称", { exact: true }), plan: dlg.getByLabel("套餐流量", { exact: true }), save: dlg.getByRole("button", { name: "保存", exact: true }) };
+  };
+  let rename = await openRename(renameGroup);
+  assert.equal(await rename.name.inputValue(), "我的 Fi", "改名弹窗带当前名称");
+  assert.equal(await rename.plan.inputValue(), "", "没设过套餐流量时为空");
+  assert.equal(await rename.plan.getAttribute("type"), "number");
+  assert.equal(await rename.dlg.getByText("GB", { exact: true }).count(), 1, "输入框右侧有 GB 单位文字");
+  assert.equal(await renameGroup.getByLabel("账号名称", { exact: true }).count(), 0, "不再有行内改名输入框");
+  await page.screenshot({ path: join(output, "rename-dialog-1280.png") });
+  await runAxe(page, "改名弹窗");
+  for (const bad of ["0", "-3", "1.5", "10001"]) {
+    await rename.plan.fill(bad);
+    await rename.name.fill("不该保存");
+    await rename.save.click();
+    await rename.dlg.locator("[data-invalid=true]").first().waitFor();
+    assert.equal(await rename.dlg.getByText("套餐流量需为 1–10000 的整数", { exact: true }).count(), 1, `${bad} 显示一行错误`);
+    assert.equal(await rename.dlg.isVisible(), true, "非法值弹窗保持打开");
+    assert.equal(await rename.plan.inputValue(), bad, "非法值保留输入");
+    assert.deepEqual(await page.evaluate(() => globalThis.accountPuts), [], `${bad} 不发出 PUT`);
+  }
+  await page.screenshot({ path: join(output, "rename-dialog-error-1280.png") });
+  assert.equal((await state()).accounts[0].planGb, null);
+  assert.equal((await state()).accounts[0].name, null, "默认名不落库");
+  await rename.name.fill("工作账号");
+  await rename.plan.fill("100");
+  await rename.save.click();
+  await rename.dlg.waitFor({ state: "hidden" });
+  assert.deepEqual(await page.evaluate(() => globalThis.accountPuts), [{ name: "工作账号", planGb: 100 }], "保存发出一个 PUT，含名称与 planGb");
   const renamed = panel.getByRole("region", { name: "工作账号", exact: true });
   await renamed.getByRole("heading", { name: "工作账号", exact: true }).waitFor();
   assert.equal((await state()).accounts[0].name, "工作账号");
+  assert.equal((await state()).accounts[0].planGb, 100);
+  const withPlan = await expectBar(renamed, 100, "有套餐流量时分母是套餐流量");
+  assert.equal(withPlan.denominator, 100);
+  assert.notEqual(withPlan.denominator, withPlan.sumLimit);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await renamed.getByTestId("period-bar").hover();
+  await tipBox.filter({ hasText: withPlan.text }).waitFor();
+  await page.screenshot({ path: join(output, "period-tooltip-plan-1280.png") });
+  await page.mouse.move(0, 0);
+  rename = await openRename(renamed);
+  assert.equal(await rename.plan.inputValue(), "100", "再次打开带出已设的套餐流量");
+  await rename.plan.fill("");
+  await rename.save.click();
+  await rename.dlg.waitFor({ state: "hidden" });
+  assert.deepEqual((await page.evaluate(() => globalThis.accountPuts)).at(-1), { planGb: null }, "清空发出 planGb: null，名称没改就不带 name");
+  assert.equal((await state()).accounts[0].planGb, null);
+  await expectBar(renamed, null, "清空后回退为各卡限额之和");
+  for (const [width, height] of [[375, 812], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction((w) => innerWidth === w, width);
+    rename = await openRename(renamed);
+    await rename.plan.fill("100");
+    await rename.plan.press("Tab");
+    const m = await page.evaluate(() => {
+      const d = document.querySelector("[role=dialog]").getBoundingClientRect();
+      const inputs = [...document.querySelectorAll("[role=dialog] input")].map((i) => { const r = i.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width }; });
+      const buttons = [...document.querySelectorAll("[role=dialog] button")].map((b) => { const r = b.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+      return { scroll: document.documentElement.scrollWidth, vw: innerWidth, vh: innerHeight, d: { l: d.left, r: d.right, t: d.top, b: d.bottom }, inputs, buttons };
+    });
+    console.log(`改名弹窗 ${width}px：页面 scrollWidth ${m.scroll}，弹窗 ${Math.round(m.d.l)}–${Math.round(m.d.r)}，输入框宽 ${m.inputs.map((i) => Math.round(i.w)).join("/")}`);
+    assert.ok(m.scroll <= m.vw, `${width}px 无横向滚动：${m.scroll} > ${m.vw}`);
+    assert.ok(m.d.l >= 0 && m.d.r <= m.vw && m.d.b <= m.vh, `${width}px 弹窗在视口内`);
+    for (const i of m.inputs) assert.ok(i.l >= 0 && i.r <= m.vw, `${width}px 输入框在视口内`);
+    for (const b of m.buttons) assert.ok(b.l >= 0 && b.r <= m.vw, `${width}px 按钮在视口内`);
+    await page.screenshot({ path: join(output, `rename-dialog-${width}.png`) });
+    await page.keyboard.press("Escape");
+    await rename.dlg.waitFor({ state: "hidden" });
+    assert.equal((await state()).accounts[0].planGb, null, "Esc 关闭不保存");
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForFunction(() => innerWidth === 1280);
+  rename = await openRename(renamed);
+  await rename.plan.fill("100");
+  await rename.save.click();
+  await rename.dlg.waitFor({ state: "hidden" });
+  assert.equal((await state()).accounts[0].planGb, 100);
+  await page.emulateMedia({ colorScheme: "dark" });
+  rename = await openRename(renamed);
+  await rename.plan.fill("0");
+  await rename.save.click();
+  await rename.dlg.locator("[data-invalid=true]").first().waitFor();
+  await page.screenshot({ path: join(output, "rename-dialog-error-1280-dark.png") });
+  await runAxe(page, "改名弹窗深色");
+  await page.keyboard.press("Escape");
+  await rename.dlg.waitFor({ state: "hidden" });
+  await renamed.getByTestId("period-bar").hover();
+  await tipBox.filter({ hasText: "/ 100 GB" }).waitFor();
+  await page.screenshot({ path: join(output, "period-tooltip-plan-1280-dark.png") });
+  await page.mouse.move(0, 0);
+  await page.emulateMedia({ colorScheme: "light" });
   for (const name of [/^已登录|^登录已失效/, /^识别联系人/, /^自动扫描/]) await renamed.getByRole("button", { name }).waitFor();
   await page.screenshot({ path: join(output, "overview-account-controls.png"), fullPage: true });
   assert.equal(await table.getByRole("columnheader", { name: "删除", exact: true }).count(), 0);

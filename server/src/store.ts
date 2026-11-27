@@ -72,6 +72,8 @@ export interface AccountRow {
   detectContacts: boolean;
   /** Open the Google sign-in page when the login expires. */
   openLogin: boolean;
+  /** Plan data allowance in GB, typed by the user; null when not set. */
+  planGb: number | null;
 }
 
 interface AccountDbRow {
@@ -83,6 +85,7 @@ interface AccountDbRow {
   auto_scan: number;
   detect_contacts: number;
   open_login: number;
+  plan_gb: number | null;
 }
 
 const toAccount = (r: AccountDbRow): AccountRow => ({
@@ -94,6 +97,7 @@ const toAccount = (r: AccountDbRow): AccountRow => ({
   autoScan: r.auto_scan === 1,
   detectContacts: r.detect_contacts === 1,
   openLogin: r.open_login === 1,
+  planGb: r.plan_gb,
 });
 
 /** One account is supported for now; this is the single row, whichever id it has. */
