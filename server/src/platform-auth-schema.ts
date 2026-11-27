@@ -1,4 +1,4 @@
-// Better Auth 1.7.28 的 getMigrations 生成；升级认证库时重新生成并追加迁移，不改已执行版本。
+// 第一条由 Better Auth 1.7.28 的 getMigrations 生成加白名单表；升级认证库时重新生成并追加迁移，不改已执行版本。第二条是成员昵称与 Telegram ID。
 export const PLATFORM_AUTH_MIGRATIONS = [String.raw`
 create table "user" ("id" text not null primary key, "name" text not null, "email" text not null unique, "emailVerified" integer not null, "image" text, "createdAt" date not null, "updatedAt" date not null);
 
@@ -19,5 +19,11 @@ create index "verification_identifier_idx" on "verification" ("identifier");
 CREATE TABLE platform_allowlist (
   email TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL
+);
+`, String.raw`
+CREATE TABLE platform_member_profile (
+  email TEXT PRIMARY KEY,
+  nickname TEXT NOT NULL DEFAULT '',
+  tg_id TEXT NOT NULL DEFAULT ''
 );
 `] as const;

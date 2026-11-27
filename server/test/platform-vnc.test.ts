@@ -31,7 +31,7 @@ function setup(blockStart = false) {
     sessionActive: (id, userId) => userId === "alice" && sessions.has(id) && Date.now() < expires.get(id)!,
     status: async () => ({}), responseHeaders: () => new Headers(),
     isAllowed: () => true,
-    listAllowlist: () => [], addAllowed: () => { throw new Error("unused"); }, removeAllowed: () => {},
+    listAllowlist: () => [], addAllowed: () => { throw new Error("unused"); }, updateMember: () => { throw new Error("unused"); }, removeAllowed: () => {}, sessionSettings: () => ({ idleDays: 7, maxDays: 30 }), setSessionSettings: () => { throw new Error("unused"); },
   };
   const platform = new HostingPlatform({ profile, auth, dataRoot: mkdtempSync(join(tmpdir(), "fi-vnc-regression-")), encryptionKey: Buffer.alloc(32, 6), staticRoot: "/nonexistent", serviceFactory(opts) {
     const svc = new Service(opts);

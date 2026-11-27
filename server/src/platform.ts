@@ -233,7 +233,7 @@ export class HostingPlatform {
     app.use("*", bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "请求内容过大" }, 413) }));
     app.onError((error, c) => {
       const status = (error as Error & { status?: number }).status;
-      if (status === 400 || status === 403 || status === 409) return c.json({ error: error.message }, status);
+      if (status === 400 || status === 403 || status === 404 || status === 409) return c.json({ error: error.message }, status);
       console.error("托管平台请求失败", { name: error.name });
       return c.json({ error: "服务暂时不可用" }, 500);
     });
@@ -278,9 +278,20 @@ export class HostingPlatform {
     app.get("/platform/me", async (c) => { const user = c.get("platformUser"); return c.json({ id: user.id, email: user.email, admin: user.admin }); });
     app.get("/platform/allowlist", async (c) => c.json({ entries: this.options.auth.listAllowlist(c.get("platformUser")) }));
     app.post("/platform/allowlist", async (c) => {
-      const body = await c.req.json().catch(() => null) as { email?: unknown } | null;
+      const body = await c.req.json().catch(() => null) as { email?: unknown; nickname?: unknown; tgId?: unknown } | null;
       if (typeof body?.email !== "string") return c.json({ error: "请输入邮箱" }, 400);
-      return c.json(this.options.auth.addAllowed(c.get("platformUser"), body.email));
+      return c.json(this.options.auth.addAllowed(c.get("platformUser"), body.email, body));
+    });
+    app.patch("/platform/allowlist/:email", async (c) => {
+      const body = await c.req.json().catch(() => null) as { nickname?: unknown; tgId?: unknown } | null;
+      if (!body || typeof body !== "object") return c.json({ error: "请求内容无效" }, 400);
+      return c.json(this.options.auth.updateMember(c.get("platformUser"), c.req.param("email"), body));
+    });
+    app.get("/platform/settings", async (c) => c.json(this.options.auth.sessionSettings(c.get("platformUser"))));
+    app.put("/platform/settings", async (c) => {
+      const body = await c.req.json().catch(() => null) as { idleDays?: unknown; maxDays?: unknown } | null;
+      if (!body || typeof body !== "object") return c.json({ error: "请求内容无效" }, 400);
+      return c.json(this.options.auth.setSessionSettings(c.get("platformUser"), body));
     });
     app.delete("/platform/allowlist/:email", async (c) => { this.options.auth.removeAllowed(c.get("platformUser"), c.req.param("email")); await this.revokeInactiveLogins(); return c.json({ ok: true }); });
     app.all("/api/*", async (c) => {

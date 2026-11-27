@@ -19,7 +19,9 @@ export interface PlatformAuthOptions {
 }
 
 export interface PlatformUser { id: string; email: string; admin: boolean; sessionId: string }
-export interface AllowedEntry { email: string; admin: boolean; source: "environment" | "database"; createdAt: number | null }
+export interface AllowedEntry { email: string; admin: boolean; source: "environment" | "database"; createdAt: number | null; nickname: string; tgId: string }
+export interface MemberProfileInput { nickname?: unknown; tgId?: unknown }
+export interface SessionSettings { idleDays: number; maxDays: number }
 export interface PlatformAuthStatus {
   configured: boolean;
   authenticated: boolean;
@@ -40,17 +42,21 @@ export interface PlatformAuth {
   sessionActive(sessionId: string, userId: string): boolean;
   isAdmin(email: string): boolean;
   listAllowlist(actor: PlatformUser): AllowedEntry[];
-  addAllowed(actor: PlatformUser, email: string): AllowedEntry;
+  addAllowed(actor: PlatformUser, email: string, profile?: MemberProfileInput): AllowedEntry;
+  updateMember(actor: PlatformUser, email: string, profile: MemberProfileInput): AllowedEntry;
   removeAllowed(actor: PlatformUser, email: string): void;
+  sessionSettings(actor: PlatformUser): SessionSettings;
+  setSessionSettings(actor: PlatformUser, input: { idleDays?: unknown; maxDays?: unknown }): SessionSettings;
   close(): void;
 }
 
 export class PlatformAuthError extends Error {
-  readonly status: 400 | 403 | 409;
-  constructor(message: string, status: 400 | 403 | 409) { super(message); this.status = status; }
+  readonly status: 400 | 403 | 404 | 409;
+  constructor(message: string, status: 400 | 403 | 404 | 409) { super(message); this.status = status; }
 }
 
 const DAY = 86400;
+const MAX_SESSION_DAYS = 365;
 const normalizeEmail = (value: string) => value.trim().toLowerCase();
 const validEmail = (value: unknown): value is string => typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
@@ -81,6 +87,28 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
     db.prepare("INSERT OR IGNORE INTO platform_auth_meta (key, value) VALUES ('deployment', ?)").run(deployment);
   })();
 
+  const readDays = (key: string, fallback: number) => {
+    const row = db.prepare("SELECT value FROM platform_auth_meta WHERE key = ?").get(key) as { value: string } | undefined;
+    const days = Number(row?.value);
+    return Number.isInteger(days) && days >= 1 && days <= MAX_SESSION_DAYS ? days : fallback;
+  };
+  let sessionCfg: SessionSettings = { idleDays: readDays("session_idle_days", 7), maxDays: readDays("session_max_days", 30) };
+  if (sessionCfg.idleDays > sessionCfg.maxDays) sessionCfg = { idleDays: 7, maxDays: 30 };
+  const profileOf = (email: string) => (db.prepare("SELECT nickname, tg_id AS tgId FROM platform_member_profile WHERE email = ?").get(email) as { nickname: string; tgId: string } | undefined) ?? { nickname: "", tgId: "" };
+  const parseNickname = (value: unknown) => {
+    if (typeof value !== "string") throw new PlatformAuthError("昵称格式不对", 400);
+    const nickname = value.trim();
+    if ([...nickname].length > 20) throw new PlatformAuthError("昵称最长 20 个字", 400);
+    return nickname;
+  };
+  const parseTgId = (value: unknown) => {
+    if (typeof value !== "string") throw new PlatformAuthError("Telegram ID 格式不对", 400);
+    const tgId = value.trim();
+    if (tgId && !/^\d{5,15}$/.test(tgId)) throw new PlatformAuthError("Telegram ID 是 5 到 15 位的数字", 400);
+    return tgId;
+  };
+  const entryOf = (email: string, admin: boolean, createdAt: number | null): AllowedEntry => ({ email, admin, source: admin ? "environment" : "database", createdAt, ...profileOf(email) });
+
   const isAdmin = (email: string) => configured && admins.has(normalizeEmail(email));
   const isAllowed = (email: string) => configured && (isAdmin(email) || Boolean(db.prepare("SELECT 1 FROM platform_allowlist WHERE email = ?").get(normalizeEmail(email))));
   const requireAdmin = (actor: PlatformUser) => {
@@ -88,7 +116,7 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
     if (!row?.emailVerified || normalizeEmail(row.email) !== normalizeEmail(actor.email) || !isAdmin(row.email)) throw new PlatformAuthError("需要平台管理员权限", 403);
   };
 
-  const auth = configured ? betterAuth({
+  const build = (idleDays: number) => betterAuth({
     database: db,
     secret: options.secret!,
     baseURL,
@@ -100,7 +128,7 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
         if (source.method !== "oauth" || source.oauth?.providerId !== "google" || user.emailVerified !== true || typeof user.email !== "string" || !isAllowed(user.email)) return { error: "access_denied", errorDescription: "没有访问权限" };
       },
     },
-    session: { expiresIn: 7 * DAY, updateAge: DAY, cookieCache: { enabled: false } },
+    session: { expiresIn: idleDays * DAY, updateAge: DAY, cookieCache: { enabled: false } },
     account: { encryptOAuthTokens: true, storeStateStrategy: "database", storeAccountCookie: false, accountLinking: { enabled: false } },
     databaseHooks: {
       account: {
@@ -120,7 +148,8 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
       mapProfileToUser: (profile) => ({ email: normalizeEmail(String(profile.email ?? "")), emailVerified: profile.email_verified === true }),
     }] }), captcha({ provider: "cloudflare-turnstile", secretKey: options.turnstileSecretKey!, endpoints: ["/sign-in/social"], expectedAction: "platform-login", allowedHostnames: [url.hostname] })],
     logger: { disabled: true },
-  }) : null;
+  });
+  let auth = configured ? build(sessionCfg.idleDays) : null;
 
   const pendingHeaders = new WeakMap<Request, Headers>();
   const user = async (request: Request): Promise<PlatformUser | null> => {
@@ -129,7 +158,7 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
     const session = result.response;
     if (!session) return null;
     const createdAt = new Date(session.session.createdAt).getTime();
-    if (!Number.isFinite(createdAt) || Date.now() - createdAt >= 30 * DAY * 1000 || !session.user.emailVerified || !isAllowed(session.user.email)) {
+    if (!Number.isFinite(createdAt) || Date.now() - createdAt >= sessionCfg.maxDays * DAY * 1000 || !session.user.emailVerified || !isAllowed(session.user.email)) {
       db.prepare('DELETE FROM "session" WHERE id = ?').run(session.session.id);
       return null;
     }
@@ -164,25 +193,43 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
       if (!row?.emailVerified || !isAllowed(row.email)) return false;
       const created = new Date(row.createdAt).getTime();
       const expires = new Date(row.expiresAt).getTime();
-      return Number.isFinite(created) && Number.isFinite(expires) && Date.now() < expires && Date.now() - created < 30 * DAY * 1000;
+      return Number.isFinite(created) && Number.isFinite(expires) && Date.now() < expires && Date.now() - created < sessionCfg.maxDays * DAY * 1000;
     },
     isAdmin,
     listAllowlist(actor) {
       requireAdmin(actor);
       const entries = db.prepare("SELECT email, created_at AS createdAt FROM platform_allowlist ORDER BY email").all() as { email: string; createdAt: number }[];
-      return [...[...admins].sort().map((email): AllowedEntry => ({ email, admin: true, source: "environment", createdAt: null })), ...entries.filter((entry) => !admins.has(entry.email)).map((entry): AllowedEntry => ({ ...entry, admin: false, source: "database" }))];
+      return [...[...admins].sort().map((email) => entryOf(email, true, null)), ...entries.filter((entry) => !admins.has(entry.email)).map((entry) => entryOf(entry.email, false, entry.createdAt))];
     },
-    addAllowed(actor, value) {
+    addAllowed(actor, value, profile = {}) {
       requireAdmin(actor);
       const email = typeof value === "string" ? normalizeEmail(value) : "";
       if (!validEmail(email)) throw new PlatformAuthError("请输入有效邮箱", 400);
-      if (!isAllowed(email)) {
-        if ((db.prepare("SELECT COUNT(*) AS n FROM platform_allowlist").get() as { n: number }).n >= 500) throw new PlatformAuthError("内测白名单已达 500 人上限", 409);
-        db.prepare("INSERT INTO platform_allowlist (email, created_at) VALUES (?, ?)").run(email, Math.floor(Date.now() / 1000));
-      }
-      if (admins.has(email)) return { email, admin: true, source: "environment", createdAt: null };
+      const nickname = profile.nickname === undefined ? "" : parseNickname(profile.nickname);
+      const tgId = profile.tgId === undefined ? "" : parseTgId(profile.tgId);
+      db.transaction(() => {
+        if (!isAllowed(email)) {
+          if ((db.prepare("SELECT COUNT(*) AS n FROM platform_allowlist").get() as { n: number }).n >= 500) throw new PlatformAuthError("内测白名单已达 500 人上限", 409);
+          db.prepare("INSERT INTO platform_allowlist (email, created_at) VALUES (?, ?)").run(email, Math.floor(Date.now() / 1000));
+        }
+        if (nickname || tgId) db.prepare("INSERT INTO platform_member_profile (email, nickname, tg_id) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET nickname = excluded.nickname, tg_id = excluded.tg_id").run(email, nickname, tgId);
+      })();
+      if (admins.has(email)) return entryOf(email, true, null);
       const row = db.prepare("SELECT created_at AS createdAt FROM platform_allowlist WHERE email = ?").get(email) as { createdAt: number };
-      return { email, admin: false, source: "database", createdAt: row.createdAt };
+      return entryOf(email, false, row.createdAt);
+    },
+    updateMember(actor, value, profile) {
+      requireAdmin(actor);
+      const email = typeof value === "string" ? normalizeEmail(value) : "";
+      if (!validEmail(email)) throw new PlatformAuthError("请输入有效邮箱", 400);
+      if (!isAllowed(email)) throw new PlatformAuthError("这个邮箱不在白名单里", 404);
+      const current = profileOf(email);
+      const nickname = profile.nickname === undefined ? current.nickname : parseNickname(profile.nickname);
+      const tgId = profile.tgId === undefined ? current.tgId : parseTgId(profile.tgId);
+      db.prepare("INSERT INTO platform_member_profile (email, nickname, tg_id) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET nickname = excluded.nickname, tg_id = excluded.tg_id").run(email, nickname, tgId);
+      if (admins.has(email)) return entryOf(email, true, null);
+      const row = db.prepare("SELECT created_at AS createdAt FROM platform_allowlist WHERE email = ?").get(email) as { createdAt: number };
+      return entryOf(email, false, row.createdAt);
     },
     removeAllowed(actor, value) {
       requireAdmin(actor);
@@ -191,8 +238,25 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
       if (admins.has(email) || email === normalizeEmail(actor.email)) throw new PlatformAuthError("不能删除配置中的管理员或自己", 409);
       db.transaction(() => {
         db.prepare("DELETE FROM platform_allowlist WHERE email = ?").run(email);
+        db.prepare("DELETE FROM platform_member_profile WHERE email = ?").run(email);
         db.prepare('DELETE FROM "session" WHERE "userId" IN (SELECT id FROM "user" WHERE lower(email) = ?)').run(email);
       })();
+    },
+    sessionSettings(actor) { requireAdmin(actor); return { ...sessionCfg }; },
+    setSessionSettings(actor, input) {
+      requireAdmin(actor);
+      const { idleDays, maxDays } = input;
+      if (!Number.isInteger(idleDays) || !Number.isInteger(maxDays) || (idleDays as number) < 1 || (maxDays as number) < 1 || (idleDays as number) > MAX_SESSION_DAYS || (maxDays as number) > MAX_SESSION_DAYS) throw new PlatformAuthError(`请填 1 到 ${MAX_SESSION_DAYS} 的整数`, 400);
+      if ((idleDays as number) > (maxDays as number)) throw new PlatformAuthError("空闲天数不能超过最长天数", 400);
+      const next = { idleDays: idleDays as number, maxDays: maxDays as number };
+      db.transaction(() => {
+        const save = db.prepare("INSERT INTO platform_auth_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+        save.run("session_idle_days", String(next.idleDays));
+        save.run("session_max_days", String(next.maxDays));
+      })();
+      sessionCfg = next;
+      auth = build(next.idleDays);
+      return { ...sessionCfg };
     },
     close() { db.close(); },
   };
