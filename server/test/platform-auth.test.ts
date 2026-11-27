@@ -152,7 +152,12 @@ test("session logout, absolute expiry and environment boundaries are enforced in
     assert.ok(await auth.user(refreshRequest));
     assert.ok(auth.responseHeaders(refreshRequest).getSetCookie().some((cookie) => cookie.includes("session_token=")), "sliding refresh cookies are available to the HTTP platform wrapper");
     const production = await createPlatformAuth(options({ environment: "production", baseURL: "https://production.example" }));
-    try { assert.equal(await production.user(sessionRequest(production, login.cookie)), null); } finally { production.close(); }
+    const noNetwork = mock.method(globalThis, "fetch", async () => { throw new Error("anonymous or foreign-environment sessions must not contact Google"); });
+    try {
+      assert.equal(await production.user(sessionRequest(production, login.cookie)), null);
+      assert.equal((await production.status(new Request(production.baseURL))).authenticated, false);
+      assert.equal(noNetwork.mock.calls.length, 0);
+    } finally { noNetwork.mock.restore(); production.close(); }
     const out = await auth.handler(new Request(`${ORIGIN}/api/auth/sign-out`, { method: "POST", headers: { origin: ORIGIN, cookie: login.cookie, "content-type": "application/json" }, body: "{}" }));
     assert.equal(out.status, 200);
     assert.equal(await auth.user(sessionRequest(auth, login.cookie)), null);

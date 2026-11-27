@@ -1,5 +1,6 @@
 import Database from "better-sqlite3";
 import { betterAuth } from "better-auth";
+import { getSessionCookie } from "better-auth/cookies";
 import { captcha, genericOAuth } from "better-auth/plugins";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -108,6 +109,7 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
     },
     advanced: { cookiePrefix: `googlefi-${options.environment}`, useSecureCookies: true, defaultCookieAttributes: { httpOnly: true, sameSite: "lax", secure: true } },
     rateLimit: { enabled: true, storage: "database", window: 60, max: 60, customRules: { "/sign-in/social": { window: 60, max: 5 } } },
+    // 此版本内置 Google 回调只解码 ID 令牌；OIDC 发现模式执行验签与 nonce 绑定。
     plugins: [genericOAuth({ config: [{
       providerId: "google", name: "Google",
       discoveryUrl: "https://accounts.google.com/.well-known/openid-configuration",
@@ -121,7 +123,7 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
 
   const pendingHeaders = new WeakMap<Request, Headers>();
   const user = async (request: Request): Promise<PlatformUser | null> => {
-    if (!auth) return null;
+    if (!auth || !getSessionCookie(request, { cookiePrefix: `googlefi-${options.environment}` })) return null;
     const result = await auth.api.getSession({ headers: request.headers, returnHeaders: true });
     const session = result.response;
     if (!session) return null;
