@@ -22,7 +22,6 @@
     "test:extension": "npm run build:extension && node server/test/extension-browser.mjs",
     "serve": "node server/src/cli.ts serve",
     "build:extension:local": "npm run build:extension && node scripts/sync-local-extension.mjs",
-    "build:extension:production": "npm --workspace extension run build:production",
     "serve:platform": "node server/src/cli.ts serve-platform",
     "build:extension:production:local": "npm run build:extension:production && node scripts/sync-local-extension.mjs --environment production"
   },

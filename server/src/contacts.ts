@@ -6,7 +6,7 @@ import { currentVersion, getSetting, loadConfig, now, saveConfig, type BusinessC
 
 export const INVITE_TTL_SECONDS = 7 * 86400;
 
-const hashToken = (token: string) => bytesToHex(sha256(new TextEncoder().encode(token)));
+export const hashToken = (token: string) => bytesToHex(sha256(new TextEncoder().encode(token)));
 
 export class ContactError extends Error {}
 

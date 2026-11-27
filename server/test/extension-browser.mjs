@@ -130,8 +130,9 @@ db.close();
   await pairingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await pairingPage.screenshot({ path: join(output, "notification-375.png") });
   await runAxe(pairingPage, "通知选择表单无障碍检查");
-  await pairingPage.close();
   await worker.evaluate(() => { globalThis.fiSessionExpired = true; });
+  await pairingPage.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/accounts/100000000001/collect", method: "POST", body: {} }));
+  await pairingPage.close();
   const expiredPopup = await context.newPage();
   await expiredPopup.goto(`chrome-extension://${id}/popup.html`);
   await expiredPopup.getByRole("button", { name: "开始设置", exact: true }).waitFor();
@@ -180,7 +181,7 @@ try {
   await options.getByRole("button", { name: "编辑 Data SIM A", exact: true }).waitFor();
   const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(state.data.cards.length, 8);
-  assert.ok(await restoredWorker.evaluate(() => globalThis.relaySnapshots > 0), "插件已向中心同步带权限范围的脱敏摘要");
+  assert.equal(await restoredWorker.evaluate(() => globalThis.relaySnapshots), 0, "独立模式不再上传旧中心摘要");
   assert.equal(state.data.accounts.length, 2);
   assert.equal(state.data.contacts.length, 3);
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
@@ -499,7 +500,7 @@ try {
   assert.equal(await options.getByRole("dialog").getByRole("spinbutton").count(), 0);
   await options.keyboard.press("Escape");
   assert.equal(await options.getByRole("tab", { name: /^基本设置/ }).count(), 0);
-  assert.equal(await options.getByRole("button", {name:"自动更新间隔",exact:true}).count(), 2);
+  assert.equal(await options.getByRole("button", {name:/^自动更新间隔/}).count(), 2);
   assert.equal(workerStarts.length, 1, "只使用一个扩展后台实例");
   {
     // 顶栏外观菜单：标题行右侧，点选立即换主题并写入 googlefi-theme；基本设置没有外观卡片。

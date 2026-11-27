@@ -27,6 +27,9 @@ async function harness() {
   await options.close();
   await worker.evaluate((html) => {
     const original = globalThis.fetch;
+    globalThis.popupClock = 0;
+    const realNow = Date.now.bind(Date);
+    Date.now = () => realNow() + globalThis.popupClock;
     globalThis.popupFi = { html, holding: false, fail: false, reads: 0, completed: 0, waiting: [] };
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
@@ -50,7 +53,7 @@ async function harness() {
     await popup.goto(`chrome-extension://${id}/popup.html`);
     return popup;
   };
-  const hold = () => worker.evaluate(() => { globalThis.popupFi.holding = true; globalThis.popupFi.fail = false; });
+  const hold = () => worker.evaluate(() => { globalThis.popupClock += 7 * 3600_000; globalThis.popupFi.holding = true; globalThis.popupFi.fail = false; });
   const release = (fail = false) => worker.evaluate((fail) => {
     const state = globalThis.popupFi;
     state.holding = false;
@@ -91,6 +94,7 @@ try {
   // 一张卡关闭告警、一张卡没有联系人，检查弹窗的合并提醒行、卡名与划线铃铛。
   await first.evaluate(async () => {
     const send = (message) => chrome.runtime.sendMessage({ type: "monitor:request", ...message });
+    await send({ path: "/api/telegram/enabled", method: "PUT", body: { enabled: false } });
     const { data } = await send({ path: "/api/config/export" });
     for (const card of data.config.cards) {
       if (card.displayName === "Data SIM B") card.alertsEnabled = false;
@@ -156,7 +160,7 @@ try {
   await cached.cachedCards(failing);
   await failing.getByRole("button", { name: "重试", exact: true }).waitFor();
   await snapshot(failing, "refresh-failed");
-  await cached.worker.evaluate(() => { globalThis.popupFi.fail = false; });
+  await cached.worker.evaluate(() => { globalThis.popupFi.fail = false; globalThis.popupClock += 7 * 3600_000; });
   await failing.getByRole("button", { name: "重试", exact: true }).click();
   await failing.getByRole("alert").filter({ hasText: "刷新失败" }).waitFor({ state: "hidden" });
   await cached.cachedCards(failing);
@@ -174,8 +178,8 @@ try {
   const overviewUsage = await usageSnapshot(opened);
   assertTotalsMatchCards(overviewUsage, "概览");
   assertSameUsage(popupUsage, overviewUsage, "弹窗与概览");
-  await opened.getByRole("tab", { name: /^基本设置/ }).click();
-  await opened.getByRole("tab", { name: /^基本设置/ }).and(opened.locator("[aria-selected=true]")).waitFor();
+  await opened.getByRole("tab", { name: "联系人", exact: true }).click();
+  await opened.getByRole("tab", { name: "联系人", exact: true }).and(opened.locator("[aria-selected=true]")).waitFor();
   const pagesBefore = cached.context.pages().length;
   await gear(failing).click();
   await opened.getByRole("tab", { name: "概览", exact: true }).and(opened.locator("[aria-selected=true]")).waitFor();

@@ -16,7 +16,7 @@ export class LoginFlow {
   constructor(svc: BrowserMonitor, tabs: LoginTabs) { this.svc = svc; this.tabs = tabs; }
 
   detect(urls: string[]) {
-    if (this.svc.hosting.enabled()) return this.svc.collectNow().then(() => ({ connected: true }));
+    if (!this.svc.localActive()) return Promise.resolve({ connected: Boolean(this.svc.hosting.state().snapshot) });
     if (!this.detection) this.detection = this.detectExisting(urls).finally(() => { this.detection = null; });
     return this.detection;
   }

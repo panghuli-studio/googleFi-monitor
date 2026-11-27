@@ -2,10 +2,10 @@ import { Api, GrammyError, HttpError } from "grammy";
 import { Mutex } from "async-mutex";
 import type { TelegramBridge } from "../../server/src/api-core.ts";
 import { commandPlan, handleIncomingMessage } from "../../server/src/bot.ts";
-import { inviteStatus, issueInvite } from "../../server/src/contacts.ts";
+import { hashToken, inviteStatus, issueInvite } from "../../server/src/contacts.ts";
 import type { DB } from "../../server/src/db.ts";
 import { DeliveryError, classifyError, type Sender } from "../../server/src/notifier.ts";
-import { getSetting, now, setSetting, telegramEnabled } from "../../server/src/store.ts";
+import { getSetting, loadConfig, now, setSetting, telegramEnabled } from "../../server/src/store.ts";
 
 export function telegramErrorText(err: unknown): string {
   if (err instanceof GrammyError) {
@@ -47,11 +47,25 @@ export class DirectTelegram implements TelegramBridge {
 
   inviteStatus(key: string) { return inviteStatus(this.db, key); }
 
+  // Contact routes already hold the monitor mutex; acquiring it again would deadlock.
   async invite(key: string) {
-    if (!getSetting(this.db, "telegram_bot_username")) throw new Error("请先设置自己的 Telegram bot token");
+    if (!this.active()) throw new Error("托管期间请在平台配置机器人");
+    const username = getSetting(this.db, "telegram_bot_username");
+    if (!username) throw new Error("请先设置自己的 Telegram bot token");
+    const owner = loadConfig(this.db).adminContacts.includes(key);
+    const cached = owner ? getSetting(this.db, "direct_owner_invite") : null;
+    if (cached) {
+      const saved = JSON.parse(cached) as { contactKey: string; link: string; expiresAt: number };
+      const token = new URL(saved.link).searchParams.get("start");
+      const valid = token && this.db.prepare("SELECT 1 FROM invites WHERE contact_key=? AND token_hash=? AND used_at IS NULL AND expires_at>?").get(key, hashToken(token), now());
+      if (saved.contactKey === key && new URL(saved.link).pathname === `/${username}` && valid) return saved;
+    }
     const invite = issueInvite(this.db, key);
     if (!invite.link) throw new Error("请先设置自己的 Telegram bot token");
-    return { contactKey: key, link: invite.link, expiresAt: invite.expiresAt };
+    const result = { contactKey: key, link: invite.link, expiresAt: invite.expiresAt };
+    if (owner) setSetting(this.db, "direct_owner_invite", JSON.stringify(result));
+    await this.persist();
+    return result;
   }
 
   async configure(token: string) {
@@ -68,6 +82,7 @@ export class DirectTelegram implements TelegramBridge {
           this.db.prepare("DELETE FROM invites").run();
           this.db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '机器人已更换' WHERE status = 'pending'").run();
           this.db.prepare("DELETE FROM telegram_replies").run();
+          setSetting(this.db, "direct_owner_invite", null);
           setSetting(this.db, "telegram_offset", null);
           setSetting(this.db, "bot_command_chats", null);
           setSetting(this.db, "telegram_command_plan", null);

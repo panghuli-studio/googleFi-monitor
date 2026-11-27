@@ -1,5 +1,5 @@
 import { cycleAndDaily } from "./api-core.ts";
-import { cardIsStale } from "./account-schedule.ts";
+import { accountIntervalMinutes, cardIsStale } from "./account-schedule.ts";
 import type { DB } from "./db.ts";
 import { latestSample } from "./events.ts";
 import { configReadiness, getSetting, listAccounts, listCards, loadConfig, now, setSetting } from "./store.ts";
@@ -17,6 +17,7 @@ export function hostingStatus(db: DB, t = now()): HostingStatus {
   const rows = listAccounts(db);
   const accounts = rows.map((a, index) => ({
     index: index + 1,
+    collectIntervalMinutes: accountIntervalMinutes(db, a),
     name: a.name,
     planGb: a.planGb,
     ...cycleAndDaily(db, listCards(db).filter((c) => c.accountId === a.id), t),

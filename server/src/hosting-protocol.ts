@@ -6,7 +6,7 @@ export interface HostingStatus {
   missing: string[];
   intervalHours: number;
   timeoutMinutes: number;
-  accounts: { index: number; name: string | null; planGb: number | null; cycle: { start: number; end: number } | null; daily: Record<string, number | string>[]; loginOk: boolean | null; lastSuccessAt: number | null }[];
+  accounts: { collectIntervalMinutes?: number | null; index: number; name: string | null; planGb: number | null; cycle: { start: number; end: number } | null; daily: Record<string, number | string>[]; loginOk: boolean | null; lastSuccessAt: number | null }[];
   cards: {
     id: string;
     name: string;

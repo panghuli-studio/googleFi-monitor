@@ -36,7 +36,7 @@ test("hosting switches the data source, stops all local collectors and survives 
   const app = createHostingApi(svc).route("/", createApi(svc, { current: () => null, async start() { throw new Error("local login"); }, async finish() {}, async cancel() {} }, { contentType: "text/plain", async render() { return ""; } }));
   const call = (method: string, path: string, body?: unknown) => app.request(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   t.after(() => { fetchMock.mock.restore(); hubDb.close(); db.close(); });
-  await svc.telegram.pair("https://hub.example", issueRelayPairing(hubDb).code);
+  await svc.relay.pair("https://hub.example", issueRelayPairing(hubDb).code);
   const cfg = loadConfig(hubDb);
   saveConfig(db, cfg, currentVersion(db));
   bindAccount(db, "100000000001");
@@ -44,16 +44,16 @@ test("hosting switches the data source, stops all local collectors and survives 
   setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
   await svc.schedule();
   assert.equal(svc.hosting.enabled(), false);
-  assert.ok(alarms.has("monitor:collect"));
+  assert.ok(alarms.has("monitor:collect:100000000001"));
   assert.equal((await call("PUT", "/api/browser/hosting", { enabled: true })).status, 400, "server must explicitly enable hosting first");
   assert.equal(svc.hosting.enabled(), false);
-  await svc.telegram.sync();
+  await svc.relay.sync();
   hubDb.prepare("UPDATE relay_contacts SET chat_id = '1001', usage_text = 'LOCAL_DUPLICATE'").run();
   assert.match(handleRelayMessage(hubDb, "1001", "/usage")!, /LOCAL_DUPLICATE/);
   bindChats(db, cfg.contacts);
   setHostingEnabled(hubDb, true);
   assert.equal((await call("PUT", "/api/browser/hosting", { enabled: true })).status, 200);
-  assert.equal(alarms.has("monitor:collect"), false);
+  assert.equal(alarms.has("monitor:collect:100000000001"), false);
   assert.equal(handleRelayMessage(hubDb, "1001", "/usage"), null, "paused local summaries must not duplicate server usage");
   const snapshot = svc.hosting.state().snapshot;
   assert.ok(snapshot?.cards.length);
@@ -61,7 +61,7 @@ test("hosting switches the data source, stops all local collectors and survives 
   const samples = () => (db.prepare("SELECT COUNT(*) AS n FROM samples").get() as { n: number }).n;
   const initialSamples = samples();
   paths.length = 0;
-  await svc.collectNow(); // Includes a collect alarm that was already queued before the switch.
+  await svc.collectAutomatic(); // A previously queued local alarm must not read Fi after switching.
   await svc.maintain();
   const flow = new LoginFlow(svc, { async open() { throw new Error("must not open local login"); }, async returnTo() {} });
   await flow.detect(["https://fi.google.com/account"]);
@@ -73,7 +73,7 @@ test("hosting switches the data source, stops all local collectors and survives 
     assert.equal((await call("POST", path, {})).status, 409);
   }
   incompatible = true;
-  await assert.rejects(svc.collectNow(), /格式不兼容/);
+  await assert.rejects(svc.hosting.sync(), /格式不兼容/);
   assert.deepEqual(svc.hosting.state().snapshot, snapshot);
   incompatible = false;
   offline = true;
@@ -87,16 +87,16 @@ test("hosting switches the data source, stops all local collectors and survives 
   assert.equal(restarted.hosting.enabled(), true);
   assert.deepEqual(restarted.hosting.state().snapshot, snapshot);
   await restarted.schedule();
-  assert.equal(alarms.has("monitor:collect"), false);
+  assert.equal(alarms.has("monitor:collect:100000000001"), false);
   restored.close();
   offline = false; revoked = true;
-  await assert.rejects(svc.collectNow(), /撤销/);
+  await assert.rejects(svc.hosting.sync(), /撤销/);
   assert.equal(svc.hosting.enabled(), true);
   assert.deepEqual(svc.hosting.state().snapshot, snapshot);
   assert.equal(samples(), initialSamples);
   assert.equal(localReads, 0);
   assert.equal((await call("PUT", "/api/browser/hosting", { enabled: false })).status, 200, "offline or revoked clients can always leave hosting");
-  assert.ok(alarms.has("monitor:collect"));
+  assert.ok(alarms.has("monitor:collect:100000000001"));
   assert.equal(loadConfig(db).cards.length, cfg.cards.length, "local configuration remains intact");
   setSetting(db, "telegram_relay_client", "another-client");
   assert.equal(svc.hosting.state().snapshot, null, "a different connection cannot inherit old cached account data");

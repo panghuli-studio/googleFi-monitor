@@ -153,6 +153,7 @@ export class Service {
   schedule() {
     if (this.stopped) return;
     if (this.nextRun) clearTimeout(this.nextRun);
+    if (!this.allowed()) { this.nextRun = setTimeout(() => this.schedule(), 60_000); return; }
     const time = now();
     const enabled = listAccounts(this.db).filter((account) => accountIntervalMinutes(this.db, account) !== null);
     const deadlines = enabled.map((account) => accountCollectionAt(this.db, account, time)).filter((at): at is number => at !== null);

@@ -112,10 +112,10 @@ test("hosted mode stops all local Telegram work and does not send the local toke
   setSetting(s.db, "browser_hosting_enabled", "1");
   await s.svc.schedule();
   const before = s.requests.length;
-  await s.svc.pollNow(); await s.svc.syncTelegram(); await s.svc.flush(); await s.svc.maintain(); await s.svc.collectNow();
+  await s.svc.pollNow(); await s.svc.syncTelegram(); await s.svc.flush(); await s.svc.maintain(); await assert.rejects(s.svc.collectNow(), /托管/);
   assert.equal(s.requests.length, before);
   assert.equal(s.alarms.has("monitor:telegram"), false);
-  assert.equal(s.alarms.has("monitor:collect"), false);
+  assert.equal([...s.alarms.keys()].some((name) => name.startsWith("monitor:collect")), false);
   assert.equal((await s.configure(nextToken)).status, 400);
   assert.equal(getSetting(s.db, "telegram_token"), token);
 });
@@ -188,9 +188,24 @@ test("a newly accepted owner invitation schedules collection without opening a s
   setSetting(s.db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
   s.db.prepare("UPDATE contacts SET chat_id = NULL WHERE key = 'admin'").run();
   await s.svc.schedule();
-  assert.equal(s.alarms.has("monitor:collect"), false);
+  assert.equal([...s.alarms.keys()].some((name) => name.startsWith("monitor:collect")), false);
   const invite = issueInvite(s.db, "admin");
   s.updates.push(message(1, 1001, `/start ${invite.token}`));
   await s.svc.pollNow();
-  assert.equal(s.alarms.get("monitor:collect"), cfg.intervalHours * 60);
+  assert.equal(s.alarms.get(`monitor:collect:${ACCOUNT}`), cfg.intervalHours * 60);
+});
+
+test("reopening owner confirmation preserves its pending link and replacing the bot invalidates it", async (t) => {
+  const s = await setup(); t.after(() => s.db.close()); await s.configure();
+  const fixture = configuredDb(); t.after(() => fixture.close());
+  saveConfig(s.db, loadConfig(fixture), 0);
+  const first = await s.svc.telegram.invite("admin");
+  assert.deepEqual(await s.svc.telegram.invite("admin"), first);
+  const restored = await openPortableDb(s.db.export()); t.after(() => restored.close());
+  const restarted = new BrowserMonitor(restored, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} });
+  assert.deepEqual(await restarted.telegram.invite("admin"), first);
+  issueInvite(s.db, "admin");
+  assert.notEqual((await s.svc.telegram.invite("admin")).link, first.link, "a revoked/replaced DB token cannot reuse the cached link");
+  await s.configure(nextToken);
+  assert.notEqual((await s.svc.telegram.invite("admin")).link, first.link);
 });

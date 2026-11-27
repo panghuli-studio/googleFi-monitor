@@ -49,12 +49,13 @@ export function hostedAppState(local: AppState): AppState {
   const t = Date.now() / 1000
   return {
     ...local, now: t, contacts: [], incidents: [], ignored: [], daily: [],
-    accounts: snapshot.accounts.map((a) => ({ id: `host-${a.index}`, authuser: null, name: a.name, loginOk: a.loginOk, autoScan: false, detectContacts: false, openLogin: false, planGb: a.planGb, cardIds: snapshot.cards.filter((c) => c.accountIndex === a.index).map((c) => c.id), cycle: a.cycle && a.cycle.end > t ? a.cycle : null, daily: a.cycle && a.cycle.end > t ? a.daily : [], lastSuccessAt: a.lastSuccessAt })),
+    accounts: snapshot.accounts.map((a) => ({ id: `host-${a.index}`, authuser: null, name: a.name, loginOk: a.loginOk, autoScan: false, detectContacts: false, openLogin: false, planGb: a.planGb, collectIntervalMinutes: a.collectIntervalMinutes === undefined ? snapshot.intervalHours * 60 : a.collectIntervalMinutes, cardIds: snapshot.cards.filter((c) => c.accountIndex === a.index).map((c) => c.id), cycle: a.cycle && a.cycle.end > t ? a.cycle : null, daily: a.cycle && a.cycle.end > t ? a.daily : [], lastSuccessAt: a.lastSuccessAt })),
     cards: snapshot.cards.map((c) => {
       const current = c.cycleEnd !== null && c.cycleEnd > t
       const usage = current ? c.usageBytes : null
       const percent = usage === null ? null : usage / (c.limitGb * 1024 ** 3) * 100
-      const stale = c.stale || c.lastSuccessAt === null || t - c.lastSuccessAt > snapshot.intervalHours * 7200 + snapshot.timeoutMinutes * 60
+      const interval = snapshot.accounts.find((a) => a.index === c.accountIndex)?.collectIntervalMinutes
+      const stale = interval === null ? false : c.stale || c.lastSuccessAt === null || t - c.lastSuccessAt > (interval ?? snapshot.intervalHours * 60) * 120 + snapshot.timeoutMinutes * 60
       return { id: c.id, accountId: `host-${c.accountIndex}`, fiDeviceId: "", displayName: c.name, role: c.role, limitGb: c.limitGb, warningPercent: c.warningPercent, alertsEnabled: c.alertsEnabled, autoDisconnect: false, contact: null, firstConfiguredAt: 0, disconnected: c.disconnected, usageBytes: usage, usageGb: usage === null ? null : usage / 1024 ** 3, percent, displayText: null, sampleFromPreviousCycle: !current, status: c.disconnected ? "disconnected" : c.collectionOk === false || stale || !current ? "unavailable" : percent !== null && c.alertsEnabled ? percent >= 100 ? "action" : percent >= c.warningPercent ? "warning" : "ok" : "ok", stale, lastSuccessAt: c.lastSuccessAt, lastError: null, statusReason: null }
     }),
   }

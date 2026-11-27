@@ -17,7 +17,7 @@ export function createHostingApi(svc: BrowserMonitor) {
   app.use("/api/*", async (c, next) => {
     if (!svc.hosting.enabled()) return next();
     if (c.req.path === "/api/collect" || c.req.path === "/api/browser/detect") {
-      try { return c.json(await svc.collectNow()); }
+      try { const data = await svc.hosting.sync(); return c.json({ ok: true, cards: data.cards.length }); }
       catch { return c.json({ error: svc.hosting.state().error ?? "无法同步托管数据" }, 503); }
     }
     if (c.req.path === "/api/events") return c.json([]);
