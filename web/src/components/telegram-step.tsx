@@ -10,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { api, ApiError, isExtensionRuntime, type AppState, type Invite } from "@/lib/api"
 
-export function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void }) {
+export function TelegramStep({ state, refresh, onReplace }: { state: AppState; refresh: () => void; onReplace?: () => void }) {
   const [token, setToken] = useState("")
   const [busy, setBusy] = useState(false)
   const [manual, setManual] = useState(false)
@@ -149,7 +149,7 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
         <Check className="size-[18px] text-(--ok)" />
         <b>@{bot}</b>
         <IconButton tip="test" label="发送测试消息" icon={<Send />} onClick={() => void test()} />
-        <IconButton tip="swap_bot" icon={<ArrowLeftRight />} onClick={() => setReplacing(true)} />
+        <IconButton tip="swap_bot" icon={<ArrowLeftRight />} onClick={() => onReplace ? onReplace() : setReplacing(true)} />
       </p>
       {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
     </div>

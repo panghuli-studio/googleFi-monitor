@@ -22,6 +22,8 @@ export const FAQ_ENTRIES = [
 export type FaqId = (typeof FAQ_ENTRIES)[number]["id"]
 
 export const TIP_ITEMS = {
+  notify_on: { icon: "send", tip: "通知已开启，点击关闭", desc: "用量达到阈值时通过 Telegram 通知联系人" },
+  notify_off: { icon: "send", tip: "通知已关闭，点击开启", desc: "开启后选择官方机器人或自己的机器人" },
   th_smartphone: { icon: "smartphone", tip: "卡", desc: "每一行是一张 Fi 卡，点卡名可改限额与提醒" },
   th_gauge: { icon: "gauge", tip: "用量", desc: "本账期已用流量，竖线是提醒阈值" },
   th_user: { icon: "user", tip: "联系人", desc: "这张卡的提醒发给谁" },

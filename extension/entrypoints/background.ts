@@ -6,6 +6,8 @@ import { getSetting, primaryAccount } from "../../server/src/store.ts";
 import { openPortableDb } from "../src/database.ts";
 import { BrowserMonitor } from "../src/service.ts";
 import { relayOrigin } from "../src/telegram-relay.ts";
+import { hostingEnvironment } from "../src/environment.ts";
+import { environmentDatabaseKey, loadEnvironmentDatabase } from "../src/environment-storage.ts";
 import { LoginFlow } from "../src/login-flow.ts";
 
 /** Toolbar badge: how many cards need attention (warning, limit reached, unavailable) plus open alerts. */
@@ -17,10 +19,10 @@ async function updateBadge(svc: BrowserMonitor) {
 }
 
 async function initialize() {
-  const bytes = await get<Uint8Array>("monitor-database");
+  const bytes = await loadEnvironmentDatabase(hostingEnvironment, (key) => get<Uint8Array>(key), set, { locateFile: () => `${browser.runtime.getURL("/")}sql-wasm.wasm` });
   const db = await openPortableDb(bytes, { locateFile: () => `${browser.runtime.getURL("/")}sql-wasm.wasm` });
   const svc = new BrowserMonitor(db, {
-    persist: () => set("monitor-database", db.export()),
+    persist: () => set(environmentDatabaseKey(hostingEnvironment.environment), db.export()),
     async alarm(name, periodInMinutes) {
       const existing = await browser.alarms.get(name);
       if (!existing || existing.periodInMinutes !== periodInMinutes) await browser.alarms.create(name, { periodInMinutes, delayInMinutes: periodInMinutes });

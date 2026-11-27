@@ -48,3 +48,10 @@
 - 存量违规记在仓库根 `eslint.ui-baseline.json`（文件到违规数）：基线内的文件为警告，数量不许增加，新文件一处都不许有。
 - 清理存量后运行 `npm run lint:baseline -- --update` 收紧基线（只会变少），把更新后的文件一起提交；基线清空后删除文件和相关配置。
 - 例外只在确实无法用组件表达时才有，写进 `docs/design/deviations.md`，不要为通过检查加进基线。
+
+## 插件设置页（已认可的 hosted/ext.html）
+
+- 导航复用 `Tabs`，常见问题使用文字 `TabsTrigger`；插件不显示基本设置或托管页。
+- 概览页头由 `PluginToolbar` 复用 `Switch`、`Dialog`、Base UI `RadioGroup` / `Radio`、`Input`、`Label`、`Tooltip`。卡片单选不维护自制键盘或焦点逻辑。
+- 每账号 `AccountRefresh` 复用两个相邻 `Button` 和 `DropdownMenuRadioGroup`。SIM 卡数用 outline `Button` 打开 `ScanDialog`，自动加入开关复用 `Checkbox`。
+- 本轮只实现插件；网站继续原导航与原账号控件。
