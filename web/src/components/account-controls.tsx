@@ -99,6 +99,7 @@ export function LoginMenu({ account, refresh, relogin }: { account: AccountView;
   const setFlag = useFlag(refresh)
   const bad = account.loginOk === false
   const label = bad ? "登录已失效" : "已登录"
+  if (bad && isExtensionRuntime()) return <IconButton tip="login_bad" label={label} icon={<ShieldAlert className="size-[18px]" />} className={TONE.bad} onClick={relogin} />
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<IconButton tip={bad ? "login_bad" : "login_ok"} label={label} icon={bad ? <ShieldAlert className="size-[18px]" /> : <ShieldCheck className="size-[18px]" />} className={bad ? TONE.bad : TONE.ok} />} />

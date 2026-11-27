@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "wxt build",
+    "build": "wxt build --mode testing",
+    "build:production": "wxt build --mode production",
     "typecheck": "wxt prepare && tsc --noEmit",
     "dev": "wxt"
   },

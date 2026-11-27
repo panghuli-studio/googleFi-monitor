@@ -1,6 +1,6 @@
 # Chrome Web Store — Google Fi Monitor
 
-Last Updated: 2026-11-26
+Last Updated: 2026-11-27
 
 ## Store Listing
 
@@ -22,7 +22,7 @@ Primary Language: 中文
 
 ## Permissions Justification
 
-生产清单位于 `extension/wxt.config.ts`，构建产物 `extension/dist/chrome-mv3/manifest.json`。
+生产清单位于 `extension/wxt.config.ts`，生产构建产物 `extension/dist/production/chrome-mv3/manifest.json`（`npm run build:extension:production`）；测试包为 `extension/dist/chrome-mv3`，名称带“测试”。
 
 | Permission | Type | Justification |
 |---|---|---|
@@ -77,3 +77,7 @@ Telegram 连接弹窗仅在基本设置中打开，只显示 Telegram 连接内�
 本轮交互：弹窗先显示本机缓存后后台刷新；卡片名称只从 Fi 同步；账号配置回车保存后失焦；联系人与 Telegram 状态入口合并。连接状态与自动下线配置分开，断开动作要求确认，真实 Fi 断开接口未验证时不会宣称执行成功。
 
 选项页与弹窗图标使用统一悬浮提示；FAQ 页面支持图标说明、常见问题及条目深链接。套餐流量可在账号名旁铅笔中设置，未设置则按各卡限额合计显示周期比例。未新增权限；商店素材须按本版本重新生成。
+
+## 插件界面验收
+
+插件按 `docs/design/mockups/hosted/ext.html` 实现四项文字导航和概览页头设置。生产与测试包的官方后台地址及本地数据库分开，生产产物不含测试内网地址。自建 HTTPS 后台仍保留选择入口，不新增默认网站权限。网页确认托管、完整平台 API 与独立通知传输需相应后续变更完成；本草稿不能上传商店，不能声称已支持完整托管。详见 `docs/plugin-approved-ui.md`。

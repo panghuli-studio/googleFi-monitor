@@ -12,6 +12,8 @@
   "scripts": {
     "build": "npm run typecheck && npm --prefix web run build && npm run build:extension",
     "build:extension": "npm --workspace extension run build",
+    "build:extension:production": "npm --workspace extension run build:production",
+    "test:plugin-ui": "npm run build:extension && node server/test/plugin-approved-browser.mjs",
     "typecheck": "tsc -p tsconfig.json && npm --workspace extension run typecheck",
     "lint": "eslint server extension && npm --prefix web run lint && node scripts/lint-baseline.mjs",
     "lint:baseline": "node scripts/lint-baseline.mjs",
