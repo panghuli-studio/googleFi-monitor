@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, isValidElement, useContext, type ComponentProps, type ReactElement, type ReactNode } from "react"
+import { createContext, isValidElement, useContext, type ComponentProps, type ReactElement, type ReactNode, type Ref } from "react"
 import { Info } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -40,15 +40,16 @@ type Common = { id: TipId; v?: string | number; label?: string | null }
  * 文案只来自 `lib/tips.ts`；有 `faq` 的提示末尾带「了解更多」链接，鼠标移进提示框也不会消失。
  * `render` 传触发元素（按钮、徽标等）；不传时渲染一个带 `role="img"` 的只读图标容器。
  */
-export function IconTip({ id, v, label, render, className, children, content, side = "bottom", open, onOpenChange, closeOnClick }: Common & {
+export function IconTip({ id, v, label, render, className, children, content, contentRef, side = "bottom", open, onOpenChange, closeOnClick }: Common & {
   render?: ReactElement
   className?: string
   children?: ReactNode
   /** 替换提示正文（如周期用量的多行读数）；「了解更多」链接仍按 tips 里的 faq 追加。 */
   content?: ReactNode
+  contentRef?: Ref<HTMLDivElement>
   side?: "top" | "bottom"
   open?: boolean
-  onOpenChange?: (open: boolean) => void
+  onOpenChange?: ComponentProps<typeof Tooltip>["onOpenChange"]
   closeOnClick?: boolean
 }) {
   const item = TIP_ITEMS[id]
@@ -59,7 +60,7 @@ export function IconTip({ id, v, label, render, className, children, content, si
   return (
       <Tooltip open={open} onOpenChange={onOpenChange}>
         <TooltipTrigger render={trigger} closeOnClick={closeOnClick} {...(named || label === null ? {} : { "aria-label": label ?? text })}>{children}</TooltipTrigger>
-        <TooltipContent side={side} sideOffset={8}>
+        <TooltipContent ref={contentRef} side={side} sideOffset={8}>
           {content ?? <span>{text}</span>}
           {faq && <FaqMore faq={faq} />}
         </TooltipContent>

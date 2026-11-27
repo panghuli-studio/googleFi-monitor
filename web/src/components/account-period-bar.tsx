@@ -14,10 +14,11 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
   const [open, setOpen] = useState(false)
   const touch = useRef(false)
   const trigger = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   // A tap has no hover or keyboard focus to open the tooltip, so touch toggles it; another tap elsewhere closes it.
   useEffect(() => {
     if (!open || !touch.current) return
-    const close = (e: PointerEvent) => { if (!trigger.current?.contains(e.target as Node)) setOpen(false) }
+    const close = (e: PointerEvent) => { if (!trigger.current?.contains(e.target as Node) && !content.current?.contains(e.target as Node)) setOpen(false) }
     document.addEventListener("pointerdown", close)
     return () => document.removeEventListener("pointerdown", close)
   }, [open])
@@ -29,8 +30,13 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
   return (
     <IconTip
       id="period_bar"
+      contentRef={content}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next, details) => {
+        // 触屏点开后，之前鼠标悬停的延迟关闭不能覆盖这次点按。
+        if (touch.current && !next && details.reason === "trigger-hover") return
+        setOpen(next)
+      }}
       closeOnClick={false}
       render={
         <div
