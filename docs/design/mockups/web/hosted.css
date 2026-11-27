@@ -157,3 +157,9 @@
 .objlist li:has(> .av) .metas { margin-right: var(--s2); }
 .web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) auto auto; }
 @media (max-width: 760px) { .web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) auto; } .objlist li:has(> .av) .metas { margin-right: 0; } }
+
+.tgid { display: inline-flex; align-items: center; gap: 2px; }
+.badge.tglink { text-decoration: none; color: inherit; min-height: 28px; cursor: pointer; }
+.badge.tglink:hover { background: var(--ok-bg); color: var(--ok); }
+.badge.tglink:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.web-prototype .tgid .btn.icon { min-width: 32px; min-height: 32px; }
