@@ -41,7 +41,7 @@ const profile = await mkdtemp(join(tmpdir(), "fi-faq-"));
 const extension = resolve("extension/dist/chrome-mv3");
 const output = resolve(".scratch/faq");
 await mkdir(output, { recursive: true });
-const launch = () => chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, reducedMotion: "reduce", args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
+const launch = () => chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, hasTouch: true, reducedMotion: "reduce", args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
 let context = await launch();
 try {
   let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
@@ -109,6 +109,11 @@ try {
   await question.focus();
   await page.keyboard.press("Enter");
   assert.equal(await question.getAttribute("aria-expanded"), "true");
+  await page.getByRole("tab", { name: "概览", exact: true }).click();
+  await usage.tap();
+  await tooltip.waitFor();
+  await tooltip.getByRole("link", { name: "了解更多" }).tap();
+  await page.waitForURL("**#/faq/stats");
   await page.goto(`chrome-extension://${id}/options.html#/faq/hosting`);
   await page.getByRole("button", { name: "什么是托管？", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "什么是托管？", exact: true }).getAttribute("aria-expanded"), "true");
@@ -128,7 +133,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log(`FAQ：焦点提示、Esc 关闭、提示内跳转、深链接、键盘折叠和 ${rows} 条图标说明通过；375/1280 深浅主题无横向溢出`);
+  console.log(`FAQ：焦点提示、Esc 关闭、鼠标与触屏提示内跳转、深链接、键盘折叠和 ${rows} 条图标说明通过；375/1280 深浅主题无横向溢出`);
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });
