@@ -21,6 +21,9 @@ Object.assign(window.I, {
   "nav.admin": "成员",
   "nav.hosting": "托管",
   "hd.fi.login": "登录 Google Fi",
+  "hd.acct.add": "添加 Fi 账号",
+  "hd.hosting.on": "托管中",
+  "hd.hosting.exts": "已连接 {n} 个插件",
   "hd.env.test": "测试环境",
   "hd.me": "我的账号",
   "hd.logout": "退出登录",
@@ -98,6 +101,7 @@ Object.assign(window.TIPS.items, {
   hd_site_gone: { icon: "server", tip: "连接已被解除，点击重新连接", desc: "后台解除了这个插件" },
   hd_change: { icon: "swap", tip: "更换后台", desc: "连接另一个托管后台" },
   hd_synced: { icon: "clock", tip: "同步于 {n}", desc: "插件与后台最近一次同步的时间" },
+  hd_web_hosting: { icon: "server", tip: "由这个网站采集，点击查看已连接的插件", desc: "网站本身就是托管平台，用量由这里采集" },
   hd_locked: { icon: "server", tip: "后台连不上，暂时不能修改", desc: "后台连不上时只显示最后一次的数据，连上后才能修改" },
   hd_gh: { icon: "server", tip: "源码与自建", desc: "开源仓库，可以自己部署后台" },
   hd_chrome: { icon: "plug", tip: "安装 Chrome 插件", desc: "不用托管时，插件也能单独工作" },
@@ -137,3 +141,8 @@ window.addControls = (rows, drop = []) => {
   const sync = () => el.querySelectorAll("select").forEach((s) => { s.value = S.get(s.dataset.k); });
   document.addEventListener("proto:state", sync); sync();
 };
+
+// 「添加另一个 Fi 账号」只有加号看不懂，改成带文字的按钮（用户 2026-11-27）
+window.labelAddAccount = () => app.querySelectorAll('#main > .row.between [data-act="add-acct"]').forEach((b) => {
+  b.classList.remove("icon"); b.removeAttribute("title"); b.insertAdjacentHTML("beforeend", `<span>${t("hd.acct.add")}</span>`);
+});

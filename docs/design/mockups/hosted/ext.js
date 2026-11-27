@@ -106,7 +106,7 @@ const baseRender = render;
 window.render = function () {
   if (onHostingPage()) { app.innerHTML = shell(hostingPage()); document.title = `${t("nav.hosting")} · ${t("app")}`; }
   else baseRender();
-  if (route() === "usage" && !onHostingPage()) overviewHostSwitch();
+  if (route() === "usage" && !onHostingPage()) { overviewHostSwitch(); labelAddAccount(); }
   if (hosted() && ["offline", "gone"].includes(S.get("hb"))) lockEdits();
   if (hosted() && S.get("be") === "official") app.querySelectorAll(".tgstate span").forEach((n) => { if (n.textContent.startsWith("@")) n.textContent = "@googlefi_monitor_bot"; });
 };
