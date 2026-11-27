@@ -85,6 +85,16 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   });
   app.get("/state", (c) => c.json(relayState(db, c.get("clientId"))));
   app.get("/hosting", (c) => hostingEnabled(db) ? c.json(hostingStatus(db)) : c.json({ error: "托管状态未开启" }, 404));
+  app.put("/client/hosting", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    if (body?.enabled !== true || !hostingEnabled(db)) return c.json({ error: "请先在网页版开启托管" }, 409);
+    const id = c.get("clientId");
+    db.transaction(() => {
+      db.prepare("UPDATE relay_clients SET hosting = 1 WHERE id = ?").run(id);
+      db.prepare("UPDATE relay_messages SET status = 'cancelled' WHERE client_id = ? AND status = 'queued'").run(id);
+    })();
+    return c.json({ ok: true });
+  });
   app.delete("/client", (c) => {
     db.prepare("DELETE FROM relay_clients WHERE id = ?").run(c.get("clientId"));
     void onClientRevoked?.();
@@ -95,6 +105,7 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
     if (!contacts) return c.json({ error: "联系人摘要格式不正确，不能包含登录信息或设备标识" }, 400);
     const id = c.get("clientId");
     db.transaction(() => {
+      db.prepare("UPDATE relay_clients SET hosting = 0 WHERE id = ?").run(id);
       const old = db.prepare("SELECT contact_key FROM relay_contacts WHERE client_id = ?").all(id) as { contact_key: string }[];
       const keys = new Set(contacts.map((ct) => ct.key));
       for (const row of old) if (!keys.has(row.contact_key)) db.prepare("DELETE FROM relay_contacts WHERE client_id = ? AND contact_key = ?").run(id, row.contact_key);
@@ -126,6 +137,7 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
     const body: unknown = await c.req.json().catch(() => null);
     if (!isObject(body) || !exactKeys(body, ["contactKey", "text", "dedupKey"]) || !str(body.contactKey, 100) || !str(body.text, 4096) || !str(body.dedupKey, 200)) return c.json({ error: "通知格式不正确" }, 400);
     const id = c.get("clientId");
+    if ((db.prepare("SELECT hosting FROM relay_clients WHERE id = ?").get(id) as { hosting: number }).hosting) return c.json({ error: "托管客户端已停止本机告警" }, 409);
     const contact = db.prepare("SELECT chat_id, scope_key FROM relay_contacts WHERE client_id = ? AND contact_key = ?").get(id, body.contactKey) as { chat_id: string | null; scope_key: string } | undefined;
     if (!contact?.chat_id) return c.json({ error: "联系人尚未连接 Telegram" }, 409);
     const prior = db.prepare("SELECT contact_key, text, status FROM relay_messages WHERE client_id = ? AND dedup_key = ?").get(id, body.dedupKey) as { contact_key: string; text: string; status: string } | undefined;
@@ -159,7 +171,7 @@ export function handleRelayMessage(db: DB, chatId: string, text: string, at = no
   // A web invite must still be redeemed by the web contact store.
   if (cmd === "/start" && arg) return null;
   const rows = db.prepare(`SELECT c.usage_text
-    FROM relay_contacts c JOIN relay_clients p ON p.id=c.client_id WHERE c.chat_id = ? ORDER BY p.id, c.contact_key`).all(chatId) as { usage_text: string }[];
+    FROM relay_contacts c JOIN relay_clients p ON p.id=c.client_id WHERE c.chat_id = ? AND p.hosting = 0 ORDER BY p.id, c.contact_key`).all(chatId) as { usage_text: string }[];
   if (!rows.length) return null;
   if (cmd === "/disconnect") return "下线功能尚未上线。";
   if (cmd !== "/usage") return "可用命令：\n/usage 查看已关联来源的用量\n/help 显示本帮助";

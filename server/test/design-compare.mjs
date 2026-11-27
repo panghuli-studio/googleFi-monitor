@@ -92,7 +92,7 @@ const SCREENS = [
       ["内容卡片", ".main > .group", "main section.bg-card"],
       ["表头", ".table th", "main th"],
       ["表格行", ".table tbody tr", "main tbody tr"],
-      ...(route === "events" ? [] : [["徽章", ".badge", "main span.rounded-full"]]),
+      ...(route === "events" ? [] : [["徽章", ".badge", "main span.rounded-full:not([data-slot^=switch])"]]),
     ],
     counts: route === "settings" ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
     offsets: ["usage", "settings"].includes(route) ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],

@@ -53,7 +53,7 @@ export interface TelegramBridge {
 export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { bot: Pick<Service["bot"], "syncCommands">; telegram?: TelegramBridge };
 
 /** One account's current billing cycle and its per-day usage, one column per card. Accounts have different cycles, so never mix them. */
-function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
+export function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
   const samples = accountCards
     .map((c) => ({ card: c, s: latestSample(db, c.id) }))
     .filter((x) => x.s && x.s.cycle_end > t);

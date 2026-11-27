@@ -189,6 +189,10 @@ function chartKey(e) {
   showTip(wrap, i, m.series[si].id);
 }
 function usage() {
+  if (hostedLock()) {
+    const accts = accounts(), ca = accts.find((a) => a.id === chartAcct) ?? accts[0];
+    return `<section class="group stack"><h2 class="row">${ic("server")}服务器托管中</h2><p class="sm muted">本机不再采集。最近同步：刚刚</p><div class="row"><button class="btn primary" data-act="update">同步用量</button><a class="btn" href="#/settings">打开网页版</a></div></section>${accts.map((a) => `<section class="group stack"><h2>${esc(a.name)}</h2>${cards().filter((c) => c.acct === a.id).map((c) => `<div class="stack" style="gap:var(--s1)"><div class="row between"><span>${esc(c.name)}</span><span>${c.used.toFixed(2)} / ${c.limit} GB</span></div><div class="bar"><i style="width:${Math.min(pct(c),100)}%"></i></div><span class="sm muted">采集：刚刚</span></div>`).join("")}</section>`).join("")}${ca ? dailyChart(ca, accts) : ""}`;
+  }
   const busy = S.get("busy");
   const addBtn = `<button class="btn icon" data-act="add-acct" aria-label="${t("acct.add")}" title="${t("acct.add")}" ${busy === "2" || accounts().length >= MAX_ACCOUNTS ? "disabled" : ""}>${ic("plus")}</button>`;
   if (!hasData()) {
@@ -244,7 +248,7 @@ function hostingCard() {
   const faqLink = `<a class="btn icon ghost" href="#/faq" data-act="faq-link" data-faq="hosting" aria-label="${t("host.learn")}" data-tip-id="host_faq">${ic("circlehelp")}</a>`;
   const ago2 = t("ago.min", { n: 2 });
   const rows = web && on ? `<div class="row hostrows"><a class="btn icon ghost ${bad ? "tone-warn" : "tone-ok"}" href="#/usage" data-act="host-login" aria-label="${t(bad ? "login.bad" : "login.ok")}" data-tip-id="${bad ? "host_login_bad" : "host_login_ok"}">${ic(bad ? "shieldalert" : "shieldcheck")}</a><span class="meta" data-tip-id="host_last" data-tip-v="${ago2}" role="img" aria-label="${t("host.last", { n: ago2 })}">${ic("clock")}${ago2}</span><span class="meta" data-tip-id="host_clients" data-tip-v="2" role="img" aria-label="${t("host.clients", { n: 2 })}">${ic("plug")}2</span></div>` : "";
-  return `<section class="group stack" aria-label="${t("set.hosting")}"><div class="row between"><h2 class="row" style="gap:var(--s2)">${ic("server")}${t("set.hosting")}</h2><div class="row" style="gap:var(--s2)">${faqLink}${sw}</div></div>${rows}</section>`;
+  return `<section class="group stack" aria-label="${t("set.hosting")}"><div class="row between"><h2 class="row" style="gap:var(--s2)">${ic("server")}${t("set.hosting")}</h2><div class="row" style="gap:var(--s2)">${faqLink}${sw}</div></div>${!web ? `<p class="sm muted">${on ? "服务器负责采集和告警，本机采集已停止。账号、卡片和联系人请在网页版管理。" : "连接你信任的网页版后台，由服务器持续采集；关闭 Chrome 后也能更新。"}</p><div class="row"><button class="btn" data-act="tg-open">${need ? "连接后台" : "打开网页版后台"}</button><a class="btn ghost" href="#/faq/hosting">托管说明</a></div>` : ""}${rows}</section>`;
 }
 function hostConfirm() {
   const d = openDialog(`<form method="dialog" class="stack"><h2>${t("host.confirm")}</h2><div class="row" style="justify-content:flex-end"><button class="btn icon" value="cancel" aria-label="${t("cancel")}" autofocus>${ic("x")}</button><button class="btn icon primary" value="ok" aria-label="${t("host.on")}">${ic("check")}</button></div></form>`);

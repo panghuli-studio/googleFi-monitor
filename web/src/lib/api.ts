@@ -94,6 +94,8 @@ export interface IgnoredCard {
 }
 
 export interface AppState {
+  hosting?: import("../../../server/src/hosting-protocol").BrowserHostingState
+
   now: number
   configVersion: number
   readiness: { ready: boolean; missing: string[] }
