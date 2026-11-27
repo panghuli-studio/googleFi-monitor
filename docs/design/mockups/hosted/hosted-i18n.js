@@ -32,6 +32,7 @@ Object.assign(window.I, {
   "hd.ext.title": "已连接的插件",
   "hd.ext.none": "还没有插件连接。在插件的「托管」页开启托管即可。",
   "hd.ext.seen": "最近连接 {t}",
+  "hd.ext.self": "本机",
   "hd.ext.unpair.t": "断开 {name}？",
   "hd.ext.unpair.b": "这个插件会回到本机采集，要用托管需在插件里重新开启。",
   "hd.ext.unpair.go": "断开连接",

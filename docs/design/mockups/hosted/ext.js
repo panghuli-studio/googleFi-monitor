@@ -38,7 +38,20 @@ function hostingSection() {
   const sync = `<span class="meta" role="img" data-tip-id="hd_synced" data-tip-v="${when}" aria-label="${t("hd.sync.at", { t: when })}">${ic("clock")}${when}</span>`;
   return `<section class="group stack" aria-label="${t("hd.host.title")}">${head}<div class="hostline">${site}${sync}<span class="grow"></span><button class="btn icon ghost" data-act="hd-change" aria-label="${t("hd.host.change")}" data-tip-id="hd_change">${ic("swap")}</button></div></section>`;
 }
-const hostingPage = () => `<h1 class="vh">${t("nav.hosting")}</h1>${hostingSection()}`;
+// 插件和网站调同一套平台接口，所以插件的托管页也列出这个账号下连着的全部浏览器；本机那行不给断开，断开本机就是关托管
+let EXTS = [
+  { id: "x1", name: "MacBook Air · Chrome", sync: 0, self: true },
+  { id: "x2", name: "Windows 台式机 · Chrome", sync: 26 }
+];
+function extList() {
+  const rows = EXTS.map((x) => {
+    const when = x.sync === 0 ? t("ago.now") : t("ago.min", { n: x.sync });
+    const op = x.self ? "" : `<button class="btn icon ghost" data-act="ext-unpair" data-k="${x.id}" aria-label="${t("hd.ext.unpair.go")} ${esc(x.name)}" data-tip-id="hd_ext_unpair">${ic("unplug")}</button>`;
+    return `<li><span class="muted" style="display:inline-flex" aria-hidden="true">${hic("chrome")}</span><span class="who">${esc(x.name)}</span>${x.self ? `<span class="badge" style="flex:none">${t("hd.ext.self")}</span>` : ""}<span class="metas"><span class="meta" role="img" data-tip-id="hd_ext_sync" data-tip-v="${when}" aria-label="${t("hd.ext.seen", { t: when })}">${ic("clock")}${when}</span></span><span class="ops">${op}</span></li>`;
+  }).join("");
+  return `<section class="group stack"><h2>${t("hd.ext.title")}</h2><ul class="objlist">${rows}</ul></section>`;
+}
+const hostingPage = () => `<h1 class="vh">${t("nav.hosting")}</h1>${hostingSection()}${hosted() && S.get("hb") !== "gone" ? extList() : ""}`;
 const onHostingPage = () => location.hash === "#/hosting";
 window.shell = function (body) {
   const r = onHostingPage() ? "hosting" : route();
@@ -72,7 +85,7 @@ function offDialog() {
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") setTimeout(() => S.set({ hosting: "off" }), 0); });
 }
 
-const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="update"], [data-act="restore"], .menuwrap > [data-act="menu"]:not(.themebtn)';
+const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="update"], [data-act="restore"], [data-act="ext-unpair"], .menuwrap > [data-act="menu"]:not(.themebtn)';
 function lockEdits() {
   const when = t("ago.min", { n: 47 });
   app.querySelector("#main")?.insertAdjacentHTML("afterbegin", `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t("hd.offline.t")}</b> · ${t("hd.sync.at", { t: when })}</span></div>`);
@@ -97,6 +110,11 @@ app.addEventListener("click", (e) => {
   const a = el.dataset.act;
   if (a === "hd-switch") hosted() ? offDialog() : connectDialog();
   else if (a === "hd-change") { e.preventDefault(); connectDialog(); }
+  else if (a === "ext-unpair" && el.getAttribute("aria-disabled") !== "true") {
+    const x = EXTS.find((v) => v.id === el.dataset.k);
+    const d = openDialog(`<form method="dialog" class="stack"><h2>${t("hd.ext.unpair.t", { name: esc(x.name) })}</h2><p class="muted">${t("hd.ext.unpair.b")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" autofocus>${t("cancel")}</button><button class="btn danger" value="ok">${t("hd.ext.unpair.go")}</button></div></form>`);
+    d.querySelector("form").addEventListener("submit", (ev) => { if (ev.submitter?.value === "ok") setTimeout(() => { EXTS = EXTS.filter((v) => v !== x); window.render(); }, 0); });
+  }
 });
 
 addControls([
