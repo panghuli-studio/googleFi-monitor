@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { PlatformOnboarding } from "@/components/platform-settings"
+import { AdminAllowlist, AdminSettings } from "@/components/platform-admin"
 import { PlatformGate, PlatformAccount } from "@/components/platform-gate"
 import { usePlatform } from "@/lib/platform"
 import { ScanSearch } from "lucide-react"
@@ -10,6 +11,8 @@ import { ScanSearch } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "cn"
+import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toaster } from "@/components/ui/sonner"
 import { ContactsTab } from "@/components/contacts-tab"
@@ -33,6 +36,11 @@ const sections = [
   { id: "events", title: "提醒记录" },
   { id: "settings", title: "基本设置" },
   { id: "faq", title: "常见问题" },
+]
+
+const adminSections = [
+  { id: "admin", title: "白名单" },
+  { id: "admin-settings", title: "平台设置" },
 ]
 
 /** The dot on a nav item: Google login expired or a card unavailable (overview), Telegram not set up or unreachable (settings). */
@@ -103,7 +111,8 @@ function Dashboard() {
     }
   }
 
-  const visible = sections.filter((s) => s.id !== "contacts" || !state || state.telegram.enabled)
+  const inAdmin = Boolean(platform?.user?.admin) && tab.startsWith("admin")
+  const visible = inAdmin ? adminSections : sections.filter((s) => s.id !== "contacts" || !state || state.telegram.enabled)
   const current = visible.find((s) => s.id === tab) ?? visible[0]
   const navItems = visible.filter((s) => s.id !== "faq")
   const failure = error ? error.message : stalled ? "加载超时" : null
@@ -112,9 +121,12 @@ function Dashboard() {
     <>
       <Toaster />
       <header className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-8">
-        <div className="flex min-w-0 items-center gap-3"><span aria-hidden className="brand-icon">◉</span><div className="min-w-0"><strong className="block truncate text-lg">Google Fi Monitor</strong>{platform && <span className="block text-xs text-muted-foreground sm:hidden">{platform.environment.label}</span>}</div>{platform && <span className="hidden whitespace-nowrap text-sm text-muted-foreground sm:inline">{platform.environment.label}</span>}</div>
+        <div className="flex min-w-0 items-center gap-3"><span aria-hidden className="brand-icon">◉</span><div className="min-w-0"><strong className={cn("block truncate text-lg", inAdmin && "hidden sm:block")}>Google Fi Monitor</strong>{platform && !inAdmin && <span className="block text-xs text-muted-foreground sm:hidden">{platform.environment.label}</span>}</div>{platform && <span className="hidden whitespace-nowrap text-sm text-muted-foreground sm:inline">{platform.environment.label}</span>}{inAdmin && <Badge variant="secondary">平台管理</Badge>}</div>
         <div className="flex items-center gap-1">
-          {state && (
+          {platform?.user?.admin && (inAdmin
+            ? <Button variant="ghost" size="sm" onClick={() => selectTab("overview")}><span className="sm:hidden">我的空间</span><span className="hidden sm:inline">返回我的空间</span></Button>
+            : <Button variant="ghost" size="sm" onClick={() => selectTab("admin")}>平台管理</Button>)}
+          {state && !inAdmin && (
             <IconButton tip="scan_cards" label="扫描卡片" size="icon" icon={<ScanSearch />} disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan} />
           )}
           <PlatformAccount />
@@ -125,7 +137,7 @@ function Dashboard() {
         <aside className="options-aside">
           <TabsList aria-label="监控设置导航" className="options-nav">
             {navItems.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
-            <FaqNavTrigger />
+            {!inAdmin && <FaqNavTrigger />}
           </TabsList>
         </aside>
         <main className="options-content">
@@ -136,7 +148,12 @@ function Dashboard() {
             </Alert>
           )}
           <h1 className="sr-only">{current.title}</h1>
-          {!state ? (
+          {inAdmin ? (
+            <>
+              <TabsContent value="admin"><AdminAllowlist /></TabsContent>
+              <TabsContent value="admin-settings"><AdminSettings /></TabsContent>
+            </>
+          ) : !state ? (
             <div role="status">
               {failure ? (
                 <Alert variant="destructive">
