@@ -23,7 +23,9 @@ const SITE = {
   gone: { cls: "bad", tip: "hd_site_gone", icon: "alert" }
 };
 
-window.hostingCard = function () {
+// 托管开关和卡片放在左侧独立的「托管」页，基本设置里不再出现（用户 2026-11-27）
+window.hostingCard = () => "";
+function hostingSection() {
   const on = hosted();
   const sw = `<button type="button" role="switch" class="sw" data-act="hd-switch" aria-checked="${on}" aria-label="${t("hd.host.title")}" data-tip-id="${on ? "host_sw_on" : "host_sw_off"}"><i></i></button>`;
   const faqLink = `<a class="btn icon ghost" href="#/faq" data-act="faq-link" data-faq="hosting" aria-label="${t("host.learn")}" data-tip-id="host_faq">${ic("circlehelp")}</a>`;
@@ -35,6 +37,14 @@ window.hostingCard = function () {
   const off = S.get("hb") === "offline", when = off ? t("ago.min", { n: 47 }) : t("ago.now");
   const sync = `<span class="meta" role="img" data-tip-id="hd_synced" data-tip-v="${when}" aria-label="${t("hd.sync.at", { t: when })}">${ic("clock")}${when}</span>`;
   return `<section class="group stack" aria-label="${t("hd.host.title")}">${head}<div class="hostline">${site}${sync}<span class="grow"></span><button class="btn icon ghost" data-act="hd-change" aria-label="${t("hd.host.change")}" data-tip-id="hd_change">${ic("swap")}</button></div></section>`;
+}
+const hostingPage = () => `<h1 class="vh">${t("nav.hosting")}</h1>${hostingSection()}`;
+const onHostingPage = () => location.hash === "#/hosting";
+window.shell = function (body) {
+  const r = onHostingPage() ? "hosting" : route();
+  const nav = [...navRoutes.slice(0, 3), "hosting", ...navRoutes.slice(3), "faq"];
+  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row"><span class="muted sm hide-sm">${t("demo")}</span>${themeMenu()}</div></header>
+  <div class="layout"><nav class="nav" aria-label="主导航">${nav.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${k !== "faq" && k !== "hosting" && needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}</nav><main class="main" id="main">${body}</main></div>`;
 };
 
 /* 开启 / 更换：选后台 → 打开网站确认 → 自动完成 */
@@ -70,12 +80,11 @@ function lockEdits() {
   app.querySelectorAll(EDIT).forEach((b) => { b.setAttribute("aria-disabled", "true"); b.dataset.tipId = "hd_locked"; b.classList.add("dis"); });
   app.querySelectorAll('select[data-act="set-contact"], form[data-act="save-iv"] :is(input, select, button)').forEach((c) => { c.disabled = true; c.title = ""; });
 }
-/* 托管 + 官方后台时，告警走官方机器人；常见问题导航改成文字 */
+/* 托管 + 官方后台时，告警走官方机器人 */
 const baseRender = render;
 window.render = function () {
-  baseRender();
-  // 常见问题用文字导航项，和其他导航项一样（用户 2026-11-27）
-  app.querySelectorAll(".tab.faqlink").forEach((a) => { a.className = "tab"; a.removeAttribute("aria-label"); delete a.dataset.tipId; a.textContent = t("nav.faq"); });
+  if (onHostingPage()) { app.innerHTML = shell(hostingPage()); document.title = `${t("nav.hosting")} · ${t("app")}`; }
+  else baseRender();
   if (hosted() && ["offline", "gone"].includes(S.get("hb"))) lockEdits();
   if (hosted() && S.get("be") === "official") app.querySelectorAll(".tgstate span").forEach((n) => { if (n.textContent.startsWith("@")) n.textContent = "@googlefi_monitor_bot"; });
 };
@@ -94,5 +103,5 @@ addControls([
   ["hb", "后台状态（托管开启时）", [["ok", "正常"], ["login", "后台 Fi 登录失效"], ["offline", "后台连不上"], ["gone", "连接被网站解除"]]],
   ["be", "连接的后台", [["official", "官方后台"], ["custom", "自建后台"]]]
 ], ["host"]);
-location.hash ||= "#/settings";
+location.hash ||= "#/hosting";
 window.render();
