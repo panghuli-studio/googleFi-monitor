@@ -31,7 +31,7 @@
 | 常见问题 | `faq-page.tsx`：`Table` + `Accordion` | 导航底部问号；图标说明和折叠问答 | `#/faq/<条目>` 展开对应条目；弹窗通过选项页打开 | 方向键与 Enter 使用组件默认键盘交互 |
 | 周期用量进度条（账号头部） | 业务组件 `account-period-bar.tsx`：`Tooltip` + `usage-bar.tsx`（装饰条）；触发器是带 `role=progressbar`、`tabIndex=0` 的 div | 账号本周期已用 ÷ 账号套餐流量（`planGb`，用户填）；没填时回退为各卡限额之和；详情放 tooltip | 不在条上写数字；无本账期读数时不显示 | 悬停、键盘聚焦、触屏点按开关（再点或点外部关闭）、`aria-label` 含用量与剩余天数 |
 | 账号改名弹窗（账号名旁铅笔） | 业务组件 `account-controls.tsx` 的 `AccountName`：`Dialog` + `Field`、`FieldLabel`、`Input`（账号名称；套餐流量 `type="number"`，右侧 GB 单位文字）+ `Button` 取消、保存；触发器 `Button` `ghost` `icon-lg` + lucide `Pencil` | 改账号名称和套餐流量（GB，整数 1–10000，可空） | 不用行内输入框；不写说明文字 | 聚焦落在账号名称、校验错误一行（`FieldError`，`aria-invalid`）且弹窗不关、保存中禁用、`Esc` 关闭、关闭后焦点回到铅笔；名称没改不发送 `name` |
-| 卡告警开关（卡行铃铛） | 业务组件 `card-alert-toggle.tsx`：`Button`（`ghost`、`icon-lg`）+ `Tooltip`，图标 lucide `Bell` / `BellOff` | 每张卡立即生效的开关，关闭后该卡完全静音 | 不加确认框；不放进编辑弹窗 | `aria-pressed`、`aria-label` 告警、tooltip 写当前状态、命中区 36px、保存失败回滚并提示 |
+| 卡告警开关（卡行铃铛） | 业务组件 `card-alert-toggle.tsx`：`Button`（`ghost`、`icon-lg`）+ `Tooltip`，图标 lucide `Bell` / `BellOff` | 每张卡立即生效的开关；开启为绿色铃铛，关闭为灰色划线铃铛且该卡完全静音 | 不加确认框；不放进编辑弹窗 | `aria-pressed`、`aria-label` 告警、tooltip 写当前状态、命中区 36px、保存失败回滚并提示 |
 | 外观菜单（全局顶栏） | 业务组件 `appearance-menu.tsx`：`DropdownMenu` + `DropdownMenuRadioGroup`（`closeOnClick`）+ `Button` `ghost` `icon`，图标 lucide `Monitor` / `Sun` / `Moon` | 全局顶栏标题行右侧，切换颜色模式 | 不放进基本设置；不手写 `<select>` | `aria-label` 外观、当前项 `aria-checked`、键盘方向键、选后立即生效并收起 |
 | 托管卡片（基本设置，网页版） | 业务组件 `hosting-card.tsx`：`Switch`（`aria-label` 托管）+ `Tooltip` + `Button`；状态行是 `role=img` 的图标加文字 | 服务器托管采集开关，开启后三项状态 | 扩展形态不渲染 | 开关保存中禁用、失败 toast、登录失效盾牌变红且可点 |
 | 加载占位 | `Skeleton` | 首次加载、无缓存时 | 已有缓存时保留旧数据并显示更新中 | 与真实布局同尺寸，避免跳动 |
