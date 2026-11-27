@@ -400,6 +400,8 @@ td.cn { text-align: right; }
 .cslot { display: inline-block; width: 36px; height: 36px; flex: none; }
 .btn.bellbtn { color: var(--fg-2); }
 .btn.bellbtn.off { color: var(--fg-2); opacity: .55; }
+/* 告警开启是绿色，和登录、识别联系人一样用颜色表示开着（用户 2026-11-27，与 PR #81 一致） */
+.btn.bellbtn.tone-ok { color: var(--ok); }
 .alertoff { display: inline-flex; margin-left: var(--s2); color: var(--fg-2); opacity: .7; vertical-align: middle; flex: none; }
 .alertoff svg { width: 16px; height: 16px; }
 @media (max-width: 760px) { .table.cards td.cn { justify-self: end; white-space: nowrap; } }
