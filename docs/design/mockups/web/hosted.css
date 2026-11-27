@@ -163,3 +163,7 @@
 .badge.tglink:hover { background: var(--ok-bg); color: var(--ok); }
 .badge.tglink:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .web-prototype .tgid .btn.icon { min-width: 32px; min-height: 32px; }
+.tgtext { display: inline-flex; align-items: center; gap: var(--s2); color: inherit; text-decoration: none; min-height: 32px; border-radius: 6px; }
+.tgtext:hover { color: var(--ok); text-decoration: underline; }
+.tgtext:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.tgtext svg { width: 16px; height: 16px; color: var(--fg-2); }

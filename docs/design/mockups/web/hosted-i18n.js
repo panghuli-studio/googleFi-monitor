@@ -190,3 +190,5 @@ Object.assign(window.TIPS.items, {
   hd_m_tg: { icon: "send", tip: "在 Telegram 打开聊天", desc: "点击调起 Telegram，打开和这个成员的聊天" },
   hd_m_tgcopy: { icon: "copy", tip: "复制 Telegram ID", desc: "复制这个成员的 Telegram ID" }
 });
+
+Object.assign(I, { "web.admin.tg.openbot": "在 Telegram 打开 {name} 的聊天" });
