@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { FaqLinkContext, IconButton, IconTip } from "@/components/icon-tip";
 import { CardName } from "@/components/card-name";
 import { UsageBar } from "@/components/usage-bar";
 import { api, fmtAgo, useAppState, type AppState } from "@/lib/api";
@@ -116,14 +116,14 @@ export function Popup() {
       ? <Button type="button" size="sm" className="shrink-0" onClick={() => openOptions("#settings")}><Send />检查 Telegram</Button>
       : <Button type="button" size="sm" className="shrink-0" disabled={busy || checking} onClick={() => void collect()}><RefreshCw />重试</Button>) : null;
   const sub = !state ? "" : running ? note || `上次更新 ${fmtAgo(state.lastSuccessAt, state.now)}` : state.accounts.some((a) => a.loginOk === true) ? "设置还没有完成" : "还没有连接 Google Fi";
-  return <main className="popup-shell flex flex-col gap-2">
+  return <FaqLinkContext.Provider value={(faq) => openOptions(`#/faq/${faq}`)}><main className="popup-shell flex flex-col gap-2">
     <Toaster theme={theme} />
     <header className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
         <span className="brand-icon flex size-8 shrink-0 items-center justify-center rounded-[10px] text-base" aria-hidden>◉</span>
         <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Google Fi Monitor</h1><p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{sub}{(checking || busy) && <>{sub && " · "}<span>正在更新…</span></>}</p></div>
       </div>
-      {running && (fix ? fix : <Button type="button" size="icon-lg" className="rounded-full" aria-label="立即更新" title="立即更新" disabled={busy || checking} onClick={() => void collect()}><RefreshCw className={busy || checking ? "motion-safe:animate-spin" : ""} /></Button>)}
+      {running && (fix ? fix : <IconButton tip="update" variant="default" disabled={busy || checking} icon={<RefreshCw className={busy || checking ? "motion-safe:animate-spin" : ""} />} onClick={() => void collect()} />)}
     </header>
     {checkError && <Strip tone="warn" action={<Button type="button" variant="ghost" size="sm" className="shrink-0 text-(--brand-text)" onClick={retry}>重试</Button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
     {!state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><Button type="button" variant="outline" className="mt-3" onClick={() => void mutate()}>重试</Button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? checking ? <p role="status" className="rounded-[14px] bg-card px-4 py-3 text-sm text-muted-foreground">正在检查已有的 Google Fi 登录状态…</p> : checkError ? null : <SetupView state={state} /> : <>
@@ -139,11 +139,11 @@ export function Popup() {
           )}
           {worst && !incident && noContact.length > 0 && <span aria-hidden>·</span>}
           {noContact.length > 0 && (
-            <Button type="button" variant="ghost" size="sm" className="h-auto min-w-0 gap-1 px-1 py-0.5 text-[0.8125rem] font-normal" title={`${noContact.length} 张卡联系人未知 · 提醒发不出去，去添加`} onClick={() => openOptions("#contacts")}>
+            <IconTip id="no_contact" label={null} render={<Button type="button" variant="ghost" size="sm" className="h-auto min-w-0 gap-1 px-1 py-0.5 text-[0.8125rem] font-normal" onClick={() => openOptions("#contacts")} />}>
               <Info aria-hidden className="size-4 text-(--warn)" />
               <span>{noContact.length} 张卡联系人未知</span>
               <Plus aria-hidden className="size-4 text-(--brand-text)" />
-            </Button>
+            </IconTip>
           )}
         </div>
       )}
@@ -157,7 +157,7 @@ export function Popup() {
           {bySeverity(cards).map((c) => {
             const level = levelOf(c);
             return <div key={c.id} className={`mx-2 grid min-h-9 grid-cols-[minmax(0,1fr)_48px_74px] items-center gap-2 rounded-[10px] px-2 ${SEV[level] ?? ""}`} title={`${c.displayName}：限额 ${c.limitGb} GB，${c.warningPercent}% 提醒${c.status === "unavailable" && c.statusReason ? `；${c.statusReason}` : ""}`}>
-              <span className="flex min-w-0 items-center gap-1 font-medium">{level !== "ok" && <TriangleAlert aria-hidden className="size-3.5 shrink-0" style={{ color: `var(--${level})` }} />}<CardName card={c} index={state.cards.indexOf(c)} keySlot={false} />{!c.alertsEnabled && <Tooltip><TooltipTrigger delay={300} render={<span role="img" aria-label="告警已关闭" tabIndex={0} className="inline-flex shrink-0 text-muted-foreground" />}><BellOff className="size-3.5" /></TooltipTrigger><TooltipContent>告警已关闭</TooltipContent></Tooltip>}<span className="sr-only">{level !== "ok" ? `，${level === "bad" ? "已达限额" : "接近限额"} ${Math.round(c.percent ?? 0)}%` : c.status === "unavailable" ? "，无法更新" : ""}</span></span>
+              <span className="flex min-w-0 items-center gap-1 font-medium">{level !== "ok" && <IconTip id={level === "bad" ? "sev_bad" : "sev_warn"} label={`${level === "bad" ? "已达限额" : "接近限额"} ${Math.round(c.percent ?? 0)}%`} className="shrink-0"><TriangleAlert className="size-3.5" style={{ color: `var(--${level})` }} /></IconTip>}<CardName card={c} index={state.cards.indexOf(c)} keySlot={false} />{!c.alertsEnabled && <IconTip id="alert_off_ro" label="告警已关闭" className="shrink-0 text-muted-foreground"><BellOff className="size-3.5" /></IconTip>}{level === "ok" && c.status === "unavailable" && <span className="sr-only">，无法更新</span>}</span>
               <UsageBar className="h-1.5" percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName}（${c.warningPercent}% 时提醒）`} />
               <span className="whitespace-nowrap text-right text-[0.8125rem] tabular-nums" style={level !== "ok" ? { fontWeight: 600, color: `var(--${level})` } : undefined}>{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span>
             </div>;
@@ -166,8 +166,8 @@ export function Popup() {
       })}
     </>}
     <footer className="-mx-4 -mb-4 mt-2 flex items-center justify-between rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="打开概览" title="打开概览" onClick={() => void openOverview()}><Settings /></Button>
+      <IconButton tip="open_overview" label="打开概览" size="icon-sm" icon={<Settings />} onClick={() => void openOverview()} />
       <span className="text-muted-foreground">V 0.1.0</span>
     </footer>
-  </main>;
+  </main></FaqLinkContext.Provider>;
 }

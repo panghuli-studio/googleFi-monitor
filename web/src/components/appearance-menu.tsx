@@ -2,7 +2,7 @@
 
 import { Monitor, Moon, Sun } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/icon-tip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 export type ThemeMode = "system" | "light" | "dark"
@@ -18,9 +18,7 @@ export function AppearanceMenu({ mode, onChange }: { mode: ThemeMode; onChange: 
   const Current = MODES.find((m) => m.id === mode)?.Icon ?? Monitor
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="icon" aria-label="外观" title="外观" />}>
-        <Current />
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger render={<IconButton tip={`theme_${mode}`} label="外观" size="icon" icon={<Current />} />} />
       <DropdownMenuContent align="end" className="w-auto min-w-36">
         <DropdownMenuRadioGroup value={mode} onValueChange={(next) => onChange(next as ThemeMode)}>
           {MODES.map(({ id, label, Icon }) => (

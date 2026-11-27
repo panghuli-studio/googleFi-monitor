@@ -118,3 +118,7 @@
 | 弹窗 | 登录失效、采集失败、Telegram 连不上 | `popup.html?set=setup:done,health:login`、`health:collect`、`health:telegram` |
 | 弹窗 | 设置未完成、检查中 | `popup.html?set=setup:fresh`、`setup:token`、`setup:checking` |
 | 深色 | 任意页面加 | `theme:dark`（窄屏用浏览器 375px 宽度打开） |
+
+## FAQ 实现回归
+
+`server/test/faq-browser.mjs` 验证提示聚焦、Esc、了解更多链接、条目深链接、键盘折叠、48 条图标说明、44×44 问号入口及 375/1280 深浅主题。`server/test/faq-web-browser.mjs` 验证网页版同一流程及 axe；`FAQ_BROWSER=firefox` 可运行第二内核。托管与断开限制按当前已接入能力显示。

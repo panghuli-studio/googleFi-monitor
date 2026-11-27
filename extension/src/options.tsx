@@ -7,10 +7,12 @@ import { AppearanceMenu } from "@/components/appearance-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
+import { FaqNavTrigger, FaqTab } from "@/components/faq-page";
 import { Overview } from "@/components/overview";
 import { ContactsTab } from "@/components/contacts-tab";
 import { EventsTab } from "@/components/events-tab";
 import { SettingsTab } from "@/components/settings-tab";
+import { isFaqHash } from "@/lib/faq-route";
 import { api, useAppState, type AppState } from "@/lib/api";
 import type { CardFocus, GoTo } from "@/lib/usage-view";
 import { BrowserLogin } from "./login-dialog";
@@ -21,9 +23,11 @@ const sections = [
   { id: "contacts", title: "联系人", description: "" },
   { id: "events", title: "提醒记录", description: "" },
   { id: "settings", title: "基本设置", description: "" },
+  { id: "faq", title: "常见问题", description: "" },
 ];
 
 function sectionFromHash() {
+  if (isFaqHash(location.hash)) return "faq";
   const id = location.hash.slice(1);
   if (id === "accounts") return "overview";
   if (id === "connect") return "settings";
@@ -46,7 +50,7 @@ export function Options() {
   };
   const selectTab = (id: string) => {
     setTab(id);
-    history.replaceState(null, "", `#${id}`);
+    history.replaceState(null, "", id === "faq" ? "#/faq" : `#${id}`);
   };
   useEffect(() => {
     const onHash = () => {
@@ -84,7 +88,8 @@ export function Options() {
     <Tabs orientation="vertical" value={tab} onValueChange={(value) => selectTab(String(value))} className="options-layout">
       <aside className="options-aside">
         <TabsList aria-label="监控设置导航" className="options-nav">
-          {sections.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state, browserStatus?.telegramError) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
+          {sections.filter((item) => item.id !== "faq").map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state, browserStatus?.telegramError) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
+          <FaqNavTrigger />
         </TabsList>
       </aside>
       <main className="options-content">
@@ -98,6 +103,7 @@ export function Options() {
           <TabsContent value="settings">
             <SettingsTab state={state} refresh={refresh} telegramError={browserStatus?.telegramError} />
           </TabsContent>
+          <TabsContent value="faq"><FaqTab /></TabsContent>
         </>}
         <BrowserLogin open={login} onOpenChange={setLogin} onDone={refresh} />
       </main>

@@ -4,8 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { Bell, BellOff } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { IconButton } from "@/components/icon-tip"
 import { saveConfig, type AppState, type CardView } from "@/lib/api"
 import { cn } from "cn"
 
@@ -27,27 +26,16 @@ export function CardAlertToggle({ state, card, refresh }: { state: AppState; car
       toast.error(e instanceof Error ? e.message : String(e))
     }
   }
-  const tip = on ? "告警已开启，点击关闭" : "告警已关闭，点击开启"
   return (
-    <Tooltip>
-      <TooltipTrigger
-        delay={300}
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            aria-label="告警"
-            aria-pressed={on}
-            data-testid={`alert-toggle-${card.id}`}
-            className={cn("rounded-full text-muted-foreground", !on && "opacity-60")}
-            onClick={() => void toggle()}
-          />
-        }
-      >
-        {on ? <Bell className="size-[18px]" /> : <BellOff className="size-[18px]" />}
-      </TooltipTrigger>
-      <TooltipContent>{tip}</TooltipContent>
-    </Tooltip>
+    <IconButton
+      tip={on ? "alert_on" : "alert_off"}
+      closeOnClick={false}
+      label="告警"
+      aria-pressed={on}
+      data-testid={`alert-toggle-${card.id}`}
+      className={cn("text-muted-foreground", !on && "opacity-60")}
+      icon={on ? <Bell className="size-[18px]" /> : <BellOff className="size-[18px]" />}
+      onClick={() => void toggle()}
+    />
   )
 }
