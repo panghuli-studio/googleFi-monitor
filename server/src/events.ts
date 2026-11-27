@@ -1,6 +1,7 @@
+import { cardIsStale } from "./account-schedule.ts";
 import type { DB } from "./db.ts";
-import { formatGb, isStale, levelFor, limitBytes, percentOf, type Level } from "./rules.ts";
-import { adminContact, allAdminContacts, currentVersion, listAccounts, listCards, loadConfig, now, telegramEnabled, type CardRow } from "./store.ts";
+import { formatGb, levelFor, limitBytes, percentOf, type Level } from "./rules.ts";
+import { adminContact, allAdminContacts, currentVersion, listAccounts, listCards, now, telegramEnabled, type CardRow } from "./store.ts";
 
 export type IncidentType =
   | "login"
@@ -262,13 +263,12 @@ export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
  * (after a config save and at startup). Skips samples from a finished cycle and stale data.
  */
 export function reevaluateAll(db: DB, nowSec = now()) {
-  const cfg = loadConfig(db);
   db.transaction(() => {
     for (const card of listCards(db)) {
       const s = latestSample(db, card.id);
       if (!s || s.cycle_end <= nowSec) continue;
       const st = db.prepare("SELECT last_success_at FROM card_state WHERE card_id = ?").get(card.id) as { last_success_at: number | null } | undefined;
-      if (isStale(st?.last_success_at ?? null, card.firstConfiguredAt, nowSec, cfg.intervalHours, cfg.timeoutMinutes)) continue;
+      if (cardIsStale(db, card, st?.last_success_at ?? null, nowSec, true)) continue;
       evaluateCard(db, card, s);
     }
   })();

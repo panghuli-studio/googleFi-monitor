@@ -4,7 +4,7 @@ import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident
 import type { FetchResult } from "./fetcher.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
 import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
-import { bindAccount, currentVersion, ensureAccount, hasAccount, getSetting, listAccounts, setAuthuser, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting, UNBOUND_ACCOUNT, type AccountRow } from "./store.ts";
+import { bindAccount, currentVersion, ensureAccount, hasAccount, getSetting, listAccounts, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting, UNBOUND_ACCOUNT, type AccountRow } from "./store.ts";
 
 /** `authuser` selects one of the Google accounts signed in to the same browser. */
 export type PageFetcher = (state: StorageState, timeoutMs: number, authuser?: number) => Promise<FetchResult>;
@@ -29,25 +29,6 @@ export async function readAccount(state: StorageState, fetcher: PageFetcher, tim
   const fetched = await fetcher(state, timeoutMs, authuser);
   if (fetched.status >= 400) throw new Error(`账户页返回 HTTP ${fetched.status}`);
   return { parsed: parseAccountHtml(fetched.html, fetched.finalUrl), fetched };
-}
-
-const MAX_AUTHUSER = 5;
-
-/**
- * Google's authuser index of a signed-in account can change (sign-out, another account added). When a page
- * belongs to another account, try the other indexes (at most MAX_AUTHUSER + 1 page loads) for the expected one.
- */
-async function probeAuthuser(state: StorageState, fetcher: PageFetcher, timeoutMs: number, expected: string, tried: number | undefined) {
-  for (let i = 0; i <= MAX_AUTHUSER; i++) {
-    if (i === (tried ?? 0)) continue;
-    try {
-      const found = await readAccount(state, fetcher, timeoutMs, i);
-      if (found.parsed.accountId === expected) return { authuser: i, ...found };
-    } catch {
-      // a missing session slot ends in a login page or an error; keep looking
-    }
-  }
-  return null;
 }
 
 /** A bound member account has one logical main line; its handset ID can change. */
@@ -78,14 +59,14 @@ function markCardsAttempt(db: DB, accountId: string, error: string) {
  * One collection round: every account is read in turn, each in its own round row and transaction, so one
  * account failing never rolls back or blocks another. The result is ok only when all accounts were.
  */
-export async function collectRound(db: DB, fetcher: PageFetcher, state = loadStorageState(db)): Promise<RoundResult> {
+export async function collectRound(db: DB, fetcher: PageFetcher, state = loadStorageState(db), accountIds?: readonly string[]): Promise<RoundResult> {
   if (!state) {
     const roundId = Number(db.prepare("INSERT INTO rounds (started_at) VALUES (?)").run(now()).lastInsertRowid);
     db.prepare("UPDATE rounds SET finished_at = ?, ok = 0, error = ? WHERE id = ?").run(now(), "尚未登录 Google", roundId);
     return { ok: false, error: "尚未登录 Google" };
   }
-  const accounts = listAccounts(db);
-  if (!accounts.length) accounts.push(ensureAccount(db));
+  const accounts = listAccounts(db).filter((account) => accountIds === undefined || accountIds.includes(account.id));
+  if (!accounts.length && accountIds === undefined) accounts.push(ensureAccount(db));
   const results: RoundResult[] = [];
   for (const account of accounts) results.push(await collectAccount(db, fetcher, state, account));
   const failed = results.filter((r) => !r.ok);
@@ -120,13 +101,6 @@ export async function collectAccount(db: DB, fetcher: PageFetcher, state: Storag
     return { ok: false, error: msg };
   }
 
-  if (accountId !== UNBOUND_ACCOUNT && result.parsed.accountId !== accountId) {
-    const probed = await probeAuthuser(state, fetcher, cfg.timeoutMinutes * 60_000, accountId, account.authuser ?? undefined);
-    if (probed) {
-      setAuthuser(db, probed.authuser, accountId);
-      result = probed;
-    }
-  }
   const { parsed, fetched } = result;
   const t = now();
   const outcome = db.transaction((): RoundResult => {
