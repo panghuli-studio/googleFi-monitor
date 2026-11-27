@@ -1,6 +1,6 @@
 // 托管网站与插件托管卡片新增的文案、图标与提示。沿用插件原型的 t()、TIPS 和 ic()，只追加不改原有条目。
 Object.assign(window.I, {
-  "hd.site.tag": "Google Fi 副卡用量提醒",
+  "hd.site.tag": "Google Fi 用量提醒",
   "hd.site.ts": "人机验证（Turnstile）",
   "hd.site.ts.wait": "正在验证…",
   "hd.site.ts.ok": "验证通过",
