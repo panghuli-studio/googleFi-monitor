@@ -75,3 +75,10 @@
 .hostquick { margin-right: auto; gap: var(--s2); min-width: 0; }
 .hostquick label { cursor: pointer; white-space: nowrap; }
 .hostquick .sitebtn { min-height: 32px; padding: 0 var(--s3); font-size: var(--t-sm); min-width: 0; }
+
+/* 安全验证卡片：验证通过前只有它，没有登录入口 */
+.gate { width: min(440px, 100%); display: grid; gap: var(--s4); justify-items: center; text-align: center; padding: var(--s6) var(--s5); border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+.gate h1 { margin: 0; font-size: var(--t-xl); }
+.gate .lmsg { width: 100%; }
+/* Turnstile 组件固定宽 300px，窄屏收小卡片左右内边距，免得卡片被撑出视口边距 */
+@media (max-width: 420px) { .gate { padding: var(--s5) var(--s3); } }

@@ -2,6 +2,9 @@
 Object.assign(window.I, {
   "hd.site.tag": "Google Fi 用量提醒",
   "hd.site.ts": "人机验证（Turnstile）",
+  "hd.gate.t": "安全验证",
+  "hd.gate.wait": "正在验证，请稍候…",
+  "hd.gate.fail": "验证没有通过",
   "hd.site.ts.wait": "正在验证…",
   "hd.site.ts.ok": "验证通过",
   "hd.site.ts.fail": "验证失败",
