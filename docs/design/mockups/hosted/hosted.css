@@ -2,7 +2,7 @@
 
 /* 顶栏：环境标记与账号菜单 */
 .envtag { font-size: var(--t-sm); padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); white-space: nowrap; }
-.avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-weight: 600; border: 1px solid var(--line); cursor: pointer; padding: 0; }
+.avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--fg); font-weight: 600; border: 1px solid var(--line); cursor: pointer; padding: 0; }
 .avatar:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .menuhead { padding: var(--s2) var(--s3); color: var(--fg-2); font-size: var(--t-sm); overflow-wrap: anywhere; }
 
