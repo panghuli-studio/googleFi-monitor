@@ -1,0 +1,351 @@
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, existsSync, realpathSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { createApp } from "./api.ts";
+import { BotRunner, commandPlan, handleIncomingMessage, NOT_INVITED, type BotController, type Command } from "./bot.ts";
+import { openDataDb } from "./db.ts";
+import { createOpsApp } from "./api-core.ts";
+import { Registry, Gauge, collectDefaultMetrics } from "prom-client";
+import { telegramSender, verifyToken, type Sender } from "./notifier.ts";
+import { getSetting, setSetting } from "./store.ts";
+import { Service, type ServiceOptions } from "./service.ts";
+import { PlatformRegistry, type TenantRow } from "./platform-registry.ts";
+import { protectTenantSettings } from "./platform-secrets.ts";
+import type { PlatformIdentityProvider, PlatformProfile, PlatformUser } from "./platform-contract.ts";
+
+const OFFICIAL_TOKEN = "platform:official";
+const tokenHash = (value: string) => createHash("sha256").update(value).digest("hex");
+const tenantPrefix = /^([a-f0-9]{32})\.(.+)$/;
+
+export interface PlatformOptions {
+  auth: PlatformIdentityProvider;
+  profile: PlatformProfile;
+  dataRoot: string;
+  encryptionKey: Uint8Array;
+  staticRoot: string;
+  officialBotToken?: string;
+  officialBotUsername?: string;
+  serviceFactory?: (options: ServiceOptions) => Service;
+  sender?: Sender;
+  verifyBot?: typeof verifyToken;
+  firefoxBin?: string;
+}
+type PlatformEnv = { Variables: { platformUser: PlatformUser } };
+interface Tenant {
+  row: TenantRow;
+  svc: Service;
+  app: ReturnType<typeof createApp>;
+  customBot: BotRunner;
+  loginOwner: string | null;
+  accessEnabled: boolean;
+}
+
+export function platformDataDirectory(root: string, profile: PlatformProfile) {
+  const dir = resolve(root, profile.environment);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const marker = join(realpathSync(dir), ".hosting-environment");
+  if (existsSync(marker) && readFileSync(marker, "utf8") !== profile.environment) throw new Error("数据目录属于另一个环境，已拒绝启动");
+  writeFileSync(marker, profile.environment, { mode: 0o600 });
+  return realpathSync(dir);
+}
+
+export class HostingPlatform {
+  readonly app: Hono<PlatformEnv>;
+  readonly registry: PlatformRegistry;
+  readonly opsApp: Hono;
+  readonly dataDir: string;
+  private readonly options: PlatformOptions;
+  private readonly tenants = new Map<string, Tenant>();
+  private readonly officialBot: BotRunner;
+  private running = false;
+  private watchdog: ReturnType<typeof setInterval> | null = null;
+
+  constructor(options: PlatformOptions) {
+    if (options.encryptionKey.byteLength !== 32) throw new Error("DATA_ENCRYPTION_KEY 必须是 32 字节 Base64 密钥");
+    if (new URL(options.profile.origin).origin !== options.profile.origin || !options.profile.origin.startsWith("https://")) throw new Error("托管平台 origin 必须是 HTTPS 首页地址");
+    this.options = options;
+    this.dataDir = platformDataDirectory(options.dataRoot, options.profile);
+    this.registry = new PlatformRegistry(this.dataDir);
+    const metrics = new Registry();
+    collectDefaultMetrics({ register: metrics });
+    const users = new Gauge({ name: "googlefi_platform_users", help: "平台用户数", labelNames: ["state"], registers: [metrics] });
+    this.opsApp = createOpsApp({ contentType: metrics.contentType, render: async () => {
+      const rows = this.registry.list();
+      users.set({ state: "active" }, rows.filter((row) => this.allowed(row)).length);
+      users.set({ state: "blocked" }, rows.filter((row) => !this.allowed(row)).length);
+      return metrics.metrics();
+    } });
+    this.officialBot = new BotRunner(this.registry.db, {
+      handle: (_db, chatId, text, at, username) => this.handleOfficialMessage(chatId, text, at, username),
+      plan: () => this.officialCommandPlan(),
+    });
+    this.app = this.createApp();
+  }
+
+  private allowed(row: TenantRow) { return this.options.auth.configured && this.options.auth.isAllowed(row.email); }
+  private officialAvailable() { return Boolean(this.options.officialBotToken && this.options.officialBotUsername); }
+  private official(tenant: Tenant) { return getSetting(tenant.svc.db, "platform_bot_mode") !== "custom"; }
+
+  private tenant(row: TenantRow): Tenant {
+    const previous = this.tenants.get(row.id);
+    if (previous) { Object.assign(previous.row, row); return previous; }
+    const dir = join(this.dataDir, "tenants", row.id);
+    const db = openDataDb(dir);
+    protectTenantSettings(db, this.options.encryptionKey, this.options.profile.environment, row.id);
+    const customBot = new BotRunner(db, { handle: (_db, chatId, text, at, username) => this.allowed(row) ? handleIncomingMessage(db, chatId, text, at, username) : NOT_INVITED });
+    const isOfficial = () => getSetting(db, "platform_bot_mode") !== "custom";
+    const bot: BotController = {
+      restart: async (token) => {
+        if (!this.allowed(row) || isOfficial()) { await customBot.stop(); return; }
+        await customBot.restart(token);
+      },
+      stop: () => customBot.stop(),
+      syncCommands: () => isOfficial() ? this.officialBot.syncCommands() : customBot.syncCommands(),
+    };
+    const delegate = this.options.sender ?? telegramSender;
+    const sender: Sender = { requiresToken: false, send: async (_token, chat, text, dedup, contact) => {
+      if (!this.allowed(row)) throw new Error("托管访问权限已撤销");
+      const token = isOfficial() ? this.options.officialBotToken ?? null : getSetting(db, "telegram_token");
+      return delegate.send(token, chat, text, dedup, contact);
+    } };
+    const svc = (this.options.serviceFactory ?? ((opts) => new Service(opts)))({ db, dataDir: dir, sender, bot, allowed: () => this.allowed(row) });
+    svc.firefoxBin = this.options.firefoxBin ?? "firefox-esr";
+    if (isOfficial()) {
+      setSetting(db, "telegram_token", this.officialAvailable() ? OFFICIAL_TOKEN : null);
+      setSetting(db, "telegram_bot_username", this.options.officialBotUsername ?? null);
+    }
+    const value: Tenant = { row, svc, customBot, app: createApp(svc, svc.login, { contentType: "text/plain", render: async () => "" }, this.options.staticRoot, { ops: false }), loginOwner: null, accessEnabled: this.allowed(row) };
+    this.tenants.set(row.id, value);
+    if (this.running && this.allowed(row)) svc.start();
+    return value;
+  }
+
+  private officialCommandPlan() {
+    const set = new Map<string, Command[]>();
+    for (const row of this.registry.list()) {
+      if (!this.allowed(row)) continue;
+      const tenant = this.tenant(row);
+      if (!this.official(tenant)) continue;
+      for (const [chat, commands] of commandPlan(tenant.svc.db).set) {
+        const old = set.get(chat) ?? [];
+        set.set(chat, [...new Map([...old, ...commands].map((cmd) => [cmd.command, cmd])).values()]);
+      }
+    }
+    const before = JSON.parse(getSetting(this.registry.db, "bot_command_chats") ?? "[]") as string[];
+    return { set, reset: before.filter((chat) => !set.has(chat)) };
+  }
+
+  handleOfficialMessage(chatId: string, text: string, at?: number, username?: string | null): string {
+    const start = /^\/start(?:@\w+)?\s+([a-f0-9]{32})_([\w-]+)$/.exec(text.trim());
+    if (start) {
+      const row = this.registry.find(start[1]);
+      if (!row || !this.allowed(row)) return NOT_INVITED;
+      const tenant = this.tenant(row);
+      if (!this.official(tenant)) return NOT_INVITED;
+      return handleIncomingMessage(tenant.svc.db, chatId, `/start ${start[2]}`, at, username);
+    }
+    const replies: string[] = [];
+    for (const row of this.registry.list()) {
+      if (!this.allowed(row)) continue;
+      const tenant = this.tenant(row);
+      if (!this.official(tenant)) continue;
+      const db = tenant.svc.db;
+      const native = db.prepare("SELECT 1 FROM contacts WHERE chat_id = ?").get(chatId);
+      const relay = db.prepare("SELECT 1 FROM relay_contacts c JOIN relay_clients p ON p.id=c.client_id WHERE c.chat_id=? AND p.hosting=0").get(chatId);
+      if (native || relay) replies.push(handleIncomingMessage(db, chatId, text, at, username));
+    }
+    return replies.length ? [...new Set(replies)].join("\n\n") : NOT_INVITED;
+  }
+
+  private botStatus(tenant: Tenant) {
+    return { mode: this.official(tenant) ? "official" : "custom", officialAvailable: this.officialAvailable(), officialBotUsername: this.options.officialBotUsername ?? null, botUsername: getSetting(tenant.svc.db, "telegram_bot_username"), configured: Boolean(getSetting(tenant.svc.db, "telegram_token")) };
+  }
+
+  private async switchBot(tenant: Tenant, body: { mode?: unknown; token?: unknown }) {
+    if (!body || typeof body !== "object") throw Object.assign(new Error("机器人设置格式不正确"), { status: 400 });
+    if (body.mode !== "official" && body.mode !== "custom") throw Object.assign(new Error("请选择官方或自配机器人"), { status: 400 });
+    if (body.mode === "official" && this.official(tenant)) return this.botStatus(tenant);
+    if (body.mode === "custom" && !this.official(tenant) && body.token === getSetting(tenant.svc.db, "telegram_token")) return this.botStatus(tenant);
+    let token = OFFICIAL_TOKEN;
+    let username = this.options.officialBotUsername ?? null;
+    if (body.mode === "official" && !this.officialAvailable()) throw Object.assign(new Error("平台尚未配置官方机器人"), { status: 409 });
+    if (body.mode === "custom") {
+      if (typeof body.token !== "string" || !/^\d+:[\w-]{20,}$/.test(body.token.trim())) throw Object.assign(new Error("机器人 token 格式不正确"), { status: 400 });
+      token = body.token.trim();
+      const owner = this.registry.db.prepare("SELECT tenant_id FROM platform_bot_claims WHERE token_hash=?").get(tokenHash(token)) as { tenant_id: string } | undefined;
+      if (token === this.options.officialBotToken || (owner && owner.tenant_id !== tenant.row.id)) throw Object.assign(new Error("这个机器人已被平台或其他用户使用"), { status: 409 });
+      username = (await (this.options.verifyBot ?? verifyToken)(token)).username;
+    }
+    await tenant.svc.exclusive(async () => {
+      await tenant.customBot.stop();
+      this.registry.db.transaction(() => {
+        if (body.mode === "custom") {
+          const owner = this.registry.db.prepare("SELECT tenant_id FROM platform_bot_claims WHERE token_hash=?").get(tokenHash(token)) as { tenant_id: string } | undefined;
+          if (owner && owner.tenant_id !== tenant.row.id) throw Object.assign(new Error("这个机器人已被其他用户使用"), { status: 409 });
+        }
+        this.registry.db.prepare("DELETE FROM platform_bot_claims WHERE tenant_id=?").run(tenant.row.id);
+        if (body.mode === "custom") this.registry.db.prepare("INSERT INTO platform_bot_claims(token_hash,tenant_id) VALUES (?,?)").run(tokenHash(token), tenant.row.id);
+      })();
+      tenant.svc.db.transaction(() => {
+        setSetting(tenant.svc.db, "platform_bot_mode", body.mode as string);
+        setSetting(tenant.svc.db, "telegram_token", token);
+        setSetting(tenant.svc.db, "telegram_bot_username", username);
+        setSetting(tenant.svc.db, "telegram_offset", null);
+        tenant.svc.db.prepare("UPDATE contacts SET chat_id=NULL, connected_at=NULL").run();
+        tenant.svc.db.prepare("DELETE FROM invites").run();
+        tenant.svc.db.prepare("UPDATE relay_contacts SET chat_id=NULL, connected_at=NULL, telegram_username=NULL").run();
+        tenant.svc.db.prepare("DELETE FROM relay_invites").run();
+        tenant.svc.db.prepare("UPDATE outbox SET status='cancelled', last_error='机器人已更换，需要重新邀请' WHERE status='pending'").run();
+        tenant.svc.db.prepare("UPDATE relay_messages SET status='cancelled' WHERE status='queued'").run();
+      })();
+      tenant.svc.tokenChanged();
+    });
+    await this.officialBot.syncCommands();
+    return this.botStatus(tenant);
+  }
+
+  private rewrite(data: unknown, tenant: Tenant): unknown {
+    if (!data || typeof data !== "object") return data;
+    if (Array.isArray(data)) return data.map((value) => this.rewrite(value, tenant));
+    const result = { ...data } as Record<string, unknown>;
+    if (this.official(tenant) && typeof result.link === "string" && result.link.startsWith("https://t.me/")) {
+      const url = new URL(result.link);
+      const start = url.searchParams.get("start");
+      if (start) { url.searchParams.set("start", `${tenant.row.id}_${start}`); result.link = url.toString(); }
+    }
+    return result;
+  }
+
+  private createApp() {
+    const app = new Hono<PlatformEnv>();
+    app.use("*", async (c, next) => {
+      await next();
+      for (const cookie of this.options.auth.responseHeaders(c.req.raw).getSetCookie()) c.header("set-cookie", cookie, { append: true });
+    });
+    app.use("*", bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "请求内容过大" }, 413) }));
+    app.onError((error, c) => {
+      const status = (error as Error & { status?: number }).status;
+      if (status === 400 || status === 403 || status === 409) return c.json({ error: error.message }, status);
+      console.error("托管平台请求失败", { name: error.name });
+      return c.json({ error: "服务暂时不可用" }, 500);
+    });
+    app.all("/api/auth/*", (c) => this.options.auth.handler(c.req.raw));
+    app.get("/platform/status", (c) => this.options.auth.status(c.req.raw).then((data) => c.json(data)));
+    app.get("/relay/environment", (c) => c.json(this.options.profile));
+    app.use("/relay/*", cors({ origin: (origin) => origin.startsWith("chrome-extension://") ? origin : "", allowHeaders: ["authorization", "content-type", "x-googlefi-environment"], allowMethods: ["GET", "PUT", "POST", "DELETE", "OPTIONS"] }));
+    app.all("/relay/*", async (c) => {
+      if (c.req.header("x-googlefi-environment") !== this.options.profile.environment) return c.json({ error: "后台环境不匹配" }, 409);
+      let body: Record<string, unknown> | undefined;
+      let key: string;
+      let innerToken: string | undefined;
+      if (c.req.path === "/relay/pair" && c.req.method === "POST") {
+        body = await c.req.json().catch(() => ({}));
+        key = typeof body?.code === "string" ? body.code : "";
+      } else key = c.req.header("authorization")?.replace(/^Bearer /, "") ?? "";
+      const match = tenantPrefix.exec(key);
+      if (!match) return c.json({ error: "配对信息无效，请在本环境重新配对" }, 401);
+      const row = this.registry.find(match[1]);
+      if (!row || !this.allowed(row)) return c.json({ error: "配对权限已撤销" }, 401);
+      const tenant = this.tenant(row);
+      if (body) body.code = match[2]; else innerToken = match[2];
+      const headers = new Headers(c.req.raw.headers);
+      if (innerToken) headers.set("authorization", `Bearer ${innerToken}`);
+      const response = await tenant.app.request(c.req.path + new URL(c.req.url).search, { method: c.req.method, headers, body: body ? JSON.stringify(body) : c.req.method === "GET" || c.req.method === "HEAD" ? undefined : await c.req.text() });
+      if (!response.headers.get("content-type")?.includes("application/json")) return response;
+      const data = await response.json() as Record<string, unknown>;
+      if (response.ok && c.req.path === "/relay/pair" && typeof data.token === "string") data.token = `${row.id}.${data.token}`;
+      return c.json(this.rewrite(data, tenant), response.status as 200);
+    });
+    app.use("/platform/*", async (c, next) => {
+      const user = await this.options.auth.user(c.req.raw);
+      if (!user) return c.json({ error: "请先登录" }, 401);
+      if (c.req.method !== "GET" && c.req.header("origin") !== this.options.profile.origin) return c.json({ error: "跨站请求被拒绝" }, 403);
+      c.set("platformUser", user);
+      return next();
+    });
+    app.get("/platform/me", async (c) => { const user = c.get("platformUser"); return c.json({ id: user.id, email: user.email, admin: user.admin }); });
+    app.get("/platform/allowlist", async (c) => c.json({ entries: this.options.auth.listAllowlist(c.get("platformUser")) }));
+    app.post("/platform/allowlist", async (c) => {
+      const body = await c.req.json().catch(() => null) as { email?: unknown } | null;
+      if (typeof body?.email !== "string") return c.json({ error: "请输入邮箱" }, 400);
+      return c.json(this.options.auth.addAllowed(c.get("platformUser"), body.email));
+    });
+    app.delete("/platform/allowlist/:email", async (c) => { this.options.auth.removeAllowed(c.get("platformUser"), c.req.param("email")); return c.json({ ok: true }); });
+    app.all("/api/*", async (c) => {
+      const user = await this.options.auth.user(c.req.raw);
+      if (!user) return c.json({ error: "请先登录" }, 401);
+      if (!["GET", "HEAD"].includes(c.req.method) && c.req.header("origin") !== this.options.profile.origin) return c.json({ error: "跨站请求被拒绝" }, 403);
+      const tenant = this.tenant(this.registry.forUser(user));
+      if (c.req.path === "/api/platform/bot") {
+        if (c.req.method === "GET") return c.json(this.botStatus(tenant));
+        if (c.req.method === "PUT") return c.json(await this.switchBot(tenant, await c.req.json().catch(() => ({}))));
+        return c.json({ error: "不支持的操作" }, 405);
+      }
+      if (c.req.path === "/api/telegram/token") return c.json({ error: "请在机器人设置中选择官方或自配机器人" }, 409);
+      if (c.req.path.startsWith("/api/login/")) {
+        if (tenant.svc.loginSession && tenant.loginOwner !== user.sessionId) return c.json({ error: "Google 登录窗口正由另一个会话使用" }, 409);
+        if (c.req.path === "/api/login/start") tenant.loginOwner = user.sessionId;
+      }
+      const headers = new Headers(c.req.raw.headers);
+      headers.set("host", new URL(this.options.profile.origin).host);
+      const response = await tenant.app.request(c.req.path + new URL(c.req.url).search, { method: c.req.method, headers, body: ["GET", "HEAD"].includes(c.req.method) ? undefined : await c.req.text() });
+      if (!response.headers.get("content-type")?.includes("application/json")) return response;
+      const data = await response.json() as Record<string, unknown>;
+      if (response.ok && c.req.path === "/api/telegram/relay/pairing" && typeof data.code === "string") data.code = `${tenant.row.id}.${data.code}`;
+      if (response.ok && c.req.path === "/api/state") {
+        data.environment = this.options.profile;
+        const telegram = data.telegram as Record<string, unknown>;
+        telegram.mode = this.botStatus(tenant).mode;
+        telegram.officialAvailable = this.officialAvailable();
+        if (this.official(tenant)) telegram.last4 = null;
+      }
+      return c.json(this.rewrite(data, tenant), response.status as 200);
+    });
+    app.get("/healthz", (c) => c.notFound());
+    app.get("/metrics", (c) => c.notFound());
+    app.use("/*", serveStatic({ root: this.options.staticRoot }));
+    return app;
+  }
+
+  async vncPort(request: Request): Promise<number | null> {
+    if (new URL(request.url).pathname !== "/api/login/vnc" || request.headers.get("origin") !== this.options.profile.origin) return null;
+    const user = await this.options.auth.user(request);
+    if (!user) return null;
+    const row = this.registry.list().find((tenant) => tenant.userId === user.id);
+    if (!row || !this.allowed(row)) return null;
+    const tenant = this.tenant(row);
+    return tenant.loginOwner === user.sessionId ? tenant.svc.loginSession?.websockifyPort ?? null : null;
+  }
+
+  async start() {
+    if (this.running) return;
+    if (this.officialAvailable() && this.options.auth.configured) {
+      const info = await (this.options.verifyBot ?? verifyToken)(this.options.officialBotToken!);
+      if (info.username !== this.options.officialBotUsername) throw new Error("官方机器人名称与 token 不匹配，已拒绝启动");
+    }
+    this.running = true;
+    for (const row of this.registry.list()) if (this.allowed(row)) this.tenant(row).svc.start();
+    if (this.officialAvailable() && this.options.auth.configured) await this.officialBot.restart(this.options.officialBotToken!);
+    this.watchdog = setInterval(() => {
+      for (const tenant of this.tenants.values()) {
+        const allowed = this.allowed(tenant.row);
+        if (!allowed && tenant.accessEnabled) {
+          void tenant.customBot.stop();
+          void tenant.svc.login.cancel();
+        } else if (allowed && !tenant.accessEnabled) tenant.svc.tokenChanged();
+        tenant.accessEnabled = allowed;
+      }
+    }, 5_000);
+  }
+
+  async close() {
+    if (this.watchdog) clearInterval(this.watchdog);
+    await this.officialBot.stop();
+    for (const tenant of this.tenants.values()) { tenant.svc.stop(); await tenant.customBot.stop(); await tenant.svc.login.cancel(); tenant.svc.db.close(); }
+    this.registry.close();
+  }
+}

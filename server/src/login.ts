@@ -14,7 +14,7 @@ export interface Spawner {
 }
 
 const defaultSpawner: Spawner = {
-  spawn: (cmd, args, env) => spawn(cmd, args, { env, stdio: ["ignore", "ignore", "pipe"] }),
+  spawn: (cmd, args, env) => spawn(cmd, args, { env, stdio: ["ignore", cmd === "Xvfb" ? "pipe" : "ignore", "pipe"] }),
 };
 
 async function freePort(): Promise<number> {
@@ -41,6 +41,28 @@ async function waitForPort(port: number, timeoutMs: number) {
     await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error(`端口 ${port} 未就绪`);
+}
+
+function allocatedDisplay(proc: ChildProcess): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const stdout = proc.stdout;
+    if (!stdout) { reject(new Error("无法读取 Xvfb 分配的显示会话")); return; }
+    let text = "";
+    const cleanup = () => { clearTimeout(timer); stdout.off("data", data); proc.off("exit", exited); proc.off("error", failed); };
+    const failed = (error: Error) => { cleanup(); reject(error); };
+    const exited = () => failed(new Error("Xvfb 尚未就绪便已退出"));
+    const data = (chunk: Buffer | string) => {
+      text += chunk.toString();
+      if (text.length > 32) { failed(new Error("Xvfb 返回无效的显示会话")); return; }
+      if (!text.includes("\n")) return;
+      if (!/^\d+\n$/.test(text)) { failed(new Error("Xvfb 返回无效的显示会话")); return; }
+      cleanup(); resolve(`:${Number(text.trim())}`);
+    };
+    const timer = setTimeout(() => failed(new Error("Xvfb 未能分配显示会话")), 15_000);
+    stdout.on("data", data);
+    proc.once("exit", exited);
+    proc.once("error", failed);
+  });
 }
 
 function waitExit(p: ChildProcess, ms: number): Promise<void> {
@@ -100,12 +122,13 @@ export class LoginSession {
     this.profileDir = await mkdtemp(join(tmpdir(), "googlefi-login-"));
     await writeFile(join(this.profileDir, "user.js"), USER_JS);
     try {
-      const display = `:${100 + Math.floor(Math.random() * 800)}`;
       const vncPort = await freePort();
       this.websockifyPort = await freePort();
-      const env = { ...process.env, DISPLAY: display, HOME: this.profileDir };
-      this.procs.push(this.spawner.spawn("Xvfb", [display, "-screen", "0", "1280x800x24", "-nolisten", "tcp"], env));
-      await new Promise((r) => setTimeout(r, 800));
+      const baseEnv = { ...process.env, HOME: this.profileDir };
+      const xvfb = this.spawner.spawn("Xvfb", ["-displayfd", "1", "-screen", "0", "1280x800x24", "-nolisten", "tcp"], baseEnv);
+      this.procs.push(xvfb);
+      const display = await allocatedDisplay(xvfb);
+      const env = { ...baseEnv, DISPLAY: display };
       this.firefoxProc = this.spawner.spawn(this.firefoxBin, ["--no-remote", "--new-instance", "--profile", this.profileDir, LOGIN_URL], env);
       this.procs.push(this.firefoxProc);
       this.procs.push(
