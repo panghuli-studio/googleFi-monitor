@@ -184,3 +184,9 @@ Object.assign(I, {
  "web.pset.deploy": "部署", "web.pset.idle": "空闲多久退出", "web.pset.max": "最长保持登录", "web.pset.days": "天",
  "web.pset.bad": "请填大于 0 的整数", "web.pset.order": "空闲天数不能超过最长天数", "web.copy": "复制", "web.copied": "已复制", "web.saved": "已保存"
 });
+
+Object.assign(I, { "web.admin.tg.open": "在 Telegram 打开 {id} 的聊天", "web.admin.tg.copy": "复制 Telegram ID" });
+Object.assign(window.TIPS.items, {
+  hd_m_tg: { icon: "send", tip: "在 Telegram 打开聊天", desc: "点击调起 Telegram，打开和这个成员的聊天" },
+  hd_m_tgcopy: { icon: "copy", tip: "复制 Telegram ID", desc: "复制这个成员的 Telegram ID" }
+});
