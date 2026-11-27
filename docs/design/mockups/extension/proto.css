@@ -612,7 +612,4 @@ dialog .remote { aspect-ratio: 16 / 10; border-radius: 11.2px; }
 .scandlg .badge { height: 20px; padding: 0 8px; font-size: 0.75rem; font-weight: 500; }
 .badge.brand { background: var(--brand); color: var(--on-brand); }
 
-/* 账号的 Google Fi 登录状态：图标加文字，失效时红底，点一下去重新登录 */
-.loginst { min-height: 32px; padding: 0 var(--s3); font-size: var(--t-sm); gap: var(--s1); border-color: transparent; white-space: nowrap; }
-.loginst.ok { color: var(--ok); }
-.loginst.bad { color: var(--bad); background: var(--bad-bg); }
+.tone-bad { color: var(--bad); }
