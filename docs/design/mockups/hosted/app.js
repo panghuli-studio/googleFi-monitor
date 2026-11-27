@@ -94,10 +94,17 @@ window.loginDialog = function () {
 };
 
 /* ---------- 渲染 ---------- */
+// 网站本身就是托管平台，没有开关；概览页头左侧放「托管中」状态，和插件概览的托管开关同一位置（用户 2026-11-27）
+function overviewHosting() {
+  labelAddAccount();
+  const bar = app.querySelector("#main > .row.between"); if (!bar) return;
+  const n = S.get("exts") === "0" ? 0 : EXTS.length;
+  bar.insertAdjacentHTML("afterbegin", `<div class="row hostquick"><a class="sitebtn sm ok" href="#/hosting" data-tip-id="hd_web_hosting" aria-label="${t("hd.hosting.on")}，${t("hd.hosting.exts", { n })}">${ic("server")}<span class="host">${t("hd.hosting.on")}</span><span class="muted" style="font-weight:400">· ${t("hd.hosting.exts", { n })}</span></a></div>`);
+}
 const baseRender = render;
 window.render = function () {
   const r = myRoute();
-  if (!r) { baseRender(); return; }
+  if (!r) { baseRender(); if (route() === "usage") overviewHosting(); return; }
   app.innerHTML = shell({ hosting: hostingPage, admin: adminPage, pair: pairPage }[r]());
   document.title = `${t({ hosting: "nav.hosting", admin: "nav.admin", pair: "hd.pair.title" }[r])} · ${t("app")}`;
   if (r === "admin" && addingMember) app.querySelector("#me-in")?.focus();
