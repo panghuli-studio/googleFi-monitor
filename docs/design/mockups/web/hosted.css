@@ -173,15 +173,70 @@
 
 /* 白名单行内编辑：各个位置原地变成输入框 */
 .objlist li.editing { display: block; }
-.memrow { display: grid; grid-template-columns: 28px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s2) var(--s3); align-items: start; width: 100%; }
+.memrow { display: grid; grid-template-columns: 28px minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 1.3fr) minmax(0, 0.8fr) auto; gap: var(--s2) var(--s3); align-items: start; width: 100%; }
 .memrow .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--brand-text); font-weight: 600; font-size: var(--t-sm); margin-top: 6px; }
 .memrow .cell { min-width: 0; display: grid; gap: var(--s1); }
 .memrow .rowops { display: flex; gap: var(--s1); }
 .objlist li.addrow { min-height: 44px; }
-@media (max-width: 760px) {
-  .memrow { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s1); }
-  .memrow .av { display: none; }
-  .memrow .inp { padding-inline: var(--s2); font-size: var(--t-sm); text-overflow: ellipsis; }
-  .memrow .btn.icon { width: 32px; min-width: 32px; }
+@media (max-width: 760px) { .memrow { grid-template-columns: minmax(0, 1fr) auto; } .memrow .av { display: none; } .memrow .cell { grid-column: 1; } .memrow .rowops { grid-column: 2; grid-row: 1; } }
 }
 .memrow .inp { width: 100%; min-width: 0; }
+
+/* 白名单列对齐：头像 | 名称 | 角色 | Telegram | 操作，每行同列同宽 */
+.web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) 92px 156px 72px; }
+.objlist li:has(> .av) .metas { display: contents; margin: 0; }
+.objlist li:has(> .av) .c-role, .objlist li:has(> .av) .c-tg { display: flex; align-items: center; min-width: 0; }
+.objlist li:has(> .av) .ops { width: 72px; justify-content: flex-end; }
+.objlist li.addrow { display: flex; justify-content: flex-end; min-height: 0; padding: var(--s2) 0 0; border-bottom: 0; }
+.objlist li.addrow .btn.icon { width: 32px; min-width: 32px; margin-right: 0; }
+@media (max-width: 760px) {
+  .web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .objlist li:has(> .av) .metas { display: flex; gap: var(--s3); flex-wrap: wrap; }
+  .objlist li:has(> .av) .c-role:empty, .objlist li:has(> .av) .c-tg:empty { display: none; }
+  .objlist li:has(> .av) .ops { width: auto; }
+}
+
+@media (min-width: 761px) {
+  .objlist li:has(> .av) .av { grid-column: 1; grid-row: 1; }
+  .objlist li:has(> .av) .who { grid-column: 2; grid-row: 1; }
+  .objlist li:has(> .av) .c-role { grid-column: 3; grid-row: 1; justify-content: flex-start; }
+  .objlist li:has(> .av) .c-tg { grid-column: 4; grid-row: 1; justify-content: flex-start; }
+  .objlist li:has(> .av) .ops { grid-column: 5; grid-row: 1; }
+  .objlist li:has(> .av) .ops .meta { width: 32px; height: 32px; justify-content: center; align-items: center; }
+}
+@media (max-width: 760px) { .objlist li:has(> .av) .ops .meta { width: 32px; height: 32px; justify-content: center; align-items: center; } }
+
+/* 标签：与角色徽标区分——角色是实心品牌色，标签是描边小标 */
+.badge.tag { background: none; border: 1px solid var(--line); color: var(--fg-2); gap: 4px; padding: 1px 8px; white-space: nowrap; }
+.badge.tag svg { width: 12px; height: 12px; }
+.badge.tag.more { padding: 1px 8px; }
+.objlist li:has(> .av) .c-role { gap: var(--s2); flex-wrap: nowrap; overflow: hidden; }
+.web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) 268px 156px 72px; }
+.tagbar { flex-wrap: wrap; gap: var(--s2); }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 var(--s3); border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--fg-2); font: inherit; font-size: var(--t-sm); cursor: pointer; }
+.chip svg { width: 14px; height: 14px; }
+.chip:hover { color: var(--fg); }
+.chip[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.chip:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.tagfield { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); min-height: 36px; padding: 2px var(--s2); border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.tagfield:focus-within { outline: 2px solid var(--brand-text); outline-offset: 1px; }
+.tagfield.bad { border-color: var(--bad); }
+.tagfield .taginp { flex: 1; min-width: 56px; border: 0; background: none; color: var(--fg); font: inherit; font-size: var(--t-sm); outline: none; padding: 4px 2px; }
+.tagx { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.tagx:hover { background: var(--bad-bg); color: var(--bad); }
+.tagx svg { width: 10px; height: 10px; }
+.tagmgr .inp { width: 100%; }
+@media (max-width: 760px) { .web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) auto; } }
+
+@media (min-width: 761px) {
+  .web-prototype .objlist li:has(> .av) { display: grid; align-items: center; column-gap: var(--s3); }
+  .memrow { grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .memrow .av { grid-column: 1; grid-row: 1; margin-top: 4px; }
+  .memrow .cell:nth-of-type(1) { grid-column: 2; grid-row: 1; }
+  .memrow .cell:nth-of-type(2) { grid-column: 3; grid-row: 1; }
+  .memrow .cell:nth-of-type(3) { grid-column: 2 / 5; grid-row: 2; }
+  .memrow .cell:nth-of-type(4) { grid-column: 4; grid-row: 1; }
+  .memrow .rowops { grid-column: 5; grid-row: 1; }
+  .tagfield { border-radius: 18px; }
+}
+.tagfield { border-radius: 18px; }
