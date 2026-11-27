@@ -33,7 +33,7 @@ Turnstile 组件 action 为 `platform-login`；后端同时校验 action 与当�
 
 用户以 Google 的稳定 `sub` 绑定账号，邮箱只用于准入。Google 邮箱必须经过验证，且每次访问业务数据和中继数据都要检查当前白名单。邮箱移出白名单时已有会话立即删除，后台采集和插件中继还须由租户运行层依据 `isAllowed(email)` 同步停用。
 
-环境变量中的管理员始终锁定。动态白名单成员为普通用户；管理员可以增删，重复添加幂等，不能删除配置管理员或自己。白名单最多 500 名动态成员，管理端返回明确校验错误。每位成员（含配置管理员）可带昵称（最长 20 字）和 Telegram ID（5–15 位数字，可空），存放在 `platform_member_profile`，移出白名单时一并删除；管理员用 `PATCH /platform/allowlist/:email` 修改，`GET`/`PUT /platform/settings` 读写会话天数。登录回调的拒绝原因通过 `?auth=error&error=access_denied` 区分「不在白名单」与其他失败（实测）。
+环境变量中的管理员始终锁定。动态白名单成员为普通用户；管理员可以增删，重复添加幂等，不能删除配置管理员或自己。白名单最多 500 名动态成员，管理端返回明确校验错误。每位成员（含配置管理员）可带昵称（最长 20 字）和 Telegram ID（5–15 位数字，可空），存放在 `platform_member_profile`，移出白名单时一并删除；另可带最多 5 个标签（每个最长 10 字，去掉前导 `#`，不能重复，按添加顺序保存），存放在 `platform_member_tag`，同样随成员删除；管理员用 `PATCH /platform/allowlist/:email` 修改（`tags` 整体替换，省略则不变），`PATCH`/`DELETE /platform/tags/:tag` 对所有成员批量改名（目标已存在返回 409）或删除标签，`GET`/`PUT /platform/settings` 读写会话天数。登录回调的拒绝原因通过 `?auth=error&error=access_denied` 区分「不在白名单」与其他失败（实测）。
 
 Google 访问令牌、刷新令牌和 ID 令牌只参与本次身份验证，不保存到认证账号表。Google Fi 登录窗口与网站身份登录不同：Fi 会话由租户运行层独立保存，不由认证库管理。
 
