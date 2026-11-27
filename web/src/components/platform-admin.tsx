@@ -3,7 +3,7 @@
 import { useState } from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
-import { Copy, ExternalLink, Lock, Pencil, Plus, Trash2 } from "lucide-react"
+import { AlertCircle, Copy, ExternalLink, Lock, Pencil, Plus, Send, Trash2 } from "lucide-react"
 import { api } from "@/lib/api"
 import { usePlatform } from "@/lib/platform"
 import { IconButton, IconTip } from "@/components/icon-tip"
@@ -118,53 +118,56 @@ export function AdminSettings() {
   const status = usePlatform()
   const { data, mutate } = useSWR("/platform/settings", (path) => api<SessionSettings>(path))
   const bot = useSWR("/api/platform/bot", (path) => api<{ officialBotUsername: string | null }>(path))
-  const [idle, setIdle] = useState<string | null>(null)
-  const [max, setMax] = useState<string | null>(null)
+  const [draft, setDraft] = useState<{ idleDays?: string; maxDays?: string }>({})
   const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
   if (!status) return null
-  const idleValue = idle ?? String(data?.idleDays ?? "")
-  const maxValue = max ?? String(data?.maxDays ?? "")
-  const dirty = Boolean(data) && (idleValue !== String(data?.idleDays) || maxValue !== String(data?.maxDays))
-  const save = async () => {
-    setBusy(true)
-    setError("")
+  const value = (key: keyof SessionSettings) => draft[key] ?? String(data?.[key] ?? "")
+  const commit = async () => {
+    if (!data) return
+    const idleDays = Number(value("idleDays")), maxDays = Number(value("maxDays"))
+    if (idleDays === data.idleDays && maxDays === data.maxDays) { setError(""); return }
+    if (!Number.isInteger(idleDays) || !Number.isInteger(maxDays) || idleDays < 1 || maxDays < 1) { setError("请填大于 0 的整数"); return }
+    if (idleDays > maxDays) { setError("空闲天数不能超过最长天数"); return }
     try {
-      await api("/platform/settings", { method: "PUT", body: { idleDays: Number(idleValue), maxDays: Number(maxValue) } })
+      await api("/platform/settings", { method: "PUT", body: { idleDays, maxDays } })
       await mutate()
-      setIdle(null)
-      setMax(null)
+      setDraft({})
+      setError("")
       toast.success("已保存")
     } catch (e) { setError(e instanceof Error ? e.message : "保存失败") }
-    finally { setBusy(false) }
   }
-  const botName = bot.data?.officialBotUsername
-  return <section className="flex flex-col gap-6">
-    <div className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
-      <h2 className="text-lg font-semibold">登录有效期</h2>
-      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void save() }}>
-        <FieldGroup>
-          <Field><FieldLabel htmlFor="session-idle">空闲多少天后退出登录</FieldLabel><Input id="session-idle" className="max-w-40" type="number" min={1} max={365} step={1} inputMode="numeric" value={idleValue} onChange={(e) => setIdle(e.target.value)} /></Field>
-          <Field><FieldLabel htmlFor="session-max">最长保持登录多少天</FieldLabel><Input id="session-max" className="max-w-40" type="number" min={1} max={365} step={1} inputMode="numeric" value={maxValue} onChange={(e) => setMax(e.target.value)} /></Field>
-        </FieldGroup>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="w-fit" disabled={busy || !dirty}>{busy ? "保存中…" : "保存"}</Button>
-      </form>
+  const field = (key: keyof SessionSettings, label: string) => <Field data-invalid={Boolean(error)} className="w-auto">
+    <FieldLabel htmlFor={`session-${key}`}>{label}</FieldLabel>
+    <div className="flex items-center gap-2">
+      <Input id={`session-${key}`} className="w-24" type="number" min={1} step={1} inputMode="numeric" aria-invalid={Boolean(error)} aria-describedby={error ? "session-error" : undefined} value={value(key)} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} onBlur={() => void commit()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur() }} />
+      <span className="text-muted-foreground">天</span>
     </div>
-    <dl className="flex flex-col divide-y rounded-[20px] bg-card px-6">
-      <ReadOnly label="环境" value={status.environment.label} />
-      <ReadOnly label="访问地址" value={status.environment.origin} copyable />
-      <ReadOnly label="Google 回调地址" value={`${status.environment.origin}/api/auth/callback/google`} copyable />
-      {botName && <ReadOnly label="官方机器人" value={`@${botName}`} copyable href={`tg://resolve?domain=${botName}`} />}
-    </dl>
-  </section>
+  </Field>
+  const botName = bot.data?.officialBotUsername
+  return <div className="flex flex-col gap-6">
+    <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
+      <h2 className="text-lg font-semibold">登录</h2>
+      <div className="flex flex-wrap gap-6">{field("idleDays", "空闲多久退出")}{field("maxDays", "最长保持登录")}</div>
+      {error && <p id="session-error" role="alert" className="flex items-center gap-1 text-sm text-destructive"><AlertCircle aria-hidden className="size-4" />{error}</p>}
+    </section>
+    <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
+      <h2 className="text-lg font-semibold">部署</h2>
+      <dl className="m-0">
+        <ReadOnly label="平台地址" value={status.environment.origin} copyable />
+        <ReadOnly label="运行环境" value={status.environment.label} />
+        <ReadOnly label="Google 回跳地址" value={`${status.environment.origin}/api/auth/callback/google`} copyable />
+        {botName && <ReadOnly label="官方机器人" value={`@${botName}`} copyable href={`tg://resolve?domain=${botName}`} />}
+      </dl>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock aria-hidden className="size-4" />由部署配置管理</p>
+    </section>
+  </div>
 }
 
 function ReadOnly({ label, value, copyable, href }: { label: string; value: string; copyable?: boolean; href?: string }) {
-  return <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
-    <dt className="w-full shrink-0 text-sm text-muted-foreground sm:w-36">{label}</dt>
-    <dd className="flex min-w-0 grow items-center gap-1 text-sm">
-      {href ? <a className="inline-flex min-h-8 items-center truncate underline-offset-4 hover:underline" href={href}>{value}</a> : <span className="truncate" title={value}>{value}</span>}
+  return <div className="grid grid-cols-1 gap-1 border-b py-3 last:border-b-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-4">
+    <dt className="text-muted-foreground">{label}</dt>
+    <dd className="m-0 flex min-w-0 items-center justify-between gap-2 break-all">
+      {href ? <a className="inline-flex min-h-8 items-center gap-2 hover:underline" href={href} aria-label={`在 Telegram 打开 ${value} 的聊天`}><Send aria-hidden className="size-4 text-muted-foreground" />{value}</a> : <span>{value}</span>}
       {copyable && <CopyButton value={value} label={`复制${label}`} />}
     </dd>
   </div>
