@@ -118,7 +118,14 @@ export const TIP_ITEMS = {
   tg_name: { icon: "send", tip: "来自卡名，未验证", desc: "从卡名识别的用户名，未经机器人验证", faq: "tgsrc" },
   tg_invite: { icon: "send", tip: "点击发送邀请", desc: "向这位联系人发送 Telegram 邀请", faq: "tgcolor" },
   tg_reinvite: { icon: "send", tip: "点击重新邀请", desc: "邀请还没人点开始，重新发一次", faq: "tgcolor" },
-  admin_locked: { icon: "lock", tip: "部署管理员，不可移除", desc: "由部署配置指定的管理员，不能在这里移除" },
+  hd_env: { icon: "server", tip: "测试环境", desc: "这是测试环境，数据与正式环境分开" },
+  hd_account: { icon: "user", tip: "我的账号", desc: "当前登录的 Google 账号与退出" },
+  hd_ts: { icon: "shieldcheck", tip: "人机验证", desc: "先通过验证才能登录" },
+  hd_m_env: { icon: "lock", tip: "部署时设置，不能在这里移除", desc: "部署配置里的管理员" },
+  hd_m_self: { icon: "user", tip: "当前账号，不能移除", desc: "这是你自己" },
+  hd_m_del: { icon: "trash", tip: "移除", desc: "移除这个成员" },
+  hd_m_tg: { icon: "send", tip: "在 Telegram 打开聊天", desc: "点击调起 Telegram，打开和这个成员的聊天" },
+  hd_m_tgcopy: { icon: "copy", tip: "复制 Telegram ID", desc: "复制这个成员的 Telegram ID" },
   tg_confirm_me: { icon: "send", tip: "去确认本人身份", desc: "去基本设置在 Telegram 里确认", faq: "tgcolor" },
 } as const satisfies Record<string, TipItem>
 

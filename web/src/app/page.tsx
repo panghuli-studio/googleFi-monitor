@@ -6,18 +6,17 @@ import { PlatformOnboarding } from "@/components/platform-settings"
 import { AdminAllowlist, AdminSettings } from "@/components/platform-admin"
 import { PlatformGate, PlatformAccount } from "@/components/platform-gate"
 import { usePlatform } from "@/lib/platform"
-import { ScanSearch } from "lucide-react"
+import { ScanSearch, ShieldCheck } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "cn"
-import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toaster } from "@/components/ui/sonner"
 import { ContactsTab } from "@/components/contacts-tab"
 import { FaqNavTrigger, FaqTab } from "@/components/faq-page"
-import { IconButton } from "@/components/icon-tip"
+import { IconButton, IconTip } from "@/components/icon-tip"
 import { EventsTab } from "@/components/events-tab"
 import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
@@ -120,17 +119,19 @@ function Dashboard() {
   return (
     <>
       <Toaster />
-      <header className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-8">
-        <div className="flex min-w-0 items-center gap-3"><span aria-hidden className="brand-icon">◉</span><div className="min-w-0"><strong className={cn("block truncate text-lg", inAdmin && "hidden sm:block")}>Google Fi Monitor</strong>{platform && !inAdmin && <span className="block text-xs text-muted-foreground sm:hidden">{platform.environment.label}</span>}</div>{platform && <span className="hidden whitespace-nowrap text-sm text-muted-foreground sm:inline">{platform.environment.label}</span>}{inAdmin && <Badge variant="secondary">平台管理</Badge>}</div>
+      <header className="page-head flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className="brand-icon">◉</span>
+          <strong className="brandname whitespace-nowrap text-lg">Google Fi Monitor</strong>
+          {platform?.environment.environment === "test" && <IconTip id="hd_env" label={null} render={<span tabIndex={0} className="envtag" />}>{platform.environment.label}</IconTip>}
+          {inAdmin && <span className="adminbadge"><ShieldCheck aria-hidden />平台管理</span>}
+        </div>
         <div className="flex items-center gap-1">
-          {platform?.user?.admin && (inAdmin
-            ? <Button variant="ghost" size="sm" onClick={() => selectTab("overview")}><span className="sm:hidden">我的空间</span><span className="hidden sm:inline">返回我的空间</span></Button>
-            : <Button variant="ghost" size="sm" onClick={() => selectTab("admin")}>平台管理</Button>)}
           {state && !inAdmin && (
             <IconButton tip="scan_cards" label="扫描卡片" size="icon" icon={<ScanSearch />} disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan} />
           )}
-          <PlatformAccount />
           <Appearance />
+          <PlatformAccount inAdmin={inAdmin} onNavigate={selectTab} />
         </div>
       </header>
       <Tabs orientation="vertical" value={current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">
