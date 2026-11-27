@@ -16,6 +16,7 @@ export class LoginFlow {
   constructor(svc: BrowserMonitor, tabs: LoginTabs) { this.svc = svc; this.tabs = tabs; }
 
   detect(urls: string[]) {
+    if (this.svc.hosting.enabled()) return this.svc.collectNow().then(() => ({ connected: true }));
     if (!this.detection) this.detection = this.detectExisting(urls).finally(() => { this.detection = null; });
     return this.detection;
   }
@@ -57,6 +58,7 @@ export class LoginFlow {
   }
 
   async begin(returnTabId: number | null) {
+    if (this.svc.hosting.enabled()) throw new Error("托管中，请在网页版登录 Google Fi");
     const authuser = primaryAccount(this.svc.db)?.authuser ?? null;
     const tab = await this.tabs.open(`https://fi.google.com/account${authuser === null ? "" : `?authuser=${authuser}`}`);
     if (tab.id === undefined) throw new Error("无法打开 Google Fi 登录页面");
@@ -66,6 +68,7 @@ export class LoginFlow {
   }
 
   async updated(tabId: number, url: string) {
+    if (this.svc.hosting.enabled()) return;
     const pending = this.pending();
     if (!pending || pending.fiTabId !== tabId || this.checking) return;
     const page = new URL(url);

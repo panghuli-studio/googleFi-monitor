@@ -68,7 +68,7 @@ export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: strin
     const cmds = commandsFor(roleOf(db, chat).kind);
     if (cmds.length) set.set(chat, cmds);
   }
-  const remote = db.prepare("SELECT chat_id, MAX(is_main) AS main FROM relay_contacts WHERE chat_id IS NOT NULL GROUP BY chat_id").all() as { chat_id: string; main: number }[];
+  const remote = db.prepare("SELECT c.chat_id, MAX(c.is_main) AS main FROM relay_contacts c JOIN relay_clients p ON p.id = c.client_id WHERE c.chat_id IS NOT NULL AND p.hosting = 0 GROUP BY c.chat_id").all() as { chat_id: string; main: number }[];
   for (const chat of remote) {
     const isMain = chat.main || roleOf(db, chat.chat_id).kind === "main";
     set.set(chat.chat_id, commandsFor(isMain ? "main" : "contact"));

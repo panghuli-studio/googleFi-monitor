@@ -48,3 +48,5 @@
 - 存量违规记在仓库根 `eslint.ui-baseline.json`（文件到违规数）：基线内的文件为警告，数量不许增加，新文件一处都不许有。
 - 清理存量后运行 `npm run lint:baseline -- --update` 收紧基线（只会变少），把更新后的文件一起提交；基线清空后删除文件和相关配置。
 - 例外只在确实无法用组件表达时才有，写进 `docs/design/deviations.md`，不要为通过检查加进基线。
+
+扩展托管：`ExtensionHostingCard` 复用 `Switch`、`Dialog`、`Button`、已有配对表单；`HostedOverview` 复用 `UsageBar` 和 `DailyChart`，只读展示服务端卡片，不提供本机编辑操作。

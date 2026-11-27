@@ -75,7 +75,7 @@ export class TelegramRelay implements TelegramBridge {
     return text ? JSON.parse(text) as RelayState : null;
   }
 
-  private async call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  async call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
     const url = getSetting(this.db, "telegram_relay_url");
     const token = getSetting(this.db, "telegram_relay_token");
     if (!url || !token) throw new Error("请先连接网页版后台");
@@ -129,7 +129,13 @@ export class TelegramRelay implements TelegramBridge {
     return { cleanupWarning };
   }
 
+  async pauseForHosting() {
+    await this.syncing;
+    await this.call("/relay/client/hosting", { method: "PUT", body: { enabled: true } });
+  }
+
   sync(): Promise<void> {
+    if (getSetting(this.db, "browser_hosting_enabled") === "1") return Promise.resolve();
     if (!this.state().configured) return Promise.resolve();
     this.syncing ??= this.synchronize().finally(() => { this.syncing = null; });
     return this.syncing;
@@ -161,7 +167,7 @@ export class TelegramRelay implements TelegramBridge {
         if (!this.reusableOwnerInvite()) setSetting(this.db, OWNER_INVITE, null);
       })();
       await this.persist();
-    } while (JSON.stringify(snapshot) !== JSON.stringify(this.snapshot()));
+    } while (getSetting(this.db, "browser_hosting_enabled") !== "1" && JSON.stringify(snapshot) !== JSON.stringify(this.snapshot()));
   }
 
   /** The saved owner link, only while it can still bind: same client, still the main contact, unexpired, unbound and pending at the backend. */
