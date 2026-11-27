@@ -9,7 +9,7 @@ import type { AccountView, CardView } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 import { cycleRange, daysLeft, periodUsage } from "@/lib/usage-view"
 
-/** The cycle's used share of the account's combined limits; details in a tooltip (hover, focus, or a tap on touch screens). */
+/** The cycle's used share of the account's plan size (or of its combined card limits when no plan is set); details in a tooltip (hover, focus, or a tap on touch screens). */
 export function AccountPeriodBar({ account, cards, now }: { account: AccountView; cards: CardView[]; now: number }) {
   const [open, setOpen] = useState(false)
   const touch = useRef(false)
@@ -23,7 +23,7 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
   }, [open])
   const range = cycleRange(account)
   if (!range) return null
-  const { used, limit, percent } = periodUsage(cards)
+  const { used, limit, percent } = periodUsage(cards, account.planGb)
   const left = daysLeft(account, now)
   const reading = `${formatGb(used)} / ${limit} GB（${Math.round(percent)}%）`
   return (

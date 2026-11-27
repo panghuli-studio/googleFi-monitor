@@ -24,10 +24,10 @@ export const daysLeft = (account: AccountView, now: number) => (account.cycle ? 
 
 export const cardsWithoutContact = (state: AppState) => state.cards.filter((c) => c.role === "data_only" && !c.contact && c.alertsEnabled)
 
-/** The account's cycle: used over the sum of its cards' limits. Cards without a reading for this cycle add nothing to `used`. */
-export const periodUsage = (cards: CardView[]) => {
+/** The account's cycle: used over the plan size the user typed, or over the sum of its cards' limits when none is set. Cards without a reading for this cycle add nothing to `used`. */
+export const periodUsage = (cards: CardView[], planGb: number | null) => {
   const used = cards.reduce((sum, c) => sum + (c.usageGb ?? 0), 0)
-  const limit = cards.reduce((sum, c) => sum + c.limitGb, 0)
+  const limit = planGb ?? cards.reduce((sum, c) => sum + c.limitGb, 0)
   return { used, limit, percent: limit > 0 ? (used / limit) * 100 : 0 }
 }
 

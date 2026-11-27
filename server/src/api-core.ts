@@ -133,6 +133,7 @@ export function buildState(svc: ApiService) {
     detectContacts: account.detectContacts,
     name: account.name,
     openLogin: account.openLogin,
+    planGb: account.planGb,
     cardIds: cards.filter((c) => c.accountId === account.id).map((c) => c.id),
     ...cycleAndDaily(db, listCards(db).filter((c) => c.accountId === account.id), t),
     lastSuccessAt: (db.prepare("SELECT MAX(finished_at) AS t FROM rounds WHERE ok = 1 AND account_id = ?").get(account.id) as { t: number | null }).t,
@@ -331,11 +332,16 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     }
   });
 
-  /** Per-account switches: auto-adding scanned cards, reading `tg-<id 或用户名>` from card names, opening the login page on expiry. */
+  /** Per-account settings: name, plan size (planGb), and switches for auto-adding scanned cards, reading `tg-<id 或用户名>` from card names, opening the login page on expiry. */
   app.put("/api/accounts/:id", async (c) => {
     const id = c.req.param("id");
     if (!hasAccount(db, id)) return c.json({ error: "账号不存在" }, 404);
-    const b = await body<{ autoScan?: boolean; detectContacts?: boolean; openLogin?: boolean; name?: string }>(c);
+    const b = await body<{ autoScan?: boolean; detectContacts?: boolean; openLogin?: boolean; name?: string; planGb?: unknown }>(c);
+    const clearsPlan = b.planGb === null || b.planGb === "";
+    if ("planGb" in b && !clearsPlan && !(Number.isInteger(b.planGb) && (b.planGb as number) >= 1 && (b.planGb as number) <= 10000)) {
+      return c.json({ error: "套餐流量需为 1–10000 的整数 GB，留空则不设置" }, 400);
+    }
+    if ("planGb" in b) db.prepare("UPDATE accounts SET plan_gb = ? WHERE id = ?").run(clearsPlan ? null : b.planGb, id);
     if (typeof b.name === "string") {
       const name = b.name.trim().slice(0, 30);
       db.prepare("UPDATE accounts SET name = ? WHERE id = ?").run(name || null, id);
