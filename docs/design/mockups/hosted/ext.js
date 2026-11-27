@@ -23,39 +23,11 @@ const SITE = {
   gone: { cls: "bad", tip: "hd_site_gone", icon: "alert" }
 };
 
-// 托管开关和卡片放在左侧独立的「托管」页，基本设置里不再出现（用户 2026-11-27）
+// 插件没有托管页（用户 2026-11-27）：开关、后台地址、同步时间、更换后台都在概览页头；已连接的插件只在网站的托管页管理
 window.hostingCard = () => "";
-function hostingSection() {
-  const on = hosted();
-  const sw = `<button type="button" role="switch" class="sw" data-act="hd-switch" aria-checked="${on}" aria-label="${t("hd.host.title")}" data-tip-id="${on ? "host_sw_on" : "host_sw_off"}"><i></i></button>`;
-  const faqLink = `<a class="btn icon ghost" href="#/faq" data-act="faq-link" data-faq="hosting" aria-label="${t("host.learn")}" data-tip-id="host_faq">${ic("circlehelp")}</a>`;
-  const head = `<div class="hosthead"><h2 class="row" style="gap:var(--s2)">${ic("server")}${t("hd.host.title")}</h2>${faqLink}${sw}</div>`;
-  if (!on) return `<section class="group stack" aria-label="${t("hd.host.title")}">${head}</section>`;
-  const s = SITE[S.get("hb")], host = backendHost();
-  const gone = S.get("hb") === "gone";
-  const site = `<a class="sitebtn ${s.cls}" ${gone ? 'href="#" data-act="hd-change"' : `href="${siteUrl(S.get("hb") === "login" ? "#/usage" : "")}" target="_blank" rel="noopener"`} aria-label="${TIPS.items[s.tip].tip}：${host}" data-tip-id="${s.tip}">${ic(s.icon)}<span class="host">${esc(host)}</span>${gone ? "" : hic("external")}</a>`;
-  const off = S.get("hb") === "offline", when = off ? t("ago.min", { n: 47 }) : t("ago.now");
-  const sync = `<span class="meta" role="img" data-tip-id="hd_synced" data-tip-v="${when}" aria-label="${t("hd.sync.at", { t: when })}">${ic("clock")}${when}</span>`;
-  return `<section class="group stack" aria-label="${t("hd.host.title")}">${head}<div class="hostline">${site}${sync}<span class="grow"></span><button class="btn icon ghost" data-act="hd-change" aria-label="${t("hd.host.change")}" data-tip-id="hd_change">${ic("swap")}</button></div></section>`;
-}
-// 插件和网站调同一套平台接口，所以插件的托管页也列出这个账号下连着的全部浏览器；本机那行不给断开，断开本机就是关托管
-let EXTS = [
-  { id: "x1", name: "MacBook Air · Chrome", sync: 0, self: true },
-  { id: "x2", name: "Windows 台式机 · Chrome", sync: 26 }
-];
-function extList() {
-  const rows = EXTS.map((x) => {
-    const when = x.sync === 0 ? t("ago.now") : t("ago.min", { n: x.sync });
-    const op = x.self ? "" : `<button class="btn icon ghost" data-act="ext-unpair" data-k="${x.id}" aria-label="${t("hd.ext.unpair.go")} ${esc(x.name)}" data-tip-id="hd_ext_unpair">${ic("unplug")}</button>`;
-    return `<li><span class="muted" style="display:inline-flex" aria-hidden="true">${hic("chrome")}</span><span class="who">${esc(x.name)}</span>${x.self ? `<span class="badge" style="flex:none">${t("hd.ext.self")}</span>` : ""}<span class="metas"><span class="meta" role="img" data-tip-id="hd_ext_sync" data-tip-v="${when}" aria-label="${t("hd.ext.seen", { t: when })}">${ic("clock")}${when}</span></span><span class="ops">${op}</span></li>`;
-  }).join("");
-  return `<section class="group stack"><h2>${t("hd.ext.title")}</h2><ul class="objlist">${rows}</ul></section>`;
-}
-const hostingPage = () => `<h1 class="vh">${t("nav.hosting")}</h1>${hostingSection()}${hosted() && S.get("hb") !== "gone" ? extList() : ""}`;
-const onHostingPage = () => location.hash === "#/hosting";
 window.shell = function (body) {
-  const r = onHostingPage() ? "hosting" : route();
-  const nav = [...navRoutes.slice(0, 3), "hosting", ...navRoutes.slice(3), "faq"];
+  const r = route();
+  const nav = [...navRoutes, "faq"];
   return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row"><span class="muted sm hide-sm">${t("demo")}</span>${themeMenu()}</div></header>
   <div class="layout"><nav class="nav" aria-label="主导航">${nav.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${k !== "faq" && k !== "hosting" && needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}</nav><main class="main" id="main">${body}</main></div>`;
 };
@@ -90,10 +62,12 @@ function overviewHostSwitch() {
   const bar = app.querySelector("#main > .row.between"); if (!bar) return;
   bar.querySelector('.meta[data-tip-id="hosted"]')?.remove();
   const on = hosted(), s = SITE[S.get("hb")], host = backendHost(), gone = S.get("hb") === "gone";
-  const site = on ? `<a class="sitebtn sm ${s.cls}" ${gone ? 'href="#" data-act="hd-change"' : `href="${siteUrl()}" target="_blank" rel="noopener"`} aria-label="${TIPS.items[s.tip].tip}：${host}" data-tip-id="${s.tip}">${ic(s.icon)}<span class="host">${esc(host)}</span>${gone ? "" : hic("external")}</a>` : "";
+  const off = S.get("hb") === "offline", when = off ? t("ago.min", { n: 47 }) : t("ago.now");
+  const tip = { ok: "hd_site_ok", login: "hd_site_login", offline: "hd_site_off", gone: "hd_site_gone" }[S.get("hb")];
+  const site = on ? `<a class="sitebtn sm ${s.cls}" ${gone ? 'href="#" data-act="hd-change"' : `href="${siteUrl()}" target="_blank" rel="noopener"`} aria-label="${TIPS.items[tip].tip.replace("{n}", when)}：${host}" data-tip-id="${tip}" data-tip-v="${when}">${ic(s.icon)}<span class="host">${esc(host)}</span>${gone ? "" : hic("external")}</a><button class="btn icon ghost i32" data-act="hd-change" aria-label="${t("hd.host.change")}" data-tip-id="hd_change">${ic("swap")}</button>` : "";
   (bar.querySelector(".hleft") ?? bar).insertAdjacentHTML("afterbegin", `<div class="row hostquick"><button type="button" role="switch" class="sw" id="hq" data-act="hd-switch" aria-checked="${on}" aria-labelledby="hq-l" data-tip-id="${on ? "host_sw_on" : "host_sw_off"}"><i></i></button><label id="hq-l" for="hq" class="sm">${t("hd.host.title")}</label>${site}</div>`);
 }
-const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="notify-switch"], [data-act="update"], [data-act="restore"], [data-act="rescan"], [data-act="ext-unpair"], .menuwrap > [data-act="menu"]:not(.themebtn)';
+const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="notify-switch"], [data-act="update"], [data-act="restore"], [data-act="rescan"], .menuwrap > [data-act="menu"]:not(.themebtn)';
 function lockEdits() {
   const when = t("ago.min", { n: 47 });
   app.querySelector("#main")?.insertAdjacentHTML("afterbegin", `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t("hd.offline.t")}</b> · ${t("hd.sync.at", { t: when })}</span></div>`);
@@ -104,9 +78,8 @@ function lockEdits() {
 /* 托管时默认用官方机器人，除非在开启通知时选了自己的机器人 */
 const baseRender = render;
 window.render = function () {
-  if (onHostingPage()) { app.innerHTML = shell(hostingPage()); document.title = `${t("nav.hosting")} · ${t("app")}`; }
-  else baseRender();
-  if (route() === "usage" && !onHostingPage()) { overviewHostSwitch(); labelAddAccount(); }
+  baseRender();
+  if (route() === "usage") { overviewHostSwitch(); labelAddAccount(); }
   if (hosted() && ["offline", "gone"].includes(S.get("hb"))) lockEdits();
   if (hosted() && S.get("bot") !== "custom") app.querySelectorAll(".tgstate span").forEach((n) => { if (n.textContent.startsWith("@")) n.textContent = "@googlefi_monitor_bot"; });
 };
@@ -119,16 +92,11 @@ app.addEventListener("click", (e) => {
   const a = el.dataset.act;
   if (a === "hd-switch") hosted() ? offDialog() : connectDialog();
   else if (a === "hd-change") { e.preventDefault(); connectDialog(); }
-  else if (a === "ext-unpair" && el.getAttribute("aria-disabled") !== "true") {
-    const x = EXTS.find((v) => v.id === el.dataset.k);
-    const d = openDialog(`<form method="dialog" class="stack"><h2>${t("hd.ext.unpair.t", { name: esc(x.name) })}</h2><p class="muted">${t("hd.ext.unpair.b")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" autofocus>${t("cancel")}</button><button class="btn danger" value="ok">${t("hd.ext.unpair.go")}</button></div></form>`);
-    d.querySelector("form").addEventListener("submit", (ev) => { if (ev.submitter?.value === "ok") setTimeout(() => { EXTS = EXTS.filter((v) => v !== x); window.render(); }, 0); });
-  }
 });
 
 addControls([
   ["hb", "后台状态（托管开启时）", [["ok", "正常"], ["login", "后台 Fi 登录失效"], ["offline", "后台连不上"], ["gone", "连接被网站解除"]]],
   ["be", "连接的后台", [["official", "官方后台"], ["custom", "自建后台"]]]
 ], ["host"]);
-location.hash ||= "#/hosting";
+location.hash ||= "#/usage";
 window.render();
