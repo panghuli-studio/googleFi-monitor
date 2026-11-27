@@ -36,7 +36,7 @@ function loginMenu(a, bad) {
 }
 // 立即更新用量放在每个账号行：各账号分开采集，更新时间各不相同（用户 2026-11-27 删掉了页头那份）；更新时间只放在悬停提示里
 // 参照 Grafana 的刷新选择器：左边立即更新，右边是自动更新间隔下拉，关闭时只剩箭头（用户 2026-11-27）
-const UPD = [["off", "", "upd.off"], ["15m", "15m", "upd.15m"], ["30m", "30m", "upd.30m"], ["1h", "1h", "upd.1h"], ["6h", "6h", "upd.6h"]];
+const UPD = [["off", "", "upd.off"], ["15m", "15min", "upd.15m"], ["30m", "30min", "upd.30m"], ["1h", "1h", "upd.1h"], ["6h", "6h", "upd.6h"]];
 function updBtn(a, i) {
   // 托管时也能用：更新用量、改间隔交给后台执行（双向同步，用户 2026-11-27）
   const busy = S.get("busy") === "1", cur = a.upd ?? (i === 0 ? "1h" : "off"), dis = false;
@@ -499,7 +499,7 @@ app.addEventListener("click", (e) => {
   else if (a === "relogin") { closeMenus(); relogin(); }
   else if (a === "rescan") { closeMenus(); const acct = acctOf(el); const b = app.querySelector(".scanbtn"); b?.classList.add("spin"); setTimeout(() => { b?.classList.remove("spin"); scanDialog(acct); }, 900); }
   else if (a === "autologin-set") { acctOf(el).autologin = el.dataset.v === "1"; render(); }
-  else if (a === "upd-set") { closeMenus(); acctOf(el).upd = el.dataset.v; render(); }
+  else if (a === "upd-set") { const id = acctOf(el).id; closeMenus(); acctOf(el).upd = el.dataset.v; render(); app.querySelector(`[data-act="upd-set"][data-k="${id}"]`)?.closest(".menuwrap")?.querySelector("[data-act=menu]")?.focus(); }
   else if (a === "auto-set") { acctOf(el).auto = el.dataset.v === "1"; render(); }
   else if (a === "toggle-rec") { const ac = acctOf(el); ac.recog = !ac.recog; render(); }
   else if (a === "update") {

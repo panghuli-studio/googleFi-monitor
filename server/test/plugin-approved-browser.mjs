@@ -1,4 +1,4 @@
-/* global console, getComputedStyle, localStorage */
+/* global console, document, getComputedStyle, localStorage */
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { URL } from "node:url";
@@ -48,6 +48,7 @@ try {
           globalThis.requests = [];
           globalThis.browser = { runtime: { id:"approved-ui-test", sendMessage: async (request) => {
             globalThis.requests.push(request);
+            if (request.method === "PUT" && request.path.startsWith("/api/accounts/")) { state.accounts[0].collectIntervalMinutes = request.body.collectIntervalMinutes; return {status:200,data:{ok:true}}; }
             if (request.path === "/api/state") return {status:200,data:state};
             if (request.path === "/api/browser/status") return {status:200,data:{telegramError:null}};
             return {status:501,data:{error:"test fixture: unavailable action"}};
@@ -69,6 +70,20 @@ try {
         assert.deepEqual(await page.getByRole("menuitemradio").allTextContents(), ["关闭","15min","30min","1h","6h"]);
         await page.keyboard.press("Escape");
         await page.locator("[data-slot=dropdown-menu-content]").waitFor({state:"detached"});
+        const interval = page.getByRole("button", {name:"自动更新间隔"}).first();
+        for (const label of ["关闭", "15min", "15min", "30min", "1h", "6h", "关闭"]) {
+          await interval.click();
+          await page.getByRole("menuitemradio", {name:label,exact:true}).click();
+          await page.locator("[data-slot=dropdown-menu-content]").waitFor({state:"detached"});
+          await page.waitForFunction((label) => document.querySelector('button[aria-label^="自动更新间隔"]')?.textContent === (label === "关闭" ? "" : label), label);
+          assert.equal(await interval.evaluate((el) => { const probe = document.createElement("span"); probe.style.color = "var(--ok)"; el.append(probe); const green = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(el).color === green; }), label !== "关闭");
+        }
+        await interval.focus();
+        await page.keyboard.press("ArrowDown");
+        await page.getByRole("menuitemradio", {name:"15min",exact:true}).focus();
+        await page.keyboard.press("Enter");
+        await page.locator("[data-slot=dropdown-menu-content]").waitFor({state:"detached"});
+        await page.waitForFunction(() => document.querySelector('button[aria-label^="自动更新间隔"]')?.textContent === "15min");
         await page.mouse.move(0,0);
         await page.getByTestId("daily-chart").waitFor();
         await page.getByTestId("daily-chart").locator("text").first().waitFor();

@@ -63,3 +63,5 @@
 - 概览页头由 `PluginToolbar` 复用 `Switch`、`Dialog`、Base UI `RadioGroup` / `Radio`、`Input`、`Label`、`Tooltip`。卡片单选不维护自制键盘或焦点逻辑。
 - 每账号 `AccountRefresh` 复用两个相邻 `Button` 和 `DropdownMenuRadioGroup`。SIM 卡数用 outline `Button` 打开 `ScanDialog`，自动加入开关复用 `Checkbox`。
 - 本轮只实现插件；网站继续原导航与原账号控件。
+
+插件账号自动更新：`AccountRefresh` 在关闭时使用 `Button` 的 `outline`，开启时使用 `outline-success`（既有 `--ok` / `--ok-bg`）。所有 `DropdownMenuRadioItem` 设置 `closeOnClick`，包括已选项，复用组件库的收起和焦点恢复行为。

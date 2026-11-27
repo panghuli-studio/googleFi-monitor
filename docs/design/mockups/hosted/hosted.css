@@ -72,3 +72,7 @@
 @media (max-width: 420px) { .gate { padding: var(--s5) var(--s3); } }
 /* 视口窄于 360px 时 300px 的组件放不下，改用 Turnstile 的紧凑尺寸（size: compact，150×140，凭记忆，未对照官方文档） */
 @media (max-width: 359px) { .ts { width: 150px; height: 140px; flex-direction: column; justify-content: center; text-align: center; padding: var(--s3); } .ts .grow { text-align: center !important; } }
+
+.plugin-ext .updgroup:has(.updsel.on) { border-color: var(--ok); background: var(--ok-bg); }
+.plugin-ext .updgroup:has(.updsel.on) .btn { color: var(--ok); }
+.plugin-ext .updgroup:has(.updsel.on) .menuwrap { border-color: var(--ok); }
