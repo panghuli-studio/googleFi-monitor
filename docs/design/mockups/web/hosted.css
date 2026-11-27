@@ -245,3 +245,16 @@
 .fld.sess { display: flex; flex-direction: row; align-items: center; gap: var(--s3); }
 .fld.sess > label { white-space: nowrap; }
 .sessrow { align-items: center; row-gap: var(--s3); column-gap: var(--s6); }
+
+/* 列表行内直接增删标签：标签自带 ×，末尾「+」原地输入；多了换行，不折叠 */
+.objlist li:has(> .av) .c-role { flex-wrap: wrap; overflow: visible; row-gap: var(--s1); align-content: center; }
+.badge.tag .tagx { margin-right: -4px; }
+.badge.tag.addtag { cursor: pointer; min-width: 32px; min-height: 28px; justify-content: center; background: none; font: inherit; }
+.badge.tag.addtag:hover { color: var(--fg); border-style: solid; }
+.badge.tag.addtag:focus-visible, .tagx:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.badge.tag.adding { padding: 0 8px; border-color: var(--brand-text); }
+.badge.tag.adding .taginp { width: 84px; min-width: 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: var(--t-sm); outline: none; padding: 4px 0; }
+.badge.tag .tagx { width: 20px; height: 20px; }
+.web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) 308px 156px 72px; }
+@media (max-width: 760px) { .web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) auto; } }
+.taginp::-webkit-calendar-picker-indicator { display: none !important; }

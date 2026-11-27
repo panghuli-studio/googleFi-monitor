@@ -194,12 +194,14 @@ Object.assign(window.TIPS.items, {
 Object.assign(I, { "web.admin.tg.openbot": "在 Telegram 打开 {name} 的聊天" });
 
 Object.assign(I, {
- "web.tag.all": "全部", "web.tag.filter": "按标签筛选", "web.tag.manage": "管理标签", "web.tag.add": "添加标签", "web.tag.ph": "标签，回车添加",
+ "web.tag.all": "全部", "web.tag.filter": "按标签筛选", "web.tag.manage": "管理标签", "web.tag.add": "添加标签", "web.tag.ph": "标签，回车添加", "web.tag.ph.row": "新标签", "web.tag.removed": "已移除标签「{name}」",
  "web.tag.rm": "移除标签", "web.tag.rename": "重命名标签", "web.tag.del": "删除标签", "web.tag.count": "{n} 位成员", "web.tag.none": "还没有标签。在成员的编辑行里添加。",
  "web.tag.long": "标签最长 {n} 个字", "web.tag.dup": "已经有这个标签", "web.tag.max": "每位成员最多 {n} 个标签",
  "web.tag.del.t": "删除标签「{name}」？", "web.tag.del.b": "{n} 位成员会失去这个标签，成员本身不受影响。", "web.tag.del.go": "删除"
 });
 Object.assign(window.TIPS.items, {
+  tag_rm: { icon: "x", tip: "移除标签", desc: "从这位成员身上移除这个标签，可撤销" },
+  tag_add: { icon: "plus", tip: "添加标签", desc: "给这位成员加一个标签" },
   tag_manage: { icon: "pencil", tip: "管理标签", desc: "重命名或删除标签" },
   hd_m_tags_more: { icon: "tag", tip: "更多标签", desc: "这位成员还有其他标签，编辑查看全部" }
 });

@@ -14,7 +14,7 @@ let EXTS = [
   { id: "x1", name: "MacBook Air · Chrome", sync: 1 },
   { id: "x2", name: "Windows 台式机 · Chrome", sync: 26 }
 ];
-let editing = null, memberErr = {}, memberDraft = {}, tagFilter = null;
+let editing = null, memberErr = {}, memberDraft = {}, tagFilter = null, tagAdding = null, skipBlur = false;
 const MAX_TAGS = 5, TAG_LEN = 10;
 const allTags = () => { const n = new Map(); MEMBERS.forEach((m) => (m.tags || []).forEach((g) => n.set(g, (n.get(g) || 0) + 1))); return [...n].map(([name, count]) => ({ name, count })).sort((x, y) => y.count - x.count || x.name.localeCompare(y.name, "zh")); };
 let SESS = { idle: 7, max: 30 }, sessErr = "";
@@ -66,8 +66,11 @@ function adminPage() {
       : self ? `<button class="btn icon ghost dis" aria-disabled="true" aria-label="${TIPS.items.hd_m_self.tip}" data-tip-id="hd_m_self">${ic("trash")}</button>`
       : `<button class="btn icon ghost" data-act="del-member" data-k="${esc(m.email)}" aria-label="${t("hd.admin.del.go")} ${esc(m.email)}" data-tip-id="hd_m_del">${ic("trash")}</button>`;
     const edit = `<button class="btn icon ghost" data-act="edit-member" data-k="${esc(m.email)}" aria-label="${t("web.admin.edit")} ${esc(m.email)}" data-tip-id="pencil">${ic("pencil")}</button>`;
-    const shown = (m.tags || []).slice(0, 2), more = (m.tags || []).length - shown.length;
-    const role = (m.admin ? `<span class="badge brand">${ic("key")}${t("web.role.admin")}</span>` : "") + shown.map((g) => `<span class="badge tag">${ic("tag")}${esc(g)}</span>`).join("") + (more > 0 ? `<span class="badge tag more" role="img" aria-label="${(m.tags || []).slice(2).map(esc).join("、")}" data-tip-id="hd_m_tags_more">+${more}</span>` : "");
+    const tagList = (m.tags || []).map((g) => `<span class="badge tag">${ic("tag")}${esc(g)}<button type="button" class="tagx" data-act="row-tag-rm" data-k="${esc(m.email)}" data-t="${esc(g)}" aria-label="${t("web.tag.rm")} ${esc(g)}" data-tip-id="tag_rm">${ic("x")}</button></span>`).join("");
+    const addTagCtl = tagAdding === m.email
+      ? `<span class="badge tag adding"><input id="rt-in" class="taginp" type="text" maxlength="${TAG_LEN}" autocomplete="off" list="taglist" aria-label="${t("web.tag.add")}" placeholder="${t("web.tag.ph.row")}"></span><datalist id="taglist">${allTags().filter((g) => !(m.tags || []).includes(g.name)).map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist>`
+      : (m.tags || []).length >= MAX_TAGS ? "" : `<button type="button" class="badge tag addtag" data-act="row-tag-add" data-k="${esc(m.email)}" aria-label="${t("web.tag.add")}" data-tip-id="tag_add">${ic("plus")}</button>`;
+    const role = (m.admin ? `<span class="badge brand">${ic("key")}${t("web.role.admin")}</span>` : "") + tagList + addTagCtl;
     const tg = m.tg ? `<button type="button" class="badge tglink" data-act="copy-val" data-v="${esc(m.tg)}" aria-label="${t("web.admin.tg.copy")} ${esc(m.tg)}" data-tip-id="hd_m_tgcopy">${ic("send")}<span class="num">${esc(m.tg)}</span></button>` : "";
     const name = m.nick ? `<b>${esc(m.nick)}</b><span class="sm muted"> · ${esc(m.email)}</span>` : esc(m.email);
     if (editing === m.email) return `<li class="editing">${memberForm()}</li>`;
@@ -160,7 +163,21 @@ function addTag(raw) {
   else memberDraft.tags = [...memberDraft.tags, name];
   window.render(); app.querySelector("#mf-tagin")?.focus(); return !memberErr.tags;
 }
+function commitRowTag(raw, keepOpen) {
+  const m = MEMBERS.find((x) => x.email === tagAdding); const name = raw.trim().replace(/^#/, "");
+  if (!m || !name) { tagAdding = null; window.render(); return; }
+  const bad = [...name].length > TAG_LEN ? t("web.tag.long", { n: TAG_LEN }) : m.tags.includes(name) ? t("web.tag.dup") : m.tags.length >= MAX_TAGS ? t("web.tag.max", { n: MAX_TAGS }) : "";
+  if (bad) { toastMsg(bad, null, "bad"); } else m.tags.push(name);
+  if (!keepOpen || m.tags.length >= MAX_TAGS) tagAdding = null;
+  skipBlur = true; window.render(); setTimeout(() => { skipBlur = false; }, 0); app.querySelector("#rt-in")?.focus();
+}
+app.addEventListener("focusout", (e) => { if (e.target.id === "rt-in" && !skipBlur && tagAdding) commitRowTag(e.target.value, false); });
 app.addEventListener("keydown", (e) => {
+  if (e.target.id === "rt-in") {
+    if (e.key === "Enter" || e.key === "," || e.key === "，") { e.preventDefault(); commitRowTag(e.target.value, true); }
+    else if (e.key === "Escape") { e.preventDefault(); skipBlur = true; tagAdding = null; window.render(); setTimeout(() => { skipBlur = false; }, 0); }
+    return;
+  }
   if (e.target.id !== "mf-tagin") return;
   if (e.key === "Enter" || e.key === "," || e.key === "，") { e.preventDefault(); addTag(e.target.value); }
   else if (e.key === "Backspace" && !e.target.value) { grabDraft(); if (memberDraft.tags.length) { memberDraft.tags = memberDraft.tags.slice(0, -1); window.render(); app.querySelector("#mf-tagin")?.focus(); } }
@@ -188,6 +205,12 @@ app.addEventListener("click", (e) => {
   if (a === "web-retry") S.set({ data: "ready" });
   else if (a === "logout") { closeMenus(); location.href = `site.html?set=theme:${S.get("theme")}`; }
   else if (a === "unpair") { const x = EXTS.find((v) => v.id === el.dataset.k); confirmDialog(t("hd.ext.unpair.t", { name: esc(x.name) }), t("hd.ext.unpair.b"), t("hd.ext.unpair.go"), () => { EXTS = EXTS.filter((v) => v !== x); if (!EXTS.length) S.set({ exts: "0" }); else window.render(); }); }
+  else if (a === "row-tag-rm") {
+    const m = MEMBERS.find((x) => x.email === el.dataset.k), g = el.dataset.t, idx = m.tags.indexOf(g);
+    m.tags.splice(idx, 1); window.render();
+    toastMsg(t("web.tag.removed", { name: esc(g) }), () => { if (!m.tags.includes(g)) { m.tags.splice(Math.min(idx, m.tags.length), 0, g); window.render(); } });
+  }
+  else if (a === "row-tag-add") { tagAdding = el.dataset.k; window.render(); app.querySelector("#rt-in")?.focus(); }
   else if (a === "tag-filter") { tagFilter = el.dataset.k === "" ? null : (tagFilter === el.dataset.k ? null : el.dataset.k); window.render(); }
   else if (a === "tag-rm") { grabDraft(); memberDraft.tags = memberDraft.tags.filter((g) => g !== el.dataset.k); window.render(); app.querySelector("#mf-tagin")?.focus(); }
   else if (a === "tag-manage") manageTags();
