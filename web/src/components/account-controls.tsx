@@ -2,9 +2,13 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { ArrowLeftRight, Check, LogIn, Pencil, RefreshCw, ScanFace, ShieldAlert, ShieldCheck, UserCheck, UserPlus, X } from "lucide-react"
+import { ArrowLeftRight, LogIn, Pencil, RefreshCw, ScanFace, ShieldAlert, ShieldCheck, UserCheck, UserPlus } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { cn } from "cn"
 import { api, isExtensionRuntime, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { accountName, telegramIdOf } from "@/lib/usage-view"
@@ -26,36 +30,73 @@ function useFlag(refresh: () => void) {
   }
 }
 
+const PLAN_ERROR = "套餐流量需为 1–10000 的整数"
+const validPlan = (v: string) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 10000
+
 export function AccountName({ state, account, refresh }: { state: AppState; account: AccountView; refresh: () => void }) {
-  const [editing, setEditing] = useState(false)
-  const [value, setValue] = useState("")
-  const save = async () => {
-    try {
-      await api(`/api/accounts/${account.id}`, { method: "PUT", body: { name: value } })
-      setEditing(false)
-      refresh()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e))
-    }
-  }
-  if (!editing) {
-    return (
-      <div className="flex items-center gap-1">
-        <h2 className="min-w-0 truncate font-semibold" title={accountName(state, account)}>{accountName(state, account)}</h2>
-        <button type="button" className={cn(ICON_BTN, "text-muted-foreground opacity-60 hover:opacity-100 focus-visible:opacity-100")} aria-label={`重命名 ${accountName(state, account)}`} title="重命名" onClick={() => { setValue(accountName(state, account)); setEditing(true) }}><Pencil className="size-[18px]" /></button>
-      </div>
-    )
-  }
+  const [open, setOpen] = useState(false)
+  const name = accountName(state, account)
   return (
-    <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <label className="sr-only" htmlFor={`an-${account.id}`}>账号名称</label>
-      <input id={`an-${account.id}`} autoFocus maxLength={30} className="min-h-9 w-40 rounded-[14px] border bg-card px-3" value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setEditing(false) }} />
-      <button type="submit" className={ICON_BTN} aria-label="保存名称" title="保存"><Check className="size-[18px]" /></button>
-      <button type="button" className={ICON_BTN} aria-label="取消" title="取消" onClick={() => setEditing(false)}><X className="size-[18px]" /></button>
-    </form>
+    <div className="flex items-center gap-1">
+      <h2 className="min-w-0 truncate font-semibold" title={name}>{name}</h2>
+      <Button type="button" variant="ghost" size="icon-lg" className="rounded-full text-muted-foreground opacity-60 hover:opacity-100 focus-visible:opacity-100" aria-label={`重命名 ${name}`} title="重命名" onClick={() => setOpen(true)}>
+        <Pencil className="size-[18px]" />
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>{open && <AccountForm account={account} name={name} onClose={() => setOpen(false)} refresh={refresh} />}</DialogContent>
+      </Dialog>
+    </div>
   )
 }
 
+function AccountForm({ account, name, onClose, refresh }: { account: AccountView; name: string; onClose: () => void; refresh: () => void }) {
+  const [value, setValue] = useState(name)
+  const [plan, setPlan] = useState(account.planGb === null ? "" : String(account.planGb))
+  const [error, setError] = useState("")
+  const [saving, setSaving] = useState(false)
+  const save = async () => {
+    const trimmed = plan.trim()
+    if (trimmed !== "" && !validPlan(trimmed)) {
+      setError(PLAN_ERROR)
+      return
+    }
+    setSaving(true)
+    try {
+      await api(`/api/accounts/${account.id}`, { method: "PUT", body: { ...(value !== name && { name: value }), planGb: trimmed === "" ? null : Number(trimmed) } })
+      onClose()
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <form noValidate onSubmit={(e) => { e.preventDefault(); void save() }} className="grid gap-4">
+      <DialogHeader>
+        <DialogTitle>编辑 {name}</DialogTitle>
+      </DialogHeader>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor={`an-${account.id}`}>账号名称</FieldLabel>
+          <Input id={`an-${account.id}`} maxLength={30} autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
+        </Field>
+        <Field data-invalid={!!error}>
+          <FieldLabel htmlFor={`plan-${account.id}`}>套餐流量</FieldLabel>
+          <div className="flex items-center gap-2">
+            <Input id={`plan-${account.id}`} type="number" min={1} max={10000} step={1} inputMode="numeric" aria-invalid={!!error} aria-describedby={`plan-unit-${account.id}`} value={plan} onChange={(e) => { setPlan(e.target.value); setError("") }} />
+            <span id={`plan-unit-${account.id}`} className="text-sm text-muted-foreground">GB</span>
+          </div>
+          <FieldError>{error}</FieldError>
+        </Field>
+      </FieldGroup>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>取消</Button>
+        <Button type="submit" disabled={saving}>保存</Button>
+      </DialogFooter>
+    </form>
+  )
+}
 
 export function LoginMenu({ account, refresh, relogin }: { account: AccountView; refresh: () => void; relogin: () => void }) {
   const setFlag = useFlag(refresh)

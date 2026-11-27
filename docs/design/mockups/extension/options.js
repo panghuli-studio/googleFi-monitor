@@ -6,7 +6,7 @@ const route = () => { const r = location.hash.replace("#/", ""); return routes.i
 const BOT = "my_fi_monitor_bot";
 const MAX_ACCOUNTS = 5;
 const isWeb = () => S.get("host") === "web";
-let chartCard = "all", focusCard = null, collapsed = new Set(), chartAcct = "a1", renaming = null, replacing = false, tokState = "idle", tokenErr = false, tgOpen = false;
+let chartCard = "all", focusCard = null, collapsed = new Set(), chartAcct = "a1", replacing = false, tokState = "idle", tokenErr = false, tgOpen = false;
 let ivValue = "1", ivUnit = "hour", ivError = "", pairing = false, scanned = new Set(), dlg = null;
 
 /* ---------- 小工具 ---------- */
@@ -78,7 +78,7 @@ function connCell(c) {
   return `<button class="btn icon ghost conn" data-act="dc" data-k="${c.id}" aria-label="${t("conn.go")} ${esc(c.name)}" data-tip-id="conn_on">${ic("plug")}</button>`;
 }
 function periodBar(a, cs) {
-  const used = cs.reduce((s, c) => s + c.used, 0), limit = cs.reduce((s, c) => s + c.limit, 0);
+  const used = cs.reduce((s, c) => s + c.used, 0), limit = a.plan ?? cs.reduce((s, c) => s + c.limit, 0);
   const p = limit ? Math.round((used / limit) * 100) : 0, w = Math.min(p, 100);
   const range = `${dayLabel(a, 0)}–${dayLabel(a, a.cycle.days - 1)}`;
   const label = t("pbar.aria", { used: f2(used), limit, p, n: a.cycle.daysLeft });
@@ -89,9 +89,7 @@ function acctGroup(a, i) {
   const open = !collapsed.has(a.id), tid = `tbl-${a.id}`;
   const cs = sorted(a.id), loginBad = S.get("health") === "login" && i === 0;
   const busy = S.get("busy") === "1";
-  const nameBlock = renaming === a.id
-    ? `<form class="row" data-act="rename" data-k="${a.id}" style="gap:var(--s1)"><label class="sr" for="an-${a.id}">${t("acct.name")}</label><input id="an-${a.id}" class="inp" maxlength="30" value="${esc(a.name)}" autofocus><button class="btn icon ghost" aria-label="${t("save")}" title="${t("save")}">${ic("check")}</button><button type="button" class="btn icon ghost" data-act="rename-cancel" aria-label="${t("cancel")}" title="${t("cancel")}">${ic("x")}</button></form>`
-    : `<span class="row" style="gap:var(--s1)"><h2>${esc(a.name)}</h2>${ibtn("pencil", `${t("acct.rename")} ${esc(a.name)}`, "rename-start", `data-k="${a.id}"`)}</span>`;
+  const nameBlock = `<span class="row" style="gap:var(--s1)"><h2>${esc(a.name)}</h2>${ibtn("pencil", `${t("acct.rename")} ${esc(a.name)}`, "rename-start", `data-k="${a.id}"`)}</span>`;
   const fold = `<button class="btn icon ghost" data-act="fold" data-k="${a.id}" aria-expanded="${open}" aria-controls="${tid}" aria-label="${open ? t("fold") : t("unfold")} ${esc(a.name)}" title="${open ? t("fold") : t("unfold")}"><span class="chev ${open ? "" : "shut"}">${ic("chevron")}</span></button>`;
   const cnt = `<span class="meta" role="img" aria-label="${t("pop.cards", { n: cs.length })}" data-tip-id="cards_n" data-tip-v="${cs.length}">${ic("sim")}${cs.length}</span>`;
   const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${scanMenu(a)}</div>`;
@@ -277,6 +275,20 @@ function toastMsg(m, undo, kind) { const n = document.createElement("div"); n.cl
 function openDialog(html, onClose) { dlg?.remove(); dlg = document.createElement("dialog"); dlg.innerHTML = html; document.body.append(dlg); const mine = dlg; mine.addEventListener("close", () => { mine.remove(); if (dlg === mine) dlg = null; onClose?.(); }); mine.showModal(); return mine; }
 const footer = (cancel, ok, okCls = "primary", okExtra = "") => `<div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${cancel}</button><button class="btn ${okCls}" value="ok" ${okExtra}>${ok}</button></div>`;
 
+function renameDialog(a) {
+  const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${t("edit")} ${esc(a.name)}</h2>
+    <div class="field"><label for="an">${t("acct.name")}</label><input id="an" class="inp" maxlength="30" autocomplete="off" value="${esc(a.name)}"></div>
+    <div class="field"><label for="plan">${t("acct.plan")}</label><div class="row" style="gap:var(--s1)"><input id="plan" class="inp num" style="flex:1" type="number" min="1" max="10000" step="1" inputmode="numeric" aria-describedby="plan-e" value="${a.plan ?? ""}"><span class="muted">GB</span></div><span class="err" id="plan-e" role="alert" hidden>${t("acct.planBad")}</span></div>
+    ${footer(t("cancel"), t("set.save"))}</form>`);
+  const plan = d.querySelector("#plan");
+  d.querySelector("form").addEventListener("submit", (e) => {
+    if (e.submitter?.value !== "ok") return;
+    const v = plan.value.trim(), n = Number(v);
+    if (v && !(Number.isInteger(n) && n >= 1 && n <= 10000)) { e.preventDefault(); d.querySelector("#plan-e").hidden = false; plan.setAttribute("aria-invalid", "true"); plan.focus(); return; }
+    a.name = d.querySelector("#an").value.trim() || a.name; a.plan = v ? n : null;
+    setTimeout(render, 0); toastMsg(t("set.saved"));
+  });
+}
 function editCardDialog(c) {
   const a = D.accounts.find((x) => x.id === c.acct);
   const opts = [...D.contacts].sort((x, y) => Number(!!y.isMain) - Number(!!x.isMain));
@@ -434,8 +446,7 @@ app.addEventListener("click", (e) => {
   else if (a === "theme-set") { closeMenus(); S.set({ theme: el.dataset.v }); }
   else if (a === "toggle-alert") { const c = cardOf(el); c.alerts = c.alerts === false; render(); }
   else if (a === "fold") { collapsed.has(el.dataset.k) ? collapsed.delete(el.dataset.k) : collapsed.add(el.dataset.k); render(); }
-  else if (a === "rename-start") { renaming = el.dataset.k; render(); app.querySelector(`#an-${renaming}`)?.focus(); }
-  else if (a === "rename-cancel") { renaming = null; render(); }
+  else if (a === "rename-start") renameDialog(acctOf(el));
   else if (a === "relogin") { closeMenus(); relogin(); }
   else if (a === "rescan") { closeMenus(); const acct = acctOf(el); const b = app.querySelector(".scanbtn"); b?.classList.add("spin"); setTimeout(() => { b?.classList.remove("spin"); scanDialog(acct); }, 900); }
   else if (a === "autologin-set") { acctOf(el).autologin = el.dataset.v === "1"; render(); }
@@ -468,7 +479,6 @@ app.addEventListener("click", (e) => {
 app.addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target;
-  if (f.dataset.act === "rename") { acctOf(f).name = f.querySelector("input").value.trim() || acctOf(f).name; renaming = null; render(); toastMsg(t("set.saved")); }
   if (f.dataset.act === "save-iv") {
     const n = Number(ivValue), mins = ivUnit === "hour" ? n * 60 : n, r = Math.round(mins);
     if (!ivValue.trim() || !Number.isFinite(n) || Math.abs(mins - r) > 1e-6 || r < 1 || r > 1440) { ivError = t("iv.bad"); render(); return; }
