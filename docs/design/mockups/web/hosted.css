@@ -111,3 +111,34 @@
 .platform-components { list-style:none; padding:0; margin:0; }
 .platform-components li { display:flex; align-items:center; justify-content:space-between; gap:var(--s3); padding:var(--s3) 0; border-bottom:1px solid var(--line); }
 @media(max-width:760px) { .platform-config > div { grid-template-columns:1fr; gap:var(--s1); } }
+
+/* ===== 2026-11-27 重做：登录页卡片、管理端 ===== */
+.badge.brand { background: var(--surface-2); color: var(--brand-text); }
+.adminbadge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: var(--t-sm); font-weight: 600; white-space: nowrap; }
+.adminbadge svg { width: 14px; height: 14px; }
+@media (max-width: 480px) { .page-head:has(.adminbadge) .brandname { display: none; } }
+.objlist .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--brand-text); font-weight: 600; font-size: var(--t-sm); flex: none; }
+.web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) auto 40px; }
+@media (max-width: 760px) {
+  .web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) 40px; }
+  .web-prototype .objlist li:has(> .av) .who, .web-prototype .objlist li:has(> .av) .metas { grid-column: 2; }
+  .web-prototype .objlist li:has(> .av) .av { grid-row: 1; grid-column: 1; }
+  .web-prototype .objlist li:has(> .av) .ops { grid-column: 3; grid-row: 1; }
+}
+.platform-config > div:last-child { border-bottom: 0; }
+
+/* 登录页：品牌卡片、页脚 */
+.landing { grid-auto-flow: row; align-content: center; gap: var(--s5); }
+.lcard.group { width: min(420px, 100%); padding: var(--s6) var(--s5); border: 1px solid var(--line); text-align: left; justify-items: stretch; gap: var(--s5); }
+.lhead { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; }
+.lhead .brand-icon { width: 48px; height: 48px; border-radius: 14px; font-size: 24px; }
+.lhead .titles { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.lhead h1 { font-size: var(--t-lg); }
+.lbody { display: grid; gap: var(--s3); }
+.lbody .gbtn { width: 100%; min-width: 0; }
+.lbody .btn { width: 100%; }
+.lfoot { display: flex; gap: var(--s5); justify-content: center; flex-wrap: wrap; }
+.lfoot a { display: inline-flex; align-items: center; gap: var(--s2); color: var(--fg-2); font-size: var(--t-sm); text-decoration: none; min-height: 36px; }
+.lfoot a:hover { color: var(--fg); }
+.lfoot a:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; border-radius: 6px; }
+.gate .envrow { display: flex; justify-content: center; }
