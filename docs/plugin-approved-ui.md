@@ -30,3 +30,5 @@
 发现的两个根因：375px 导航沿用桌面 16px 内边距，最后一项超出；现按原型窄屏 8px、13px 字号、4px 间隔。弹窗 `size-8` 被无层叠层的共享 `.brand-icon {width:40px}` 覆盖，Chromium/Firefox 均实测 40px；用弹窗限定选择器恢复 32px，避免改变设置页品牌图标。
 
 图表的 `100.00 GB` 实测被 Recharts 在空格处分成两个 `tspan`，原因是固定 60px 轴宽不足。插件改用 Recharts 3.8.0 已提供的 `YAxis width="auto"`，由库计算刻度实际宽度，矩阵同时断言 GB 单行且边界位于图表内。网站暂不改。
+
+原型的 `hosted/ext.html` 与其引用的 `extension/proto.css`、`i18n.js`、`data.js`、`state.js`、`proto.js`、`tip.js`、`options.js` 必须来自同一个已认可设计提交。设计对照先验证四项导航，避免混入旧版基本设置导航和可见表头。弹窗在有本机登录态时，显式“重试”走手动采集，不等待下一次自动间隔；自动打开检查仍受账号间隔控制。

@@ -160,10 +160,12 @@ try {
   await cached.cachedCards(failing);
   await failing.getByRole("button", { name: "重试", exact: true }).waitFor();
   await snapshot(failing, "refresh-failed");
-  await cached.worker.evaluate(() => { globalThis.popupFi.fail = false; globalThis.popupClock += 7 * 3600_000; });
+  const readsBeforeRetry = await cached.worker.evaluate(() => globalThis.popupFi.reads);
+  await cached.worker.evaluate(() => { globalThis.popupFi.fail = false; });
   await failing.getByRole("button", { name: "重试", exact: true }).click();
   await failing.getByRole("alert").filter({ hasText: "刷新失败" }).waitFor({ state: "hidden" });
   await cached.cachedCards(failing);
+  assert.equal(await cached.worker.evaluate(() => globalThis.popupFi.reads), readsBeforeRetry + 1, "显式重试必须立即读取，不能因刚失败还未到自动间隔而跳过");
   const overviewUrl = `chrome-extension://${cached.id}/options.html#overview`;
   const gear = (page) => page.getByRole("button", { name: "打开概览", exact: true });
   assert.equal(await failing.getByRole("button", { name: "设置", exact: true }).count(), 0);

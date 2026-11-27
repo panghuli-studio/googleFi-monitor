@@ -89,11 +89,6 @@ export function Popup() {
     })();
     return () => { active = false; };
   }, [attempt, mutate]);
-  const retry = () => {
-    setChecking(true);
-    setCheckError(null);
-    setAttempt((value) => value + 1);
-  };
   const collect = async () => {
     setBusy(true);
     try {
@@ -106,6 +101,12 @@ export function Popup() {
       await mutate();
     } catch (err) { toast.error(err instanceof Error ? err.message : String(err)); }
     finally { setBusy(false); }
+  };
+  const retry = () => {
+    if (state?.account.loginStored) { void collect(); return; }
+    setChecking(true);
+    setCheckError(null);
+    setAttempt((value) => value + 1);
   };
   const running = Boolean(state && state.accounts.some((a) => a.loginOk === true) && state.cards.length > 0);
   const worst = state ? bySeverity(state.cards).find((c) => levelOf(c) !== "ok") : undefined;
@@ -127,7 +128,7 @@ export function Popup() {
       </div>
       {!hosted && running && (fix ? fix : <IconButton tip="update" variant="default" disabled={busy || checking} icon={<RefreshCw className={busy || checking ? "motion-safe:animate-spin" : ""} />} onClick={() => void collect()} />)}
     </header>
-    {!hosted && checkError && <Strip tone="warn" action={<Button type="button" variant="ghost" size="sm" className="shrink-0 text-(--brand-text)" onClick={retry}>重试</Button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
+    {!hosted && checkError && <Strip tone="warn" action={<Button type="button" variant="ghost" size="sm" className="shrink-0 text-(--brand-text)" disabled={busy || checking} onClick={retry}>重试</Button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
     {hosted && state ? <HostedOverview state={state} refresh={() => void mutate()} compact /> : !state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><Button type="button" variant="outline" className="mt-3" onClick={() => void mutate()}>重试</Button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? checking ? <p role="status" className="rounded-[14px] bg-card px-4 py-3 text-sm text-muted-foreground">正在检查已有的 Google Fi 登录状态…</p> : checkError ? null : <SetupView state={state} /> : <>
       {!state.readiness.ready && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><Info aria-hidden className="size-4 shrink-0 text-(--warn)" /><span className="grow">设置还没有完成：{state.readiness.missing[0]}</span><Button type="button" variant="ghost" size="sm" className="text-(--brand-text)" onClick={() => openOptions("#settings")}>继续设置</Button></div>}
       {incident && <Strip tone="bad">{incident.title}{state.incidents.length > 1 ? `等 ${state.incidents.length} 项` : ""}</Strip>}

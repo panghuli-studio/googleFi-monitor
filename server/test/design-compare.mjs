@@ -1,6 +1,7 @@
 /* global chrome, indexedDB, document, getComputedStyle, console, process */
 // Renders the approved mockup and the real options page in the same state and prints measured differences.
 // Usage: npm run build:extension && node server/test/design-compare.mjs
+import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -142,6 +143,7 @@ for (const [index, screen] of SCREENS.entries()) {
     await a.setViewportSize({ width: 1100, height: 900 });
     await a.goto(`${mock}?set=${screen.set},accts:2${screen.mock}`);
     await a.waitForSelector(".layout");
+    assert.deepEqual((await a.locator(".nav .tab").allTextContents()).map((text) => text.trim()), ["概览", "联系人", "提醒记录", "常见问题"], "原型依赖必须与已认可的四项导航版本一致");
     await a.screenshot({ path: join(output, `mock-${slug}.png`) });
     const b = await context.newPage();
     await b.setViewportSize({ width: 1100, height: 900 });
