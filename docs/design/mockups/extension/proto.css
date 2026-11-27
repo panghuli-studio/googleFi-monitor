@@ -614,7 +614,15 @@ dialog .remote { aspect-ratio: 16 / 10; border-radius: 11.2px; }
 
 .tone-bad { color: var(--bad); }
 
-/* 更新用量按钮：开启自动更新时右下角 auto 角标 */
-.updbtn { position: relative; }
-.updbtn .autotag { position: absolute; right: 0; bottom: 1px; font: 600 9px/1 system-ui, sans-serif; padding: 1px 3px; border-radius: 4px; background: var(--ok-bg); color: var(--ok); letter-spacing: 0; }
+/* 更新用量：参照 Grafana 的刷新选择器，两个按钮连成一组 */
+/* 不用 overflow:hidden 做圆角：会把下拉菜单裁掉；圆角落在两端的按钮上 */
+.updgroup { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: var(--r); }
+.updgroup .btn { border: 0; border-radius: 0; min-height: 32px; }
+.updgroup > .btn:first-child { border-radius: calc(var(--r) - 1px) 0 0 calc(var(--r) - 1px); }
+.updgroup .menuwrap > .btn { border-radius: 0 calc(var(--r) - 1px) calc(var(--r) - 1px) 0; }
+.updgroup .btn.icon { width: 34px; padding: 0; }
+.updgroup .menuwrap { display: inline-flex; border-left: 1px solid var(--line); }
+.updsel { padding: 0 var(--s2); gap: 2px; font-size: var(--t-sm); font-variant-numeric: tabular-nums; color: var(--fg-2); }
+.updsel.on { color: var(--ok); }
+.updsel svg { width: 14px; height: 14px; }
 .cntbtn { min-height: 32px; padding: 0 var(--s1); gap: 2px; border: 0; color: var(--fg-2); }
