@@ -28,7 +28,10 @@ const msep = `<div class="menusep" role="separator"></div>`;
 function loginMenu(a, bad) {
   const label = bad ? t("login.bad") : t("login.ok");
   const auto = isWeb() ? "" : msep + mradio("autologin-set", a.id, !a.autologin, `${t("login.auto")}：${t("scan.off")}`, 0) + mradio("autologin-set", a.id, a.autologin, `${t("login.auto")}：${t("login.on")}`, 1);
-  return menu(bad ? "tone-warn" : "tone-ok", bad ? "shieldalert" : "shieldcheck", label, mitem("relogin", a.id, "shieldcheck", t("set.s1.redo")) + auto, bad ? "login_bad" : "login_ok", hostedLock());
+  // 登录状态用图标加文字（用户 2026-11-27：只有盾牌图标看不出是登录态）；失效时直接点它去重新登录，不再藏进菜单
+  const dis = hostedLock();
+  if (bad) return `<button class="btn loginst bad ${dis ? "dis" : ""}" data-act="relogin" data-k="${a.id}" aria-label="${label}" ${dis ? 'aria-disabled="true"' : ""} data-tip-id="${dis ? "hosted" : "login_bad"}">${ic("shieldalert")}<span>${t("login.badShort")}</span></button>`;
+  return `<span class="menuwrap"><button class="btn ghost loginst ok ${dis ? "dis" : ""}" aria-haspopup="menu" aria-expanded="false" data-act="menu" aria-label="${label}" ${dis ? 'aria-disabled="true"' : ""} data-tip-id="${dis ? "hosted" : "login_ok"}">${ic("shieldcheck")}<span>${t("login.ok")}</span></button><div class="menupanel" role="menu" hidden>${mitem("relogin", a.id, "shieldcheck", t("set.s1.redo")) + auto}</div></span>`;
 }
 function scanMenu(a) {
   const st = a.auto ? t("scan.state.on") : t("scan.state.off");
