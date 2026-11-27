@@ -106,12 +106,14 @@ try {
   const generated = invites();
   await page.screenshot({ path: join(output, "confirm-1280.png"), fullPage: true });
   await axe(page, "确认链接弹窗无障碍");
-  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: /待 Telegram 确认，连接设置$/ }).waitFor();
   await status.click();
 
   for (let i = 0; i < 3; i++) {
-    await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
     await status.click();
     await dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true }).waitFor();
     assert.equal(await anchor.getAttribute("href"), first, "重新打开弹窗复用同一链接");
@@ -129,7 +131,8 @@ try {
   await anchor.waitFor();
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "confirm-375.png"), fullPage: true });
-  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1280, height: 900 });
 
   const token = new URL(first).searchParams.get("start");

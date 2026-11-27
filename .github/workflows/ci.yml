@@ -15,7 +15,8 @@ permissions:
 jobs:
   checks:
     name: lint / typecheck / test / build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, panghuli-lxd]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,9 +36,8 @@ jobs:
 
   browser:
     name: playwright 浏览器脚本
-    runs-on: ubuntu-latest
-    # 还没在 runner 上证明稳定；稳定后去掉 continue-on-error 并设为必需检查
-    continue-on-error: true
+    runs-on: [self-hosted, Linux, X64, panghuli-lxd]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
