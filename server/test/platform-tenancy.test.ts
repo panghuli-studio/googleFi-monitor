@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { test, mock } from "node:test";
 import { BotRunner } from "../src/bot.ts";
 import { HostingPlatform, platformDataDirectory } from "../src/platform.ts";
+import { PlatformAuthError } from "../src/platform-auth.ts";
 import type { PlatformIdentityProvider, PlatformUser } from "../src/platform-contract.ts";
 import { Service } from "../src/service.ts";
 import type { LoginSession } from "../src/login.ts";
@@ -33,7 +34,7 @@ function setup() {
     responseHeaders: () => new Headers(),
     isAllowed: (email) => allowed.has(email),
     sessionActive: (sessionId, userId) => Object.values(users).some((user) => user.sessionId === sessionId && user.id === userId && allowed.has(user.email)),
-    listAllowlist: () => [], addAllowed: () => { throw new Error("unused"); }, removeAllowed: () => {},
+    listAllowlist: () => [], addAllowed: () => { throw new Error("unused"); }, updateMember: () => { throw new Error("unused"); }, removeAllowed: () => {}, sessionSettings: () => ({ idleDays: 7, maxDays: 30 }), setSessionSettings: () => { throw new Error("unused"); },
   };
   const root = mkdtempSync(join(tmpdir(), "fi-platform-test-"));
   let localReads = 0;
@@ -64,7 +65,7 @@ function setup() {
     setSetting(svc.db, "storage_state", JSON.stringify({ cookies: [{ name: "SID", value: `${user}-session-cookie-secret`, domain: ".google.com", path: "/", expires: -1, httpOnly: true, secure: true, sameSite: "Lax" }], origins: [] }));
     source.close();
   };
-  return { platform, root, services, allowed, call, svcFor, seed, sends, reads: () => localReads };
+  return { platform, auth, root, services, allowed, call, svcFor, seed, sends, reads: () => localReads };
 }
 
 test("platform authenticates each request and isolates users, secrets, pairing, bots and revoked membership", async (t) => {
@@ -169,4 +170,24 @@ test("two official-bot users start only one Telegram poller", async (t) => {
   await s.platform.start();
   await s.platform.start();
   assert.deepEqual(tokens, ["111111:OFFICIAL_TOKEN_FOR_TEST_ONLY"]);
+});
+
+test("member profile and session settings routes require a session and the same origin, and map errors to their status", async (t) => {
+  const s = setup();
+  t.after(() => s.platform.close());
+  const seen: unknown[] = [];
+  s.auth.updateMember = (actor, email, profileInput) => { seen.push([actor.email, email, profileInput]); if (email === "ghost@example.test") throw new PlatformAuthError("这个邮箱不在白名单里", 404); return { email, admin: false, source: "database", createdAt: 1, nickname: "N", tgId: "123456" }; };
+  s.auth.setSessionSettings = (_actor, input) => { seen.push(input); if (input.idleDays === 99) throw new PlatformAuthError("空闲天数不能超过最长天数", 400); return { idleDays: 3, maxDays: 10 }; };
+  assert.equal((await s.call(null, "PATCH", "/platform/allowlist/bob%40example.test", { nickname: "N" })).status, 401);
+  assert.equal((await s.call(null, "PUT", "/platform/settings", { idleDays: 3, maxDays: 10 })).status, 401);
+  assert.equal((await s.call("alice", "PATCH", "/platform/allowlist/bob%40example.test", { nickname: "N" }, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await s.call("alice", "PUT", "/platform/settings", { idleDays: 3, maxDays: 10 }, { origin: "https://evil.example" })).status, 403);
+  assert.equal(seen.length, 0, "rejected requests never reach the provider");
+  const patched = await s.call("alice", "PATCH", "/platform/allowlist/bob%40example.test", { nickname: "N", tgId: "123456" });
+  assert.equal(patched.status, 200);
+  assert.deepEqual(seen[0], ["alice@example.test", "bob@example.test", { nickname: "N", tgId: "123456" }]);
+  assert.equal((await s.call("alice", "PATCH", "/platform/allowlist/ghost%40example.test", {})).status, 404);
+  assert.equal((await s.call("alice", "GET", "/platform/settings")).status, 200);
+  assert.equal((await s.call("alice", "PUT", "/platform/settings", { idleDays: 3, maxDays: 10 })).status, 200);
+  assert.equal((await s.call("alice", "PUT", "/platform/settings", { idleDays: 99, maxDays: 10 })).status, 400);
 });

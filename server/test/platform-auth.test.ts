@@ -199,3 +199,63 @@ test("Turnstile hostname and action cannot be replayed across environments or fo
     }
   } finally { auth.close(); }
 });
+
+const asError = (status: number) => (error: unknown) => error instanceof PlatformAuthError && error.status === status;
+
+test("member nickname and Telegram ID are validated, editable for every member and dropped on removal", async () => {
+  const auth = await createPlatformAuth(options());
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    assert.deepEqual(auth.listAllowlist(admin).map((e) => [e.nickname, e.tgId]), [["", ""]]);
+    const added = auth.addAllowed(admin, "member@example.com", { nickname: " Alice ", tgId: "200300400" });
+    assert.equal(added.nickname, "Alice");
+    assert.equal(added.tgId, "200300400");
+    assert.equal(auth.updateMember(admin, "ADMIN@example.com", { nickname: "我" }).nickname, "我", "environment admins can edit their own profile");
+    assert.equal(auth.updateMember(admin, "member@example.com", { tgId: "" }).tgId, "", "empty clears the ID");
+    assert.equal(auth.updateMember(admin, "member@example.com", { tgId: "" }).nickname, "Alice", "omitted fields stay unchanged");
+    for (const tgId of ["1234", "1234567890123456", "12ab5", "@alice", 12345]) assert.throws(() => auth.updateMember(admin, "member@example.com", { tgId }), asError(400), String(tgId));
+    assert.throws(() => auth.updateMember(admin, "member@example.com", { nickname: "字".repeat(21) }), asError(400));
+    assert.throws(() => auth.addAllowed(admin, "bad@example.com", { tgId: "abc" }), asError(400));
+    assert.equal(auth.isAllowed("bad@example.com"), false, "a rejected profile must not leave the member added");
+    assert.throws(() => auth.updateMember(admin, "stranger@example.com", { nickname: "x" }), asError(404));
+    const memberLogin = await flow(auth, "member@example.com");
+    const member = (await auth.user(sessionRequest(auth, memberLogin.cookie)))!;
+    assert.throws(() => auth.updateMember(member, "member@example.com", { nickname: "x" }), asError(403));
+    auth.updateMember(admin, "member@example.com", { tgId: "200300400" });
+    auth.removeAllowed(admin, "member@example.com");
+    assert.deepEqual(auth.addAllowed(admin, "member@example.com").tgId, "", "removal drops the stored profile");
+  } finally { auth.close(); }
+});
+
+test("session lifetime settings are admin-only, validated, applied to new sessions and persisted", async () => {
+  const opts = options();
+  let auth = await createPlatformAuth(opts);
+  const dbPath = join(opts.dataDir, "platform.sqlite");
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    assert.deepEqual(auth.sessionSettings(admin), { idleDays: 7, maxDays: 30 });
+    const memberAdded = auth.addAllowed(admin, "member@example.com");
+    const memberLogin = await flow(auth, memberAdded.email);
+    const member = (await auth.user(sessionRequest(auth, memberLogin.cookie)))!;
+    assert.throws(() => auth.sessionSettings(member), asError(403));
+    assert.throws(() => auth.setSessionSettings(member, { idleDays: 1, maxDays: 2 }), asError(403));
+    for (const bad of [{ idleDays: 0, maxDays: 30 }, { idleDays: 7, maxDays: 366 }, { idleDays: 1.5, maxDays: 30 }, { idleDays: "7", maxDays: 30 }, { idleDays: 31, maxDays: 30 }, {}]) assert.throws(() => auth.setSessionSettings(admin, bad), asError(400), JSON.stringify(bad));
+    assert.deepEqual(auth.sessionSettings(admin), { idleDays: 7, maxDays: 30 }, "rejected input changes nothing");
+    assert.deepEqual(auth.setSessionSettings(admin, { idleDays: 3, maxDays: 10 }), { idleDays: 3, maxDays: 10 });
+    const fresh = await flow(auth, "admin@example.com");
+    assert.match(fresh.setCookies.find((cookie) => cookie.startsWith("__Secure-googlefi-test.session_token="))!, /max-age=259200/i, "new sessions use the new idle lifetime");
+    const db = new Database(dbPath);
+    try {
+      db.prepare('UPDATE session SET "createdAt" = ? WHERE id = ?').run(Date.now() - 11 * 86400_000, admin.sessionId);
+      assert.equal(auth.sessionActive(admin.sessionId, admin.id), false, "the new absolute limit applies to existing sessions");
+    } finally { db.close(); }
+  } finally { auth.close(); }
+  auth = await createPlatformAuth(opts);
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    assert.deepEqual(auth.sessionSettings(admin), { idleDays: 3, maxDays: 10 }, "settings survive a restart");
+  } finally { auth.close(); }
+});
