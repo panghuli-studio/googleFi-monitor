@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, existsSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import type { Duplex } from "node:stream";
+import { Mutex } from "async-mutex";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
@@ -41,6 +43,8 @@ interface Tenant {
   app: ReturnType<typeof createApp>;
   customBot: BotRunner;
   loginOwner: string | null;
+  loginLock: Mutex;
+  vncSockets: Set<Duplex>;
   accessEnabled: boolean;
 }
 
@@ -118,7 +122,7 @@ export class HostingPlatform {
       setSetting(db, "telegram_token", this.officialAvailable() ? OFFICIAL_TOKEN : null);
       setSetting(db, "telegram_bot_username", this.options.officialBotUsername ?? null);
     }
-    const value: Tenant = { row, svc, customBot, app: createApp(svc, svc.login, { contentType: "text/plain", render: async () => "" }, this.options.staticRoot, { ops: false }), loginOwner: null, accessEnabled: this.allowed(row) };
+    const value: Tenant = { row, svc, customBot, app: createApp(svc, svc.login, { contentType: "text/plain", render: async () => "" }, this.options.staticRoot, { ops: false }), loginOwner: null, loginLock: new Mutex(), vncSockets: new Set(), accessEnabled: this.allowed(row) };
     this.tenants.set(row.id, value);
     if (this.running && this.allowed(row)) svc.start();
     return value;
@@ -229,11 +233,15 @@ export class HostingPlatform {
     app.use("*", bodyLimit({ maxSize: 1024 * 1024, onError: (c) => c.json({ error: "请求内容过大" }, 413) }));
     app.onError((error, c) => {
       const status = (error as Error & { status?: number }).status;
-      if (status === 400 || status === 403 || status === 409) return c.json({ error: error.message }, status);
+      if (status === 400 || status === 403 || status === 404 || status === 409) return c.json({ error: error.message }, status);
       console.error("托管平台请求失败", { name: error.name });
       return c.json({ error: "服务暂时不可用" }, 500);
     });
-    app.all("/api/auth/*", (c) => this.options.auth.handler(c.req.raw));
+    app.all("/api/auth/*", async (c) => {
+      const response = await this.options.auth.handler(c.req.raw);
+      if (c.req.path === "/api/auth/sign-out" && response.ok) await this.revokeInactiveLogins();
+      return response;
+    });
     app.get("/platform/status", (c) => this.options.auth.status(c.req.raw).then((data) => c.json(data)));
     app.get("/relay/environment", (c) => c.json(this.options.profile));
     app.use("/relay/*", cors({ origin: (origin) => origin.startsWith("chrome-extension://") ? origin : "", allowHeaders: ["authorization", "content-type", "x-googlefi-environment"], allowMethods: ["GET", "PUT", "POST", "DELETE", "OPTIONS"] }));
@@ -270,11 +278,32 @@ export class HostingPlatform {
     app.get("/platform/me", async (c) => { const user = c.get("platformUser"); return c.json({ id: user.id, email: user.email, admin: user.admin }); });
     app.get("/platform/allowlist", async (c) => c.json({ entries: this.options.auth.listAllowlist(c.get("platformUser")) }));
     app.post("/platform/allowlist", async (c) => {
-      const body = await c.req.json().catch(() => null) as { email?: unknown } | null;
+      const body = await c.req.json().catch(() => null) as { email?: unknown; nickname?: unknown; tgId?: unknown; tags?: unknown } | null;
       if (typeof body?.email !== "string") return c.json({ error: "请输入邮箱" }, 400);
-      return c.json(this.options.auth.addAllowed(c.get("platformUser"), body.email));
+      return c.json(this.options.auth.addAllowed(c.get("platformUser"), body.email, body));
     });
-    app.delete("/platform/allowlist/:email", async (c) => { this.options.auth.removeAllowed(c.get("platformUser"), c.req.param("email")); return c.json({ ok: true }); });
+    app.patch("/platform/allowlist/:email", async (c) => {
+      const body = await c.req.json().catch(() => null) as { nickname?: unknown; tgId?: unknown; tags?: unknown } | null;
+      if (!body || typeof body !== "object") return c.json({ error: "请求内容无效" }, 400);
+      return c.json(this.options.auth.updateMember(c.get("platformUser"), c.req.param("email"), body));
+    });
+    app.patch("/platform/tags/:tag", async (c) => {
+      const body = await c.req.json().catch(() => null) as { name?: unknown } | null;
+      if (!body || typeof body !== "object") return c.json({ error: "请求内容无效" }, 400);
+      this.options.auth.renameTag(c.get("platformUser"), c.req.param("tag"), body.name);
+      return c.json({ ok: true });
+    });
+    app.delete("/platform/tags/:tag", async (c) => {
+      this.options.auth.deleteTag(c.get("platformUser"), c.req.param("tag"));
+      return c.json({ ok: true });
+    });
+    app.get("/platform/settings", async (c) => c.json(this.options.auth.sessionSettings(c.get("platformUser"))));
+    app.put("/platform/settings", async (c) => {
+      const body = await c.req.json().catch(() => null) as { idleDays?: unknown; maxDays?: unknown } | null;
+      if (!body || typeof body !== "object") return c.json({ error: "请求内容无效" }, 400);
+      return c.json(this.options.auth.setSessionSettings(c.get("platformUser"), body));
+    });
+    app.delete("/platform/allowlist/:email", async (c) => { this.options.auth.removeAllowed(c.get("platformUser"), c.req.param("email")); await this.revokeInactiveLogins(); return c.json({ ok: true }); });
     app.all("/api/*", async (c) => {
       const user = await this.options.auth.user(c.req.raw);
       if (!user) return c.json({ error: "请先登录" }, 401);
@@ -286,24 +315,43 @@ export class HostingPlatform {
         return c.json({ error: "不支持的操作" }, 405);
       }
       if (c.req.path === "/api/telegram/token") return c.json({ error: "请在机器人设置中选择官方或自配机器人" }, 409);
-      if (c.req.path.startsWith("/api/login/")) {
+      const forward = async () => {
+        const headers = new Headers(c.req.raw.headers);
+        headers.set("host", new URL(this.options.profile.origin).host);
+        const response = await tenant.app.request(c.req.path + new URL(c.req.url).search, { method: c.req.method, headers, body: ["GET", "HEAD"].includes(c.req.method) ? undefined : await c.req.text() });
+        if (!response.headers.get("content-type")?.includes("application/json")) return response;
+        const data = await response.json() as Record<string, unknown>;
+        if (response.ok && c.req.path === "/api/telegram/relay/pairing" && typeof data.code === "string") data.code = `${tenant.row.id}.${data.code}`;
+        if (response.ok && c.req.path === "/api/state") {
+          data.environment = this.options.profile;
+          const telegram = data.telegram as Record<string, unknown>;
+          telegram.mode = this.botStatus(tenant).mode;
+          telegram.officialAvailable = this.officialAvailable();
+          if (this.official(tenant)) telegram.last4 = null;
+        }
+        return c.json(this.rewrite(data, tenant), response.status as 200);
+      };
+      if (!["/api/login/start", "/api/login/finish", "/api/login/cancel"].includes(c.req.path)) return forward();
+      if (c.req.method !== "POST") return c.json({ error: "不支持的操作" }, 405);
+      return tenant.loginLock.runExclusive(async () => {
+        if (tenant.loginOwner && !this.loginAuthorized(tenant, tenant.loginOwner)) await this.closeLogin(tenant);
+        if (!this.options.auth.sessionActive(user.sessionId, user.id)) return c.json({ error: "登录会话已失效" }, 401);
         if (tenant.svc.loginSession && tenant.loginOwner !== user.sessionId) return c.json({ error: "Google 登录窗口正由另一个会话使用" }, 409);
-        if (c.req.path === "/api/login/start") tenant.loginOwner = user.sessionId;
-      }
-      const headers = new Headers(c.req.raw.headers);
-      headers.set("host", new URL(this.options.profile.origin).host);
-      const response = await tenant.app.request(c.req.path + new URL(c.req.url).search, { method: c.req.method, headers, body: ["GET", "HEAD"].includes(c.req.method) ? undefined : await c.req.text() });
-      if (!response.headers.get("content-type")?.includes("application/json")) return response;
-      const data = await response.json() as Record<string, unknown>;
-      if (response.ok && c.req.path === "/api/telegram/relay/pairing" && typeof data.code === "string") data.code = `${tenant.row.id}.${data.code}`;
-      if (response.ok && c.req.path === "/api/state") {
-        data.environment = this.options.profile;
-        const telegram = data.telegram as Record<string, unknown>;
-        telegram.mode = this.botStatus(tenant).mode;
-        telegram.officialAvailable = this.officialAvailable();
-        if (this.official(tenant)) telegram.last4 = null;
-      }
-      return c.json(this.rewrite(data, tenant), response.status as 200);
+        if (c.req.path === "/api/login/start") {
+          if (!tenant.svc.loginSession) {
+            for (const socket of tenant.vncSockets) socket.destroy();
+            tenant.vncSockets.clear();
+          }
+          tenant.loginOwner = user.sessionId;
+        }
+        const response = await forward();
+        if (!this.allowed(tenant.row) || !this.options.auth.sessionActive(user.sessionId, user.id)) {
+          await this.closeLogin(tenant);
+          return c.json({ error: "登录会话已失效" }, 401);
+        }
+        if (c.req.path !== "/api/login/start" || !response.ok) await this.closeLogin(tenant);
+        return response;
+      });
     });
     app.get("/healthz", (c) => c.notFound());
     app.get("/metrics", (c) => c.notFound());
@@ -311,14 +359,61 @@ export class HostingPlatform {
     return app;
   }
 
-  async vncPort(request: Request): Promise<number | null> {
+  private loginAuthorized(tenant: Tenant, sessionId: string) {
+    return this.allowed(tenant.row) && tenant.loginOwner === sessionId && this.options.auth.sessionActive(sessionId, tenant.row.userId);
+  }
+
+  private async closeLogin(tenant: Tenant) {
+    tenant.loginOwner = null;
+    for (const socket of tenant.vncSockets) socket.destroy();
+    tenant.vncSockets.clear();
+    await tenant.svc.login.cancel();
+  }
+
+  private async revokeInactiveLogins() {
+    await Promise.all([...this.tenants.values()].filter((tenant) => tenant.loginOwner && !this.loginAuthorized(tenant, tenant.loginOwner)).map((tenant) => {
+      // A pending browser operation must not keep a revoked VNC transport open.
+      for (const socket of tenant.vncSockets) socket.destroy();
+      tenant.vncSockets.clear();
+      return tenant.loginLock.runExclusive(async () => {
+        if (tenant.loginOwner && !this.loginAuthorized(tenant, tenant.loginOwner)) await this.closeLogin(tenant);
+      });
+    }));
+  }
+
+  private async vncTenant(request: Request) {
     if (new URL(request.url).pathname !== "/api/login/vnc" || request.headers.get("origin") !== this.options.profile.origin) return null;
     const user = await this.options.auth.user(request);
     if (!user) return null;
     const row = this.registry.list().find((tenant) => tenant.userId === user.id);
-    if (!row || !this.allowed(row)) return null;
+    if (!row) return null;
     const tenant = this.tenant(row);
-    return tenant.loginOwner === user.sessionId ? tenant.svc.loginSession?.websockifyPort ?? null : null;
+    return tenant.svc.loginSession && this.loginAuthorized(tenant, user.sessionId) ? { tenant, user } : null;
+  }
+
+  async vncPort(request: Request): Promise<number | null> {
+    const current = await this.vncTenant(request);
+    return current?.tenant.svc.loginSession?.websockifyPort ?? null;
+  }
+
+  async attachVnc(request: Request, socket: Duplex): Promise<number | null> {
+    const current = await this.vncTenant(request);
+    if (!current) return null;
+    const { tenant, user } = current;
+    return tenant.loginLock.runExclusive(async () => {
+      if (!tenant.svc.loginSession || !this.loginAuthorized(tenant, user.sessionId)) return null;
+      tenant.vncSockets.add(socket);
+      socket.once("close", () => tenant.vncSockets.delete(socket));
+      socket.on("data", () => {
+        if (!this.loginAuthorized(tenant, user.sessionId)) {
+          socket.destroy();
+          void this.revokeInactiveLogins().catch(() => console.error("撤销登录窗口失败"));
+          return;
+        }
+        tenant.svc.loginSession?.touch();
+      });
+      return tenant.svc.loginSession.websockifyPort;
+    });
   }
 
   async start() {
@@ -331,11 +426,11 @@ export class HostingPlatform {
     for (const row of this.registry.list()) if (this.allowed(row)) this.tenant(row).svc.start();
     if (this.officialAvailable() && this.options.auth.configured) await this.officialBot.restart(this.options.officialBotToken!);
     this.watchdog = setInterval(() => {
+      void this.revokeInactiveLogins().catch(() => console.error("撤销登录窗口失败"));
       for (const tenant of this.tenants.values()) {
         const allowed = this.allowed(tenant.row);
         if (!allowed && tenant.accessEnabled) {
           void tenant.customBot.stop();
-          void tenant.svc.login.cancel();
         } else if (allowed && !tenant.accessEnabled) tenant.svc.tokenChanged();
         tenant.accessEnabled = allowed;
       }
@@ -345,7 +440,7 @@ export class HostingPlatform {
   async close() {
     if (this.watchdog) clearInterval(this.watchdog);
     await this.officialBot.stop();
-    for (const tenant of this.tenants.values()) { tenant.svc.stop(); await tenant.customBot.stop(); await tenant.svc.login.cancel(); tenant.svc.db.close(); }
+    for (const tenant of this.tenants.values()) { tenant.svc.stop(); await tenant.customBot.stop(); await tenant.loginLock.runExclusive(() => this.closeLogin(tenant)); tenant.svc.db.close(); }
     this.registry.close();
   }
 }

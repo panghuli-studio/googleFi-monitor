@@ -104,6 +104,7 @@ test("Google OAuth verifies signed identity, stores only platform sessions and g
     assert.equal(auth.listAllowlist(admin).length, 2);
     auth.removeAllowed(admin, "member@example.com");
     assert.equal(auth.isAllowed("member@example.com"), false);
+    assert.equal(auth.sessionActive(member.sessionId, member.id), false);
     assert.equal(await auth.user(sessionRequest(auth, memberLogin.cookie)), null, "removal immediately revokes an existing session");
     assert.equal((db.prepare('SELECT COUNT(*) AS n FROM session WHERE "userId" = ?').get(member.id) as { n: number }).n, 0);
     const denied = await flow(auth, "member@example.com", "google-member-sub");
@@ -142,7 +143,10 @@ test("session logout, absolute expiry and environment boundaries are enforced in
     let login = await flow(auth, "admin@example.com");
     let actor = await auth.user(sessionRequest(auth, login.cookie));
     assert.ok(actor);
+    assert.equal(auth.sessionActive(actor.sessionId, actor.id), true);
+    assert.equal(auth.sessionActive(actor.sessionId, "another-user"), false);
     db.prepare('UPDATE session SET "createdAt" = ?, "expiresAt" = ? WHERE id = ?').run(Date.now() - 30 * 86400_000 - 1, Date.now() + 7 * 86400_000, actor.sessionId);
+    assert.equal(auth.sessionActive(actor.sessionId, actor.id), false);
     assert.equal(await auth.user(sessionRequest(auth, login.cookie)), null);
     login = await flow(auth, "admin@example.com");
     actor = await auth.user(sessionRequest(auth, login.cookie));
@@ -160,6 +164,7 @@ test("session logout, absolute expiry and environment boundaries are enforced in
     } finally { noNetwork.mock.restore(); production.close(); }
     const out = await auth.handler(new Request(`${ORIGIN}/api/auth/sign-out`, { method: "POST", headers: { origin: ORIGIN, cookie: login.cookie, "content-type": "application/json" }, body: "{}" }));
     assert.equal(out.status, 200);
+    assert.equal(auth.sessionActive(actor.sessionId, actor.id), false);
     assert.equal(await auth.user(sessionRequest(auth, login.cookie)), null);
   } finally { db.close(); auth.close(); }
   await assert.rejects(createPlatformAuth({ ...opts, environment: "production" }), /另一个环境/);
@@ -192,5 +197,119 @@ test("Turnstile hostname and action cannot be replayed across environments or fo
         assert.equal(await auth.user(new Request(ORIGIN)), null);
       } finally { network.mock.restore(); }
     }
+  } finally { auth.close(); }
+});
+
+const asError = (status: number) => (error: unknown) => error instanceof PlatformAuthError && error.status === status;
+
+test("member nickname and Telegram ID are validated, editable for every member and dropped on removal", async () => {
+  const auth = await createPlatformAuth(options());
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    assert.deepEqual(auth.listAllowlist(admin).map((e) => [e.nickname, e.tgId]), [["", ""]]);
+    const added = auth.addAllowed(admin, "member@example.com", { nickname: " Alice ", tgId: "200300400" });
+    assert.equal(added.nickname, "Alice");
+    assert.equal(added.tgId, "200300400");
+    assert.equal(auth.updateMember(admin, "ADMIN@example.com", { nickname: "我" }).nickname, "我", "environment admins can edit their own profile");
+    assert.equal(auth.updateMember(admin, "member@example.com", { tgId: "" }).tgId, "", "empty clears the ID");
+    assert.equal(auth.updateMember(admin, "member@example.com", { tgId: "" }).nickname, "Alice", "omitted fields stay unchanged");
+    for (const tgId of ["1234", "1234567890123456", "12ab5", "@alice", 12345]) assert.throws(() => auth.updateMember(admin, "member@example.com", { tgId }), asError(400), String(tgId));
+    assert.throws(() => auth.updateMember(admin, "member@example.com", { nickname: "字".repeat(21) }), asError(400));
+    assert.throws(() => auth.addAllowed(admin, "bad@example.com", { tgId: "abc" }), asError(400));
+    assert.equal(auth.isAllowed("bad@example.com"), false, "a rejected profile must not leave the member added");
+    assert.throws(() => auth.updateMember(admin, "stranger@example.com", { nickname: "x" }), asError(404));
+    const memberLogin = await flow(auth, "member@example.com");
+    const member = (await auth.user(sessionRequest(auth, memberLogin.cookie)))!;
+    assert.throws(() => auth.updateMember(member, "member@example.com", { nickname: "x" }), asError(403));
+    auth.updateMember(admin, "member@example.com", { tgId: "200300400" });
+    auth.removeAllowed(admin, "member@example.com");
+    assert.deepEqual(auth.addAllowed(admin, "member@example.com").tgId, "", "removal drops the stored profile");
+  } finally { auth.close(); }
+});
+
+test("session lifetime settings are admin-only, validated, applied to new sessions and persisted", async () => {
+  const opts = options();
+  let auth = await createPlatformAuth(opts);
+  const dbPath = join(opts.dataDir, "platform.sqlite");
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    assert.deepEqual(auth.sessionSettings(admin), { idleDays: 7, maxDays: 30 });
+    const memberAdded = auth.addAllowed(admin, "member@example.com");
+    const memberLogin = await flow(auth, memberAdded.email);
+    const member = (await auth.user(sessionRequest(auth, memberLogin.cookie)))!;
+    assert.throws(() => auth.sessionSettings(member), asError(403));
+    assert.throws(() => auth.setSessionSettings(member, { idleDays: 1, maxDays: 2 }), asError(403));
+    for (const bad of [{ idleDays: 0, maxDays: 30 }, { idleDays: 7, maxDays: 366 }, { idleDays: 1.5, maxDays: 30 }, { idleDays: "7", maxDays: 30 }, { idleDays: 31, maxDays: 30 }, {}]) assert.throws(() => auth.setSessionSettings(admin, bad), asError(400), JSON.stringify(bad));
+    assert.deepEqual(auth.sessionSettings(admin), { idleDays: 7, maxDays: 30 }, "rejected input changes nothing");
+    assert.deepEqual(auth.setSessionSettings(admin, { idleDays: 3, maxDays: 10 }), { idleDays: 3, maxDays: 10 });
+    const fresh = await flow(auth, "admin@example.com");
+    assert.match(fresh.setCookies.find((cookie) => cookie.startsWith("__Secure-googlefi-test.session_token="))!, /max-age=259200/i, "new sessions use the new idle lifetime");
+    const db = new Database(dbPath);
+    try {
+      db.prepare('UPDATE session SET "createdAt" = ? WHERE id = ?').run(Date.now() - 11 * 86400_000, admin.sessionId);
+      assert.equal(auth.sessionActive(admin.sessionId, admin.id), false, "the new absolute limit applies to existing sessions");
+    } finally { db.close(); }
+  } finally { auth.close(); }
+  auth = await createPlatformAuth(opts);
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    assert.deepEqual(auth.sessionSettings(admin), { idleDays: 3, maxDays: 10 }, "settings survive a restart");
+  } finally { auth.close(); }
+});
+
+test("member tags are validated, ordered, persisted, shared across members and dropped on removal", async () => {
+  const opts = options();
+  let auth = await createPlatformAuth(opts);
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    assert.deepEqual(auth.listAllowlist(admin)[0].tags, []);
+    const added = auth.addAllowed(admin, "member@example.com", { tags: [" 朋友 ", "#测试"] });
+    assert.deepEqual(added.tags, ["朋友", "测试"], "trimmed, leading # dropped, order kept");
+    assert.deepEqual(auth.updateMember(admin, "member@example.com", { nickname: "A" }).tags, ["朋友", "测试"], "omitted tags stay unchanged");
+    assert.deepEqual(auth.updateMember(admin, "member@example.com", { tags: ["测试", "家人"] }).tags, ["测试", "家人"], "tags are replaced as a whole");
+    assert.deepEqual(auth.updateMember(admin, "admin@example.com", { tags: ["测试"] }).tags, ["测试"], "environment admins can be tagged too");
+    for (const tags of [["a", "a"], ["1", "2", "3", "4", "5", "6"], ["字".repeat(11)], [""], ["#"], [1], "x", null]) assert.throws(() => auth.updateMember(admin, "member@example.com", { tags }), asError(400), JSON.stringify(tags));
+    assert.deepEqual(auth.listAllowlist(admin).find((e) => e.email === "member@example.com")!.tags, ["测试", "家人"], "rejected input changes nothing");
+    assert.throws(() => auth.addAllowed(admin, "bad@example.com", { tags: ["a", "a"] }), asError(400));
+    assert.equal(auth.isAllowed("bad@example.com"), false, "a rejected tag list must not leave the member added");
+    const memberLogin = await flow(auth, "member@example.com");
+    const member = (await auth.user(sessionRequest(auth, memberLogin.cookie)))!;
+    assert.throws(() => auth.updateMember(member, "member@example.com", { tags: [] }), asError(403));
+    assert.throws(() => auth.renameTag(member, "测试", "x"), asError(403));
+    assert.throws(() => auth.deleteTag(member, "测试"), asError(403));
+    auth.close();
+    auth = await createPlatformAuth(opts);
+    const again = await flow(auth, "admin@example.com");
+    const admin2 = (await auth.user(sessionRequest(auth, again.cookie)))!;
+    assert.deepEqual(auth.listAllowlist(admin2).find((e) => e.email === "member@example.com")!.tags, ["测试", "家人"], "tags survive a restart");
+    auth.removeAllowed(admin2, "member@example.com");
+    assert.deepEqual(auth.addAllowed(admin2, "member@example.com").tags, [], "removal drops the member's tags");
+  } finally { auth.close(); }
+});
+
+test("renaming or deleting a tag applies to every member and respects the rules", async () => {
+  const auth = await createPlatformAuth(options());
+  try {
+    const login = await flow(auth, "admin@example.com");
+    const admin = (await auth.user(sessionRequest(auth, login.cookie)))!;
+    auth.addAllowed(admin, "a@example.com", { tags: ["朋友", "测试"] });
+    auth.addAllowed(admin, "b@example.com", { tags: ["测试"] });
+    const tagsOf = (email: string) => auth.listAllowlist(admin).find((e) => e.email === email)!.tags;
+    auth.renameTag(admin, "测试", "内测");
+    assert.deepEqual([tagsOf("a@example.com"), tagsOf("b@example.com")], [["朋友", "内测"], ["内测"]], "rename reaches every member and keeps order");
+    assert.throws(() => auth.renameTag(admin, "内测", "朋友"), asError(409), "renaming into an existing tag is refused");
+    assert.throws(() => auth.renameTag(admin, "内测", "字".repeat(11)), asError(400));
+    assert.throws(() => auth.renameTag(admin, "内测", " "), asError(400));
+    assert.throws(() => auth.renameTag(admin, "没有", "x"), asError(404));
+    auth.renameTag(admin, "内测", "内测");
+    assert.deepEqual(tagsOf("b@example.com"), ["内测"], "renaming to the same name is a no-op");
+    auth.deleteTag(admin, "内测");
+    assert.deepEqual([tagsOf("a@example.com"), tagsOf("b@example.com")], [["朋友"], []], "delete removes the tag from every member only");
+    assert.equal(auth.isAllowed("b@example.com"), true, "members stay in the allowlist");
+    assert.throws(() => auth.deleteTag(admin, "内测"), asError(404));
   } finally { auth.close(); }
 });
