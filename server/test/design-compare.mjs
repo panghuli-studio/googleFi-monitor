@@ -13,7 +13,7 @@ import { ACCOUNT, bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_
 
 const output = resolve(".scratch/design-compare");
 await mkdir(output, { recursive: true });
-const mock = pathToFileURL(resolve("docs/design/mockups/extension/options.html")).href;
+const mock = pathToFileURL(resolve("docs/design/mockups/hosted/ext.html")).href;
 const extension = resolve("extension/dist/chrome-mv3");
 
 
@@ -83,7 +83,6 @@ const SCREENS = [
     ["概览", "usage", "概览"],
     ["联系人", "contacts", "联系人"],
     ["提醒记录", "events", "提醒记录"],
-    ["基本设置", "settings", "基本设置"],
   ].map(([label, route, tab]) => ({
     name: `运行中 · ${label}`, seed: seedRunning, mock: `#/${route}`, set: ["contacts", "events"].includes(route) ? "setup:done" : "setup:token", real: tab, wait: null,
     pairs: [
@@ -92,7 +91,7 @@ const SCREENS = [
       ["内容卡片", ".main > .group", "main section.bg-card"],
       ["表头", ".table th", "main th"],
       ["表格行", ".table tbody tr", "main tbody tr"],
-      ...(route === "events" ? [] : [["徽章", ".badge", "main span.rounded-full:not([data-slot^=switch])"]]),
+      ...(route === "events" ? [] : [["徽章", ".badge", "main [data-usage-chip]"]]),
     ],
     counts: route === "settings" ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
     offsets: ["usage", "settings"].includes(route) ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],

@@ -57,3 +57,9 @@
 平台登录：`PlatformGate` 复用 `Card`、`Button`、`Skeleton`、现有外观菜单和 `@marsidev/react-turnstile` 1.6.3；Google OAuth 与会话由 Better Auth 1.7.28 处理。两库均 MIT，React peer 兼容本项目 React 19.3，不引入第二套界面底座。
 
 平台设置：`PlatformSettings` 使用现有 `Select`、`Input`、`Label`、`Table`、`Dialog` 和 `Button`；配置管理员锁定，自身不可移除；机器人切换需确认并清空输入的 token。插件环境标签使用已有次要文字，配对表单的后台地址只读。
+## 插件设置页（已认可的 hosted/ext.html）
+
+- 导航复用 `Tabs`，常见问题使用文字 `TabsTrigger`；插件不显示基本设置或托管页。
+- 概览页头由 `PluginToolbar` 复用 `Switch`、`Dialog`、Base UI `RadioGroup` / `Radio`、`Input`、`Label`、`Tooltip`。卡片单选不维护自制键盘或焦点逻辑。
+- 每账号 `AccountRefresh` 复用两个相邻 `Button` 和 `DropdownMenuRadioGroup`。SIM 卡数用 outline `Button` 打开 `ScanDialog`，自动加入开关复用 `Checkbox`。
+- 本轮只实现插件；网站继续原导航与原账号控件。

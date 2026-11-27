@@ -3,19 +3,33 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { api, type AppState, type ScanResult } from "@/lib/api"
+import { api, isExtensionRuntime, type AppState, type ScanResult } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 
 /** Shows a scan result; new cards are added only after the user confirms. */
 export function ScanDialog({ state, result, onClose, onApplied }: { state: AppState; result: ScanResult | null; onClose: () => void; onApplied: () => void }) {
   const [busy, setBusy] = useState(false)
+  const [autoSaving, setAutoSaving] = useState(false)
+  const [autoChoice, setAutoChoice] = useState<{ id: string; from: boolean; value: boolean } | null>(null)
+  const autoScan = state.accounts.find((account) => account.id === result?.accountId)?.autoScan ?? false
+  const checked = autoChoice && autoChoice.id === result?.accountId && autoChoice.from === autoScan ? autoChoice.value : autoScan
+  const changeAutoScan = async (value: boolean) => {
+    if (!result) return
+    setAutoChoice({id:result.accountId,from:autoScan,value})
+    setAutoSaving(true)
+    try { await api(`/api/accounts/${result.accountId}`, {method:"PUT",body:{autoScan:value}}); onApplied() }
+    catch (error) { setAutoChoice(null); toast.error(error instanceof Error ? error.message : String(error)) }
+    finally { setAutoSaving(false) }
+  }
   const fresh = result?.cards.filter((c) => !c.configuredAs) ?? []
   const conflicts = result?.cards.filter((c) => c.roleConflict) ?? []
-  const missing = state.cards.filter((c) => result && !result.cards.some((x) => x.fiDeviceId === c.fiDeviceId))
+  const missing = state.cards.filter((c) => result && c.accountId === result.accountId && !result.cards.some((x) => x.fiDeviceId === c.fiDeviceId))
 
   const apply = async () => {
     if (!result) return
@@ -71,6 +85,7 @@ export function ScanDialog({ state, result, onClose, onApplied }: { state: AppSt
         </Table>
         {missing.length > 0 && <p className="text-sm text-muted-foreground">本次未出现：{missing.map((c) => c.displayName).join("、")}（保留在配置中）。</p>}
         {conflicts.length > 0 && <p className="text-sm text-destructive">有卡的类型与配置不一致，请核对后再保存。</p>}
+        {isExtensionRuntime() && result && <Label className="flex items-center gap-2"><Checkbox checked={checked} disabled={autoSaving} onCheckedChange={(value) => void changeAutoScan(Boolean(value))} />自动加入新卡</Label>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             关闭

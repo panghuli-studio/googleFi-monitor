@@ -9,3 +9,12 @@ html:has(> .popup-body) { width: 392px; min-width: 392px; }
 .popup-group { padding: 4px 16px; border-radius: var(--radius-xl); background: var(--card); }
 .popup-card-row + .popup-card-row { border-top: 1px solid var(--border); }
 .popup-account-gap { height: 10px; border-top: 1px solid var(--border); }
+
+@media (max-width: 760px) {
+  .options-layout { display: flex; flex-direction: column; gap: 24px; padding: 24px 16px; }
+  .options-aside { position: static; align-self: stretch; }
+  .options-nav { flex-direction: row !important; justify-content: start; overflow-x: auto; gap: 4px; }
+  .options-nav [data-slot="tabs-trigger"] { width: auto; flex-shrink: 0; padding-inline: 8px; gap: 4px; font-size: 0.8125rem; }
+}
+
+.popup-body .brand-icon { width: 32px; height: 32px; border-radius: 10px; font-size: 16px; }

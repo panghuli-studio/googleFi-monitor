@@ -69,8 +69,9 @@ export function IconTip({ id, v, label, render, className, children, content, co
 }
 
 /** 圆形图标按钮 + 统一提示。`disabled` 用 aria-disabled，置灰后提示仍能悬停和聚焦出现。 */
-export function IconButton({ tip, v, label, icon, disabled, outline, danger, closeOnClick, className, onClick, variant = "ghost", size = "icon-lg", type = "button", ...props }: Omit<ComponentProps<typeof Button>, "children" | "disabled" | "aria-label"> & {
+export function IconButton({ tip, v, label, icon, disabled, outline, danger, closeOnClick, className, content, onClick, variant = "ghost", size = "icon-lg", type = "button", ...props }: Omit<ComponentProps<typeof Button>, "children" | "disabled" | "aria-label"> & {
   tip: TipId
+  content?: ReactNode
   v?: string | number
   label?: string
   icon: ReactNode
@@ -82,6 +83,7 @@ export function IconButton({ tip, v, label, icon, disabled, outline, danger, clo
   return (
     <IconTip
       id={tip}
+      content={content}
       closeOnClick={closeOnClick}
       v={v}
       label={label}

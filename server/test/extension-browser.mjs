@@ -112,33 +112,24 @@ db.close();
   await detectedPopup.close();
   const pairingPage = await context.newPage();
   await pairingPage.goto(`chrome-extension://${id}/options.html#accounts`);
-  await pairingPage.getByRole("button", { name: "添加另一个 Fi 账号", exact: true }).waitFor();
+  await pairingPage.getByRole("button", { name: "添加 Fi 账号", exact: true }).waitFor();
   assert.equal(await pairingPage.getByRole("tab", { name: /^账号管理/ }).count(), 0, "不再有账号管理标签");
   assert.equal(await pairingPage.getByRole("tab", { name: "概览", exact: true }).getAttribute("aria-selected"), "true", "旧链接 #accounts 落到概览");
   await pairingPage.getByRole("table").getByText("Data SIM A", { exact: true }).waitFor();
   assert.equal(await pairingPage.getByRole("heading", { name: "开始使用", exact: true }).count(), 0, "未配对时仍显示账号卡片列表");
   assert.equal(await pairingPage.getByRole("dialog").count(), 0, "配置引导不自动弹出");
   await pairingPage.screenshot({ path: join(output, "accounts-before-pairing.png"), fullPage: true });
-  await pairingPage.getByRole("tab", { name: /^基本设置/ }).click();
-  assert.equal(await pairingPage.getByRole("spinbutton", { name: "更新间隔", exact: true }).inputValue(), "1", "新安装默认间隔数值为 1");
-  assert.equal(await pairingPage.getByRole("combobox", { name: "单位", exact: true }).filter({ hasText: "小时" }).count(), 1, "新安装默认间隔单位为小时");
-  assert.equal(await pairingPage.getByText(/自动更新流量/).count(), 0, "更新间隔没有重复的说明文字");
-  await pairingPage.getByRole("button", { name: /，连接设置$/ }).click();
-  await pairingPage.getByRole("dialog").getByRole("button", { name: "连接", exact: true }).waitFor();
+  await pairingPage.getByRole("switch", { name: "通知", exact: true }).click();
   const telegramDialog = pairingPage.getByRole("dialog");
-  await telegramDialog.getByRole("heading", { name: "连接 Telegram", exact: true }).waitFor();
-  assert.equal(await telegramDialog.getByRole("table").count(), 0, "Telegram 弹窗不包含卡片表");
-  assert.equal(await telegramDialog.getByRole("button", { name: /^删除 / }).count(), 0, "Telegram 弹窗不包含删卡入口");
-  assert.equal(await telegramDialog.getByRole("heading", { name: "开始使用", exact: true }).count(), 0, "Telegram 弹窗没有步骤向导");
-  assert.equal(await pairingPage.getByLabel("网页版地址", { exact: true }).inputValue(), "https://googlefi.tail1eafd1.ts.net");
-  assert.equal(await pairingPage.getByLabel("网页版地址", { exact: true }).getAttribute("readonly"), "");
-  await pairingPage.getByLabel("配对码", { exact: true }).fill("test-pairing-code");
-  assert.equal(await pairingPage.getByRole("button", { name: "粘贴 token", exact: true }).count(), 0);
+  await telegramDialog.getByRole("heading", { name: "开启通知", exact: true }).waitFor();
+  assert.equal(await telegramDialog.getByRole("radio", { name: /官方机器人/ }).isDisabled(), true);
+  await telegramDialog.getByLabel("机器人 token", { exact: true }).fill("123456:sample-token");
+  assert.equal(await telegramDialog.getByLabel("网页版地址", { exact: true }).count(), 0);
+  assert.equal(await telegramDialog.getByLabel("配对码", { exact: true }).count(), 0);
   await pairingPage.setViewportSize({ width: 375, height: 812 });
   await pairingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
-  await pairingPage.getByRole("button", { name: "连接", exact: true }).scrollIntoViewIfNeeded();
-  await pairingPage.screenshot({ path: join(output, "relay-pairing-375.png") });
-  await runAxe(pairingPage, "后台配对表单无障碍检查");
+  await pairingPage.screenshot({ path: join(output, "notification-375.png") });
+  await runAxe(pairingPage, "通知选择表单无障碍检查");
   await pairingPage.close();
   await worker.evaluate(() => { globalThis.fiSessionExpired = true; });
   const expiredPopup = await context.newPage();
@@ -194,7 +185,7 @@ try {
   assert.equal(state.data.contacts.length, 3);
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
   await options.getByRole("heading", { name: /Fi 账号 2/ }).waitFor();
-  await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
+  await options.getByRole("button", { name: "添加 Fi 账号" }).waitFor();
   assert.equal(await options.getByRole("tab", { name: /^账号管理/ }).count(), 0, "不再有账号管理标签");
   const groups = await options.getByRole("tabpanel", { name: "概览", exact: true }).locator("section").filter({ has: options.getByRole("button", { name: /^重命名 / }) }).all();
   assert.ok(groups.length >= 2, "多账号场景每个账号一个分组");
@@ -202,8 +193,17 @@ try {
     await group.getByRole("button", { name: /^重命名 / }).waitFor();
     await group.getByRole("button", { name: /^(已登录|登录已失效)/ }).waitFor();
     await group.getByRole("button", { name: /^识别联系人/ }).waitFor();
-    await group.getByRole("button", { name: /^自动扫描/ }).waitFor();
+    await group.getByRole("button", { name: /^扫描 / }).waitFor();
   }
+  await groups[0].getByRole("button", {name:/^扫描 /}).click();
+  const scanDialog = options.getByRole("dialog");
+  await scanDialog.getByRole("heading", {name:"扫描结果",exact:true}).waitFor();
+  const autoScan = scanDialog.getByRole("checkbox", {name:"自动加入新卡",exact:true});
+  const beforeAutoScan = (await options.evaluate(() => chrome.runtime.sendMessage({type:"monitor:request",path:"/api/state"}))).data.accounts[0].autoScan;
+  await autoScan.setChecked(!beforeAutoScan);
+  await options.waitForFunction((before) => chrome.runtime.sendMessage({type:"monitor:request",path:"/api/state"}).then((reply) => reply.data.accounts[0].autoScan !== before), beforeAutoScan);
+  await options.keyboard.press("Escape");
+  await scanDialog.waitFor({state:"hidden"});
   const firstFold = groups[0].getByRole("button", { name: /^(折叠|展开) / });
   const secondFold = groups[1].getByRole("button", { name: /^(折叠|展开) / });
   assert.equal(await firstFold.getAttribute("aria-expanded"), "true");
@@ -494,90 +494,15 @@ try {
     await dialog.waitFor({ state: "hidden" });
     await options.getByRole("tabpanel", { name: "概览", exact: true }).getByRole("combobox", { name: "联系人 Data SIM A", exact: true }).filter({ hasText: "管理员" }).waitFor();
   }
-  await options.getByRole("button", { name: "添加另一个 Fi 账号", exact: true }).click();
+  await options.getByRole("button", { name: "添加 Fi 账号", exact: true }).click();
   await options.getByRole("dialog").getByRole("button", { name: "前往 Google Fi 登录" }).waitFor();
   assert.equal(await options.getByRole("dialog").getByRole("spinbutton").count(), 0);
   await options.keyboard.press("Escape");
-  await options.getByRole("tab", { name: /^基本设置/ }).click();
-  const intervalInput = options.getByRole("spinbutton", { name: "更新间隔", exact: true });
-  const unitSelect = options.getByRole("combobox", { name: "单位", exact: true });
-  const chooseUnit = async (label) => {
-    if (await unitSelect.filter({ hasText: label }).count()) return;
-    await unitSelect.click();
-    await options.getByRole("option", { name: label, exact: true }).click();
-    await options.getByRole("combobox", { name: "单位", exact: true }).filter({ hasText: label }).waitFor();
-  };
-  await chooseUnit("小时");
-  assert.equal(await intervalInput.inputValue(), "6", "已保存的 360 分钟回显为 6 小时");
-  await chooseUnit("分钟");
-  assert.equal(await intervalInput.inputValue(), "360", "切换单位时做等价换算：6 小时 → 360 分钟");
-  await chooseUnit("小时");
-  assert.equal(await intervalInput.inputValue(), "6", "360 分钟 → 6 小时");
-  await options.evaluate(() => {
-    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
-    globalThis.intervalSaveCount = 0;
-    chrome.runtime.sendMessage = (message, ...args) => {
-      const response = send(message, ...args);
-      if (message?.type === "monitor:request" && message.path === "/api/config" && message.method === "PUT") {
-        globalThis.intervalSaveCount++;
-        globalThis.latestIntervalSave = response.then((reply) => ({ hours: message.body.config.intervalHours, status: reply.status, version: reply.data?.version }));
-      }
-      return response;
-    };
-  });
-  await restoredWorker.evaluate(() => {
-    globalThis.intervalAlarmTrace = [];
-    const create = chrome.alarms.create.bind(chrome.alarms);
-    chrome.alarms.create = async (name, info) => {
-      const index = globalThis.intervalAlarmTrace.push({ name, requested: info.periodInMinutes }) - 1;
-      await create(name, info);
-      const applied = await chrome.alarms.get(name);
-      globalThis.intervalAlarmTrace[index].applied = applied?.periodInMinutes;
-    };
-  });
-  for (const [text, unit, minutes, enter] of [["7", "分钟", 7, true], ["5", "小时", 300, false], ["30", "分钟", 30, true], ["1.5", "小时", 90, false], ["1.2", "小时", 72, true], ["1", "分钟", 1, true]]) {
-    await chooseUnit(unit);
-    await intervalInput.fill(text);
-    const savesBefore = await options.evaluate(() => globalThis.intervalSaveCount);
-    if (enter) await intervalInput.press("Enter");
-    else await options.getByRole("button", { name: "保存", exact: true }).click();
-    // 同步谓词：保存请求已发出后再取 latestIntervalSave（它是 Promise，下面的 evaluate 会等它完成）。
-    await options.waitForFunction((n) => globalThis.intervalSaveCount > n, savesBefore);
-    const saved = await options.evaluate(() => globalThis.latestIntervalSave);
-    assert.equal(saved.status, 200, "真实配置保存请求已成功完成");
-    assert.equal(saved.hours, minutes / 60);
-    const observed = await options.evaluate(async () => ({
-      state: await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }),
-      alarm: await chrome.alarms.get("monitor:collect"),
-    }));
-    const trace = await restoredWorker.evaluate(() => globalThis.intervalAlarmTrace);
-    assert.equal(observed.state.data.intervalHours, minutes / 60, "已保存说明对应已持久化配置");
-    assert.equal(observed.state.data.configVersion, saved.version, "读取到的是这次真实保存后的配置版本");
-    assert.equal(observed.alarm?.periodInMinutes, minutes, `保存后更新真实 Chrome 流量采集定时器：${JSON.stringify(trace)}`);
-  }
-  assert.equal(workerStarts.length, 1, "配置保存过程中只使用一个扩展后台实例");
-  console.log("定时器实测记录", await restoredWorker.evaluate(() => globalThis.intervalAlarmTrace));
-  const savedInterval = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-  const savesBeforeInvalid = await options.evaluate(() => globalThis.intervalSaveCount);
-  for (const [invalid, unit] of [["", "分钟"], ["0", "分钟"], ["1.5", "分钟"], ["1441", "分钟"], ["25", "小时"], ["1.0083", "小时"], ["1e20", "分钟"]]) {
-    await chooseUnit(unit);
-    await intervalInput.fill(invalid);
-    await options.getByRole("button", { name: "保存", exact: true }).click();
-    await options.getByText("间隔需为 1 分钟到 24 小时，且换算为整数分钟", { exact: true }).waitFor();
-    assert.equal(await intervalInput.getAttribute("aria-invalid"), "true");
-    const unchanged = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-    assert.equal(unchanged.data.intervalHours, savedInterval.data.intervalHours, "非法分钟数不能覆盖已有间隔");
-    assert.equal(unchanged.data.configVersion, savedInterval.data.configVersion, "非法分钟数不提交配置");
-    assert.equal(await options.evaluate(() => globalThis.intervalSaveCount), savesBeforeInvalid, "非法分钟数不发出配置保存请求");
-  }
-  await chooseUnit("分钟");
-  await intervalInput.fill("1");
-  await options.setViewportSize({ width: 375, height: 812 });
-  await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
-  await options.setViewportSize({ width: 1280, height: 800 });
+  assert.equal(await options.getByRole("tab", { name: /^基本设置/ }).count(), 0);
+  assert.equal(await options.getByRole("button", {name:"自动更新间隔",exact:true}).count(), 2);
+  assert.equal(workerStarts.length, 1, "只使用一个扩展后台实例");
   {
     // 顶栏外观菜单：标题行右侧，点选立即换主题并写入 googlefi-theme；基本设置没有外观卡片。
-    await options.getByRole("heading", { name: "流量更新间隔", exact: true }).waitFor();
     assert.equal(await options.getByRole("heading", { name: "外观", exact: true }).count(), 0, "基本设置没有外观卡片");
     assert.equal(await options.getByRole("combobox", { name: "颜色模式" }).count(), 0);
     const appearance = options.locator("header").first().getByRole("button", { name: "外观", exact: true });
@@ -592,7 +517,7 @@ try {
     assert.equal(await options.getByRole("menuitemradio", { name: "深色", exact: true }).getAttribute("aria-checked"), "true");
     await options.getByRole("menuitemradio", { name: "跟随系统", exact: true }).click();
     await options.waitForFunction(() => localStorage.getItem("googlefi-theme") === null);
-    for (const tab of ["概览", "联系人", "提醒记录", "基本设置"]) {
+    for (const tab of ["概览", "联系人", "提醒记录", "常见问题"]) {
       await options.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
       assert.equal(await options.locator("header").first().getByRole("button", { name: "外观", exact: true }).count(), 1, `${tab}页顶栏有外观按钮`);
     }
@@ -601,12 +526,8 @@ try {
   for (const theme of ["light", "dark"]) {
     await options.evaluate((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
     await options.reload();
-    await options.getByRole("tab", { name: /^基本设置/ }).click();
-    await options.getByRole("heading", { name: "流量更新间隔", exact: true }).waitFor();
-    await options.screenshot({ path: join(output, `settings-${theme}-1280.png`), fullPage: true });
-    await runAxe(options, `设置页无障碍检查：${theme}`);
     await options.getByRole("tab", { name: "概览", exact: true }).click();
-    await options.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
+    await options.getByRole("button", { name: "添加 Fi 账号" }).waitFor();
     await options.screenshot({ path: join(output, `overview-${theme}-1280.png`), fullPage: true });
     await options.setViewportSize({ width: 375, height: 812 });
     for (const width of [360, 375, 390]) {
