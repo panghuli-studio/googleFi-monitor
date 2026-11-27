@@ -70,3 +70,8 @@
 .objlist .st-warn { color: var(--warn); }
 @media (max-width: 760px) { .objlist .hs { display: none; } }
 @media (max-width: 480px) { .page-head:has(.envtag) .brandname { display: none; } }
+
+/* 概览页头左侧的托管开关 */
+.hostquick { margin-right: auto; gap: var(--s2); min-width: 0; }
+.hostquick label { cursor: pointer; white-space: nowrap; }
+.hostquick .sitebtn { min-height: 32px; padding: 0 var(--s3); font-size: var(--t-sm); min-width: 0; }
