@@ -243,10 +243,34 @@ function events() {
 }
 
 /* ---------- 基本设置 ---------- */
-// 告警（Telegram 机器人）放在概览页头左侧，不再单独占一个基本设置页（用户 2026-11-27）
+// 通知开关放在概览页头、托管开关右边，开启后跟着机器人按钮；开启时弹窗选机器人，样式和开启托管一致（用户 2026-11-27）
+const notifyOn = () => S.get("notify") !== "off" && tgState() !== "none";
 function alertChip() {
+  const on = notifyOn();
+  const sw = `<button type="button" role="switch" class="sw" id="nq" data-act="notify-switch" aria-checked="${on}" aria-labelledby="nq-l" data-tip-id="${on ? "notify_on" : "notify_off"}"><i></i></button><label id="nq-l" for="nq" class="sm">${t("notify.title")}</label>`;
   const st = tgState();
-  return `<button class="btn tgstate ${tgTone()}" data-act="tg-open" aria-label="${tgName()}，${tgLabel()}，${st === "ok" ? t("set.s3.test") : t("tg.settings")}" data-tip-id="tg_${st}">${ic("send")}<span>${tgName()}</span></button>${st === "ok" ? ibtn("swap", t("tg.settings"), "tg-settings", "", "ghost i32") : ""}`;
+  const chip = on ? `<button class="btn tgstate ${tgTone()}" data-act="tg-open" aria-label="${tgName()}，${tgLabel()}，${st === "ok" ? t("set.s3.test") : t("tg.settings")}" data-tip-id="tg_${st}">${ic("send")}<span>${tgName()}</span></button>` : "";
+  return `<span class="row notifyq" style="gap:var(--s2)">${sw}${chip}</span>`;
+}
+function notifyDialog() {
+  const hosted = S.get("hosting") === "on" && !isWeb() || isWeb();
+  const pick0 = hosted ? "official" : "custom";
+  const choice = `<div class="choice" role="radiogroup" aria-label="${t("notify.title")}">
+    <label ${hosted ? "" : 'class="off"'}><input type="radio" name="bot" value="official" ${pick0 === "official" ? "checked" : ""} ${hosted ? "" : "disabled"}><span class="grow"><b>${t("notify.official")}</b><small>${hosted ? "@googlefi_monitor_bot" : t("notify.officialNeed")}</small></span></label>
+    <label><input type="radio" name="bot" value="custom" ${pick0 === "custom" ? "checked" : ""}><span class="grow"><b>${t("notify.custom")}</b><span class="tokrow" ${pick0 === "custom" ? "" : "hidden"}><input id="tok" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="123456:ABC…" aria-label="${t("notify.token")}"><a class="link sm" href="https://t.me/BotFather" target="_blank" rel="noopener">${t("notify.openbf")} ↗</a></span></span></label></div>`;
+  const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${t("notify.on.t")}</h2>${choice}<p class="err sm row" id="tok-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden>${ic("alert")}${t("notify.tokenBad")}</p><p class="muted sm">${t("notify.cost")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("notify.go")}</button></div></form>`);
+  const row = d.querySelector(".tokrow"), tok = d.querySelector("#tok"), err = d.querySelector("#tok-e");
+  d.addEventListener("change", (e) => { if (e.target.name !== "bot") return; row.hidden = e.target.value !== "custom"; err.hidden = true; tok.removeAttribute("aria-invalid"); if (!row.hidden) tok.focus(); });
+  d.querySelector("form").addEventListener("submit", (e) => {
+    if (e.submitter?.value !== "ok") return;
+    const pick = d.querySelector("input[name=bot]:checked").value;
+    if (pick === "custom" && !/^\d{5,}:[\w-]{20,}$/.test(tok.value.trim())) { e.preventDefault(); err.hidden = false; tok.setAttribute("aria-invalid", "true"); tok.focus(); return; }
+    setTimeout(() => { S.set({ notify: "on", setup: "tg", bot: pick }); toastMsg(t("notify.ok")); }, 0);
+  });
+}
+function notifyOffDialog() {
+  const d = openDialog(`<form method="dialog" class="stack"><h2>${t("notify.off.t")}</h2><p class="muted">${t("notify.off.b")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" autofocus>${t("cancel")}</button><button class="btn primary" value="ok">${t("notify.off.go")}</button></div></form>`);
+  d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") setTimeout(() => S.set({ notify: "off" }), 0); });
 }
 function settings() {
   const st = tgState();
@@ -497,6 +521,7 @@ app.addEventListener("click", (e) => {
   else if (a === "confirm-me") location.hash = "#/settings";
   else if (a === "test") toastMsg(t("tg.testSent"));
   else if (a === "del") { const gone = ctOf(el); D.cards.forEach((x) => { if (x.contact === gone.key) x.contact = null; }); D.contacts.splice(D.contacts.indexOf(gone), 1); render(); }
+  else if (a === "notify-switch") { if (notifyOn()) notifyOffDialog(); else notifyDialog(); }
   else if (a === "tg-open") { if (tgState() === "ok") toastMsg(t("tg.testSent")); else tgDialog(); }
   else if (a === "tg-settings") tgDialog();
   else if (a === "gen-pair") { pairing = true; render(); }

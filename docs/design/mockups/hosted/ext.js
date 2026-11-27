@@ -68,7 +68,7 @@ function connectDialog() {
     <label><input type="radio" name="be" value="custom" ${be === "custom" ? "checked" : ""}><span class="grow"><b>${t("hd.host.custom")}</b><input id="bu" class="inp" type="url" inputmode="url" autocomplete="url" placeholder="https://" value="${esc(customUrl)}" aria-label="${t("hd.host.url")}" style="width:100%;margin-top:var(--s1)" ${be === "custom" ? "" : "hidden"}></span></label></div>`;
   const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${hosted() ? t("hd.host.change") : t("hd.host.on.t")}</h2>${choice}<p class="err sm row" id="bu-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden>${ic("alert")}${t("hd.host.urlBad")}</p><p class="muted sm">${t("hd.host.cost")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("hd.host.connect")}</button></div></form>`);
   const url = d.querySelector("#bu");
-  d.addEventListener("change", (e) => { if (e.target.name === "be") { url.hidden = e.target.value !== "custom"; if (!url.hidden) url.focus(); } });
+  d.addEventListener("change", (e) => { if (e.target.name === "be") { url.hidden = e.target.value !== "custom"; d.querySelector("#bu-e").hidden = true; url.removeAttribute("aria-invalid"); if (!url.hidden) url.focus(); } });
   d.querySelector("form").addEventListener("submit", (e) => {
     if (e.submitter?.value !== "ok") return;
     e.preventDefault();
@@ -93,7 +93,7 @@ function overviewHostSwitch() {
   const site = on ? `<a class="sitebtn sm ${s.cls}" ${gone ? 'href="#" data-act="hd-change"' : `href="${siteUrl()}" target="_blank" rel="noopener"`} aria-label="${TIPS.items[s.tip].tip}：${host}" data-tip-id="${s.tip}">${ic(s.icon)}<span class="host">${esc(host)}</span>${gone ? "" : hic("external")}</a>` : "";
   (bar.querySelector(".hleft") ?? bar).insertAdjacentHTML("afterbegin", `<div class="row hostquick"><button type="button" role="switch" class="sw" id="hq" data-act="hd-switch" aria-checked="${on}" aria-labelledby="hq-l" data-tip-id="${on ? "host_sw_on" : "host_sw_off"}"><i></i></button><label id="hq-l" for="hq" class="sm">${t("hd.host.title")}</label>${site}</div>`);
 }
-const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="update"], [data-act="restore"], [data-act="rescan"], [data-act="ext-unpair"], .menuwrap > [data-act="menu"]:not(.themebtn)';
+const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="notify-switch"], [data-act="update"], [data-act="restore"], [data-act="rescan"], [data-act="ext-unpair"], .menuwrap > [data-act="menu"]:not(.themebtn)';
 function lockEdits() {
   const when = t("ago.min", { n: 47 });
   app.querySelector("#main")?.insertAdjacentHTML("afterbegin", `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t("hd.offline.t")}</b> · ${t("hd.sync.at", { t: when })}</span></div>`);
@@ -101,14 +101,14 @@ function lockEdits() {
   app.querySelectorAll(EDIT).forEach((b) => { b.setAttribute("aria-disabled", "true"); b.dataset.tipId = "hd_locked"; b.classList.add("dis"); });
   app.querySelectorAll('select[data-act="set-contact"], form[data-act="save-iv"] :is(input, select, button)').forEach((c) => { c.disabled = true; c.title = ""; });
 }
-/* 托管 + 官方后台时，告警走官方机器人 */
+/* 托管时默认用官方机器人，除非在开启通知时选了自己的机器人 */
 const baseRender = render;
 window.render = function () {
   if (onHostingPage()) { app.innerHTML = shell(hostingPage()); document.title = `${t("nav.hosting")} · ${t("app")}`; }
   else baseRender();
   if (route() === "usage" && !onHostingPage()) { overviewHostSwitch(); labelAddAccount(); }
   if (hosted() && ["offline", "gone"].includes(S.get("hb"))) lockEdits();
-  if (hosted() && S.get("be") === "official") app.querySelectorAll(".tgstate span").forEach((n) => { if (n.textContent.startsWith("@")) n.textContent = "@googlefi_monitor_bot"; });
+  if (hosted() && S.get("bot") !== "custom") app.querySelectorAll(".tgstate span").forEach((n) => { if (n.textContent.startsWith("@")) n.textContent = "@googlefi_monitor_bot"; });
 };
 document.addEventListener("proto:state", () => window.render());
 window.addEventListener("hashchange", () => window.render());
