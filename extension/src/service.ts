@@ -1,4 +1,3 @@
-import { GrammyError, HttpError } from "grammy";
 import { Mutex } from "async-mutex";
 import type { ApiService } from "../../server/src/api-core.ts";
 import { collectAccount, collectRound, type PageFetcher } from "../../server/src/collector.ts";
@@ -6,9 +5,10 @@ import { closeIncident, openIncident, reevaluateAll } from "../../server/src/eve
 import { flushOutbox, type Sender } from "../../server/src/notifier.ts";
 import { LoginRequiredError, parseAccountHtml } from "../../server/src/parser.ts";
 import { isStale } from "../../server/src/rules.ts";
-import { configReadiness, getSetting, listAccounts, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
+import { configReadiness, getSetting, telegramEnabled, listAccounts, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
 import type { PortableDatabase } from "./database.ts";
-import { TelegramRelay } from "./telegram-relay.ts";
+import { DirectTelegram, telegramErrorText } from "./direct-telegram.ts";
+export { telegramErrorText } from "./direct-telegram.ts";
 import type { FetchResult } from "../../server/src/fetcher.ts";
 
 export interface MonitorHost {
@@ -22,38 +22,29 @@ export interface MonitorHost {
 
 const browserState = { cookies: [], origins: [] };
 
-/** Says what went wrong in words the user can act on; a conflict means another process polls the same bot. */
-export function telegramErrorText(err: unknown): string {
-  if (err instanceof GrammyError) {
-    if (err.error_code === 409) return "这个机器人正被别处同时使用（比如还在运行的旧服务器、另一个浏览器里的扩展，或设置过 webhook），消息被抢走了。请停掉那一处，再回来点开始。";
-    if (err.error_code === 401) return "机器人 token 无效或已被撤销，请到 BotFather 重新获取并更换。";
-    return `Telegram 返回错误：${err.description}`;
-  }
-  if (err instanceof HttpError) return "连不上 Telegram，请检查浏览器网络或代理。邀请会在连接恢复后继续处理。";
-  return "Telegram 连接失败，请检查机器人设置和浏览器网络。";
-}
-
 export class BrowserMonitor implements ApiService {
   readonly lock = new Mutex();
   private readonly notifications = new Mutex();
   private readonly scheduling = new Mutex();
   readonly loginSession = null;
-  readonly bot = { syncCommands: () => this.telegramTask(() => this.telegram.sync()) };
-  readonly telegram: TelegramRelay;
+  readonly bot = { syncCommands: () => this.telegramTask(() => this.telegram.syncCommands()) };
+  readonly telegram: DirectTelegram;
   readonly fetcher: PageFetcher;
   readonly sender: Sender;
   readonly db: PortableDatabase;
   readonly host: MonitorHost;
   private readonly accountFetcher: (authuser: number, timeout: number) => Promise<FetchResult>;
 
-  constructor(db: PortableDatabase, host: MonitorHost, deps: { fetcher?: PageFetcher; sender?: Sender; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
+  constructor(db: PortableDatabase, host: MonitorHost, deps: { fetcher?: PageFetcher; sender?: Sender; telegramFetch?: typeof fetch; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
     this.db = db;
     this.host = host;
     this.accountFetcher = deps.accountFetcher ?? ((authuser, timeout) => this.fetchPage(authuser, timeout));
     this.fetcher = deps.fetcher ?? ((_state, timeout, authuser) => this.accountFetcher(authuser ?? this.authuser(), timeout));
-    this.telegram = new TelegramRelay(db, () => host.persist());
+    this.telegram = new DirectTelegram(db, () => host.persist(), () => this.localActive(), this.lock, deps.telegramFetch);
     this.sender = deps.sender ?? this.telegram.sender;
   }
+
+  localActive() { return getSetting(this.db, "browser_hosting_enabled") !== "1"; }
 
   authuser() { return primaryAccount(this.db)?.authuser ?? 0; }
 
@@ -66,6 +57,7 @@ export class BrowserMonitor implements ApiService {
   }
 
   async useAccount(authuser: number) {
+    if (!this.localActive()) throw new Error("托管中请在后台管理 Google Fi 登录");
     if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw new Error("账号序号必须为 0–99 的整数");
     const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
     const parsed = parseAccountHtml(page.html, page.finalUrl);
@@ -93,6 +85,7 @@ export class BrowserMonitor implements ApiService {
   }
 
   async collectNow() {
+    if (!this.localActive()) return { ok: true };
     const result = await this.exclusive(() => collectRound(this.db, this.fetcher, this.loginStorageState()));
     await this.syncTelegram();
     await this.flush();
@@ -101,15 +94,19 @@ export class BrowserMonitor implements ApiService {
 
   async schedule() {
     await this.scheduling.runExclusive(async () => {
-      if (configReadiness(this.db).ready) await this.host.alarm("monitor:collect", loadConfig(this.db).intervalHours * 60);
+      if (this.localActive() && configReadiness(this.db).ready) await this.host.alarm("monitor:collect", loadConfig(this.db).intervalHours * 60);
       else await this.host.clearAlarm("monitor:collect");
-      await this.host.alarm("monitor:maintenance", 0.5);
+      if (this.localActive()) await this.host.alarm("monitor:maintenance", 0.5);
+      else await this.host.clearAlarm("monitor:maintenance");
+      if (this.localActive() && telegramEnabled(this.db) && this.telegram.state().configured) await this.host.alarm("monitor:telegram", 0.5);
+      else await this.host.clearAlarm("monitor:telegram");
     });
   }
 
   async flush() {
     await this.notifications.runExclusive(async () => {
-      if (this.telegram.state().configured || this.sender.requiresToken !== false) await flushOutbox(this.db, this.sender);
+      if (!this.localActive()) return;
+      await this.lock.runExclusive(() => flushOutbox(this.db, this.sender, now(), () => this.host.persist()));
       await this.notifyDesktop();
       await this.host.persist();
     });
@@ -132,10 +129,12 @@ export class BrowserMonitor implements ApiService {
     }
   }
 
-  tokenChanged() {}
+  async tokenChanged() { await this.schedule(); }
 
   async pollNow() {
-    await this.syncTelegram();
+    if (!this.localActive()) return;
+    await this.telegramTask(() => this.telegram.sync(), true);
+    await this.schedule();
     await this.flush();
   }
 
@@ -144,17 +143,22 @@ export class BrowserMonitor implements ApiService {
     await this.schedule();
   }
 
-  private async telegramTask(task: () => Promise<void>) {
+  private async telegramTask(task: () => Promise<void>, propagate = false) {
+    if (!this.localActive()) return;
     try {
       await task();
       setSetting(this.db, "telegram_error", null);
     } catch (error) {
-      setSetting(this.db, "telegram_error", error instanceof TypeError ? "无法连接网页版后台，请检查浏览器网络和后台地址" : error instanceof Error ? error.message : "无法连接网页版后台，请检查网络和后台运行状态");
+      setSetting(this.db, "telegram_error", telegramErrorText(error));
+      await this.host.persist();
+      if (propagate) throw error;
+      return;
     }
     await this.host.persist();
   }
 
   async maintain() {
+    if (!this.localActive()) return;
     await this.exclusive(async () => {
       reevaluateAll(this.db);
       if (!configReadiness(this.db).ready) return;
@@ -170,7 +174,7 @@ export class BrowserMonitor implements ApiService {
         else closeIncident(this.db, "stale", accountId, "所有卡已恢复采集。");
       }
     });
-    await this.syncTelegram();
+    await this.schedule();
     await this.flush();
   }
 }

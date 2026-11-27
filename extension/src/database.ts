@@ -9,9 +9,6 @@ export class PortableDatabase implements DB {
     this.raw = raw;
     this.pragma("foreign_keys = ON");
     migrate(this);
-    this.exec(`CREATE TABLE IF NOT EXISTS telegram_replies (
-      update_id INTEGER PRIMARY KEY, chat_id TEXT NOT NULL, text TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0
-    )`);
   }
 
   prepare(sql: string): SqlStatement {
