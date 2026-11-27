@@ -295,6 +295,7 @@ export const MIGRATIONS: string[] = [
   `,
   // Google plan size in GB typed by the user; null means the overview bar falls back to the sum of card limits.
   `ALTER TABLE accounts ADD COLUMN plan_gb INTEGER;`,
+  `ALTER TABLE accounts ADD COLUMN collect_interval_minutes INTEGER CHECK (collect_interval_minutes IS NULL OR collect_interval_minutes IN (0,15,30,60,360));`,
 ];
 
 

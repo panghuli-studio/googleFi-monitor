@@ -1,6 +1,6 @@
 # Chrome Web Store — Google Fi Monitor
 
-Last Updated: 2026-11-26
+Last Updated: 2026-11-27
 
 ## Store Listing
 
@@ -26,14 +26,14 @@ Primary Language: 中文
 
 | Permission | Type | Justification |
 |---|---|---|
-| alarms | permissions | Schedule account usage collection and synchronize contact connection status with the user-selected backend while Chrome is running. |
+| alarms | permissions | Schedule each account independently at its selected 15/30/60/360-minute interval (or disable automatic reads), and synchronize contact connection status with the user-selected backend while Chrome is running. |
 | notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. |
 | https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. |
 | https://*/* | optional_host_permissions | Allow the user to connect their own HTTPS backend. At pairing, request access only to the exact backend origin they enter, to synchronize authorized usage summaries and contact bindings and queue reminders. No other website access is granted by default. |
 
 不申请 tabs、cookies 或下载权限。可选 HTTPS 来源模式用于用户自建后台，连接时只申请用户输入的具体来源；不默认获得所有网站访问权。打开设置与 Fi 页面不需要读取其他标签页。IndexedDB 不需要 storage 权限。
 
-打开弹窗时，利用现有 Fi 网站权限查询已打开的账户页，取得账号序号，并携带 Chrome 管理的会话校验账户页；校验成功后复用同一份页面同步卡片和用量，无需先从插件发起登录或手动扫描。遵守账号的自动扫描开关及手动删除记录。无 Fi 标签页时检查已登记账号，初次使用则检查默认账号。网络异常不当作退出登录，不新增权限。
+首次连接时，利用现有 Fi 网站权限查询已打开的账户页，取得账号序号，并携带 Chrome 管理的会话校验账户页；校验成功后复用同一份页面同步卡片和用量，无需先从插件发起登录或手动扫描。遵守账号的自动扫描开关及手动删除记录。无 Fi 标签页时检查已登记账号，初次使用则检查默认账号。已连接账号仅在其自动更新到期时读取；关闭自动更新仍可手动刷新该账号，打开弹窗不绕过间隔或关闭状态。托管模式暂停所有本机 Fi 读取并移除采集闹钟。网络异常不当作退出登录，不新增权限。
 
 `extension-spike/` 是单独的诊断扩展，额外使用 storage 保存样本，并声明 devtools_page 观察指定 Fi 数据响应。诊断工具不打包进本版，不作为生产权限申请理由。
 
