@@ -16,8 +16,8 @@ let EXTS = [
 ];
 let editing = null, memberErr = {}, memberDraft = {};
 let SESS = { idle: 7, max: 30 }, sessErr = "";
-// 插件已经没有基本设置页，原型的路由表跟着少了 settings；网站还要这一页，这里自己接
-const myRoutes = ["hosting", "settings", "admin", "admin-settings", "pair"];
+// 网站和插件一样没有基本设置页；机器人选择在概览页头的机器人按钮弹窗里
+const myRoutes = ["hosting", "admin", "admin-settings", "pair"];
 const myRoute = () => { const r = location.hash.replace("#/", ""); return myRoutes.includes(r) ? r : null; };
 const curRoute = () => myRoute() ?? route();
 const isAdmin = () => S.get("role") === "admin";
@@ -25,29 +25,18 @@ const isAdmin = () => S.get("role") === "admin";
 window.shell = function (body) {
   const r = curRoute();
   const platformArea = isAdmin() && r.startsWith("admin");
-  const nav = platformArea ? ["admin", "admin-settings"] : [...navRoutes, "hosting", "settings"];
+  const nav = platformArea ? ["admin", "admin-settings"] : [...navRoutes, "hosting"];
   const acct = `<span class="menuwrap"><button class="avatar" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="${t("hd.me")}：${ME}" data-tip-id="hd_account">M</button><div class="menupanel" role="menu" hidden><div class="menuhead">${ME}</div><div class="menusep" role="separator"></div>${isAdmin() ? `<a role="menuitem" href="${platformArea ? "#/usage" : "#/admin"}">${t(platformArea ? "web.platform.users" : "web.platform.area")}</a>` : ""}<button role="menuitem" data-act="logout">${hic("logout")}<span>${t("hd.logout")}</span></button></div></span>`;
   const env = (S.get("env") === "test" ? `<span class="envtag" data-tip-id="hd_env">${t("hd.env.test")}</span>` : "") + (platformArea ? `<span class="adminbadge">${ic("shieldcheck")}${t("web.platform.area")}</span>` : "");
   return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2a10 10 0 0 1 10 10"/></svg></span><strong class="brandname" style="font-size:var(--t-lg);white-space:nowrap">${t("app")}</strong>${env}</div><div class="row">${themeMenu()}${acct}</div></header>
   <div class="layout"><nav class="nav" aria-label="主导航">${nav.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}${platformArea ? "" : `<a class="tab" href="#/faq" ${r === "faq" ? 'aria-current="page"' : ""}>${t("nav.faq")}</a>`}</nav><main class="main" id="main">${body}</main></div>`;
 };
 
-/* ---------- 基本设置 ---------- */
-function botSection() {
-  const mode = S.get("bot");
-  const seg = `<div class="seg" role="radiogroup" aria-label="${t("hd.bot.title")}">${["official", "custom"].map((m) => `<button role="radio" aria-checked="${mode === m}" data-act="bot-mode" data-v="${m}">${t("hd.bot." + m)}</button>`).join("")}</div>`;
-  let body;
-  if (mode === "official") body = `<span class="btn tgstate ok" style="width:fit-content" role="img" aria-label="@${OFFICIAL_BOT}，${t("tg.ok")}" data-tip-id="tg_ok">${ic("send")}<span>@${OFFICIAL_BOT}</span></span>`;
-  else { const st = tgState(); body = `<div class="row between" style="flex-wrap:wrap"><button class="btn tgstate ${tgTone()}" data-act="tg-open" aria-label="${tgName()}，${tgLabel()}" data-tip-id="tg_${st}">${ic("send")}<span>${tgName()}</span></button>${st === "ok" ? ibtn("swap", t("tg.settings"), "tg-settings") : ""}</div>`; }
-  return `<section class="group stack"><div class="row between" style="flex-wrap:wrap"><h2>${t("hd.bot.title")}</h2>${seg}</div>${body}</section>`;
-}
 function extSection() {
   const n = S.get("exts") === "0" ? 0 : EXTS.length;
   const list = n ? `<ul class="objlist">${EXTS.map((x) => `<li><span class="muted" style="display:inline-flex" aria-hidden="true">${hic("chrome")}</span><span class="who">${esc(x.name)}</span><span class="metas"><span class="meta" role="img" data-tip-id="hd_ext_sync" data-tip-v="${t("ago.min", { n: x.sync })}" aria-label="${t("hd.ext.seen", { t: t("ago.min", { n: x.sync }) })}">${ic("clock")}${t("ago.min", { n: x.sync })}</span></span><span class="ops"><button class="btn icon ghost" data-act="unpair" data-k="${x.id}" aria-label="${t("hd.ext.unpair.go")} ${esc(x.name)}" data-tip-id="hd_ext_unpair">${ic("unplug")}</button></span></li>`).join("")}</ul>` : `<p class="muted">${t("hd.ext.none")}</p>`;
   return `<section class="group stack"><h2>${t("hd.ext.title")}</h2>${list}</section>`;
 }
-// 自动更新间隔按账号设在概览的账号行上，基本设置不再放（用户 2026-11-27）
-window.settings = () => `<h1 class="vh">${t("set.title")}</h1>${botSection()}`;
 const hostingPage = () => `<h1 class="vh">${t("nav.hosting")}</h1>${extSection()}`;
 
 /* ---------- 成员（管理员） ---------- */
@@ -138,8 +127,8 @@ window.render = function () {
     app.innerHTML = shell(`<section class="group stack" role="${loading ? "status" : "alert"}"><h1>${t(loading ? "web.loading" : "web.error")}</h1>${loading ? '<span class="spin"></span>' : `<button class="btn" data-act="web-retry">${ic("refresh")}${t("web.retry")}</button>`}</section>`); return;
   }
   if (!r) { baseRender(); if (route() === "usage") overviewHosting(); if (S.get("bot") === "official") app.querySelectorAll(".tgstate span").forEach((el) => { if (el.textContent.startsWith("@")) el.textContent = "@" + OFFICIAL_BOT; }); return; }
-  app.innerHTML = shell({ hosting: hostingPage, settings: () => settings(), admin: adminPage, "admin-settings": platformSettingsPage, pair: pairPage }[r]());
-  document.title = `${t({ hosting: "nav.hosting", settings: "nav.settings", admin: "nav.admin", "admin-settings": "nav.admin-settings", pair: "hd.pair.title" }[r])} · ${t("app")}`;
+  app.innerHTML = shell({ hosting: hostingPage, admin: adminPage, "admin-settings": platformSettingsPage, pair: pairPage }[r]());
+  document.title = `${t({ hosting: "nav.hosting", admin: "nav.admin", "admin-settings": "nav.admin-settings", pair: "hd.pair.title" }[r])} · ${t("app")}`;
   if (r === "admin" && editing) app.querySelector("#mf-" + (editing === "new" ? "email" : "nick"))?.focus();
 };
 window.addEventListener("hashchange", () => window.render());
@@ -155,10 +144,6 @@ app.addEventListener("click", (e) => {
   const a = el.dataset.act;
   if (a === "web-retry") S.set({ data: "ready" });
   else if (a === "logout") { closeMenus(); location.href = `site.html?set=theme:${S.get("theme")}`; }
-  else if (a === "bot-mode") {
-    const to = el.dataset.v; if (to === S.get("bot")) return;
-    confirmDialog(t("hd.bot.switch.t", { to: t("hd.bot." + to) }), t("hd.bot.switch.b"), t("hd.bot.switch.go"), () => S.set({ bot: to, setup: to === "custom" ? "token" : "tg" }), "primary");
-  }
   else if (a === "unpair") { const x = EXTS.find((v) => v.id === el.dataset.k); confirmDialog(t("hd.ext.unpair.t", { name: esc(x.name) }), t("hd.ext.unpair.b"), t("hd.ext.unpair.go"), () => { EXTS = EXTS.filter((v) => v !== x); if (!EXTS.length) S.set({ exts: "0" }); else window.render(); }); }
   else if (a === "add-member-start") { editing = "new"; memberErr = {}; memberDraft = {}; window.render(); }
   else if (a === "edit-member") { editing = el.dataset.k; memberErr = {}; memberDraft = {}; window.render(); }
