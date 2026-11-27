@@ -46,11 +46,12 @@ function memberForm() {
   const v = { email: m?.email ?? memberDraft.email ?? "", nick: memberDraft.nick ?? m?.nick ?? "", tg: memberDraft.tg ?? m?.tg ?? "" };
   const err = (k) => (memberErr[k] ? `<p class="err sm row" id="mf-${k}-e" role="alert" style="color:var(--bad);gap:var(--s1)">${ic("alert")}${memberErr[k]}</p>` : "");
   const inv = (k) => (memberErr[k] ? 'aria-invalid="true" aria-describedby="mf-' + k + '-e"' : "");
-  return `<form class="memform" data-act="save-member" novalidate>
-    <div class="fld"><label for="mf-email">${t("hd.admin.email")}</label><input id="mf-email" class="inp" type="email" autocomplete="off" placeholder="name@example.com" value="${esc(v.email)}" ${isNew ? "" : "readonly"} ${inv("email")}>${err("email")}</div>
-    <div class="fld"><label for="mf-nick">${t("web.admin.nick")}</label><input id="mf-nick" class="inp" type="text" maxlength="20" autocomplete="off" value="${esc(v.nick)}" ${inv("nick")}>${err("nick")}</div>
-    <div class="fld"><label for="mf-tg">${t("web.admin.tg")}</label><input id="mf-tg" class="inp" type="text" inputmode="numeric" autocomplete="off" placeholder="123456789" value="${esc(v.tg)}" ${inv("tg")}>${err("tg")}</div>
-    <div class="row formops"><button type="button" class="btn" data-act="member-cancel">${t("cancel")}</button><button class="btn primary">${t("save")}</button></div>
+  return `<form class="memrow" data-act="save-member" novalidate>
+    <span class="av" aria-hidden="true">${esc((v.nick || v.email || "+")[0].toUpperCase())}</span>
+    <div class="cell"><input id="mf-email" class="inp" type="email" autocomplete="off" aria-label="${t("hd.admin.email")}" placeholder="${t("hd.admin.email")}" value="${esc(v.email)}" ${isNew ? "" : "readonly"} ${inv("email")}>${err("email")}</div>
+    <div class="cell"><input id="mf-nick" class="inp" type="text" maxlength="20" autocomplete="off" aria-label="${t("web.admin.nick")}" placeholder="${t("web.admin.nick")}" value="${esc(v.nick)}" ${inv("nick")}>${err("nick")}</div>
+    <div class="cell"><input id="mf-tg" class="inp" type="text" inputmode="numeric" autocomplete="off" aria-label="${t("web.admin.tg")}" placeholder="${t("web.admin.tg")}" value="${esc(v.tg)}" ${inv("tg")}>${err("tg")}</div>
+    <span class="rowops"><button class="btn icon ghost" aria-label="${t("save")}" data-tip-id="save">${ic("check")}</button><button type="button" class="btn icon ghost" data-act="member-cancel" aria-label="${t("cancel")}" data-tip-id="close">${ic("x")}</button></span>
   </form>`;
 }
 function adminPage() {
@@ -68,8 +69,8 @@ function adminPage() {
     if (editing === m.email) return `<li class="editing">${memberForm()}</li>`;
     return `<li><span class="av" aria-hidden="true">${esc((m.nick || m.email)[0].toUpperCase())}</span><span class="who">${name}</span><span class="metas">${role}${tg}</span><span class="ops">${edit}${del}</span></li>`;
   }).join("");
-  const head = `<div class="row between" style="flex-wrap:wrap"><div class="row"><h2>${t("nav.admin")}</h2><span class="badge" aria-label="${t("web.admin.count", { n: MEMBERS.length })}">${MEMBERS.length} / 500</span></div>${editing ? "" : `<button class="btn" data-act="add-member-start">${ic("plus")}<span>${t("hd.admin.add")}</span></button>`}</div>`;
-  return `<h1 class="vh">${t("hd.admin.title")}</h1><section class="group stack" aria-label="${t("nav.admin")}">${head}${editing === "new" ? memberForm() : ""}<ul class="objlist">${rows}</ul></section>`;
+  const head = `<div class="row between" style="flex-wrap:wrap"><div class="row"><h2>${t("nav.admin")}</h2><span class="badge" aria-label="${t("web.admin.count", { n: MEMBERS.length })}">${MEMBERS.length} / 500</span></div></div>`;
+  return `<h1 class="vh">${t("hd.admin.title")}</h1><section class="group stack" aria-label="${t("nav.admin")}">${head}<ul class="objlist">${rows}${editing === "new" ? `<li class="editing">${memberForm()}</li>` : editing ? "" : `<li class="addrow"><button class="btn icon ghost" data-act="add-member-start" aria-label="${t("hd.admin.add")}" data-tip-id="add">${ic("plus")}</button></li>`}</ul></section>`;
 }
 
 function platformSettingsPage() {
