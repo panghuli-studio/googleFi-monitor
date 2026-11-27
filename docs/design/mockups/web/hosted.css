@@ -258,3 +258,8 @@
 .web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) 308px 156px 72px; }
 @media (max-width: 760px) { .web-prototype .objlist li:has(> .av) { grid-template-columns: 28px minmax(0, 1fr) auto; } }
 .taginp::-webkit-calendar-picker-indicator { display: none !important; }
+
+/* 可复制的只读值：整段文字就是按钮，点一下复制，不放复制图标 */
+.copyval { background: none; border: 0; padding: 4px 8px; margin: -4px -8px; min-height: 32px; border-radius: 6px; color: inherit; font: inherit; text-align: left; cursor: pointer; word-break: break-all; }
+.copyval:hover { color: var(--ok); background: var(--ok-bg); }
+.copyval:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }

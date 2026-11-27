@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
-import { AlertCircle, Check, Copy, Key, Lock, Pencil, Plus, Send, Tag, Trash2, X } from "lucide-react"
+import { AlertCircle, Check, Key, Lock, Pencil, Plus, Send, Tag, Trash2, X } from "lucide-react"
 import { api } from "@/lib/api"
 import { usePlatform } from "@/lib/platform"
 import { IconButton, IconTip } from "@/components/icon-tip"
@@ -26,10 +26,6 @@ async function copy(value: string) {
     await navigator.clipboard.writeText(value)
     toast.success("已复制")
   } catch { toast.error("复制失败，请手动选择") }
-}
-
-function CopyButton({ value, label }: { value: string; label: string }) {
-  return <IconButton tip="copy" label={label} size="icon" icon={<Copy />} onClick={() => void copy(value)} />
 }
 
 const norm = (raw: string) => raw.trim().replace(/^#/, "")
@@ -285,7 +281,7 @@ export function AdminSettings() {
     } catch (e) { setError(e instanceof Error ? e.message : "保存失败") }
   }
   const field = (key: keyof SessionSettings, label: string) => <Field orientation="horizontal" data-invalid={Boolean(error)} className="w-auto items-center gap-3">
-    <FieldLabel htmlFor={`session-${key}`}>{label}</FieldLabel>
+    <FieldLabel htmlFor={`session-${key}`} className="font-normal text-muted-foreground">{label}</FieldLabel>
     <div className="flex items-center gap-2">
       <Input id={`session-${key}`} className="w-24" type="number" min={1} step={1} inputMode="numeric" aria-invalid={Boolean(error)} aria-describedby={error ? "session-error" : undefined} value={value(key)} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} onBlur={() => void commit()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur() }} />
       <span className="text-muted-foreground">天</span>
@@ -304,19 +300,20 @@ export function AdminSettings() {
         <ReadOnly label="平台地址" value={status.environment.origin} copyable />
         <ReadOnly label="运行环境" value={status.environment.label} />
         <ReadOnly label="Google 回跳地址" value={`${status.environment.origin}/api/auth/callback/google`} copyable />
-        {botName && <ReadOnly label="官方机器人" value={`@${botName}`} copyable href={`tg://resolve?domain=${botName}`} />}
+        {botName && <ReadOnly label="官方机器人" value={`@${botName}`} copyable />}
       </dl>
       <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock aria-hidden className="size-4" />由部署配置管理</p>
     </section>
   </div>
 }
 
-function ReadOnly({ label, value, copyable, href }: { label: string; value: string; copyable?: boolean; href?: string }) {
-  return <div className="grid grid-cols-1 gap-1 border-b py-3 last:border-b-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-4">
+function ReadOnly({ label, value, copyable }: { label: string; value: string; copyable?: boolean }) {
+  return <div className="grid grid-cols-1 gap-1 border-b py-3 last:border-b-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center sm:gap-4">
     <dt className="text-muted-foreground">{label}</dt>
-    <dd className="m-0 flex min-w-0 items-center justify-between gap-2 break-all">
-      {href ? <a className="inline-flex min-h-8 items-center gap-2 hover:underline" href={href} aria-label={`在 Telegram 打开 ${value} 的聊天`}><Send aria-hidden className="size-4 text-muted-foreground" />{value}</a> : <span>{value}</span>}
-      {copyable && <CopyButton value={value} label={`复制${label}`} />}
+    <dd className="m-0 min-w-0 break-all">
+      {copyable
+        ? <IconTip id="hd_m_tgcopy" label={`复制${label} ${value}`} render={<Button type="button" variant="ghost" className="-mx-2 -my-1 h-auto min-h-8 whitespace-normal break-all px-2 py-1 text-left text-base font-normal hover:bg-(--ok-bg) hover:text-(--ok)" onClick={() => void copy(value)} />}>{value}</IconTip>
+        : <span>{value}</span>}
     </dd>
   </div>
 }
