@@ -11,18 +11,18 @@ const MEMBERS = [
   { email: "bob.long.name.for.testing@example.org", fi: "none", cards: 0, last: null, bot: "我的机器人" }
 ];
 let EXTS = [
-  { id: "x1", name: "Chrome · MacBook Air", sync: 1 },
-  { id: "x2", name: "Chrome · Windows 台式机", sync: 26 }
+  { id: "x1", name: "MacBook Air · Chrome", sync: 1 },
+  { id: "x2", name: "Windows 台式机 · Chrome", sync: 26 }
 ];
 let addingMember = false, memberErr = "", memberDraft = "";
-const myRoutes = ["admin", "pair"];
+const myRoutes = ["hosting", "admin", "pair"];
 const myRoute = () => { const r = location.hash.replace("#/", ""); return myRoutes.includes(r) ? r : null; };
 const curRoute = () => myRoute() ?? route();
 const isAdmin = () => S.get("role") === "admin";
 
 window.shell = function (body) {
   const r = curRoute();
-  const nav = [...navRoutes, ...(isAdmin() ? ["admin"] : [])];
+  const nav = [...navRoutes.slice(0, 3), "hosting", ...navRoutes.slice(3), ...(isAdmin() ? ["admin"] : [])];
   const acct = `<span class="menuwrap"><button class="avatar" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="${t("hd.me")}：${ME}" data-tip-id="hd_account">M</button><div class="menupanel" role="menu" hidden><div class="menuhead">${ME}</div><div class="menusep" role="separator"></div><button role="menuitem" data-act="logout">${hic("logout")}<span>${t("hd.logout")}</span></button></div></span>`;
   const env = S.get("env") === "test" ? `<span class="envtag" data-tip-id="hd_env">${t("hd.env.test")}</span>` : "";
   return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong class="brandname" style="font-size:var(--t-lg);white-space:nowrap">${t("app")}</strong>${env}</div><div class="row">${themeMenu()}${acct}</div></header>
@@ -40,13 +40,14 @@ function botSection() {
 }
 function extSection() {
   const n = S.get("exts") === "0" ? 0 : EXTS.length;
-  const list = n ? `<ul class="objlist">${EXTS.map((x) => `<li><span class="muted" style="display:inline-flex" aria-hidden="true">${hic("chrome")}</span><span class="who">${esc(x.name)}</span><span class="metas"><span class="meta" role="img" data-tip-id="hd_ext_sync" data-tip-v="${t("ago.min", { n: x.sync })}" aria-label="${t("ago.min", { n: x.sync })}">${ic("clock")}${t("ago.min", { n: x.sync })}</span></span><span class="ops"><button class="btn icon ghost" data-act="unpair" data-k="${x.id}" aria-label="${t("hd.ext.unpair.go")} ${esc(x.name)}" data-tip-id="hd_ext_unpair">${ic("trash")}</button></span></li>`).join("")}</ul>` : `<p class="muted">${t("hd.ext.none")}</p>`;
+  const list = n ? `<ul class="objlist">${EXTS.map((x) => `<li><span class="muted" style="display:inline-flex" aria-hidden="true">${hic("chrome")}</span><span class="who">${esc(x.name)}</span><span class="metas"><span class="meta" role="img" data-tip-id="hd_ext_sync" data-tip-v="${t("ago.min", { n: x.sync })}" aria-label="${t("hd.ext.seen", { t: t("ago.min", { n: x.sync }) })}">${ic("clock")}${t("ago.min", { n: x.sync })}</span></span><span class="ops"><button class="btn icon ghost" data-act="unpair" data-k="${x.id}" aria-label="${t("hd.ext.unpair.go")} ${esc(x.name)}" data-tip-id="hd_ext_unpair">${ic("unplug")}</button></span></li>`).join("")}</ul>` : `<p class="muted">${t("hd.ext.none")}</p>`;
   return `<section class="group stack"><h2>${t("hd.ext.title")}</h2>${list}</section>`;
 }
 function ivSection() {
   return `<section class="group stack"><h2>${t("set.collect")}</h2><form class="stack ivform" data-act="save-iv" novalidate style="gap:var(--s3)"><div class="ivgrid"><div class="field"><label for="iv" class="sr">${t("set.collect.label")}</label><input id="iv" class="num" type="number" min="1" step="any" value="${esc(ivValue)}" ${ivError ? 'aria-invalid="true" aria-describedby="iv-e"' : ""}></div><div class="field"><label for="iu" class="sr">${t("set.collect.unit")}</label><select id="iu" data-act="iv-unit"><option value="minute" ${ivUnit === "minute" ? "selected" : ""}>${t("unit.minute")}</option><option value="hour" ${ivUnit === "hour" ? "selected" : ""}>${t("unit.hour")}</option></select></div><button class="btn primary">${t("set.save")}</button></div>${ivError ? `<p class="err sm" id="iv-e" role="alert" style="color:var(--bad)">${ivError}</p>` : ""}</form></section>`;
 }
-window.settings = () => `<h1 class="vh">${t("set.title")}</h1>${botSection()}${extSection()}${ivSection()}`;
+window.settings = () => `<h1 class="vh">${t("set.title")}</h1>${botSection()}${ivSection()}`;
+const hostingPage = () => `<h1 class="vh">${t("nav.hosting")}</h1>${extSection()}`;
 
 /* ---------- 成员（管理员） ---------- */
 const lastText = (m) => (m.last == null ? "—" : m.last < 60 ? t("ago.min", { n: m.last }) : `${Math.round(m.last / 60)} 小时前`);
@@ -71,7 +72,7 @@ function adminPage() {
 /* ---------- 插件连接确认（插件打开 /pair?code=…） ---------- */
 function pairPage() {
   if (S.get("pairreq") === "expired") return `<h1 class="vh">${t("hd.pair.title")}</h1><section class="group stack paircard"><p class="lmsg warn" role="status"><span class="ic">${ic("alert")}</span><span class="grow">${t("hd.pair.expired")}</span></p></section>`;
-  return `<section class="group stack paircard"><h1 style="font-size:var(--t-lg)">${t("hd.pair.title")}</h1><div class="row" style="gap:var(--s3)"><span class="muted" style="display:inline-flex" aria-hidden="true">${hic("chrome")}</span><b>Chrome · MacBook Air</b></div><div class="stack" style="gap:var(--s1)"><span class="sm muted">${t("hd.pair.code")}</span><span class="code">K7M2</span></div><p class="muted">${t("hd.pair.b")}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="pair-no">${t("hd.pair.no")}</button><button class="btn primary" data-act="pair-yes">${t("hd.pair.yes")}</button></div></section>`;
+  return `<section class="group stack paircard"><h1 style="font-size:var(--t-lg)">${t("hd.pair.title")}</h1><div class="row" style="gap:var(--s3)"><span class="muted" style="display:inline-flex" aria-hidden="true">${hic("chrome")}</span><b>MacBook Air · Chrome</b></div><div class="stack" style="gap:var(--s1)"><span class="sm muted">${t("hd.pair.code")}</span><span class="code">K7M2</span></div><p class="muted">${t("hd.pair.b")}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="pair-no">${t("hd.pair.no")}</button><button class="btn primary" data-act="pair-yes">${t("hd.pair.yes")}</button></div></section>`;
 }
 
 /* ---------- 网页版登录 Fi：首次没有数据时，加号直接打开远程浏览器 ---------- */
@@ -97,8 +98,8 @@ const baseRender = render;
 window.render = function () {
   const r = myRoute();
   if (!r) { baseRender(); return; }
-  app.innerHTML = shell(r === "admin" ? adminPage() : pairPage());
-  document.title = `${t(r === "admin" ? "nav.admin" : "hd.pair.title")} · ${t("app")}`;
+  app.innerHTML = shell({ hosting: hostingPage, admin: adminPage, pair: pairPage }[r]());
+  document.title = `${t({ hosting: "nav.hosting", admin: "nav.admin", pair: "hd.pair.title" }[r])} · ${t("app")}`;
   if (r === "admin" && addingMember) app.querySelector("#me-in")?.focus();
 };
 window.addEventListener("hashchange", () => window.render());
@@ -121,7 +122,7 @@ app.addEventListener("click", (e) => {
   else if (a === "add-member-start") { addingMember = true; memberErr = ""; memberDraft = ""; window.render(); }
   else if (a === "add-member-cancel") { addingMember = false; memberErr = ""; window.render(); }
   else if (a === "del-member") { const m = el.dataset.k; confirmDialog(t("hd.admin.del.t", { email: esc(m) }), t("hd.admin.del.b"), t("hd.admin.del.go"), () => { MEMBERS.splice(MEMBERS.findIndex((x) => x.email === m), 1); window.render(); }); }
-  else if (a === "pair-yes") { EXTS = [{ id: "x" + Date.now(), name: "Chrome · MacBook Air", sync: 0 }, ...EXTS.filter((x) => x.name !== "Chrome · MacBook Air")]; S.set({ exts: "2" }); location.hash = "#/settings"; toastMsg(t("hd.pair.done")); }
+  else if (a === "pair-yes") { EXTS = [{ id: "x" + Date.now(), name: "MacBook Air · Chrome", sync: 0 }, ...EXTS.filter((x) => x.name !== "MacBook Air · Chrome")]; S.set({ exts: "2" }); location.hash = "#/hosting"; toastMsg(t("hd.pair.done")); }
   else if (a === "pair-no") location.hash = "#/usage";
 });
 app.addEventListener("submit", (e) => {

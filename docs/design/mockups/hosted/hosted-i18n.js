@@ -16,6 +16,7 @@ Object.assign(window.I, {
   "hd.site.retry": "重试",
 
   "nav.admin": "成员",
+  "nav.hosting": "托管",
   "hd.fi.login": "登录 Google Fi",
   "hd.env.test": "测试环境",
   "hd.me": "我的账号",
@@ -28,11 +29,12 @@ Object.assign(window.I, {
   "hd.bot.switch.b": "所有联系人都要重新邀请，没送出的提醒会取消。",
   "hd.bot.switch.go": "换",
 
-  "hd.ext.title": "Chrome 插件",
-  "hd.ext.none": "还没有插件连接到这里",
-  "hd.ext.unpair.t": "解除 {name}？",
+  "hd.ext.title": "已连接的插件",
+  "hd.ext.none": "还没有插件连接。在插件的「托管」页开启托管即可。",
+  "hd.ext.seen": "最近连接 {t}",
+  "hd.ext.unpair.t": "断开 {name}？",
   "hd.ext.unpair.b": "这个插件会回到本机采集，要用托管需在插件里重新开启。",
-  "hd.ext.unpair.go": "解除",
+  "hd.ext.unpair.go": "断开连接",
 
   "hd.pair.title": "连接 Chrome 插件？",
   "hd.pair.code": "插件上显示的代码",
@@ -74,8 +76,8 @@ Object.assign(window.I, {
 Object.assign(window.TIPS.items, {
   hd_account: { icon: "user", tip: "我的账号", desc: "当前登录的 Google 账号与退出" },
   hd_env: { icon: "server", tip: "测试环境", desc: "这是测试环境，数据与正式环境分开" },
-  hd_ext_unpair: { icon: "trash", tip: "解除", desc: "解除这个插件的连接" },
-  hd_ext_sync: { icon: "clock", tip: "最近同步 {n}", desc: "插件最近一次读取这里数据的时间" },
+  hd_ext_unpair: { icon: "unplug", tip: "断开连接", desc: "断开这个插件，它回到本机模式" },
+  hd_ext_sync: { icon: "clock", tip: "最近连接 {n}", desc: "这个插件最近一次连到平台的时间" },
   hd_m_ok: { icon: "shieldcheck", tip: "Fi 登录正常", desc: "该成员的 Google Fi 登录有效" },
   hd_m_bad: { icon: "shieldalert", tip: "Fi 登录失效", desc: "该成员需要重新登录 Google Fi" },
   hd_m_none: { icon: "shieldalert", tip: "还没登录 Fi", desc: "该成员还没有登录 Google Fi" },
