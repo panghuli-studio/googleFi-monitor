@@ -13,3 +13,5 @@
 - `bot:official|custom`、`exts:2|0`、`env:prod|test`：通知、连接设备与环境。
 
 功能事实和未实现部分见 `INVENTORY.md`。原型控制可切换状态，不代表后端已经支持。运行和分享记录存放在被忽略的 `.scratch/web-design/`。
+
+管理员区域独立为 `#/admin`（白名单）、`#/admin-settings`（平台设置）、`#/admin-status`（平台组件运行状态）。没有卡片、Fi 登录、用量和用户采集状态；账号菜单提供返回用户空间入口。

@@ -7,7 +7,7 @@ import { resolve, join } from 'node:path';
 import { chromium, firefox } from 'playwright';
 const base=process.env.PROTOTYPE_URL ?? 'http://127.0.0.1:8796';
 const output=resolve('.scratch/web-design'); await mkdir(output,{recursive:true});
-const routes=[['overview','app.html','#/usage'],['contacts','app.html','#/contacts'],['events','app.html','#/events'],['hosting','app.html','#/hosting'],['settings','app.html','#/settings'],['admin','app.html','#/admin'],['pair','app.html','#/pair'],['login','site.html',''],['notes','ux.html','']];
+const routes=[['overview','app.html','#/usage'],['contacts','app.html','#/contacts'],['events','app.html','#/events'],['hosting','app.html','#/hosting'],['settings','app.html','#/settings'],['admin','app.html','#/admin'],['platform-settings','app.html','#/admin-settings'],['platform-status','app.html','#/admin-status'],['pair','app.html','#/pair'],['login','site.html',''],['notes','ux.html','']];
 const results=[];
 for (const [engine,name] of [[chromium,'chromium'],[firefox,'firefox']]) {
  const browser=await engine.launch({headless:true,...(name==='chromium'?{channel:'chromium'}:{})});
@@ -35,6 +35,8 @@ for (const [engine,name] of [[chromium,'chromium'],[firefox,'firefox']]) {
   await page.locator('[data-act=pair-yes]').click();
   await page.getByRole('heading',{name:'插件已连接'}).waitFor();
   await page.goto(`${base}/web/app.html?set=role:admin,theme:${theme}#/admin`);
+  assert.deepEqual(await page.locator('.nav a').allTextContents(),['白名单','平台设置','运行状态']);
+  assert.equal(await page.locator('[data-tip-id=hd_m_cards], [data-tip-id=hd_m_ok], [data-tip-id=hd_m_bad], [data-tip-id=hd_m_last]').count(),0);
   await page.locator('[data-act=add-member-start]').click();
   await page.locator('#me-in').fill('broken'); await page.locator('[data-act=add-member] button').first().click();
   await page.getByRole('alert').waitFor();
