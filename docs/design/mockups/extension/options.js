@@ -80,7 +80,7 @@ function contactCell(c) {
 }
 const bellBtn = (c) => {
   const on = c.alerts !== false, tip = t(on ? "card.alerts.on" : "card.alerts.off");
-  return `<button class="btn icon ghost bellbtn ${on ? "" : "off"}" data-act="toggle-alert" data-k="${c.id}" aria-pressed="${on}" aria-label="${t("card.alerts")}" data-tip-id="${on ? "alert_on" : "alert_off"}">${ic(on ? "bell" : "belloff")}</button>`;
+  return `<button class="btn icon ghost bellbtn ${on ? "tone-ok" : "off"}" data-act="toggle-alert" data-k="${c.id}" aria-pressed="${on}" aria-label="${t("card.alerts")}" data-tip-id="${on ? "alert_on" : "alert_off"}">${ic(on ? "bell" : "belloff")}</button>`;
 };
 function connCell(c) {
   if (c.role === "main") return "";
