@@ -84,7 +84,7 @@ export function Options() {
   return <>
     <Toaster theme={theme} />
     <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
-      <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong><span className="text-[0.8125rem] text-muted-foreground">0.1.0</span></div>
+      <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong><span className="text-[0.8125rem] text-muted-foreground">0.1.0{state?.environment ? ` · ${state.environment.label}` : ""}</span></div>
       <AppearanceMenu mode={theme} onChange={setTheme} />
     </header>
     <Tabs orientation="vertical" value={tab} onValueChange={(value) => selectTab(String(value))} className="options-layout">

@@ -94,6 +94,8 @@ export interface IgnoredCard {
 }
 
 export interface AppState {
+  environment?: { environment: "test" | "production"; label: string; origin: string }
+
   hosting?: import("../../../server/src/hosting-protocol").BrowserHostingState
 
   now: number

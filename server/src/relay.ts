@@ -58,7 +58,7 @@ function snapshot(body: unknown): RelayContactSnapshot[] | null {
 export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   const app = new Hono<{ Variables: { clientId: string } }>();
   app.use("*", bodyLimit({ maxSize: 400_000, onError: (c) => c.json({ error: "同步内容过大" }, 413) }));
-  app.use("*", cors({ origin: (origin) => /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : null, allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type"], maxAge: 600 }));
+  app.use("*", cors({ origin: (origin) => /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : null, allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type", "X-Googlefi-Environment"], maxAge: 600 }));
   app.onError(() => new Response(JSON.stringify({ error: "Telegram 后台暂时不可用" }), { status: 503, headers: { "Content-Type": "application/json" } }));
   app.use("*", async (c, next) => {
     if (c.req.path.endsWith("/pair")) return next();

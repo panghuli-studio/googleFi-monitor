@@ -5,6 +5,8 @@ import { buildState, createApi, type LoginController } from "../../server/src/ap
 import { getSetting, primaryAccount } from "../../server/src/store.ts";
 import { openPortableDb } from "../src/database.ts";
 import { createHostingApi } from "../src/hosting-api.ts";
+import { loadEnvironmentDatabase, environmentDatabaseKey } from "../src/environment-storage.ts";
+import { hostingEnvironment } from "../src/environment.ts";
 import { BrowserMonitor } from "../src/service.ts";
 import { relayOrigin } from "../src/telegram-relay.ts";
 import { LoginFlow } from "../src/login-flow.ts";
@@ -25,10 +27,10 @@ async function updateBadge(svc: BrowserMonitor) {
 }
 
 async function initialize() {
-  const bytes = await get<Uint8Array>("monitor-database");
+  const bytes = await loadEnvironmentDatabase(hostingEnvironment, (key) => get<Uint8Array>(key), (key, value) => set(key, value), { locateFile: () => `${browser.runtime.getURL("/")}sql-wasm.wasm` });
   const db = await openPortableDb(bytes, { locateFile: () => `${browser.runtime.getURL("/")}sql-wasm.wasm` });
   const svc = new BrowserMonitor(db, {
-    persist: () => set("monitor-database", db.export()),
+    persist: () => set(environmentDatabaseKey(hostingEnvironment.environment), db.export()),
     async alarm(name, periodInMinutes) {
       const existing = await browser.alarms.get(name);
       if (!existing || existing.periodInMinutes !== periodInMinutes) await browser.alarms.create(name, { periodInMinutes, delayInMinutes: periodInMinutes });
@@ -38,7 +40,7 @@ async function initialize() {
       await browser.notifications.create(id, { type: "basic", iconUrl: browser.runtime.getURL("/icon/128.png"), title, message });
     },
     async openFi(authuser) { await browser.tabs.create({ url: `https://fi.google.com/account?authuser=${authuser}` }); },
-  });
+  }, { environment: hostingEnvironment });
   const login: LoginController = {
     current: () => null,
     async start() { throw new Error("请直接在本机浏览器中登录 Google Fi"); },

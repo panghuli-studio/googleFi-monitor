@@ -10,6 +10,7 @@ import { configReadiness, getSetting, listAccounts, listCards, loadConfig, now, 
 import type { PortableDatabase } from "./database.ts";
 import { BrowserHosting } from "./hosting.ts";
 import { TelegramRelay } from "./telegram-relay.ts";
+import type { HostingEnvironment } from "../../server/src/environment-protocol.ts";
 import type { FetchResult } from "../../server/src/fetcher.ts";
 
 export interface MonitorHost {
@@ -42,21 +43,23 @@ export class BrowserMonitor implements ApiService {
   readonly bot = { syncCommands: () => this.telegramTask(() => this.telegram.sync()) };
   readonly telegram: TelegramRelay;
   readonly hosting: BrowserHosting;
+  readonly environment?: HostingEnvironment;
   readonly fetcher: PageFetcher;
   readonly sender: Sender;
   readonly db: PortableDatabase;
   readonly host: MonitorHost;
   private readonly accountFetcher: (authuser: number, timeout: number) => Promise<FetchResult>;
 
-  constructor(db: PortableDatabase, host: MonitorHost, deps: { fetcher?: PageFetcher; sender?: Sender; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
+  constructor(db: PortableDatabase, host: MonitorHost, deps: { environment?: HostingEnvironment; fetcher?: PageFetcher; sender?: Sender; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
     this.db = db;
+    this.environment = deps.environment;
     this.host = host;
     this.accountFetcher = deps.accountFetcher ?? ((authuser, timeout) => this.fetchPage(authuser, timeout));
     this.fetcher = async (...args) => {
       if (this.hosting.enabled()) throw new Error("托管中，本机采集已停止");
       return deps.fetcher ? deps.fetcher(...args) : this.accountFetcher(args[2] ?? this.authuser(), args[1]);
     };
-    this.telegram = new TelegramRelay(db, () => host.persist());
+    this.telegram = new TelegramRelay(db, () => host.persist(), undefined, deps.environment);
     this.hosting = new BrowserHosting(db, this.telegram, () => host.persist());
     this.sender = deps.sender ?? this.telegram.sender;
   }

@@ -53,3 +53,7 @@
 
 `/privacy` 使用现有 Card/CardContent 排版，内容仅来源于 `docs/store/privacy.md`。以 `react-markdown` 10.1.0（MIT，React >=18；本项目 React 19.3.0）渲染，不另建组件体系、不启用 HTML 注入。无需登录，375/1280 宽度均可阅读；部署上线前核对运营者、邮箱和实际数据流。
 扩展托管：`ExtensionHostingCard` 复用 `Switch`、`Dialog`、`Button`、已有配对表单；`HostedOverview` 复用 `UsageBar` 和 `DailyChart`，只读展示服务端卡片，不提供本机编辑操作。
+
+平台登录：`PlatformGate` 复用 `Card`、`Button`、`Skeleton`、现有外观菜单和 `@marsidev/react-turnstile` 1.6.3；Google OAuth 与会话由 Better Auth 1.7.28 处理。两库均 MIT，React peer 兼容本项目 React 19.3，不引入第二套界面底座。
+
+平台设置：`PlatformSettings` 使用现有 `Select`、`Input`、`Label`、`Table`、`Dialog` 和 `Button`；配置管理员锁定，自身不可移除；机器人切换需确认并清空输入的 token。插件环境标签使用已有次要文字，配对表单的后台地址只读。

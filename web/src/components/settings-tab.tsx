@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { ArrowLeftRight, Send } from "lucide-react"
 
 import { ExtensionHostingCard } from "@/components/extension-hosting"
+import { PlatformSettings } from "@/components/platform-settings"
 import { HostingCard } from "@/components/hosting-card"
 import { TelegramStep } from "@/components/telegram-step"
 import { TelegramRelayPairing } from "@/components/telegram-relay-connection"
@@ -45,6 +46,7 @@ export function SettingsTab({ state, refresh, relogin, telegramError }: {
   return (
     <div className="flex flex-col gap-6">
       {isExtensionRuntime() && <ExtensionHostingCard state={state} refresh={refresh} />}
+      {!isExtensionRuntime() && <PlatformSettings refresh={refresh} />}
       {!isExtensionRuntime() && relogin && <HostingCard state={state} relogin={relogin} />}
       {!state.hosting?.enabled && state.telegram.enabled && (
       <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">

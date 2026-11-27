@@ -118,7 +118,7 @@ async function openReal(bytes) {
       request.onsuccess = () => {
         const database = request.result;
         const tx = database.transaction("keyval", "readwrite");
-        tx.objectStore("keyval").put(new Uint8Array(data), "monitor-database");
+        tx.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
         tx.oncomplete = () => { database.close(); resolve(undefined); };
         tx.onerror = () => reject(tx.error);
       };

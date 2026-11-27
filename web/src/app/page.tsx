@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { PlatformOnboarding } from "@/components/platform-settings"
+import { PlatformGate, PlatformAccount } from "@/components/platform-gate"
+import { usePlatform } from "@/lib/platform"
 import { ScanSearch } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -41,6 +44,11 @@ const needsAttention = (id: string, state: AppState) =>
       : false
 
 export default function Page() {
+  return <PlatformGate><Dashboard /></PlatformGate>
+}
+
+function Dashboard() {
+  const platform = usePlatform()
   const { data: state, error, mutate } = useAppState()
   const [tab, selectTab] = useHashTab()
   const [focus, setFocus] = useState<CardFocus | null>(null)
@@ -103,12 +111,13 @@ export default function Page() {
   return (
     <>
       <Toaster />
-      <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
-        <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong></div>
+      <header className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-8">
+        <div className="flex min-w-0 items-center gap-3"><span aria-hidden className="brand-icon">◉</span><div className="min-w-0"><strong className="block truncate text-lg">Google Fi Monitor</strong>{platform && <span className="block text-xs text-muted-foreground sm:hidden">{platform.environment.label}</span>}</div>{platform && <span className="hidden whitespace-nowrap text-sm text-muted-foreground sm:inline">{platform.environment.label}</span>}</div>
         <div className="flex items-center gap-1">
           {state && (
             <IconButton tip="scan_cards" label="扫描卡片" size="icon" icon={<ScanSearch />} disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan} />
           )}
+          <PlatformAccount />
           <Appearance />
         </div>
       </header>
@@ -141,6 +150,7 @@ export default function Page() {
           ) : (
             <>
               <TabsContent value="overview">
+                <PlatformOnboarding state={state} connectFi={() => setLoginOpen(true)} openSettings={() => selectTab("settings")} />
                 <Overview state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
               </TabsContent>
               {state.telegram.enabled && (
