@@ -81,6 +81,7 @@
 4. 【新增】模式 1 的告警直连 Telegram：现在插件不调 Telegram，提醒和邀请绑定都经后台中继（`extension/src/telegram-relay.ts`），与「插件独立」矛盾。要恢复插件内用自己 token 发消息（`sendMessage`）和接收邀请绑定（`getUpdates`，用 alarms 轮询，最短 30 秒）。`/usage` 回复会有轮询延迟。
 5. 【新增】官方后台地址：构建时注入，开源构建为空时不显示「官方后台」选项。这与 `docs/hosting.md`「代码与构建产物不含默认地址」冲突，需要决定。
 6. 【新增】弹窗：托管时右上角加打开网站的入口（本稿未画）。
+7. 【新增】更新时间文案改为「刚刚更新」「5 分钟前更新」「1 小时前更新」（用户 2026-11-27）：`extension/src/popup.tsx` 与 `web/src/components/overview.tsx` 现在是「上次更新 {时间}」。
 
 ### 网页
 
