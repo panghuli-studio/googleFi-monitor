@@ -6,7 +6,8 @@
   "scripts": {
     "build": "wxt build",
     "typecheck": "wxt prepare && tsc --noEmit",
-    "dev": "wxt"
+    "dev": "wxt",
+    "zip": "wxt zip"
   },
   "dependencies": {
     "idb-keyval": "6.3.0",
