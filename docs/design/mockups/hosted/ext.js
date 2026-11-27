@@ -91,7 +91,7 @@ function overviewHostSwitch() {
   bar.querySelector('.meta[data-tip-id="hosted"]')?.remove();
   const on = hosted(), s = SITE[S.get("hb")], host = backendHost(), gone = S.get("hb") === "gone";
   const site = on ? `<a class="sitebtn sm ${s.cls}" ${gone ? 'href="#" data-act="hd-change"' : `href="${siteUrl()}" target="_blank" rel="noopener"`} aria-label="${TIPS.items[s.tip].tip}：${host}" data-tip-id="${s.tip}">${ic(s.icon)}<span class="host">${esc(host)}</span>${gone ? "" : hic("external")}</a>` : "";
-  bar.insertAdjacentHTML("afterbegin", `<div class="row hostquick"><button type="button" role="switch" class="sw" id="hq" data-act="hd-switch" aria-checked="${on}" aria-labelledby="hq-l" data-tip-id="${on ? "host_sw_on" : "host_sw_off"}"><i></i></button><label id="hq-l" for="hq" class="sm">${t("hd.host.title")}</label>${site}</div>`);
+  (bar.querySelector(".hleft") ?? bar).insertAdjacentHTML("afterbegin", `<div class="row hostquick"><button type="button" role="switch" class="sw" id="hq" data-act="hd-switch" aria-checked="${on}" aria-labelledby="hq-l" data-tip-id="${on ? "host_sw_on" : "host_sw_off"}"><i></i></button><label id="hq-l" for="hq" class="sm">${t("hd.host.title")}</label>${site}</div>`);
 }
 const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="update"], [data-act="restore"], [data-act="rescan"], [data-act="ext-unpair"], .menuwrap > [data-act="menu"]:not(.themebtn)';
 function lockEdits() {

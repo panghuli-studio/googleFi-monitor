@@ -635,3 +635,7 @@ dialog .remote { aspect-ratio: 16 / 10; border-radius: 11.2px; }
 /* 概览卡表不显示表头（用户 2026-11-27）：表头行压成 0 高度，列宽仍由它决定，列名留给读屏 */
 .table.nohead thead th { height: 0; padding-top: 0; padding-bottom: 0; border: 0; line-height: 0; overflow: hidden; }
 .table.nohead thead th .thi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 概览页头左侧：托管开关、告警（机器人）；右侧是添加 Fi 账号 */
+.hleft { margin-right: auto; gap: var(--s3); flex-wrap: wrap; min-width: 0; }
+.hleft .btn.tgstate { min-height: 32px; font-size: var(--t-sm); }

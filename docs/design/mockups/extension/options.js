@@ -1,6 +1,7 @@
 const { hasData, contactOf, meOk, isConn, cname, cchips, cardByName, th, ic, ibtn, esc, cardBar, level, levelText, pct, healthBanner, control, flow, noContact, sorted, cards, accounts, D } = P;
 const app = document.getElementById("app");
-const navRoutes = ["usage", "contacts", "events", "settings"];
+// 插件没有基本设置页：告警挪到概览，托管有自己的页（用户 2026-11-27）
+const navRoutes = ["usage", "contacts", "events"];
 const routes = [...navRoutes, "faq"];
 const route = () => { const r = location.hash.replace("#/", ""); return routes.includes(r) ? r : "usage"; };
 const BOT = "my_fi_monitor_bot";
@@ -37,7 +38,8 @@ function loginMenu(a, bad) {
 // 参照 Grafana 的刷新选择器：左边立即更新，右边是自动更新间隔下拉，关闭时只剩箭头（用户 2026-11-27）
 const UPD = [["off", "", "upd.off"], ["15m", "15m", "upd.15m"], ["30m", "30m", "upd.30m"], ["1h", "1h", "upd.1h"], ["6h", "6h", "upd.6h"]];
 function updBtn(a, i) {
-  const busy = S.get("busy") === "1", cur = a.upd ?? (i === 0 ? "1h" : "off"), dis = hostedLock();
+  // 托管时也能用：更新用量、改间隔交给后台执行（双向同步，用户 2026-11-27）
+  const busy = S.get("busy") === "1", cur = a.upd ?? (i === 0 ? "1h" : "off"), dis = false;
   const when = t("acct.last", { t: ago(i === 0 ? 0 : 5) });
   const short = UPD.find((x) => x[0] === cur)[1];
   const items = UPD.map(([v, , k]) => `<button role="menuitemradio" aria-checked="${cur === v}" data-act="upd-set" data-k="${a.id}" data-v="${v}">${cur === v ? ic("check") : ""}<span>${t(k)}</span></button>`).join("");
@@ -102,7 +104,7 @@ function acctGroup(a, i) {
   const nameBlock = `<span class="row" style="gap:var(--s1)"><h2>${esc(a.name)}</h2>${ibtn("pencil", `${t("acct.rename")} ${esc(a.name)}`, "rename-start", `data-k="${a.id}"`, "ghost faint dim")}</span>`;
   const fold = `<button class="btn icon ghost" data-act="fold" data-k="${a.id}" aria-expanded="${open}" aria-controls="${tid}" aria-label="${open ? t("fold") : t("unfold")} ${esc(a.name)}" title="${open ? t("fold") : t("unfold")}"><span class="chev ${open ? "" : "shut"}">${ic("chevron")}</span></button>`;
   // 卡数可点：点一下重新扫描这个账号的卡（用户 2026-11-27）
-  const cnt = `<button class="btn ghost meta cntbtn" data-act="rescan" data-k="${a.id}" aria-label="${t("pop.cards", { n: cs.length })}，${t("scan.now")}" data-tip-id="cards_n" data-tip-v="${cs.length}" ${hostedLock() ? 'aria-disabled="true"' : ""}>${ic("sim")}${cs.length}</button>`;
+  const cnt = `<button class="btn ghost meta cntbtn" data-act="rescan" data-k="${a.id}" aria-label="${t("pop.cards", { n: cs.length })}，${t("scan.now")}" data-tip-id="cards_n" data-tip-v="${cs.length}">${ic("sim")}${cs.length}</button>`;
   const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${updBtn(a, i)}</div>`;
   const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot dotc" role="img" data-tip-id="acct" aria-label="${esc(a.name)}" style="--acct:var(--acct-${i + 1})"></span>${nameBlock}${cnt}</div><div class="hc">${periodBar(a, cs)}</div>${icons}</div>`;
   const rows = cs.map((c) => `<tr data-card="${c.id}"><td class="nm"><button class="cardlink" data-act="edit-card" data-k="${c.id}" aria-label="${t("edit")} ${esc(c.name)}"><b>${cname(c)}</b></button>${unavailable(c) ? `<span class="warnic" role="img" aria-label="${t("card.unavail")}" data-tip-id="unavail">${ic("alert")}</span>` : ""}${recMark(c, a)}</td>
@@ -206,13 +208,13 @@ function usage() {
   if (!hasData()) {
     const s = S.get("setup");
     const state = s === "checking" ? `<span class="row" role="status"><span class="spin"></span>${t("set.s1.checking")}</span>` : s === "waiting" ? `<span class="row" role="status"><span class="spin"></span>${t("set.s1.waiting")}</span>` : s === "scanning" ? `<span class="row" role="status"><span class="spin"></span>${t("set.s2.scanning")}</span>` : s === "failed" ? `<div class="banner" role="alert"><span aria-hidden="true">!</span><p class="grow" style="color:var(--fg)">${t("set.s1.failed")}</p></div>` : "";
-    return `<div class="row between" style="justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1>${addBtn}</div><section class="group empty"><h2>${t("usage.empty.t")}</h2>${state}</section>`;
+    return `<div class="row between" style="justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1><div class="row hleft">${alertChip()}</div>${addBtn}</div><section class="group empty"><h2>${t("usage.empty.t")}</h2>${state}</section>`;
   }
   const worst = sorted().find((c) => level(c) !== "ok");
   const nc = noContact();
   const accts = accounts();
   const ca = accts.find((a) => a.id === chartAcct) ?? accts[0];
-  return `<div class="row between" style="flex-wrap:wrap;justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1>
+  return `<div class="row between" style="flex-wrap:wrap;justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1><div class="row hleft">${alertChip()}</div>
     <div class="row">${hostedLock() ? `<span class="meta" role="img" data-tip-id="hosted" aria-label="${t("tip.hosted")}">${ic("server")}</span>` : ""}${busy === "2" ? `<span class="row sm muted" role="status"><span class="spin"></span>${t("acct.waiting")}</span>` : ""}${addBtn}</div></div>
   ${healthBanner()}
   <section class="group row" style="flex-wrap:wrap;gap:var(--s3)" aria-label="状态">${worst ? `<span class="badge ${level(worst)}">${ICON[level(worst)]}${t("usage.warn", { name: esc(worst.name), p: pct(worst) })}</span>` : `<span class="badge ok">✓ ${t("usage.ok")}</span>`}${nc.length ? `<span class="badge warn"><span tabindex="0" data-tip-id="no_contact">${t("usage.nocontact", { n: nc.length })}</span><a class="link badgeplus" href="#/contacts" aria-label="${t("pop.nocontact.cta")}" data-tip-id="go_add">${ic("plus")}</a></span>` : ""}</section>
@@ -241,6 +243,11 @@ function events() {
 }
 
 /* ---------- 基本设置 ---------- */
+// 告警（Telegram 机器人）放在概览页头左侧，不再单独占一个基本设置页（用户 2026-11-27）
+function alertChip() {
+  const st = tgState();
+  return `<button class="btn tgstate ${tgTone()}" data-act="tg-open" aria-label="${tgName()}，${tgLabel()}，${st === "ok" ? t("set.s3.test") : t("tg.settings")}" data-tip-id="tg_${st}">${ic("send")}<span>${tgName()}</span></button>${st === "ok" ? ibtn("swap", t("tg.settings"), "tg-settings", "", "ghost i32") : ""}`;
+}
 function settings() {
   const st = tgState();
   return `<h1 class="vh">${t("set.title")}</h1>${hostingCard()}<section class="group stack"><h2>${t("set.alerts")}</h2><div class="row between" style="padding:var(--s3) 0;flex-wrap:wrap;border-bottom:1px solid transparent"><div class="row" style="flex-wrap:wrap"><button class="btn tgstate ${tgTone()}" data-act="tg-open" aria-label="${tgName()}，${tgLabel()}，${st === "ok" ? t("set.s3.test") : t("tg.settings")}" data-tip-id="tg_${st}">${ic("send")}<span>${tgName()}</span></button></div><div class="row">${st === "ok" ? ibtn("swap", t("tg.settings"), "tg-settings", "", "ghost i32") : ""}</div></div></section>
