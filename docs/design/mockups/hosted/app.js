@@ -22,7 +22,7 @@ const isAdmin = () => S.get("role") === "admin";
 
 window.shell = function (body) {
   const r = curRoute();
-  const nav = [...navRoutes.slice(0, 3), "hosting", ...navRoutes.slice(3), ...(isAdmin() ? ["admin"] : [])];
+  const nav = [...navRoutes, "hosting", "settings", ...(isAdmin() ? ["admin"] : [])];
   const acct = `<span class="menuwrap"><button class="avatar" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="${t("hd.me")}：${ME}" data-tip-id="hd_account">M</button><div class="menupanel" role="menu" hidden><div class="menuhead">${ME}</div><div class="menusep" role="separator"></div><button role="menuitem" data-act="logout">${hic("logout")}<span>${t("hd.logout")}</span></button></div></span>`;
   const env = S.get("env") === "test" ? `<span class="envtag" data-tip-id="hd_env">${t("hd.env.test")}</span>` : "";
   return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong class="brandname" style="font-size:var(--t-lg);white-space:nowrap">${t("app")}</strong>${env}</div><div class="row">${themeMenu()}${acct}</div></header>
@@ -97,7 +97,7 @@ function overviewHosting() {
   labelAddAccount();
   const bar = app.querySelector("#main > .row.between"); if (!bar) return;
   const n = S.get("exts") === "0" ? 0 : EXTS.length;
-  bar.insertAdjacentHTML("afterbegin", `<div class="row hostquick"><a class="sitebtn sm ok" href="#/hosting" data-tip-id="hd_web_hosting" aria-label="${t("hd.hosting.on")}，${t("hd.hosting.exts", { n })}">${ic("server")}<span class="host">${t("hd.hosting.on")}</span><span class="muted" style="font-weight:400">· ${t("hd.hosting.exts", { n })}</span></a></div>`);
+  (bar.querySelector(".hleft") ?? bar).insertAdjacentHTML("afterbegin", `<div class="row hostquick"><a class="sitebtn sm ok" href="#/hosting" data-tip-id="hd_web_hosting" aria-label="${t("hd.hosting.on")}，${t("hd.hosting.exts", { n })}">${ic("server")}<span class="host">${t("hd.hosting.on")}</span><span class="muted" style="font-weight:400">· ${t("hd.hosting.exts", { n })}</span></a></div>`);
 }
 const baseRender = render;
 window.render = function () {
