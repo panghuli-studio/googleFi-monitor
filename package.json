@@ -18,7 +18,8 @@
     "test": "node --test --test-reporter=spec 'server/test/**/*.test.ts'",
     "test:design": "npm run build:extension && node server/test/design-compare.mjs",
     "test:extension": "npm run build:extension && node server/test/extension-browser.mjs",
-    "serve": "node server/src/cli.ts serve"
+    "serve": "node server/src/cli.ts serve",
+    "build:extension:local": "npm run build:extension && node scripts/sync-local-extension.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
