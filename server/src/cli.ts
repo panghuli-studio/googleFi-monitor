@@ -113,8 +113,8 @@ async function servePlatform() {
     void (async () => {
       const headers = new Headers();
       for (const [name, values] of Object.entries(req.headers)) for (const value of Array.isArray(values) ? values : values ? [values] : []) headers.append(name, value);
-      const port = await platform.vncPort(new Request(profile.origin + req.url, { headers }));
-      if (!port) { socket.destroy(); return; }
+      const port = await platform.attachVnc(new Request(profile.origin + req.url, { headers }), socket);
+      if (!port || socket.destroyed) { socket.destroy(); return; }
       proxy.ws(req, socket, head, { target: `ws://127.0.0.1:${port}` });
     })().catch(() => socket.destroy());
   });

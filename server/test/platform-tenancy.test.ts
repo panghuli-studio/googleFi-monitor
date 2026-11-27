@@ -32,6 +32,7 @@ function setup() {
     status: async () => ({ configured: true, authenticated: false }),
     responseHeaders: () => new Headers(),
     isAllowed: (email) => allowed.has(email),
+    sessionActive: (sessionId, userId) => Object.values(users).some((user) => user.sessionId === sessionId && user.id === userId && allowed.has(user.email)),
     listAllowlist: () => [], addAllowed: () => { throw new Error("unused"); }, removeAllowed: () => {},
   };
   const root = mkdtempSync(join(tmpdir(), "fi-platform-test-"));

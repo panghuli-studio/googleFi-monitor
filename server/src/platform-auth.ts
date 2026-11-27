@@ -37,6 +37,7 @@ export interface PlatformAuth {
   status(request: Request): Promise<PlatformAuthStatus>;
   responseHeaders(request: Request): Headers;
   isAllowed(email: string): boolean;
+  sessionActive(sessionId: string, userId: string): boolean;
   isAdmin(email: string): boolean;
   listAllowlist(actor: PlatformUser): AllowedEntry[];
   addAllowed(actor: PlatformUser, email: string): AllowedEntry;
@@ -157,6 +158,14 @@ export async function createPlatformAuth(options: PlatformAuthOptions): Promise<
       return { configured, authenticated: Boolean(current), environment: { environment: options.environment, label: options.environment === "production" ? "生产环境" : "测试环境", origin: baseURL }, turnstileSiteKey: configured ? options.turnstileSiteKey! : null, ...(current ? { user: { id: current.id, email: current.email, admin: current.admin } } : {}) };
     },
     isAllowed,
+    sessionActive(sessionId, userId) {
+      if (!configured) return false;
+      const row = db.prepare('SELECT s."createdAt", s."expiresAt", u.email, u."emailVerified" FROM session s JOIN user u ON u.id = s."userId" WHERE s.id = ? AND s."userId" = ?').get(sessionId, userId) as { createdAt: number | string; expiresAt: number | string; email: string; emailVerified: number } | undefined;
+      if (!row?.emailVerified || !isAllowed(row.email)) return false;
+      const created = new Date(row.createdAt).getTime();
+      const expires = new Date(row.expiresAt).getTime();
+      return Number.isFinite(created) && Number.isFinite(expires) && Date.now() < expires && Date.now() - created < 30 * DAY * 1000;
+    },
     isAdmin,
     listAllowlist(actor) {
       requireAdmin(actor);

@@ -104,6 +104,7 @@ test("Google OAuth verifies signed identity, stores only platform sessions and g
     assert.equal(auth.listAllowlist(admin).length, 2);
     auth.removeAllowed(admin, "member@example.com");
     assert.equal(auth.isAllowed("member@example.com"), false);
+    assert.equal(auth.sessionActive(member.sessionId, member.id), false);
     assert.equal(await auth.user(sessionRequest(auth, memberLogin.cookie)), null, "removal immediately revokes an existing session");
     assert.equal((db.prepare('SELECT COUNT(*) AS n FROM session WHERE "userId" = ?').get(member.id) as { n: number }).n, 0);
     const denied = await flow(auth, "member@example.com", "google-member-sub");
@@ -142,7 +143,10 @@ test("session logout, absolute expiry and environment boundaries are enforced in
     let login = await flow(auth, "admin@example.com");
     let actor = await auth.user(sessionRequest(auth, login.cookie));
     assert.ok(actor);
+    assert.equal(auth.sessionActive(actor.sessionId, actor.id), true);
+    assert.equal(auth.sessionActive(actor.sessionId, "another-user"), false);
     db.prepare('UPDATE session SET "createdAt" = ?, "expiresAt" = ? WHERE id = ?').run(Date.now() - 30 * 86400_000 - 1, Date.now() + 7 * 86400_000, actor.sessionId);
+    assert.equal(auth.sessionActive(actor.sessionId, actor.id), false);
     assert.equal(await auth.user(sessionRequest(auth, login.cookie)), null);
     login = await flow(auth, "admin@example.com");
     actor = await auth.user(sessionRequest(auth, login.cookie));
@@ -160,6 +164,7 @@ test("session logout, absolute expiry and environment boundaries are enforced in
     } finally { noNetwork.mock.restore(); production.close(); }
     const out = await auth.handler(new Request(`${ORIGIN}/api/auth/sign-out`, { method: "POST", headers: { origin: ORIGIN, cookie: login.cookie, "content-type": "application/json" }, body: "{}" }));
     assert.equal(out.status, 200);
+    assert.equal(auth.sessionActive(actor.sessionId, actor.id), false);
     assert.equal(await auth.user(sessionRequest(auth, login.cookie)), null);
   } finally { db.close(); auth.close(); }
   await assert.rejects(createPlatformAuth({ ...opts, environment: "production" }), /另一个环境/);

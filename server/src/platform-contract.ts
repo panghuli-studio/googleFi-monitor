@@ -8,6 +8,7 @@ export interface PlatformIdentityProvider {
   status(request: Request): Promise<unknown>;
   responseHeaders(request: Request): Headers;
   isAllowed(email: string): boolean;
+  sessionActive(sessionId: string, userId: string): boolean;
   listAllowlist(actor: PlatformUser): AllowedEntry[];
   addAllowed(actor: PlatformUser, email: string): AllowedEntry;
   removeAllowed(actor: PlatformUser, email: string): void;
