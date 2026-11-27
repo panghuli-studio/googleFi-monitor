@@ -1,6 +1,7 @@
 // 插件设置页的托管卡片重做：开启后后台地址就是主按钮（点开即托管网站），旁边一个「更换后台」。
 // 关闭时卡片只有标题和开关；说明与隐私后果放进开启时的确认框，不常驻在页面上。
-// 托管开启后，插件只展示后台的数据：联系人、提醒记录、告警与更新间隔都交给网站，导航里这两项直接打开网站。
+// 插件本身是单用户后台。开启托管后，插件界面改为直接调托管平台的同一套接口：由平台采集，插件里的改动直接写到平台，和网站上改是同一件事。
+// 平台连不上或连接被解除时只显示最后一次的数据，编辑控件全部置灰（用户 2026-11-27 决定：离线不能改）。
 // 独立模式（不托管）的告警直接用用户自己的机器人：连接弹窗是粘贴 token，不再是「后台地址 + 配对码」。
 const hic = HIC;
 I["tg.none"] = I["tg.none.web"];
@@ -31,11 +32,10 @@ window.hostingCard = function () {
   const s = SITE[S.get("hb")], host = backendHost();
   const gone = S.get("hb") === "gone";
   const site = `<a class="sitebtn ${s.cls}" ${gone ? 'href="#" data-act="hd-change"' : `href="${siteUrl(S.get("hb") === "login" ? "#/usage" : "")}" target="_blank" rel="noopener"`} aria-label="${TIPS.items[s.tip].tip}：${host}" data-tip-id="${s.tip}">${ic(s.icon)}<span class="host">${esc(host)}</span>${gone ? "" : hic("external")}</a>`;
-  const sync = S.get("hb") === "offline" ? `<span class="meta" role="img" data-tip-id="host_last" data-tip-v="${t("ago.min", { n: 47 })}" aria-label="${t("host.last", { n: t("ago.min", { n: 47 }) })}">${ic("clock")}${t("ago.min", { n: 47 })}</span>` : "";
+  const off = S.get("hb") === "offline", when = off ? t("ago.min", { n: 47 }) : t("ago.now");
+  const sync = `<span class="meta" role="img" data-tip-id="hd_synced" data-tip-v="${when}" aria-label="${t("hd.sync.at", { t: when })}">${ic("clock")}${when}</span>`;
   return `<section class="group stack" aria-label="${t("hd.host.title")}">${head}<div class="hostline">${site}${sync}<span class="grow"></span><button class="btn icon ghost" data-act="hd-change" aria-label="${t("hd.host.change")}" data-tip-id="hd_change">${ic("swap")}</button></div></section>`;
 };
-const baseSettings = settings;
-window.settings = () => (hosted() ? `<h1 class="vh">${t("set.title")}</h1>${hostingCard()}` : baseSettings());
 
 /* 开启 / 更换：选后台 → 打开网站确认 → 自动完成 */
 function connectDialog() {
@@ -62,29 +62,26 @@ function offDialog() {
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") setTimeout(() => S.set({ hosting: "off" }), 0); });
 }
 
-/* 托管时：联系人、提醒记录交给网站；概览只读 */
-const SITE_ROUTES = ["contacts", "events"];
-window.shell = function (body) {
-  const r = route();
-  const nav = navRoutes.map((k) => hosted() && SITE_ROUTES.includes(k)
-    ? `<a class="tab" href="${siteUrl("#/" + k)}" target="_blank" rel="noopener" aria-label="${t("nav." + k)}（${t("hd.host.title")}）" data-tip-id="hd_managed">${t("nav." + k)}<span class="ext">${hic("external")}</span></a>`
-    : `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("");
-  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row"><span class="muted sm hide-sm">${t("demo")}</span>${themeMenu()}</div></header>
-  <div class="layout"><nav class="nav" aria-label="主导航">${nav}<a class="tab faqlink" href="#/faq" ${r === "faq" ? 'aria-current="page"' : ""} aria-label="${t("nav.faq")}" data-tip-id="faq">${ic("circlehelp")}</a></nav><main class="main" id="main">${body}</main></div>`;
-};
-function readOnly() {
-  if (!hosted() || route() !== "usage") return;
-  app.querySelectorAll('.ctsel[data-act="set-contact"]').forEach((s) => { const span = document.createElement("span"); span.className = "sm"; span.textContent = s.selectedOptions[0]?.textContent ?? ""; s.replaceWith(span); });
-  app.querySelectorAll('[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"]').forEach((b) => { b.setAttribute("aria-disabled", "true"); b.dataset.tipId = "hd_ro"; b.classList.add("dis"); });
-  app.querySelectorAll('[data-act="add-acct"]').forEach((b) => b.remove());
+const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="update"], [data-act="restore"], .menuwrap > [data-act="menu"]:not(.themebtn)';
+function lockEdits() {
+  const when = t("ago.min", { n: 47 });
+  app.querySelector("#main")?.insertAdjacentHTML("afterbegin", `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t("hd.offline.t")}</b> · ${t("hd.sync.at", { t: when })}</span></div>`);
+  app.querySelectorAll(".badge a.link, .addrow .btn").forEach((a) => { a.setAttribute("aria-disabled", "true"); a.dataset.tipId = "hd_locked"; a.classList.add("dis"); a.removeAttribute("href"); });
+  app.querySelectorAll(EDIT).forEach((b) => { b.setAttribute("aria-disabled", "true"); b.dataset.tipId = "hd_locked"; b.classList.add("dis"); });
+  app.querySelectorAll('select[data-act="set-contact"], form[data-act="save-iv"] :is(input, select, button)').forEach((c) => { c.disabled = true; c.title = ""; });
 }
+/* 托管 + 官方后台时，告警走官方机器人；常见问题导航改成文字 */
 const baseRender = render;
-window.render = function () { baseRender(); readOnly(); };
+window.render = function () {
+  baseRender();
+  // 常见问题用文字导航项，和其他导航项一样（用户 2026-11-27）
+  app.querySelectorAll(".tab.faqlink").forEach((a) => { a.className = "tab"; a.removeAttribute("aria-label"); delete a.dataset.tipId; a.textContent = t("nav.faq"); });
+  if (hosted() && ["offline", "gone"].includes(S.get("hb"))) lockEdits();
+  if (hosted() && S.get("be") === "official") app.querySelectorAll(".tgstate span").forEach((n) => { if (n.textContent.startsWith("@")) n.textContent = "@googlefi_monitor_bot"; });
+};
 document.addEventListener("proto:state", () => window.render());
 window.addEventListener("hashchange", () => window.render());
 matchMedia("(max-width: 760px)").addEventListener("change", () => window.render());
-// 托管时导航里的联系人、提醒记录是外链；直接用地址打开时回到概览
-if (hosted() && SITE_ROUTES.includes(route())) location.hash = "#/usage";
 
 app.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]"); if (!el) return;
