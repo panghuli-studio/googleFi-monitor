@@ -6,15 +6,17 @@ S.set({ host: "web", hosting: "on", ...hostedState({ role: "member", bot: "offic
 const ME = "me@example.com";
 const OFFICIAL_BOT = "googlefi_monitor_bot";
 const MEMBERS = [
-  { email: "me@example.com", env: true, admin: true, nick: "我", tg: "100200300" },
-  { email: "alice@example.com", nick: "Alice", tg: "200300400" },
-  { email: "bob.long.name.for.testing@example.org", nick: "", tg: "" }
+  { email: "me@example.com", env: true, admin: true, nick: "我", tg: "100200300", tags: [] },
+  { email: "alice@example.com", nick: "Alice", tg: "200300400", tags: ["朋友", "测试", "家人"] },
+  { email: "bob.long.name.for.testing@example.org", nick: "", tg: "", tags: ["测试"] }
 ];
 let EXTS = [
   { id: "x1", name: "MacBook Air · Chrome", sync: 1 },
   { id: "x2", name: "Windows 台式机 · Chrome", sync: 26 }
 ];
-let editing = null, memberErr = {}, memberDraft = {};
+let editing = null, memberErr = {}, memberDraft = {}, tagFilter = null;
+const MAX_TAGS = 5, TAG_LEN = 10;
+const allTags = () => { const n = new Map(); MEMBERS.forEach((m) => (m.tags || []).forEach((g) => n.set(g, (n.get(g) || 0) + 1))); return [...n].map(([name, count]) => ({ name, count })).sort((x, y) => y.count - x.count || x.name.localeCompare(y.name, "zh")); };
 let SESS = { idle: 7, max: 30 }, sessErr = "";
 // 网站和插件一样没有基本设置页；机器人选择在概览页头的机器人按钮弹窗里
 const myRoutes = ["hosting", "admin", "admin-settings", "pair"];
@@ -43,34 +45,38 @@ const hostingPage = () => `<h1 class="vh">${t("nav.hosting")}</h1>${extSection()
 function memberForm() {
   const isNew = editing === "new";
   const m = isNew ? null : MEMBERS.find((x) => x.email === editing);
-  const v = { email: m?.email ?? memberDraft.email ?? "", nick: memberDraft.nick ?? m?.nick ?? "", tg: memberDraft.tg ?? m?.tg ?? "" };
+  const v = { email: m?.email ?? memberDraft.email ?? "", nick: memberDraft.nick ?? m?.nick ?? "", tg: memberDraft.tg ?? m?.tg ?? "", tags: memberDraft.tags ?? [...(m?.tags || [])] };
   const err = (k) => (memberErr[k] ? `<p class="err sm row" id="mf-${k}-e" role="alert" style="color:var(--bad);gap:var(--s1)">${ic("alert")}${memberErr[k]}</p>` : "");
   const inv = (k) => (memberErr[k] ? 'aria-invalid="true" aria-describedby="mf-' + k + '-e"' : "");
   return `<form class="memrow" data-act="save-member" novalidate>
     <span class="av" aria-hidden="true">${esc((v.nick || v.email || "+")[0].toUpperCase())}</span>
     <div class="cell"><input id="mf-email" class="inp" type="email" autocomplete="off" aria-label="${t("hd.admin.email")}" placeholder="${t("hd.admin.email")}" value="${esc(v.email)}" ${isNew ? "" : "readonly"} ${inv("email")}>${err("email")}</div>
     <div class="cell"><input id="mf-nick" class="inp" type="text" maxlength="20" autocomplete="off" aria-label="${t("web.admin.nick")}" placeholder="${t("web.admin.nick")}" value="${esc(v.nick)}" ${inv("nick")}>${err("nick")}</div>
+    <div class="cell"><div class="tagfield ${memberErr.tags ? "bad" : ""}">${v.tags.map((g) => `<span class="badge tag">${ic("tag")}${esc(g)}<button type="button" class="tagx" data-act="tag-rm" data-k="${esc(g)}" aria-label="${t("web.tag.rm")} ${esc(g)}">${ic("x")}</button></span>`).join("")}<input id="mf-tagin" class="taginp" type="text" maxlength="${TAG_LEN}" autocomplete="off" list="taglist" aria-label="${t("web.tag.add")}" placeholder="${v.tags.length ? "" : t("web.tag.ph")}" ${memberErr.tags ? 'aria-invalid="true" aria-describedby="mf-tags-e"' : ""}></div><datalist id="taglist">${allTags().filter((g) => !v.tags.includes(g.name)).map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist>${err("tags")}</div>
     <div class="cell"><input id="mf-tg" class="inp" type="text" inputmode="numeric" autocomplete="off" aria-label="${t("web.admin.tg")}" placeholder="${t("web.admin.tg")}" value="${esc(v.tg)}" ${inv("tg")}>${err("tg")}</div>
     <span class="rowops"><button class="btn icon ghost" aria-label="${t("save")}" data-tip-id="save">${ic("check")}</button><button type="button" class="btn icon ghost" data-act="member-cancel" aria-label="${t("cancel")}" data-tip-id="close">${ic("x")}</button></span>
   </form>`;
 }
 function adminPage() {
   if (!isAdmin()) return `<h1 class="vh">${t("nav.admin")}</h1><section class="group"><h2>${t("web.denied")}</h2><a class="btn" href="#/usage">${t("web.home")}</a></section>`;
-  const rows = MEMBERS.map((m) => {
+  const rows = MEMBERS.filter((m) => tagFilter === null || (m.tags || []).includes(tagFilter)).map((m) => {
     const self = m.email === ME;
     const del = m.env
       ? `<span class="meta" role="img" aria-label="${TIPS.items.hd_m_env.tip}" data-tip-id="hd_m_env">${ic("lock")}</span>`
       : self ? `<button class="btn icon ghost dis" aria-disabled="true" aria-label="${TIPS.items.hd_m_self.tip}" data-tip-id="hd_m_self">${ic("trash")}</button>`
       : `<button class="btn icon ghost" data-act="del-member" data-k="${esc(m.email)}" aria-label="${t("hd.admin.del.go")} ${esc(m.email)}" data-tip-id="hd_m_del">${ic("trash")}</button>`;
     const edit = `<button class="btn icon ghost" data-act="edit-member" data-k="${esc(m.email)}" aria-label="${t("web.admin.edit")} ${esc(m.email)}" data-tip-id="pencil">${ic("pencil")}</button>`;
-    const role = m.admin ? `<span class="badge brand">${ic("key")}${t("web.role.admin")}</span>` : `<span class="badge">${t("web.role.member")}</span>`;
+    const shown = (m.tags || []).slice(0, 2), more = (m.tags || []).length - shown.length;
+    const role = (m.admin ? `<span class="badge brand">${ic("key")}${t("web.role.admin")}</span>` : "") + shown.map((g) => `<span class="badge tag">${ic("tag")}${esc(g)}</span>`).join("") + (more > 0 ? `<span class="badge tag more" role="img" aria-label="${(m.tags || []).slice(2).map(esc).join("、")}" data-tip-id="hd_m_tags_more">+${more}</span>` : "");
     const tg = m.tg ? `<button type="button" class="badge tglink" data-act="copy-val" data-v="${esc(m.tg)}" aria-label="${t("web.admin.tg.copy")} ${esc(m.tg)}" data-tip-id="hd_m_tgcopy">${ic("send")}<span class="num">${esc(m.tg)}</span></button>` : "";
     const name = m.nick ? `<b>${esc(m.nick)}</b><span class="sm muted"> · ${esc(m.email)}</span>` : esc(m.email);
     if (editing === m.email) return `<li class="editing">${memberForm()}</li>`;
-    return `<li><span class="av" aria-hidden="true">${esc((m.nick || m.email)[0].toUpperCase())}</span><span class="who">${name}</span><span class="metas">${role}${tg}</span><span class="ops">${edit}${del}</span></li>`;
+    return `<li><span class="av" aria-hidden="true">${esc((m.nick || m.email)[0].toUpperCase())}</span><span class="who">${name}</span><span class="metas"><span class="c-role">${role}</span><span class="c-tg">${tg}</span></span><span class="ops">${edit}${del}</span></li>`;
   }).join("");
   const head = `<div class="row between" style="flex-wrap:wrap"><div class="row"><h2>${t("nav.admin")}</h2><span class="badge" aria-label="${t("web.admin.count", { n: MEMBERS.length })}">${MEMBERS.length} / 500</span></div></div>`;
-  return `<h1 class="vh">${t("hd.admin.title")}</h1><section class="group stack" aria-label="${t("nav.admin")}">${head}<ul class="objlist">${rows}${editing === "new" ? `<li class="editing">${memberForm()}</li>` : editing ? "" : `<li class="addrow"><button class="btn icon ghost" data-act="add-member-start" aria-label="${t("hd.admin.add")}" data-tip-id="add">${ic("plus")}</button></li>`}</ul></section>`;
+  const tags = allTags();
+  const bar = tags.length ? `<div class="tagbar row" role="group" aria-label="${t("web.tag.filter")}"><button class="chip" data-act="tag-filter" data-k="" aria-pressed="${tagFilter === null}">${t("web.tag.all")} <span class="num">${MEMBERS.length}</span></button>${tags.map((g) => `<button class="chip" data-act="tag-filter" data-k="${esc(g.name)}" aria-pressed="${tagFilter === g.name}">${ic("tag")}${esc(g.name)} <span class="num">${g.count}</span></button>`).join("")}<button class="btn icon ghost" data-act="tag-manage" aria-label="${t("web.tag.manage")}" data-tip-id="tag_manage">${ic("pencil")}</button></div>` : "";
+  return `<h1 class="vh">${t("hd.admin.title")}</h1><section class="group stack" aria-label="${t("nav.admin")}">${head}${bar}<ul class="objlist">${rows}${editing === "new" ? `<li class="editing">${memberForm()}</li>` : editing ? "" : `<li class="addrow"><button class="btn icon ghost" data-act="add-member-start" aria-label="${t("hd.admin.add")}" data-tip-id="add">${ic("plus")}</button></li>`}</ul></section>`;
 }
 
 function platformSettingsPage() {
@@ -140,12 +146,51 @@ function confirmDialog(title, body, go, onOk, cls = "danger") {
   const d = openDialog(`<form method="dialog" class="stack"><h2>${title}</h2><p class="muted">${body}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" autofocus>${t("cancel")}</button><button class="btn ${cls}" value="ok">${go}</button></div></form>`);
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") setTimeout(onOk, 0); });
 }
+function grabDraft() {
+  const f = app.querySelector("form.memrow"); if (!f) return;
+  const m = editing === "new" ? null : MEMBERS.find((x) => x.email === editing);
+  memberDraft = { ...memberDraft, email: f.querySelector("#mf-email").value, nick: f.querySelector("#mf-nick").value, tg: f.querySelector("#mf-tg").value, tags: memberDraft.tags ?? [...(m?.tags || [])] };
+}
+function addTag(raw) {
+  const name = raw.trim().replace(/^#/, ""); if (!name) return true;
+  grabDraft(); memberErr = {};
+  if ([...name].length > TAG_LEN) memberErr.tags = t("web.tag.long", { n: TAG_LEN });
+  else if (memberDraft.tags.includes(name)) memberErr.tags = t("web.tag.dup");
+  else if (memberDraft.tags.length >= MAX_TAGS) memberErr.tags = t("web.tag.max", { n: MAX_TAGS });
+  else memberDraft.tags = [...memberDraft.tags, name];
+  window.render(); app.querySelector("#mf-tagin")?.focus(); return !memberErr.tags;
+}
+app.addEventListener("keydown", (e) => {
+  if (e.target.id !== "mf-tagin") return;
+  if (e.key === "Enter" || e.key === "," || e.key === "，") { e.preventDefault(); addTag(e.target.value); }
+  else if (e.key === "Backspace" && !e.target.value) { grabDraft(); if (memberDraft.tags.length) { memberDraft.tags = memberDraft.tags.slice(0, -1); window.render(); app.querySelector("#mf-tagin")?.focus(); } }
+});
+function manageTags() {
+  const body = () => { const ts = allTags(); return `<h2>${t("web.tag.manage")}</h2>${ts.length ? `<ul class="objlist tagmgr">${ts.map((g) => `<li><span class="who"><input class="inp" maxlength="${TAG_LEN}" value="${esc(g.name)}" data-old="${esc(g.name)}" aria-label="${t("web.tag.rename")} ${esc(g.name)}"></span><span class="metas sm muted">${t("web.tag.count", { n: g.count })}</span><span class="ops"><button type="button" class="btn icon ghost" data-del="${esc(g.name)}" aria-label="${t("web.tag.del")} ${esc(g.name)}" data-tip-id="del">${ic("trash")}</button></span></li>`).join("")}</ul>` : `<p class="muted">${t("web.tag.none")}</p>`}<p class="err sm row" id="tm-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden></p><div class="row" style="justify-content:flex-end"><button class="btn primary" data-close>${t("close")}</button></div>`; };
+  const d = openDialog(body(), () => window.render(), { cls: "w480" });
+  const paint = () => { d.innerHTML = body(); d.querySelector("[data-close]")?.addEventListener("click", () => d.close()); };
+  d.querySelector("[data-close]")?.addEventListener("click", () => d.close());
+  d.addEventListener("change", (e) => {
+    const i = e.target.closest("input[data-old]"); if (!i) return;
+    const next = i.value.trim().replace(/^#/, ""), old = i.dataset.old, err = d.querySelector("#tm-e");
+    if (!next || next === old) { i.value = old; return; }
+    if ([...next].length > TAG_LEN || allTags().some((g) => g.name === next)) { err.hidden = false; err.innerHTML = ic("alert") + t(allTags().some((g) => g.name === next) ? "web.tag.dup" : "web.tag.long", { n: TAG_LEN }); i.value = old; return; }
+    MEMBERS.forEach((m) => { m.tags = (m.tags || []).map((g) => (g === old ? next : g)); if (tagFilter === old) tagFilter = next; }); paint();
+  });
+  d.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-del]"); if (!b) return; const g = b.dataset.del, n = allTags().find((x) => x.name === g)?.count ?? 0;
+    confirmDialog(t("web.tag.del.t", { name: esc(g) }), t("web.tag.del.b", { n }), t("web.tag.del.go"), () => { MEMBERS.forEach((m) => { m.tags = (m.tags || []).filter((x) => x !== g); }); if (tagFilter === g) tagFilter = null; window.render(); }, "danger");
+  });
+}
 app.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]"); if (!el || el.getAttribute("aria-disabled") === "true") return;
   const a = el.dataset.act;
   if (a === "web-retry") S.set({ data: "ready" });
   else if (a === "logout") { closeMenus(); location.href = `site.html?set=theme:${S.get("theme")}`; }
   else if (a === "unpair") { const x = EXTS.find((v) => v.id === el.dataset.k); confirmDialog(t("hd.ext.unpair.t", { name: esc(x.name) }), t("hd.ext.unpair.b"), t("hd.ext.unpair.go"), () => { EXTS = EXTS.filter((v) => v !== x); if (!EXTS.length) S.set({ exts: "0" }); else window.render(); }); }
+  else if (a === "tag-filter") { tagFilter = el.dataset.k === "" ? null : (tagFilter === el.dataset.k ? null : el.dataset.k); window.render(); }
+  else if (a === "tag-rm") { grabDraft(); memberDraft.tags = memberDraft.tags.filter((g) => g !== el.dataset.k); window.render(); app.querySelector("#mf-tagin")?.focus(); }
+  else if (a === "tag-manage") manageTags();
   else if (a === "add-member-start") { editing = "new"; memberErr = {}; memberDraft = {}; window.render(); }
   else if (a === "edit-member") { editing = el.dataset.k; memberErr = {}; memberDraft = {}; window.render(); }
   else if (a === "member-cancel") { editing = null; memberErr = {}; memberDraft = {}; window.render(); }
@@ -160,13 +205,16 @@ app.addEventListener("submit", (e) => {
   const q = (id) => e.target.querySelector("#mf-" + id).value.trim();
   const isNew = editing === "new";
   const email = (isNew ? q("email") : editing).toLowerCase(), nick = q("nick"), tg = q("tg");
-  memberDraft = { email, nick, tg }; memberErr = {};
+  const pending = e.target.querySelector("#mf-tagin").value.trim().replace(/^#/, "");
+  const tags = [...(memberDraft.tags ?? [...(MEMBERS.find((m) => m.email === email)?.tags || [])])];
+  if (pending) { if ([...pending].length > TAG_LEN) { memberErr.tags = t("web.tag.long", { n: TAG_LEN }); } else if (!tags.includes(pending)) { if (tags.length >= MAX_TAGS) memberErr.tags = t("web.tag.max", { n: MAX_TAGS }); else tags.push(pending); } }
+  memberDraft = { email, nick, tg, tags }; memberErr = { ...memberErr };
   if (isNew && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) memberErr.email = t("hd.admin.bad");
   else if (isNew && MEMBERS.some((m) => m.email === email)) memberErr.email = t("hd.admin.dup");
   if (tg && !/^\d{5,15}$/.test(tg)) memberErr.tg = t("web.admin.tg.bad");
   if (!Object.keys(memberErr).length) {
-    if (isNew) { MEMBERS.push({ email, nick, tg }); toastMsg(t("hd.admin.added", { email })); }
-    else Object.assign(MEMBERS.find((m) => m.email === email), { nick, tg });
+    if (isNew) { MEMBERS.push({ email, nick, tg, tags }); toastMsg(t("hd.admin.added", { email })); }
+    else Object.assign(MEMBERS.find((m) => m.email === email), { nick, tg, tags });
     editing = null; memberDraft = {};
   }
   window.render();
