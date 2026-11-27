@@ -34,12 +34,16 @@ function loginMenu(a, bad) {
   return menu("tone-ok", "shieldcheck", label, mitem("relogin", a.id, "shieldcheck", t("set.s1.redo")) + auto, "login_ok", dis);
 }
 // 立即更新用量放在每个账号行：各账号分开采集，更新时间各不相同（用户 2026-11-27 删掉了页头那份）；更新时间只放在悬停提示里
+// 参照 Grafana 的刷新选择器：左边立即更新，右边是自动更新间隔下拉，关闭时只剩箭头（用户 2026-11-27）
+const UPD = [["off", "", "upd.off"], ["15m", "15m", "upd.15m"], ["30m", "30m", "upd.30m"], ["1h", "1h", "upd.1h"], ["6h", "6h", "upd.6h"]];
 function updBtn(a, i) {
-  const busy = S.get("busy") === "1", on = a.autoUpd !== false;
+  const busy = S.get("busy") === "1", cur = a.upd ?? (i === 0 ? "1h" : "off"), dis = hostedLock();
   const when = t("acct.last", { t: ago(i === 0 ? 0 : 5) });
-  const items = mitem("update", a.id, "refresh", t("pop.update")) + msep + `<button role="menuitemcheckbox" aria-checked="${on}" data-act="toggle-autoupd" data-k="${a.id}">${on ? ic("check") : ""}<span>${t("upd.auto")}</span></button>`;
-  const dis = hostedLock();
-  return `<span class="menuwrap"><button class="btn icon ghost updbtn ${dis ? "dis" : ""}" aria-haspopup="menu" aria-expanded="false" data-act="menu" aria-label="${t("pop.update")} ${esc(a.name)}，${when}，${t("upd.auto")}：${on ? t("scan.on") : t("scan.off")}" ${dis ? 'aria-disabled="true"' : ""} data-tip-id="${dis ? "hosted" : on ? "upd_auto_on" : "upd_auto_off"}" data-tip-v="${when}" ${busy ? "disabled" : ""}>${busy ? '<span class="spin"></span>' : ic("refresh")}${on ? `<sup class="autotag" aria-hidden="true">auto</sup>` : ""}</button><div class="menupanel" role="menu" hidden>${items}</div></span>`;
+  const short = UPD.find((x) => x[0] === cur)[1];
+  const items = UPD.map(([v, , k]) => `<button role="menuitemradio" aria-checked="${cur === v}" data-act="upd-set" data-k="${a.id}" data-v="${v}">${cur === v ? ic("check") : ""}<span>${t(k)}</span></button>`).join("");
+  const now = `<button class="btn icon ghost" data-act="update" data-k="${a.id}" aria-label="${t("pop.update")} ${esc(a.name)}，${when}" data-tip-id="acct_update" data-tip-v="${when}" ${dis ? 'aria-disabled="true"' : ""} ${busy ? "disabled" : ""}>${busy ? '<span class="spin"></span>' : ic("refresh")}</button>`;
+  const pick = `<span class="menuwrap"><button class="btn ghost updsel ${cur === "off" ? "" : "on"}" aria-haspopup="menu" aria-expanded="false" data-act="menu" aria-label="${t("upd.auto")}：${t(UPD.find((x) => x[0] === cur)[2])}" ${dis ? 'aria-disabled="true"' : ""} data-tip-id="${dis ? "hosted" : cur === "off" ? "upd_auto_off" : "upd_auto_on"}" data-tip-v="${t(UPD.find((x) => x[0] === cur)[2])}">${short ? `<span>${short}</span>` : ""}${ic("chevron")}</button><div class="menupanel" role="menu" hidden>${items}</div></span>`;
+  return `<span class="updgroup ${dis ? "dis" : ""}">${now}${pick}</span>`;
 }
 
 const THEME_ICON = { system: "monitor", light: "sun", dark: "moon" };
@@ -465,7 +469,7 @@ app.addEventListener("click", (e) => {
   else if (a === "relogin") { closeMenus(); relogin(); }
   else if (a === "rescan") { closeMenus(); const acct = acctOf(el); const b = app.querySelector(".scanbtn"); b?.classList.add("spin"); setTimeout(() => { b?.classList.remove("spin"); scanDialog(acct); }, 900); }
   else if (a === "autologin-set") { acctOf(el).autologin = el.dataset.v === "1"; render(); }
-  else if (a === "toggle-autoupd") { closeMenus(); const ac = acctOf(el); ac.autoUpd = ac.autoUpd === false; render(); }
+  else if (a === "upd-set") { closeMenus(); acctOf(el).upd = el.dataset.v; render(); }
   else if (a === "auto-set") { acctOf(el).auto = el.dataset.v === "1"; render(); }
   else if (a === "toggle-rec") { const ac = acctOf(el); ac.recog = !ac.recog; render(); }
   else if (a === "update") {
