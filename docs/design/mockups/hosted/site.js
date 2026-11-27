@@ -19,8 +19,8 @@
     const failed = st === "failed";
     const status = failed
       ? `<p class="lmsg" role="alert"><span class="ic">${ic("alert")}</span><span class="grow">${t("hd.gate.fail")}</span><button class="btn icon ghost" data-act="retry" aria-label="${t("hd.site.retry")}" data-tip-id="generic_refresh">${ic("refresh")}</button></p>`
-      : `<p class="row muted" role="status" style="gap:var(--s2)"><span class="spin"></span>${t("hd.gate.wait")}</p>`;
-    const widget = `<div class="ts ${failed ? "bad" : ""}" role="img" aria-label="${t("hd.site.ts")}" data-tip-id="hd_ts"><span class="box">${failed ? ic("x") : '<span class="spin"></span>'}</span><span class="grow" style="text-align:left">${t("hd.site.ts")}</span></div>`;
+      : "";
+    const widget = `<div class="ts ${failed ? "bad" : ""}" role="img" aria-label="${t("hd.site.ts")}" data-tip-id="hd_ts"><span class="box" ${failed ? "" : 'role="status" aria-label="' + t("hd.gate.wait") + '"'}>${failed ? ic("x") : '<span class="spin"></span>'}</span><span class="grow" style="text-align:left">${t("hd.site.ts")}</span></div>`;
     return `<main class="landing"><div class="gate"><span class="brand-icon" aria-hidden="true">◉</span><h1>${t("hd.gate.t")}</h1>${status}${widget}</div></main>`;
   }
   function landing(st) {
