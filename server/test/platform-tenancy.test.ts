@@ -34,7 +34,7 @@ function setup() {
     responseHeaders: () => new Headers(),
     isAllowed: (email) => allowed.has(email),
     sessionActive: (sessionId, userId) => Object.values(users).some((user) => user.sessionId === sessionId && user.id === userId && allowed.has(user.email)),
-    listAllowlist: () => [], addAllowed: () => { throw new Error("unused"); }, updateMember: () => { throw new Error("unused"); }, removeAllowed: () => {}, sessionSettings: () => ({ idleDays: 7, maxDays: 30 }), setSessionSettings: () => { throw new Error("unused"); },
+    listAllowlist: () => [], addAllowed: () => { throw new Error("unused"); }, updateMember: () => { throw new Error("unused"); }, removeAllowed: () => {}, renameTag: () => { throw new Error("unused"); }, deleteTag: () => { throw new Error("unused"); }, sessionSettings: () => ({ idleDays: 7, maxDays: 30 }), setSessionSettings: () => { throw new Error("unused"); },
   };
   const root = mkdtempSync(join(tmpdir(), "fi-platform-test-"));
   let localReads = 0;
@@ -176,7 +176,7 @@ test("member profile and session settings routes require a session and the same 
   const s = setup();
   t.after(() => s.platform.close());
   const seen: unknown[] = [];
-  s.auth.updateMember = (actor, email, profileInput) => { seen.push([actor.email, email, profileInput]); if (email === "ghost@example.test") throw new PlatformAuthError("这个邮箱不在白名单里", 404); return { email, admin: false, source: "database", createdAt: 1, nickname: "N", tgId: "123456" }; };
+  s.auth.updateMember = (actor, email, profileInput) => { seen.push([actor.email, email, profileInput]); if (email === "ghost@example.test") throw new PlatformAuthError("这个邮箱不在白名单里", 404); return { email, admin: false, source: "database", createdAt: 1, nickname: "N", tgId: "123456", tags: [] }; };
   s.auth.setSessionSettings = (_actor, input) => { seen.push(input); if (input.idleDays === 99) throw new PlatformAuthError("空闲天数不能超过最长天数", 400); return { idleDays: 3, maxDays: 10 }; };
   assert.equal((await s.call(null, "PATCH", "/platform/allowlist/bob%40example.test", { nickname: "N" })).status, 401);
   assert.equal((await s.call(null, "PUT", "/platform/settings", { idleDays: 3, maxDays: 10 })).status, 401);
@@ -190,4 +190,24 @@ test("member profile and session settings routes require a session and the same 
   assert.equal((await s.call("alice", "GET", "/platform/settings")).status, 200);
   assert.equal((await s.call("alice", "PUT", "/platform/settings", { idleDays: 3, maxDays: 10 })).status, 200);
   assert.equal((await s.call("alice", "PUT", "/platform/settings", { idleDays: 99, maxDays: 10 })).status, 400);
+});
+
+test("tag routes require a session and the same origin, and map errors to their status", async (t) => {
+  const s = setup();
+  t.after(() => s.platform.close());
+  const seen: unknown[] = [];
+  s.auth.renameTag = (actor, from, to) => { seen.push(["rename", actor.email, from, to]); if (from === "ghost") throw new PlatformAuthError("没有这个标签", 404); if (to === "taken") throw new PlatformAuthError("已经有这个标签", 409); };
+  s.auth.deleteTag = (actor, tag) => { seen.push(["delete", actor.email, tag]); if (tag === "ghost") throw new PlatformAuthError("没有这个标签", 404); };
+  assert.equal((await s.call(null, "PATCH", "/platform/tags/a", { name: "b" })).status, 401);
+  assert.equal((await s.call(null, "DELETE", "/platform/tags/a")).status, 401);
+  assert.equal((await s.call("alice", "PATCH", "/platform/tags/a", { name: "b" }, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await s.call("alice", "DELETE", "/platform/tags/a", undefined, { origin: "https://evil.example" })).status, 403);
+  assert.equal(seen.length, 0, "rejected requests never reach the provider");
+  assert.equal((await s.call("alice", "PATCH", "/platform/tags/%E6%9C%8B%E5%8F%8B", { name: "亲友" })).status, 200);
+  assert.deepEqual(seen[0], ["rename", "alice@example.test", "朋友", "亲友"]);
+  assert.equal((await s.call("alice", "PATCH", "/platform/tags/ghost", { name: "x" })).status, 404);
+  assert.equal((await s.call("alice", "PATCH", "/platform/tags/a", { name: "taken" })).status, 409);
+  assert.equal((await s.call("alice", "DELETE", "/platform/tags/ghost")).status, 404);
+  assert.equal((await s.call("alice", "DELETE", "/platform/tags/%E6%B5%8B%E8%AF%95")).status, 200);
+  assert.deepEqual(seen.at(-1), ["delete", "alice@example.test", "测试"]);
 });
