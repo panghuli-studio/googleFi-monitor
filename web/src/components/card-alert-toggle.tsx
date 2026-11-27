@@ -6,7 +6,6 @@ import { Bell, BellOff } from "lucide-react"
 
 import { IconButton } from "@/components/icon-tip"
 import { saveConfig, type AppState, type CardView } from "@/lib/api"
-import { cn } from "cn"
 
 /** Per-card alert switch, applied at once: off silences the card completely. */
 export function CardAlertToggle({ state, card, refresh }: { state: AppState; card: CardView; refresh: () => void }) {
@@ -33,7 +32,7 @@ export function CardAlertToggle({ state, card, refresh }: { state: AppState; car
       label="告警"
       aria-pressed={on}
       data-testid={`alert-toggle-${card.id}`}
-      className={cn("text-muted-foreground", !on && "opacity-60")}
+      className={on ? "text-(--ok)" : "text-muted-foreground opacity-60"}
       icon={on ? <Bell className="size-[18px]" /> : <BellOff className="size-[18px]" />}
       onClick={() => void toggle()}
     />
