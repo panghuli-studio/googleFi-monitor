@@ -240,3 +240,8 @@
   .tagfield { border-radius: 18px; }
 }
 .tagfield { border-radius: 18px; }
+
+/* 登录有效期：文字、输入框、单位排成一行 */
+.fld.sess { display: flex; flex-direction: row; align-items: center; gap: var(--s3); }
+.fld.sess > label { white-space: nowrap; }
+.sessrow { align-items: center; row-gap: var(--s3); column-gap: var(--s6); }

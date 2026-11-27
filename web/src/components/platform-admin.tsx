@@ -138,7 +138,7 @@ export function AdminSettings() {
       toast.success("已保存")
     } catch (e) { setError(e instanceof Error ? e.message : "保存失败") }
   }
-  const field = (key: keyof SessionSettings, label: string) => <Field data-invalid={Boolean(error)} className="w-auto">
+  const field = (key: keyof SessionSettings, label: string) => <Field orientation="horizontal" data-invalid={Boolean(error)} className="w-auto items-center gap-3">
     <FieldLabel htmlFor={`session-${key}`}>{label}</FieldLabel>
     <div className="flex items-center gap-2">
       <Input id={`session-${key}`} className="w-24" type="number" min={1} step={1} inputMode="numeric" aria-invalid={Boolean(error)} aria-describedby={error ? "session-error" : undefined} value={value(key)} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} onBlur={() => void commit()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur() }} />
@@ -149,7 +149,7 @@ export function AdminSettings() {
   return <div className="flex flex-col gap-6">
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
       <h2 className="text-lg font-semibold">登录</h2>
-      <div className="flex flex-wrap gap-6">{field("idleDays", "空闲多久退出")}{field("maxDays", "最长保持登录")}</div>
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">{field("idleDays", "空闲多久退出")}{field("maxDays", "最长保持登录")}</div>
       {error && <p id="session-error" role="alert" className="flex items-center gap-1 text-sm text-destructive"><AlertCircle aria-hidden className="size-4" />{error}</p>}
     </section>
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
