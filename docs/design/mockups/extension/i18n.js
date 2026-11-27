@@ -12,7 +12,7 @@ window.I = {
   "pop.cards": "{n} 张卡",
   "pop.update": "立即更新",
   "pop.updated": "用量已更新",
-  "pop.last": "上次更新 {t}",
+  "pop.last": "{t}更新",
   "pop.openOverview": "打开概览",
   "pop.relogin": "重新登录 Google Fi",
   "pop.fixtg": "检查 Telegram",
