@@ -169,3 +169,12 @@ Object.assign(I, {
  "web.platform.area":"平台管理", "web.platform.title":"托管平台", "web.platform.origin":"平台地址", "web.platform.bot":"官方机器人", "web.platform.access":"准入方式", "web.platform.allowlist":"Google 登录 · 邮箱白名单", "web.platform.config":"由部署配置管理", "web.platform.environment":"运行环境", "web.platform.prod":"正式环境", "web.platform.test":"测试环境",
  "web.platform.api":"平台服务", "web.platform.db":"数据库", "web.platform.telegram":"官方通知服务", "web.platform.ok":"可用", "web.platform.statusHint":"仅显示平台组件的运行状态。", "web.platform.users":"返回用户空间"
 });
+
+Object.assign(I, {
+ "web.role.admin": "管理员", "web.role.member": "成员", "web.admin.count": "白名单 {n} 人，上限 500 人",
+ "web.pset.platform": "平台", "web.pset.login": "登录", "web.pset.notify": "通知",
+ "web.pset.callback": "Google 回跳地址", "web.pset.session": "会话", "web.pset.session.v": "空闲 7 天，最长 30 天",
+ "web.platform.warn": "异常", "web.platform.bad": "不可用", "web.platform.allok": "全部可用", "web.platform.somebad": "有组件异常",
+ "web.platform.checked": "刚刚检查", "web.platform.recheck": "重新检查", "web.platform.rechecked": "已重新检查",
+ "hd.site.links": "更多", "hd.site.ok": "验证通过", "hd.site.privacy.close": "关闭"
+});

@@ -2,7 +2,7 @@
 // 顶栏账号菜单、基本设置（机器人二选一、已连接的插件）、成员页（管理员）、插件连接确认页。
 // options.js 的全局函数在这里被替换；它注册的 hashchange / proto:state 监听仍指向旧 render，所以下面再注册一次新的。
 const hic = HIC;
-S.set({ host: "web", hosting: "on", ...hostedState({ role: "member", bot: "official", env: "prod", exts: "2", pairreq: "ok", data: "ready" }) });
+S.set({ host: "web", hosting: "on", ...hostedState({ role: "member", bot: "official", env: "prod", exts: "2", pairreq: "ok", data: "ready", plat: "ok" }) });
 const ME = "me@example.com";
 const OFFICIAL_BOT = "googlefi_monitor_bot";
 const MEMBERS = [
@@ -26,7 +26,7 @@ window.shell = function (body) {
   const platformArea = isAdmin() && r.startsWith("admin");
   const nav = platformArea ? ["admin", "admin-settings", "admin-status"] : [...navRoutes, "hosting", "settings"];
   const acct = `<span class="menuwrap"><button class="avatar" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="${t("hd.me")}：${ME}" data-tip-id="hd_account">M</button><div class="menupanel" role="menu" hidden><div class="menuhead">${ME}</div><div class="menusep" role="separator"></div>${isAdmin() ? `<a role="menuitem" href="${platformArea ? "#/usage" : "#/admin"}">${t(platformArea ? "web.platform.users" : "web.platform.area")}</a>` : ""}<button role="menuitem" data-act="logout">${hic("logout")}<span>${t("hd.logout")}</span></button></div></span>`;
-  const env = S.get("env") === "test" ? `<span class="envtag" data-tip-id="hd_env">${t("hd.env.test")}</span>` : "";
+  const env = (S.get("env") === "test" ? `<span class="envtag" data-tip-id="hd_env">${t("hd.env.test")}</span>` : "") + (platformArea ? `<span class="adminbadge">${ic("shieldcheck")}${t("web.platform.area")}</span>` : "");
   return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2a10 10 0 0 1 10 10"/></svg></span><strong class="brandname" style="font-size:var(--t-lg);white-space:nowrap">${t("app")}</strong>${env}</div><div class="row">${themeMenu()}${acct}</div></header>
   <div class="layout"><nav class="nav" aria-label="主导航">${nav.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}${platformArea ? "" : `<a class="tab" href="#/faq" ${r === "faq" ? 'aria-current="page"' : ""}>${t("nav.faq")}</a>`}</nav><main class="main" id="main">${body}</main></div>`;
 };
@@ -58,22 +58,35 @@ function adminPage() {
       ? `<span class="meta" role="img" aria-label="${TIPS.items.hd_m_env.tip}" data-tip-id="hd_m_env">${ic("lock")}</span>`
       : self ? `<button class="btn icon ghost dis" aria-disabled="true" aria-label="${TIPS.items.hd_m_self.tip}" data-tip-id="hd_m_self">${ic("trash")}</button>`
       : `<button class="btn icon ghost" data-act="del-member" data-k="${esc(m.email)}" aria-label="${t("hd.admin.del.go")} ${esc(m.email)}" data-tip-id="hd_m_del">${ic("trash")}</button>`;
-    return `<li><span class="who"><span class="row" style="gap:var(--s1);display:inline-flex;max-width:100%"><span style="overflow:hidden;text-overflow:ellipsis">${esc(m.email)}</span>${m.admin ? `<span class="keyicon" role="img" aria-label="${TIPS.items.hd_m_admin.tip}" data-tip-id="hd_m_admin">${ic("key")}</span>` : ""}</span></span><span class="ops">${op}</span></li>`;
+    const role = m.admin ? `<span class="badge brand">${ic("key")}${t("web.role.admin")}</span>` : `<span class="badge">${t("web.role.member")}</span>`;
+    return `<li><span class="av" aria-hidden="true">${esc(m.email[0].toUpperCase())}</span><span class="who">${esc(m.email)}</span><span class="metas">${role}</span><span class="ops">${op}</span></li>`;
   }).join("");
+  const head = `<div class="row between" style="flex-wrap:wrap"><div class="row"><h2>${t("nav.admin")}</h2><span class="badge" aria-label="${t("web.admin.count", { n: MEMBERS.length })}">${MEMBERS.length} / 500</span></div>${addingMember ? "" : `<button class="btn" data-act="add-member-start">${ic("plus")}<span>${t("hd.admin.add")}</span></button>`}</div>`;
   const add = addingMember
-    ? `<form class="row" data-act="add-member" novalidate style="gap:var(--s1);padding-top:var(--s3)"><label class="sr" for="me-in">${t("hd.admin.email")}</label><input id="me-in" class="inp grow" type="email" autocomplete="off" placeholder="name@example.com" value="${esc(memberDraft)}" ${memberErr ? 'aria-invalid="true" aria-describedby="me-e"' : ""}><button class="btn icon ghost" aria-label="${t("save")}">${ic("check")}</button><button type="button" class="btn icon ghost" data-act="add-member-cancel" aria-label="${t("cancel")}">${ic("x")}</button></form>${memberErr ? `<p class="err sm row" id="me-e" role="alert" style="color:var(--bad);gap:var(--s1)">${ic("alert")}${memberErr}</p>` : ""}`
-    : `<div class="addrow"><button class="btn icon" data-act="add-member-start" aria-label="${t("hd.admin.add")}" data-tip-id="add">${ic("plus")}</button></div>`;
-  return `<h1 class="vh">${t("hd.admin.title")}</h1><section class="group stack" aria-label="${t("hd.admin.title")}" style="gap:0"><ul class="objlist">${rows}</ul>${add}</section>`;
+    ? `<form class="row" data-act="add-member" novalidate style="gap:var(--s1)"><label class="sr" for="me-in">${t("hd.admin.email")}</label><input id="me-in" class="inp grow" type="email" autocomplete="off" placeholder="name@example.com" value="${esc(memberDraft)}" ${memberErr ? 'aria-invalid="true" aria-describedby="me-e"' : ""}><button class="btn icon ghost" aria-label="${t("save")}">${ic("check")}</button><button type="button" class="btn icon ghost" data-act="add-member-cancel" aria-label="${t("cancel")}">${ic("x")}</button></form>${memberErr ? `<p class="err sm row" id="me-e" role="alert" style="color:var(--bad);gap:var(--s1)">${ic("alert")}${memberErr}</p>` : ""}`
+    : "";
+  return `<h1 class="vh">${t("nav.admin")}</h1><section class="group stack" aria-label="${t("nav.admin")}">${head}${add}<ul class="objlist">${rows}</ul></section>`;
 }
 
 function platformSettingsPage() {
  if (!isAdmin()) return adminPage();
- const rows = [["web.platform.origin", S.get("env") === "test" ? "https://googlefi.tail1eafd1.ts.net" : "https://googlefi.panghuli.tech"], ["web.platform.environment", t(S.get("env") === "test" ? "web.platform.test" : "web.platform.prod")], ["web.platform.bot", "@" + OFFICIAL_BOT], ["web.platform.access", t("web.platform.allowlist")]];
- return `<section class="group stack"><h1>${t("nav.admin-settings")}</h1><dl class="platform-config">${rows.map(([label,value]) => `<div><dt>${t(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl><p class="sm muted">${t("web.platform.config")}</p></section>`;
+ const test = S.get("env") === "test";
+ const origin = test ? "https://googlefi.tail1eafd1.ts.net" : "https://googlefi.panghuli.tech";
+ const groups = [
+  ["web.pset.platform", [["web.platform.origin", origin], ["web.platform.environment", t(test ? "web.platform.test" : "web.platform.prod")]]],
+  ["web.pset.login", [["web.platform.access", t("web.platform.allowlist")], ["web.pset.callback", origin + "/api/auth/callback/google"], ["web.pset.session", t("web.pset.session.v")]]],
+  ["web.pset.notify", [["web.platform.bot", "@" + OFFICIAL_BOT]]]
+ ];
+ return `<h1 class="vh">${t("nav.admin-settings")}</h1>${groups.map(([h, rows]) => `<section class="group stack"><h2>${t(h)}</h2><dl class="platform-config">${rows.map(([label, value]) => `<div><dt>${t(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></section>`).join("")}<p class="sm muted row" style="gap:var(--s2)">${ic("lock")}${t("web.platform.config")}</p>`;
 }
 function platformStatusPage() {
  if (!isAdmin()) return adminPage();
- return `<section class="group stack"><h1>${t("nav.admin-status")}</h1><ul class="platform-components">${["api", "db", "telegram"].map(key => `<li><span>${t("web.platform." + key)}</span><span class="badge ok">${ic("check")}${t("web.platform.ok")}</span></li>`).join("")}</ul></section>`;
+ const plat = S.get("plat");
+ const st = { api: plat === "down" ? "bad" : "ok", db: "ok", telegram: plat === "degraded" ? "warn" : "ok" };
+ const lab = { ok: ["check", "web.platform.ok"], warn: ["alert", "web.platform.warn"], bad: ["x", "web.platform.bad"] };
+ const allOk = Object.values(st).every((v) => v === "ok");
+ const items = Object.entries(st).map(([k, v]) => `<li><span>${t("web.platform." + k)}</span><span class="badge ${v}">${ic(lab[v][0])}${t(lab[v][1])}</span></li>`).join("");
+ return `<h1 class="vh">${t("nav.admin-status")}</h1><section class="group stack"><div class="row between"><div class="row"><h2>${t("nav.admin-status")}</h2><span class="badge ${allOk ? "ok" : "warn"}">${t(allOk ? "web.platform.allok" : "web.platform.somebad")}</span></div><div class="row"><span class="sm muted">${t("web.platform.checked")}</span><button class="btn icon ghost" data-act="plat-refresh" aria-label="${t("web.platform.recheck")}" data-tip-id="generic_refresh">${ic("refresh")}</button></div></div><ul class="platform-components">${items}</ul></section>`;
 }
 
 /* ---------- 插件连接确认（插件打开 /pair?code=…） ---------- */
@@ -141,6 +154,7 @@ app.addEventListener("click", (e) => {
     const to = el.dataset.v; if (to === S.get("bot")) return;
     confirmDialog(t("hd.bot.switch.t", { to: t("hd.bot." + to) }), t("hd.bot.switch.b"), t("hd.bot.switch.go"), () => S.set({ bot: to, setup: to === "custom" ? "token" : "tg" }), "primary");
   }
+  else if (a === "plat-refresh") { toastMsg(t("web.platform.rechecked")); window.render(); }
   else if (a === "unpair") { const x = EXTS.find((v) => v.id === el.dataset.k); confirmDialog(t("hd.ext.unpair.t", { name: esc(x.name) }), t("hd.ext.unpair.b"), t("hd.ext.unpair.go"), () => { EXTS = EXTS.filter((v) => v !== x); if (!EXTS.length) S.set({ exts: "0" }); else window.render(); }); }
   else if (a === "add-member-start") { addingMember = true; memberErr = ""; memberDraft = ""; window.render(); }
   else if (a === "add-member-cancel") { addingMember = false; memberErr = ""; window.render(); }
@@ -164,7 +178,8 @@ addControls([
   ["exts", "已连接插件", [["2", "2 个"], ["0", "没有"]]],
   ["pairreq", "插件连接请求", [["ok", "有效"], ["expired", "已过期"], ["approved", "已批准"], ["denied", "已拒绝"]]],
   ["data", t("web.state"), [["ready", t("web.state.ready")], ["empty", t("web.state.empty")], ["loading", t("web.state.loading")], ["error", t("web.state.error")]]],
-  ["env", "环境", [["prod", "正式"], ["test", "测试"]]]
+  ["env", "环境", [["prod", "正式"], ["test", "测试"]]],
+  ["plat", "平台组件", [["ok", "全部可用"], ["degraded", "通知服务异常"], ["down", "平台服务不可用"]]]
 ], ["host", "hosting", "clip"]);
 const pairLink = document.createElement("a"); pairLink.href = "#/pair"; pairLink.textContent = "打开插件连接确认页"; pairLink.style.color = "inherit";
 document.getElementById("ctl")?.insertBefore(pairLink, document.querySelector("#ctl span.muted"));
