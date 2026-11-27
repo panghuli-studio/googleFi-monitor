@@ -86,11 +86,11 @@ function platformSettingsPage() {
  if (!isAdmin()) return adminPage();
  const test = S.get("env") === "test";
  const origin = test ? "https://googlefi.tail1eafd1.ts.net" : "https://googlefi.panghuli.tech";
- const ro = (label, value, copy, href) => `<div><dt>${t(label)}</dt><dd class="row between">${href ? `<a class="tgtext" href="${esc(href)}" aria-label="${t("web.admin.tg.openbot", { name: esc(value) })}" data-tip-id="hd_m_tg">${ic("send")}<span>${esc(value)}</span></a>` : `<span>${esc(value)}</span>`}${copy ? `<button class="btn icon ghost" data-act="copy-val" data-v="${esc(value)}" aria-label="${t("web.copy")}" data-tip-id="copy">${ic("copy")}</button>` : ""}</dd></div>`;
+ const ro = (label, value, copy) => `<div><dt>${t(label)}</dt><dd>${copy ? `<button type="button" class="copyval" data-act="copy-val" data-v="${esc(value)}" aria-label="${t("web.copy")} ${esc(value)}" data-tip-id="hd_m_tgcopy">${esc(value)}</button>` : `<span>${esc(value)}</span>`}</dd></div>`;
  const num = (k, label) => `<div class="fld sess"><label for="ss-${k}">${t(label)}</label><span class="row" style="gap:var(--s2)"><input id="ss-${k}" class="inp" type="number" min="1" step="1" inputmode="numeric" data-act="sess" data-k="${k}" value="${SESS[k]}" ${sessErr ? 'aria-invalid="true" aria-describedby="ss-e"' : ""}><span class="muted">${t("web.pset.days")}</span></span></div>`;
  return `<h1 class="vh">${t("nav.admin-settings")}</h1>
   <section class="group stack"><h2>${t("web.pset.login")}</h2><div class="sessrow">${num("idle", "web.pset.idle")}${num("max", "web.pset.max")}</div>${sessErr ? `<p class="err sm row" id="ss-e" role="alert" style="color:var(--bad);gap:var(--s1)">${ic("alert")}${sessErr}</p>` : ""}</section>
-  <section class="group stack"><h2>${t("web.pset.deploy")}</h2><dl class="platform-config">${ro("web.platform.origin", origin, true)}${ro("web.platform.environment", t(test ? "web.platform.test" : "web.platform.prod"))}${ro("web.pset.callback", origin + "/api/auth/callback/google", true)}${ro("web.platform.bot", "@" + OFFICIAL_BOT, true, "tg://resolve?domain=" + OFFICIAL_BOT)}</dl><p class="sm muted row" style="gap:var(--s2)">${ic("lock")}${t("web.platform.config")}</p></section>`;
+  <section class="group stack"><h2>${t("web.pset.deploy")}</h2><dl class="platform-config">${ro("web.platform.origin", origin, true)}${ro("web.platform.environment", t(test ? "web.platform.test" : "web.platform.prod"))}${ro("web.pset.callback", origin + "/api/auth/callback/google", true)}${ro("web.platform.bot", "@" + OFFICIAL_BOT, true)}</dl><p class="sm muted row" style="gap:var(--s2)">${ic("lock")}${t("web.platform.config")}</p></section>`;
 }
 
 /* ---------- 插件连接确认（插件打开 /pair?code=…） ---------- */
