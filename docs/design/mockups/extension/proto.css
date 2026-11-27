@@ -613,3 +613,8 @@ dialog .remote { aspect-ratio: 16 / 10; border-radius: 11.2px; }
 .badge.brand { background: var(--brand); color: var(--on-brand); }
 
 .tone-bad { color: var(--bad); }
+
+/* 更新用量按钮：开启自动更新时右下角 auto 角标 */
+.updbtn { position: relative; }
+.updbtn .autotag { position: absolute; right: 0; bottom: 1px; font: 600 9px/1 system-ui, sans-serif; padding: 1px 3px; border-radius: 4px; background: var(--ok-bg); color: var(--ok); letter-spacing: 0; }
+.cntbtn { min-height: 32px; padding: 0 var(--s1); gap: 2px; border: 0; color: var(--fg-2); }
