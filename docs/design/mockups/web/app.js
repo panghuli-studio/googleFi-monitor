@@ -2,21 +2,22 @@
 // 顶栏账号菜单、基本设置（机器人二选一、已连接的插件）、成员页（管理员）、插件连接确认页。
 // options.js 的全局函数在这里被替换；它注册的 hashchange / proto:state 监听仍指向旧 render，所以下面再注册一次新的。
 const hic = HIC;
-S.set({ host: "web", hosting: "on", ...hostedState({ role: "member", bot: "official", env: "prod", exts: "2", pairreq: "ok", data: "ready", plat: "ok" }) });
+S.set({ host: "web", hosting: "on", ...hostedState({ role: "member", bot: "official", env: "prod", exts: "2", pairreq: "ok", data: "ready" }) });
 const ME = "me@example.com";
 const OFFICIAL_BOT = "googlefi_monitor_bot";
 const MEMBERS = [
-  { email: "me@example.com", env: true, admin: true },
-  { email: "alice@example.com" },
-  { email: "bob.long.name.for.testing@example.org" }
+  { email: "me@example.com", env: true, admin: true, nick: "我", tg: "100200300" },
+  { email: "alice@example.com", nick: "Alice", tg: "200300400" },
+  { email: "bob.long.name.for.testing@example.org", nick: "", tg: "" }
 ];
 let EXTS = [
   { id: "x1", name: "MacBook Air · Chrome", sync: 1 },
   { id: "x2", name: "Windows 台式机 · Chrome", sync: 26 }
 ];
-let addingMember = false, memberErr = "", memberDraft = "";
+let editing = null, memberErr = {}, memberDraft = {};
+let SESS = { idle: 7, max: 30 }, sessErr = "";
 // 插件已经没有基本设置页，原型的路由表跟着少了 settings；网站还要这一页，这里自己接
-const myRoutes = ["hosting", "settings", "admin", "admin-settings", "admin-status", "pair"];
+const myRoutes = ["hosting", "settings", "admin", "admin-settings", "pair"];
 const myRoute = () => { const r = location.hash.replace("#/", ""); return myRoutes.includes(r) ? r : null; };
 const curRoute = () => myRoute() ?? route();
 const isAdmin = () => S.get("role") === "admin";
@@ -24,7 +25,7 @@ const isAdmin = () => S.get("role") === "admin";
 window.shell = function (body) {
   const r = curRoute();
   const platformArea = isAdmin() && r.startsWith("admin");
-  const nav = platformArea ? ["admin", "admin-settings", "admin-status"] : [...navRoutes, "hosting", "settings"];
+  const nav = platformArea ? ["admin", "admin-settings"] : [...navRoutes, "hosting", "settings"];
   const acct = `<span class="menuwrap"><button class="avatar" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="${t("hd.me")}：${ME}" data-tip-id="hd_account">M</button><div class="menupanel" role="menu" hidden><div class="menuhead">${ME}</div><div class="menusep" role="separator"></div>${isAdmin() ? `<a role="menuitem" href="${platformArea ? "#/usage" : "#/admin"}">${t(platformArea ? "web.platform.users" : "web.platform.area")}</a>` : ""}<button role="menuitem" data-act="logout">${hic("logout")}<span>${t("hd.logout")}</span></button></div></span>`;
   const env = (S.get("env") === "test" ? `<span class="envtag" data-tip-id="hd_env">${t("hd.env.test")}</span>` : "") + (platformArea ? `<span class="adminbadge">${ic("shieldcheck")}${t("web.platform.area")}</span>` : "");
   return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2a10 10 0 0 1 10 10"/></svg></span><strong class="brandname" style="font-size:var(--t-lg);white-space:nowrap">${t("app")}</strong>${env}</div><div class="row">${themeMenu()}${acct}</div></header>
@@ -50,43 +51,47 @@ window.settings = () => `<h1 class="vh">${t("set.title")}</h1>${botSection()}`;
 const hostingPage = () => `<h1 class="vh">${t("nav.hosting")}</h1>${extSection()}`;
 
 /* ---------- 成员（管理员） ---------- */
+function memberForm() {
+  const isNew = editing === "new";
+  const m = isNew ? null : MEMBERS.find((x) => x.email === editing);
+  const v = { email: m?.email ?? memberDraft.email ?? "", nick: memberDraft.nick ?? m?.nick ?? "", tg: memberDraft.tg ?? m?.tg ?? "" };
+  const err = (k) => (memberErr[k] ? `<p class="err sm row" id="mf-${k}-e" role="alert" style="color:var(--bad);gap:var(--s1)">${ic("alert")}${memberErr[k]}</p>` : "");
+  const inv = (k) => (memberErr[k] ? 'aria-invalid="true" aria-describedby="mf-' + k + '-e"' : "");
+  return `<form class="memform" data-act="save-member" novalidate>
+    <div class="fld"><label for="mf-email">${t("hd.admin.email")}</label><input id="mf-email" class="inp" type="email" autocomplete="off" placeholder="name@example.com" value="${esc(v.email)}" ${isNew ? "" : "readonly"} ${inv("email")}>${err("email")}</div>
+    <div class="fld"><label for="mf-nick">${t("web.admin.nick")}</label><input id="mf-nick" class="inp" type="text" maxlength="20" autocomplete="off" value="${esc(v.nick)}" ${inv("nick")}>${err("nick")}</div>
+    <div class="fld"><label for="mf-tg">${t("web.admin.tg")}</label><input id="mf-tg" class="inp" type="text" inputmode="numeric" autocomplete="off" placeholder="123456789" value="${esc(v.tg)}" ${inv("tg")}>${err("tg")}</div>
+    <div class="row formops"><button type="button" class="btn" data-act="member-cancel">${t("cancel")}</button><button class="btn primary">${t("save")}</button></div>
+  </form>`;
+}
 function adminPage() {
   if (!isAdmin()) return `<h1 class="vh">${t("nav.admin")}</h1><section class="group"><h2>${t("web.denied")}</h2><a class="btn" href="#/usage">${t("web.home")}</a></section>`;
   const rows = MEMBERS.map((m) => {
     const self = m.email === ME;
-    const op = m.env
+    const del = m.env
       ? `<span class="meta" role="img" aria-label="${TIPS.items.hd_m_env.tip}" data-tip-id="hd_m_env">${ic("lock")}</span>`
       : self ? `<button class="btn icon ghost dis" aria-disabled="true" aria-label="${TIPS.items.hd_m_self.tip}" data-tip-id="hd_m_self">${ic("trash")}</button>`
       : `<button class="btn icon ghost" data-act="del-member" data-k="${esc(m.email)}" aria-label="${t("hd.admin.del.go")} ${esc(m.email)}" data-tip-id="hd_m_del">${ic("trash")}</button>`;
+    const edit = `<button class="btn icon ghost" data-act="edit-member" data-k="${esc(m.email)}" aria-label="${t("web.admin.edit")} ${esc(m.email)}" data-tip-id="pencil">${ic("pencil")}</button>`;
     const role = m.admin ? `<span class="badge brand">${ic("key")}${t("web.role.admin")}</span>` : `<span class="badge">${t("web.role.member")}</span>`;
-    return `<li><span class="av" aria-hidden="true">${esc(m.email[0].toUpperCase())}</span><span class="who">${esc(m.email)}</span><span class="metas">${role}</span><span class="ops">${op}</span></li>`;
+    const tg = m.tg ? `<span class="badge">${ic("send")}<span class="num">${esc(m.tg)}</span></span>` : "";
+    const name = m.nick ? `<b>${esc(m.nick)}</b><span class="sm muted"> · ${esc(m.email)}</span>` : esc(m.email);
+    if (editing === m.email) return `<li class="editing">${memberForm()}</li>`;
+    return `<li><span class="av" aria-hidden="true">${esc((m.nick || m.email)[0].toUpperCase())}</span><span class="who">${name}</span><span class="metas">${role}${tg}</span><span class="ops">${edit}${del}</span></li>`;
   }).join("");
-  const head = `<div class="row between" style="flex-wrap:wrap"><div class="row"><h2>${t("nav.admin")}</h2><span class="badge" aria-label="${t("web.admin.count", { n: MEMBERS.length })}">${MEMBERS.length} / 500</span></div>${addingMember ? "" : `<button class="btn" data-act="add-member-start">${ic("plus")}<span>${t("hd.admin.add")}</span></button>`}</div>`;
-  const add = addingMember
-    ? `<form class="row" data-act="add-member" novalidate style="gap:var(--s1)"><label class="sr" for="me-in">${t("hd.admin.email")}</label><input id="me-in" class="inp grow" type="email" autocomplete="off" placeholder="name@example.com" value="${esc(memberDraft)}" ${memberErr ? 'aria-invalid="true" aria-describedby="me-e"' : ""}><button class="btn icon ghost" aria-label="${t("save")}">${ic("check")}</button><button type="button" class="btn icon ghost" data-act="add-member-cancel" aria-label="${t("cancel")}">${ic("x")}</button></form>${memberErr ? `<p class="err sm row" id="me-e" role="alert" style="color:var(--bad);gap:var(--s1)">${ic("alert")}${memberErr}</p>` : ""}`
-    : "";
-  return `<h1 class="vh">${t("nav.admin")}</h1><section class="group stack" aria-label="${t("nav.admin")}">${head}${add}<ul class="objlist">${rows}</ul></section>`;
+  const head = `<div class="row between" style="flex-wrap:wrap"><div class="row"><h2>${t("nav.admin")}</h2><span class="badge" aria-label="${t("web.admin.count", { n: MEMBERS.length })}">${MEMBERS.length} / 500</span></div>${editing ? "" : `<button class="btn" data-act="add-member-start">${ic("plus")}<span>${t("hd.admin.add")}</span></button>`}</div>`;
+  return `<h1 class="vh">${t("hd.admin.title")}</h1><section class="group stack" aria-label="${t("nav.admin")}">${head}${editing === "new" ? memberForm() : ""}<ul class="objlist">${rows}</ul></section>`;
 }
 
 function platformSettingsPage() {
  if (!isAdmin()) return adminPage();
  const test = S.get("env") === "test";
  const origin = test ? "https://googlefi.tail1eafd1.ts.net" : "https://googlefi.panghuli.tech";
- const groups = [
-  ["web.pset.platform", [["web.platform.origin", origin], ["web.platform.environment", t(test ? "web.platform.test" : "web.platform.prod")]]],
-  ["web.pset.login", [["web.platform.access", t("web.platform.allowlist")], ["web.pset.callback", origin + "/api/auth/callback/google"], ["web.pset.session", t("web.pset.session.v")]]],
-  ["web.pset.notify", [["web.platform.bot", "@" + OFFICIAL_BOT]]]
- ];
- return `<h1 class="vh">${t("nav.admin-settings")}</h1>${groups.map(([h, rows]) => `<section class="group stack"><h2>${t(h)}</h2><dl class="platform-config">${rows.map(([label, value]) => `<div><dt>${t(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl></section>`).join("")}<p class="sm muted row" style="gap:var(--s2)">${ic("lock")}${t("web.platform.config")}</p>`;
-}
-function platformStatusPage() {
- if (!isAdmin()) return adminPage();
- const plat = S.get("plat");
- const st = { api: plat === "down" ? "bad" : "ok", db: "ok", telegram: plat === "degraded" ? "warn" : "ok" };
- const lab = { ok: ["check", "web.platform.ok"], warn: ["alert", "web.platform.warn"], bad: ["x", "web.platform.bad"] };
- const allOk = Object.values(st).every((v) => v === "ok");
- const items = Object.entries(st).map(([k, v]) => `<li><span>${t("web.platform." + k)}</span><span class="badge ${v}">${ic(lab[v][0])}${t(lab[v][1])}</span></li>`).join("");
- return `<h1 class="vh">${t("nav.admin-status")}</h1><section class="group stack"><div class="row between"><div class="row"><h2>${t("nav.admin-status")}</h2><span class="badge ${allOk ? "ok" : "warn"}">${t(allOk ? "web.platform.allok" : "web.platform.somebad")}</span></div><div class="row"><span class="sm muted">${t("web.platform.checked")}</span><button class="btn icon ghost" data-act="plat-refresh" aria-label="${t("web.platform.recheck")}" data-tip-id="generic_refresh">${ic("refresh")}</button></div></div><ul class="platform-components">${items}</ul></section>`;
+ const ro = (label, value, copy) => `<div><dt>${t(label)}</dt><dd class="row between"><span>${esc(value)}</span>${copy ? `<button class="btn icon ghost" data-act="copy-val" data-v="${esc(value)}" aria-label="${t("web.copy")}" data-tip-id="copy">${ic("copy")}</button>` : ""}</dd></div>`;
+ const num = (k, label) => `<div class="fld sess"><label for="ss-${k}">${t(label)}</label><span class="row" style="gap:var(--s2)"><input id="ss-${k}" class="inp" type="number" min="1" step="1" inputmode="numeric" data-act="sess" data-k="${k}" value="${SESS[k]}" ${sessErr ? 'aria-invalid="true" aria-describedby="ss-e"' : ""}><span class="muted">${t("web.pset.days")}</span></span></div>`;
+ return `<h1 class="vh">${t("nav.admin-settings")}</h1>
+  <section class="group stack"><h2>${t("web.pset.login")}</h2><div class="sessrow">${num("idle", "web.pset.idle")}${num("max", "web.pset.max")}</div>${sessErr ? `<p class="err sm row" id="ss-e" role="alert" style="color:var(--bad);gap:var(--s1)">${ic("alert")}${sessErr}</p>` : ""}</section>
+  <section class="group stack"><h2>${t("web.pset.deploy")}</h2><dl class="platform-config">${ro("web.platform.origin", origin, true)}${ro("web.platform.environment", t(test ? "web.platform.test" : "web.platform.prod"))}${ro("web.pset.callback", origin + "/api/auth/callback/google", true)}${ro("web.platform.bot", "@" + OFFICIAL_BOT)}</dl><p class="sm muted row" style="gap:var(--s2)">${ic("lock")}${t("web.platform.config")}</p></section>`;
 }
 
 /* ---------- 插件连接确认（插件打开 /pair?code=…） ---------- */
@@ -133,9 +138,9 @@ window.render = function () {
     app.innerHTML = shell(`<section class="group stack" role="${loading ? "status" : "alert"}"><h1>${t(loading ? "web.loading" : "web.error")}</h1>${loading ? '<span class="spin"></span>' : `<button class="btn" data-act="web-retry">${ic("refresh")}${t("web.retry")}</button>`}</section>`); return;
   }
   if (!r) { baseRender(); if (route() === "usage") overviewHosting(); if (S.get("bot") === "official") app.querySelectorAll(".tgstate span").forEach((el) => { if (el.textContent.startsWith("@")) el.textContent = "@" + OFFICIAL_BOT; }); return; }
-  app.innerHTML = shell({ hosting: hostingPage, settings: () => settings(), admin: adminPage, "admin-settings": platformSettingsPage, "admin-status": platformStatusPage, pair: pairPage }[r]());
-  document.title = `${t({ hosting: "nav.hosting", settings: "nav.settings", admin: "nav.admin", "admin-settings": "nav.admin-settings", "admin-status": "nav.admin-status", pair: "hd.pair.title" }[r])} · ${t("app")}`;
-  if (r === "admin" && addingMember) app.querySelector("#me-in")?.focus();
+  app.innerHTML = shell({ hosting: hostingPage, settings: () => settings(), admin: adminPage, "admin-settings": platformSettingsPage, pair: pairPage }[r]());
+  document.title = `${t({ hosting: "nav.hosting", settings: "nav.settings", admin: "nav.admin", "admin-settings": "nav.admin-settings", pair: "hd.pair.title" }[r])} · ${t("app")}`;
+  if (r === "admin" && editing) app.querySelector("#mf-" + (editing === "new" ? "email" : "nick"))?.focus();
 };
 window.addEventListener("hashchange", () => window.render());
 matchMedia("(max-width: 760px)").addEventListener("change", () => window.render());
@@ -154,21 +159,38 @@ app.addEventListener("click", (e) => {
     const to = el.dataset.v; if (to === S.get("bot")) return;
     confirmDialog(t("hd.bot.switch.t", { to: t("hd.bot." + to) }), t("hd.bot.switch.b"), t("hd.bot.switch.go"), () => S.set({ bot: to, setup: to === "custom" ? "token" : "tg" }), "primary");
   }
-  else if (a === "plat-refresh") { toastMsg(t("web.platform.rechecked")); window.render(); }
   else if (a === "unpair") { const x = EXTS.find((v) => v.id === el.dataset.k); confirmDialog(t("hd.ext.unpair.t", { name: esc(x.name) }), t("hd.ext.unpair.b"), t("hd.ext.unpair.go"), () => { EXTS = EXTS.filter((v) => v !== x); if (!EXTS.length) S.set({ exts: "0" }); else window.render(); }); }
-  else if (a === "add-member-start") { addingMember = true; memberErr = ""; memberDraft = ""; window.render(); }
-  else if (a === "add-member-cancel") { addingMember = false; memberErr = ""; window.render(); }
+  else if (a === "add-member-start") { editing = "new"; memberErr = {}; memberDraft = {}; window.render(); }
+  else if (a === "edit-member") { editing = el.dataset.k; memberErr = {}; memberDraft = {}; window.render(); }
+  else if (a === "member-cancel") { editing = null; memberErr = {}; memberDraft = {}; window.render(); }
+  else if (a === "copy-val") { navigator.clipboard?.writeText(el.dataset.v); toastMsg(t("web.copied")); }
   else if (a === "del-member") { const m = el.dataset.k; confirmDialog(t("hd.admin.del.t", { email: esc(m) }), t("hd.admin.del.b"), t("hd.admin.del.go"), () => { MEMBERS.splice(MEMBERS.findIndex((x) => x.email === m), 1); window.render(); }); }
   else if (a === "pair-yes") { EXTS = [{ id: "x" + Date.now(), name: "MacBook Air · Chrome", sync: 0 }, ...EXTS.filter((x) => x.name !== "MacBook Air · Chrome")]; S.set({ exts: "2" }); S.set({ pairreq: "approved" }); }
   else if (a === "pair-no") S.set({ pairreq: "denied" });
 });
 app.addEventListener("submit", (e) => {
-  if (e.target.dataset.act !== "add-member") return;
-  const v = e.target.querySelector("input").value.trim().toLowerCase();
-  memberDraft = v;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) memberErr = t("hd.admin.bad");
-  else if (MEMBERS.some((m) => m.email === v)) memberErr = t("hd.admin.dup");
-  else { MEMBERS.push({ email: v }); addingMember = false; memberErr = ""; toastMsg(t("hd.admin.added", { email: v })); }
+  if (e.target.dataset.act !== "save-member") return;
+  e.preventDefault();
+  const q = (id) => e.target.querySelector("#mf-" + id).value.trim();
+  const isNew = editing === "new";
+  const email = (isNew ? q("email") : editing).toLowerCase(), nick = q("nick"), tg = q("tg");
+  memberDraft = { email, nick, tg }; memberErr = {};
+  if (isNew && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) memberErr.email = t("hd.admin.bad");
+  else if (isNew && MEMBERS.some((m) => m.email === email)) memberErr.email = t("hd.admin.dup");
+  if (tg && !/^\d{5,15}$/.test(tg)) memberErr.tg = t("web.admin.tg.bad");
+  if (!Object.keys(memberErr).length) {
+    if (isNew) { MEMBERS.push({ email, nick, tg }); toastMsg(t("hd.admin.added", { email })); }
+    else Object.assign(MEMBERS.find((m) => m.email === email), { nick, tg });
+    editing = null; memberDraft = {};
+  }
+  window.render();
+});
+app.addEventListener("change", (e) => {
+  if (e.target.dataset.act !== "sess") return;
+  const next = { ...SESS, [e.target.dataset.k]: Number(e.target.value) };
+  if (!Number.isInteger(next.idle) || !Number.isInteger(next.max) || next.idle < 1 || next.max < 1) sessErr = t("web.pset.bad");
+  else if (next.idle > next.max) sessErr = t("web.pset.order");
+  else { SESS = next; sessErr = ""; toastMsg(t("web.saved")); }
   window.render();
 });
 
@@ -178,8 +200,7 @@ addControls([
   ["exts", "已连接插件", [["2", "2 个"], ["0", "没有"]]],
   ["pairreq", "插件连接请求", [["ok", "有效"], ["expired", "已过期"], ["approved", "已批准"], ["denied", "已拒绝"]]],
   ["data", t("web.state"), [["ready", t("web.state.ready")], ["empty", t("web.state.empty")], ["loading", t("web.state.loading")], ["error", t("web.state.error")]]],
-  ["env", "环境", [["prod", "正式"], ["test", "测试"]]],
-  ["plat", "平台组件", [["ok", "全部可用"], ["degraded", "通知服务异常"], ["down", "平台服务不可用"]]]
+  ["env", "环境", [["prod", "正式"], ["test", "测试"]]]
 ], ["host", "hosting", "clip"]);
 const pairLink = document.createElement("a"); pairLink.href = "#/pair"; pairLink.textContent = "打开插件连接确认页"; pairLink.style.color = "inherit";
 document.getElementById("ctl")?.insertBefore(pairLink, document.querySelector("#ctl span.muted"));
