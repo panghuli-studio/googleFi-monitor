@@ -27,6 +27,8 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
+/* hidden 属性要压过 .row 等类的 display:flex，否则「隐藏」的报错会一直显示 */
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: var(--t-base)/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
 h1, h2, h3, p { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
@@ -639,3 +641,20 @@ dialog .remote { aspect-ratio: 16 / 10; border-radius: 11.2px; }
 /* 概览页头左侧：托管开关、告警（机器人）；右侧是添加 Fi 账号 */
 .hleft { margin-right: auto; gap: var(--s3); flex-wrap: wrap; min-width: 0; }
 .hleft .btn.tgstate { min-height: 32px; font-size: var(--t-sm); }
+
+/* 卡片式单选：开启通知（官方 / 我的机器人）、开启托管（官方 / 自建后台）共用 */
+.seg { display: inline-flex; padding: 3px; border-radius: var(--r); background: var(--surface-2); gap: 2px; flex-wrap: wrap; }
+.seg button { min-height: 34px; padding: 0 var(--s3); border: 0; border-radius: calc(var(--r) - 3px); background: transparent; color: var(--fg-2); font-weight: 500; cursor: pointer; }
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--line); }
+.seg button:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 1px; }
+
+.choice { display: grid; gap: var(--s2); }
+.choice label { display: flex; align-items: center; gap: var(--s3); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
+.choice label:has(input:checked) { border-color: var(--brand-text); }
+.choice .grow { min-width: 0; }
+.choice small { display: block; color: var(--fg-2); overflow-wrap: anywhere; }
+
+.choice label.off { opacity: .55; cursor: not-allowed; }
+.choice .tokrow { display: flex; flex-direction: column; gap: var(--s1); margin-top: var(--s1); }
+.choice .tokrow[hidden] { display: none; }
+.choice .tokrow .inp { width: 100%; }

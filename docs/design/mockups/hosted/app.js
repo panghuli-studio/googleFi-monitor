@@ -15,7 +15,8 @@ let EXTS = [
   { id: "x2", name: "Windows 台式机 · Chrome", sync: 26 }
 ];
 let addingMember = false, memberErr = "", memberDraft = "";
-const myRoutes = ["hosting", "admin", "pair"];
+// 插件已经没有基本设置页，原型的路由表跟着少了 settings；网站还要这一页，这里自己接
+const myRoutes = ["hosting", "settings", "admin", "pair"];
 const myRoute = () => { const r = location.hash.replace("#/", ""); return myRoutes.includes(r) ? r : null; };
 const curRoute = () => myRoute() ?? route();
 const isAdmin = () => S.get("role") === "admin";
@@ -103,8 +104,8 @@ const baseRender = render;
 window.render = function () {
   const r = myRoute();
   if (!r) { baseRender(); if (route() === "usage") overviewHosting(); return; }
-  app.innerHTML = shell({ hosting: hostingPage, admin: adminPage, pair: pairPage }[r]());
-  document.title = `${t({ hosting: "nav.hosting", admin: "nav.admin", pair: "hd.pair.title" }[r])} · ${t("app")}`;
+  app.innerHTML = shell({ hosting: hostingPage, settings: () => settings(), admin: adminPage, pair: pairPage }[r]());
+  document.title = `${t({ hosting: "nav.hosting", settings: "nav.settings", admin: "nav.admin", pair: "hd.pair.title" }[r])} · ${t("app")}`;
   if (r === "admin" && addingMember) app.querySelector("#me-in")?.focus();
 };
 window.addEventListener("hashchange", () => window.render());
