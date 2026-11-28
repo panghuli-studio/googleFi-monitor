@@ -1,120 +1,160 @@
 # Chrome Web Store — Google Fi Monitor
 
-Last Updated: 2026-11-27
+Last Updated: 2026-11-29
+
+本文是上架资料草稿，对应托管版：生产包连接官方托管平台 `https://googlefi.panghuli.tech`。标注“待发布者确认”的条目由发布者在提交前核对，不代表已确认。
 
 ## Store Listing
 
 Extension Name: Google Fi Monitor
 
-Short Description: 查看 Google Fi 每张卡的流量，管理联系人和 Telegram 用量提醒。
-
-Detailed Description: 在本机查看 Google Fi 主卡与副卡的账期用量、每日趋势及采集状态。为每张卡设置流量限额和提醒阈值，邀请联系人接收 Telegram 通知，查看事件记录。弹窗快速查看，独立设置页管理全部配置，支持深浅主题。Chrome 运行时定时采集，Fi 页面无需保持打开。自动下线功能尚未上线。
-
 Category: Productivity
 
-Single Purpose: 本机 Google Fi 用量监控与联系人提醒。
+Primary Language: 中文（另附英文）
 
-Primary Language: 中文
+Single Purpose（中文）: 监控 Google Fi 各张卡的流量用量（在本机 Chrome 中，或通过官方托管平台代为采集），并通过 Telegram 向联系人发送用量提醒。
+
+Single Purpose (English): Monitor Google Fi data usage per SIM — locally in Chrome, or collected by the official hosted platform — and send usage alerts to contacts through Telegram.
+
+### 中文
+
+Short Description: 监控 Google Fi 主卡与副卡的流量，到阈值时通过 Telegram 通知；可连接官方托管平台持续采集。
+
+Detailed Description:
+
+Google Fi Monitor 帮你盯住 Google Fi 主卡和副卡（data-only SIM）的流量。
+
+- 逐卡查看本账期用量、账期起止和每日用量趋势
+- 为每张卡设置流量限额和提醒阈值，到达时通过 Telegram 通知对应联系人（家人或副卡使用者）
+- 提醒记录：阈值、限额、登录失效和新账期开始
+- 本机模式：在 Chrome 中读取你已登录的 Google Fi 账户页，使用你自己的 Telegram 机器人
+- 托管模式：连接官方托管平台后，由平台代为采集并发送提醒，不开 Chrome 也持续监控；账号、联系人和提醒记录在网站统一管理，扩展显示最近同步的用量
+- 支持深色和浅色主题
+
+说明：官方托管平台目前为内测，需使用受邀的 Google 账号登录（待发布者确认）。自动下线（断开 SIM）功能尚未上线，目前只发送通知。Google Fi 和 Telegram 是第三方服务，本扩展由独立开发者提供，与它们没有隶属关系。
+
+### English
+
+Short Description: Track Google Fi data usage per SIM, get Telegram alerts at your limits, and optionally use the official hosted platform.
+
+Detailed Description:
+
+Google Fi Monitor keeps an eye on the data usage of your Google Fi primary line and data-only SIMs.
+
+- See usage for the current billing cycle, the cycle dates and the daily trend for each SIM
+- Set a data limit and a warning threshold per SIM; the contact you assign (a family member or SIM user) is notified on Telegram when it is reached
+- An alert log for thresholds, limits, sign-in problems and new billing cycles
+- Local mode: read your Google Fi account page in the Chrome you are already signed in to, and use your own Telegram bot
+- Hosted mode: connect to the official hosted platform and it collects usage and sends alerts for you, even when Chrome is closed; manage accounts, contacts and the alert log on the website, while the extension shows the latest synced usage
+- Light and dark themes
+
+Notes: the official hosted platform is currently in closed testing and requires an invited Google account (to be confirmed by the publisher). Automatic or manual SIM disconnect is not available yet; the extension only sends notifications. Google Fi and Telegram are third-party services; this extension is provided by an independent developer and is not affiliated with them.
 
 ## Graphics & Assets
 
-素材位于 `docs/store/assets/`。运行 `node server/test/store-assets.mjs` 可用脱敏样本重建四张真实选项页截图，尺寸为 1280×800。复用扩展已有的 128×128 图标。
+素材位于 `docs/store/assets/`，全部为 1280×800，使用脱敏演示数据（账号、联系人、Telegram 用户名均为虚构样本，提交时在截图说明中注明）。运行 `npm --prefix web run build && npm run build:extension:production && node server/test/store-assets.mjs` 重建；脚本只访问本机模拟接口，不访问真实 Fi、Telegram 或后台。
 
-| 文件 | 内容 |
-|---|---|
-| overview.png | 账号及卡片概览 |
-| contacts.png | 联系人管理 |
-| settings.png | 基本设置 |
-| faq.png | 图标说明与常见问题 |
-| icon-128.png | 商店图标 |
+| 文件 | 内容 | 来源 |
+|---|---|---|
+| overview.png | 托管中的概览：服务器卡片与用量 | 生产版扩展设置页 |
+| pairing.png | 开启托管：核对码与等待网页确认 | 生产版扩展设置页 |
+| contacts.png | 联系人 | 托管网站 |
+| events.png | 提醒记录 | 托管网站 |
+| hosting.png | 已连接的插件 | 托管网站 |
+| icon-128.png | 商店图标 | 扩展图标 |
 
-截图中的账号与联系人均为测试样本，提交时在截图说明中注明。界面调整后重新生成并检查。
+小宣传图（440×280）尚未制作，需发布者提供设计需求或素材。截图含托管网站页面，商店对截图的要求以官方说明为准，提交前核对。
 
 ## Permissions Justification
 
-生产清单位于 `extension/wxt.config.ts`，生产构建产物 `extension/dist/production/chrome-mv3/manifest.json`（`npm run build:extension:production`）；测试包为 `extension/dist/chrome-mv3`，名称带“测试”。
+生产清单由 `extension/wxt.config.ts` 生成。已用 `npm --workspace extension run zip` 构建生产包并解压核对：`permissions` 为 `alarms`、`notifications`；`host_permissions` 为 `https://fi.google.com/*`、`https://api.telegram.org/*`；`optional_host_permissions` 只有 `https://googlefi.panghuli.tech/*`；`hosting-environment.json` 指向生产域名；名称不带“（测试）”；包内没有 sourcemap、测试文件或密钥。测试包为 `extension/dist/chrome-mv3`，名称带“测试”，不上架。
 
 | Permission | Type | Justification |
 |---|---|---|
-| alarms | permissions | Schedule each account independently at its selected 15/30/60/360-minute interval (or disable automatic reads), and poll the user’s own Telegram bot for private invitation bindings and usage commands while Chrome is running. |
-| notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. |
-| https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. |
-| https://api.telegram.org/* | host_permissions | Verify the user-provided bot token, receive private invitation and usage commands, send authorized usage alerts, and maintain that bot’s command menus directly with Telegram. The token is stored only on the user’s device and is never sent to a hosting platform. |
-| https://googlefi.panghuli.tech/* (test builds: the test backend origin) | optional_host_permissions | Requested only when the user opts in to connect the official hosting platform, to read the hosted usage snapshot and pair this device. The origin is fixed per build; no other website access is granted. |
+| alarms | permissions | Schedule each account independently at its selected 15/30/60/360-minute interval (or disable automatic reads), poll the user's own Telegram bot for private invitation bindings and usage commands in local mode, and refresh the read-only usage snapshot from the official hosted platform in hosted mode, while Chrome is running. |
+| notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. Used in local mode. |
+| https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. Used in local mode only; hosted mode stops all local reads. |
+| https://api.telegram.org/* | host_permissions | In local mode, verify the user-provided bot token, receive private invitation and usage commands, send authorized usage alerts, and maintain that bot's command menus directly with Telegram. The token is stored only on the user's device and is never sent to the hosted platform. |
+| https://googlefi.panghuli.tech/* | optional_host_permissions | Requested only when the user chooses to connect the official hosted platform, to pair this device (the user confirms a 4-digit code on the website) and read the hosted usage snapshot. The origin is fixed in the build; no other website access is granted. |
 
-不申请 tabs、cookies 或下载权限。可选主机权限只对应当前构建环境的官方后台；不默认获得所有网站访问权。打开设置与 Fi 页面不需要读取其他标签页。IndexedDB 不需要 storage 权限。
+不申请 tabs、cookies 或下载权限。不默认获得所有网站访问权。IndexedDB 不需要 storage 权限。
 
-首次连接时，利用现有 Fi 网站权限查询已打开的账户页，取得账号序号，并携带 Chrome 管理的会话校验账户页；校验成功后复用同一份页面同步卡片和用量，无需先从插件发起登录或手动扫描。遵守账号的自动扫描开关及手动删除记录。无 Fi 标签页时检查已登记账号，初次使用则检查默认账号。已连接账号仅在其自动更新到期时读取；关闭自动更新仍可手动刷新该账号，打开弹窗不绕过间隔或关闭状态。托管模式暂停所有本机 Fi 读取并移除采集闹钟。网络异常不当作退出登录，不新增权限。
+首次连接 Google Fi 时，利用现有 Fi 网站权限查询已打开的账户页，取得账号序号，并携带 Chrome 管理的会话校验账户页；校验成功后复用同一份页面同步卡片和用量。已连接账号仅在其自动更新到期时读取；关闭自动更新仍可手动刷新该账号，打开弹窗不绕过间隔或关闭状态。托管模式暂停所有本机 Fi 读取并移除采集闹钟。网络异常不当作退出登录。
 
 `extension-spike/` 是单独的诊断扩展，额外使用 storage 保存样本，并声明 devtools_page 观察指定 Fi 数据响应。诊断工具不打包进本版，不作为生产权限申请理由。
 
 ## Privacy & Data Use
 
-账户页仅在后台解析，不保存原始 HTML。配置、用量历史、联系人、接收进度和待发消息保存在本扩展的本机数据库中。独立模式不需要后台：用户提供自己的机器人 token，本机验证和保存后直接与 Telegram 通信。token 仅用于 Telegram 请求认证，不发送到托管平台，不在界面、日志或配置导出中回显。Google 登录由 Chrome 管理，扩展不导出或保存 Cookie。
+本机模式：账户页仅在后台解析，不保存原始 HTML。配置、用量历史、联系人、接收进度和待发消息保存在本扩展的本机数据库中。用户提供自己的机器人 token，本机验证和保存后直接与 Telegram 通信，token 不发送到托管平台，不在界面、日志或配置导出中回显。Google 登录由 Chrome 管理，扩展不导出或保存 Cookie。
 
-向 Google Fi 发账户页读取请求；向 Telegram 发送获准联系人有权查看的卡片名称、用量、账期、采集时间、提醒及命令回复，并接收邀请、私聊标识和 Telegram 返回的用户名。群聊不兑换邀请，未获邀私聊不能查询用量。关闭通知保留本机联系人和 token，但停止轮询和发送；更换机器人清空旧绑定、邀请及待发消息。托管开启后，本机停止采集和机器人任务，平台使用它自己的机器人配置；用户本机 token 不上传。不使用分析、广告或追踪服务。
+托管模式：用户在扩展中开启托管后，扩展与官方托管平台配对（用户在网站核对 4 位代码），本机停止采集，只读取平台的用量快照并在本机缓存。平台保管该用户的 Google 登录态（用户在平台的远程浏览器里自行登录）、白名单资料、卡片与用量、联系人和 Telegram 绑定、提醒记录，由平台采集并通过官方机器人或用户自配机器人发送提醒。细节、保留期限与删除方式见隐私政策。
+
+向 Google Fi 发账户页读取请求；向 Telegram 发送获准联系人有权查看的卡片名称、用量、账期、采集时间、提醒及命令回复，并接收邀请、私聊标识和 Telegram 返回的用户名。群聊不兑换邀请，未获邀私聊不能查询用量。不使用分析、广告或追踪服务。
 
 ## Privacy Policy
 
-隐私政策草稿位于 `docs/store/privacy.md`。计划地址为 https://googlefi.panghuli.tech/privacy，用户确认网站尚未上线，该地址尚不能用于提交。草稿中的运营者和公开联系邮箱需要补齐。
+隐私政策位于 `docs/store/privacy.md`，是唯一文案来源；其中的待确认条目需发布者补齐后才能公开。计划地址为 https://googlefi.panghuli.tech/privacy。截至 2026-11-29 该地址尚不能用于提交：平台（`serve-platform`）把 `web/out` 当静态目录提供，实测 `/privacy.html` 返回 200，而 `/privacy` 返回 404；官方站点也尚未部署。需要二选一：在平台加 `/privacy` 路由或让静态导出生成 `privacy/index.html`，或改用 `/privacy.html` 作为提交地址；并在站点上线后核实无需登录即可读取。`deploy/store-public` 的独立静态站点与平台使用同一域名，二者只能保留一个。
 
 ## Distribution
 
-最低 Chrome 144。商店可见性和投放区域待发布者确认。运行 `npm --workspace extension run zip`，由现有 WXT 0.21.5 生成 `extension/dist/googlefi-monitor-extension-0.1.0-chrome-production.zip`。压缩包根目录包含 manifest.json，仅包含扩展运行文件。
+最低 Chrome 144。商店可见性和投放区域待发布者确认。运行 `npm --workspace extension run zip`，由 WXT 0.21.5 生成 `extension/dist/googlefi-monitor-extension-0.1.0-chrome-production.zip`，压缩包根目录包含 `manifest.json`，只有扩展运行文件（脚本、样式、页面、图标、SQLite WebAssembly、`hosting-environment.json`）。压缩包不提交进仓库；提交用的包应在最终合并提交上重新构建，并记录路径与 sha256。
 
 ## Developer Info
 
-发布者信息尚未准备。
-
-后台连接界面与配对说明需要更新商店截图。
-
-流量更新间隔支持自定义整数分钟（范围 1–1440 分钟），设置页截图需同步更新。
-
-Telegram 连接弹窗仅在基本设置中打开，只显示 Telegram 连接内容；未配对不隐藏账号和卡片列表。在概览管理 Fi 账号与卡片，点击卡名编辑限额、提醒和联系人。连接状态按钮显示在概览；确认断开后仅提示“断开连接功能待实现”，不请求断开接口，不更改卡片状态。主卡行不显示连接按钮。相关截图需同步更新。
+商店发布者显示名为 `panghuli-studio`，公开联系邮箱 `googlefi@panghuli.tech`（见“发布者联系信息”）。开发者账号信息、可见性、投放区域待发布者确认。
 
 ## Version History
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.1.0 | 2026-11-27 | 独立模式直接连接用户自己的 Telegram 机器人，支持持久化邀请、命令与通知队列；新增 api.telegram.org 精准权限； 支持新账期仅返回已上报日期，区分累计摘要与本期用量，避免已登录账号被误报校验失败； 完整本机监控、联系人、提醒、配置历史及新弹窗和设置页；在概览管理账号与卡片 | 本地开发，未发布 |
+| 0.1.0 | 2026-11-29 | 本机监控、联系人、提醒与 Telegram；连接官方托管平台（网站确认配对、只读快照、离线缓存）；生产与测试包按环境隔离，生产包只含官方后台地址 | 本地开发，未发布 |
 | 0.0.1 | 2026-11-25 | 独立采样与诊断工具 | 诊断历史版本 |
 
 ## Review Notes
 
-扩展只执行打包的本地代码。`wasm-unsafe-eval` 仅用于运行本地 SQLite WebAssembly，不允许普通 eval、远程代码或内联脚本。无需保持 Fi 页面打开；浏览器退出、休眠或网络中断会延后采集。
+扩展只执行打包的本地代码。`wasm-unsafe-eval` 仅用于运行本地 SQLite WebAssembly，不允许普通 eval、远程代码或内联脚本。无需保持 Fi 页面打开；浏览器退出、休眠或网络中断会延后本机采集，托管模式下采集由平台完成。
 
-2026-11-26 已在独立 Chromium 中验证脱敏四卡账期切换，并在用户 Chrome 中确认真实四卡恢复采集。真实 Telegram 流程仍需验证；采集验证不能代替该步骤。正式发布前仍需素材、隐私政策及审核。
-
-本轮交互：弹窗先显示本机缓存后后台刷新；卡片名称只从 Fi 同步；账号配置回车保存后失焦；联系人与 Telegram 状态入口合并。连接状态与自动下线配置分开，断开动作要求确认，真实 Fi 断开接口未验证时不会宣称执行成功。
-
-选项页与弹窗图标使用统一悬浮提示；FAQ 页面支持图标说明、常见问题及条目深链接。套餐流量可在账号名旁铅笔中设置，未设置则按各卡限额合计显示周期比例。未新增权限；商店素材须按本版本重新生成。
-
-卡片告警开启时显示绿色铃铛，关闭时显示灰色划线铃铛；权限未变更。
+2026-11-26 已在独立 Chromium 中验证脱敏四卡账期切换，并在用户 Chrome 中确认真实四卡恢复采集。真实 Telegram 流程与真实官方平台联调仍需验证；采集验证不能代替该步骤。审核说明见 `docs/store/reviewer-instructions.md`。
 
 ## 数据使用披露填写依据
 
-商店的“收集或使用用户数据”选择“是”，本机处理也需要如实说明。以下按当前代码整理，提交前逐项与后台表单核对。
+商店的“收集或使用用户数据”选择“是”。以下按当前代码和文档整理，提交前逐项与后台表单核对。
 
-| 数据类别 | 使用情况及用途 |
-|---|---|
-| 个人身份信息 | 账号标识、联系人昵称、Telegram 用户名与 ID，用于监控分组和通知绑定 |
-| 身份验证信息 | Chrome 携带 Google 会话进行读取；本机保存后台配对凭据，后台校验凭据 |
-| 网站内容 | 解析 Google Fi 账户页的卡片和用量；摘要发往用户指定后台 |
-| 个人通信 | 后台与 Telegram 处理邀请确认、用量查询和提醒消息 |
-| 健康、财务支付、位置、一般浏览历史 | 当前功能未主动采集这些类别 |
-| 用户活动 | 当前功能无广告、点击跟踪或分析服务 |
+| 数据类别 | 是否收集 | 实际行为 |
+|---|---|---|
+| 个人身份信息 | 是 | 平台登录邮箱与 Google 账号标识；管理员可为成员填写昵称、Telegram ID；联系人昵称、Telegram 用户名与聊天标识。用于准入、监控分组和通知绑定 |
+| 身份验证信息 | 是 | 平台保存用户在远程浏览器中登录得到的 Google 会话（加密保存）；自配机器人的 token（加密保存）；扩展与平台之间的配对凭据。不保存 Google 密码（待发布者核对：密码只输入到远程浏览器） |
+| 网站内容 | 是 | 解析 Google Fi 账户页的卡片名称、设备标识、账期和用量；原始页面不保存 |
+| 个人通信 | 是 | 通过 Telegram 机器人处理邀请确认、用量查询和提醒消息 |
+| 位置 | 待确认 | 平台认证库的会话表有 IP 地址和浏览器标识字段，是否写入未核实；确认前不能填“否” |
+| 健康信息、财务和支付信息、网页浏览记录 | 否 | 当前功能不采集 |
+| 用户活动 | 否 | 无广告、点击跟踪或分析服务 |
 
-认证请求、账户页解析、后台同步及 Telegram 处理方式见隐私政策草稿。不要将“没有分析统计”填成“完全不处理用户数据”。数据不出售、不用于无关目的、不用于信用评估或借贷的三项声明，须由实际发布者核对并确认。
+三项声明（数据不出售给第三方、不用于与单一用途无关的目的、不用于信用评估或借贷）与产品实际行为一致：代码中没有对外出售、广告、画像或信用相关处理。该结论由发布者提交前确认（待发布者确认）。不要将“没有分析统计”填成“完全不处理用户数据”。
+
+## 待发布者确认的条目
+
+| 条目 | 位置 | 说明 |
+|---|---|---|
+| 官方平台是否仅限受邀用户 | 商店描述、审核说明 | 当前文案写“内测，需受邀的 Google 账号” |
+| 数据保留期限 | `docs/store/privacy.md` | 代码没有自动清理用量、事件、联系人和 Google 登录态；期限与处理方式由运营者决定 |
+| 用户数据删除的范围与时限 | `docs/store/privacy.md` | 代码里移出白名单只终止访问并删除登录会话与白名单资料，不删除用户的租户数据；也没有用户自助删除接口 |
+| 会话 IP 与浏览器标识 | 隐私政策、数据披露“位置” | 认证库表有字段，是否写入待核实 |
+| Google 姓名、头像是否写入认证库 | 隐私政策 | 认证库 `user` 表有 `name`、`image` 字段，登录映射只显式设置邮箱 |
+| 三项数据使用声明 | 后台表单 | 见上节 |
+| 隐私政策公开地址 | 提交前 | 见“Privacy Policy” |
+| 可见性、投放区域、发布者账号 | 后台 | 发布者提供 |
+| 审核员测试方式 | 后台受控字段 | 不写入公开文档 |
 
 ## 提交前剩余工作
 
 - 登录 https://chrome.google.com/webstore/devconsole 核实发布者账号。出现注册页面时，由账号所有者完成协议、注册费用和所需身份验证。
-- 补齐发布者名称、公开联系邮箱、可见性和投放区域。
-- 将隐私政策补齐后发布到公开 HTTPS 地址，核实无需登录即可读取。
-- 提供审核人员可执行的 Google Fi 登录与 Telegram 后台测试方式，参考 `docs/store/reviewer-instructions.md`。真实账户凭据通过商店受控审核字段交付。
-- 在用户真实 Chrome 和真实 Google Fi 账号中做最终验收，确认当前 Google Fi 页面可读取，Telegram 邀请、查询、通知可用。
+- 补齐上节的待确认条目，隐私政策发布到公开 HTTPS 地址并核实无需登录即可读取。
+- 在商店后台受控字段中提供审核员的 Google Fi 与白名单账号及说明，见 `docs/store/reviewer-instructions.md`。
+- 在用户真实 Chrome 和真实 Google Fi 账号中做最终验收，确认 Fi 页面可读取、Telegram 邀请与通知可用、官方平台配对与托管可用。
 - 上传 ZIP、图标与截图，填写权限理由、数据披露和隐私政策链接，核对后提交审核。
 - 当前版本 0.1.0 按首次上架准备。若商店已有同版本项目，先核对该项目再递增版本重建。
+- 发布前必须完成本地验收、确认 CI 全部通过，并由发布者明确确认，之后才能上传安装包、提交审核或发布扩展与公开站点。
 
 官方依据为 [首次发布](https://developer.chrome.com/docs/webstore/publish)、[图片要求](https://developer.chrome.com/docs/webstore/images)、[开发者注册](https://developer.chrome.com/docs/webstore/register/)及[用户数据政策](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)。审核结果由 Google 决定。
 
@@ -122,24 +162,6 @@ Telegram 连接弹窗仅在基本设置中打开，只显示 Telegram 连接内�
 
 商店当前发布者显示名为 `panghuli-studio`。公开联系邮箱 `googlefi@panghuli.tech` 已在商店验证，Cloudflare Email Routing 转发到运营者的管理邮箱。开发者登录账号与公开邮箱独立。邮件规则名为 `Google Fi Monitor contact alias`，域名沿用既有 MX，不更换域名邮件服务。
 
-## 本地验收期间
+## 环境隔离
 
-发布前必须完成本地验收、确认 CI 全部通过，并由发布者明确确认，之后才能上传安装包、提交审核或发布扩展与公开站点。安装包、截图、隐私政策和发布配置可提前在本地准备。
-
-卡片告警开启时显示绿色铃铛，关闭时显示灰色划线铃铛；权限未变更。
-
-## 扩展托管接入（本地验收）
-
-基本设置可复用已配对后台开启托管，展示服务器的卡片、账期、每日用量及采集时间。启用后停止本机采集和本机告警，离线缓存与本机历史分开；关闭恢复本机设置。后台保管独立登录的 Google 会话，扩展不上传 Chrome Cookie。托管状态通过现有 HTTPS 可选主机权限和客户端凭据读取，没有新增权限。`alarms` 用于周期同步和恢复本机调度，`notifications` 仍仅用于本机模式。需更新托管截图及隐私披露，当前不上传、不送审、不部署。
-
-## 官方托管与环境隔离
-
-生产扩展连接 `https://googlefi.panghuli.tech`，测试扩展连接独立内网测试后台。构建名称、输出目录、扩展存储、配对凭据和托管缓存按环境隔离；生产运行包不包含测试后台地址。配对前核对后台环境，环境不匹配时不提交配对码或凭据。
-
-可选主机权限由任意 HTTPS 缩小为对应环境的官方后台，用于用户主动配对后读取托管用量快照；`https://fi.google.com/*` 仍用于本机模式只读采集。没有新增 Chrome API 权限。官方平台通过 Google 登录与白名单准入，用户数据按用户隔离，默认使用官方机器人，也可在网站设置自己的机器人。
-
-商店仅使用 production 构建和生产素材；测试版带“测试”名称与环境标签，当前不发布。生产截图需在平台联调后重新生成。
-
-## 插件界面验收
-
-插件按 `docs/design/mockups/hosted/ext.html` 实现四项文字导航和概览页头设置。生产与测试包的官方后台地址及本地数据库分开，生产产物不含测试内网地址，不新增默认网站权限。本草稿不能上传商店。详见 `docs/extension-ui.md`。
+生产扩展连接 `https://googlefi.panghuli.tech`，测试扩展连接独立内网测试后台。构建名称、输出目录、扩展存储、配对凭据和托管缓存按环境隔离；生产运行包不包含测试后台地址。配对前核对后台环境，环境不匹配时不提交配对码或凭据。商店只使用 production 构建和生产素材。详见 `docs/extension-ui.md`。
