@@ -136,7 +136,7 @@ Telegram 临时错误（网络、429、5xx）按 30 秒起、翻倍、最长 1 �
 ## 联系人与 Telegram 机器人
 
 - 独立插件使用用户自己的机器人，不需要后台。`DirectTelegram` 通过 grammY 1.48.0 的浏览器入口调用 `getUpdates`、`sendMessage` 和命令菜单接口，复用 `handleIncomingMessage`、邀请及联系人权限。`getUpdates` 每次请求 `timeout:0`，由 `monitor:telegram` 每 30 秒唤醒一次；设置页等待邀请时可主动调用 `/api/browser/poll`。不运行常驻 `Bot.start()`。
-- 用户自己的 token 只保存在本机 SQLite / IndexedDB，界面仅显示末 4 位，不传给托管平台。旧中继设置不会启动中继请求；独立模式需要配置自己的机器人。`TelegramRelay` 和服务器 `/relay/*` 仍保留为旧接口实现，不是插件独立模式的运行路径。
+- 用户自己的 token 只保存在本机 SQLite / IndexedDB，界面仅显示末 4 位，不传给托管平台。独立模式需要配置自己的机器人，不经过后台。`TelegramRelay` 只在托管时作为后台连接使用（配对、读取托管快照、暂停该客户端的中继），托管配对 `pair(…, { telegram: false })` 不改动本机机器人 token、联系人绑定和待发消息；它的 Telegram 摘要同步与中继发送代码不在扩展运行路径上。
 - `telegram_offset`、邀请绑定和 `telegram_replies` 中待发回复在同一 SQLite 事务中更新，并在下一次轮询确认进度前落盘。已处理的更新按 `update_id` 去重；回复分段发送并逐段落盘，临时失败保留到下次唤醒，永久失败结束重试。`/usage` 在实际发送前按当前权限重新生成，撤销绑定后不会继续发送旧用量。
 - Telegram 不提供 `sendMessage` 的幂等键。如果进程恰好在 Telegram 已接收消息、而本地尚未确认时退出，重试可能产生一条重复消息；不宣称跨网络与本地数据库恰好一次发送。卡片事件去重和已落盘的已发送记录继续复用原发件箱。
 - 更换 token 会取消旧邀请和待发提醒、清空聊天绑定、已验证用户名、接收进度及回复队列，必须重新邀请。保存相同 token 不清空绑定。配置、收消息和发件箱共用本机互斥锁，避免处理旧机器人更新时切换身份。

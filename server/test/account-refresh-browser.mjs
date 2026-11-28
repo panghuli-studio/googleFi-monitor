@@ -31,7 +31,7 @@ try {
       request.onsuccess = () => {
         const database = request.result;
         const transaction = database.transaction("keyval", "readwrite");
-        transaction.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database");
+        transaction.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database:test");
         transaction.oncomplete = () => { database.close(); resolve(); };
         transaction.onerror = () => reject(transaction.error);
       };

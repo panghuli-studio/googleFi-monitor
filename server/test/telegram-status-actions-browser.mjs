@@ -17,7 +17,7 @@ const dataDir = await mkdtemp(join(tmpdir(), "fi-status-actions-"));
 const db = configuredDb();
 const service = new Service({ db, dataDir, sender: { async send() { assert.fail("测试不应真实发送 Telegram"); } } });
 let state = buildState(service);
-state.telegram = { ...state.telegram, configured: true, botUsername: "fixture_bot" };
+state.telegram = { ...state.telegram, configured: true, botUsername: "fixture_bot", notify: true };
 state.contacts.find((c) => c.key === "c1").connected = false;
 state.contacts.find((c) => c.key === "c2").connected = false;
 state.contacts.find((c) => c.key === "c2").invitePending = true;
@@ -35,6 +35,8 @@ mainContact.cardIds = [dataCards[0].id, dataCards[1].id];
 const requests = [];
 let queued = false;
 const app = new Hono();
+app.get("/platform/status", (c) => c.json({ configured: true, authenticated: true, environment: { environment: "test", label: "测试环境", origin }, turnstileSiteKey: null, user: { id: "operator", email: "operator@example.test", admin: false } }));
+app.get("/api/platform/bot", (c) => c.json({ mode: "official", configured: true, officialAvailable: true, officialBotUsername: "fixture_bot", botUsername: "fixture_bot" }));
 app.get("/api/state", (c) => c.json(state));
 app.post("/api/contacts/:key/invite", (c) => {
   requests.push({ path: c.req.path });
@@ -132,7 +134,7 @@ try {
   await connected.getByRole("button", { name: /发测试消息给 已连接联系人$/ }).click();
   await page.getByText("测试消息已提交发送", { exact: true }).waitFor();
   queued = false;
-  await page.getByRole("tab", { name: /^基本设置/ }).click();
+  await page.getByRole("tab", { name: /^概览/ }).click();
   const testButton = page.getByRole("button", { name: /已连接，发送测试消息$/ });
   await testButton.waitFor();
   assert.equal(await page.getByRole("button", { name: /，发送测试消息$/ }).count(), 1);
@@ -143,14 +145,14 @@ try {
   assert.equal(requests.filter((r) => r.path === "/api/telegram/test").at(-1).body.contactKey, "admin");
   await page.screenshot({ path: join(output, "settings-1280.png"), fullPage: true });
   await axe("设置中连接状态与测试动作无障碍检查");
-  for (const [configured, invitePending, text] of [[true, true, "待 Telegram 确认"], [true, false, "待 Telegram 确认"], [false, false, "未设置机器人"]]) {
+  for (const [configured, invitePending, text] of [[true, true, "待 Telegram 确认"], [true, false, "待 Telegram 确认"]]) {
     state = structuredClone(state);
     state.telegram.configured = configured;
     const main = state.contacts.find((c) => c.isMain);
     main.connected = configured ? false : true;
     main.invitePending = invitePending;
     await page.reload();
-    await page.getByRole("tab", { name: /^基本设置/ }).click();
+    await page.getByRole("tab", { name: /^概览/ }).click();
     const connectButton = page.getByRole("button", { name: new RegExp(`${text}，连接设置$`) });
     await connectButton.waitFor();
     assert.equal(await page.getByRole("button", { name: /，发送测试消息$/ }).count(), 0);
@@ -171,15 +173,15 @@ try {
       ? contactsPanel.getByRole("button", { name: "确认本人身份", exact: true })
       : contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "邀请 联系人 1", exact: true });
     await target.click();
-    await page.getByRole("tabpanel", { name: "设置" }).waitFor();
-    assert.equal(requests.length, before, configured ? "主卡未接通点击进入基本设置" : "Telegram 未配置点击进入基本设置，不发邀请");
+    await page.getByRole("tabpanel", { name: /^概览/ }).waitFor();
+    assert.equal(requests.length, before, configured ? "主卡未接通点击进入概览" : "Telegram 未配置点击进入概览，不发邀请");
   }
-  await page.getByRole("tab", { name: /^基本设置/ }).click();
+  await page.getByRole("tab", { name: /^概览/ }).click();
   await page.setViewportSize({ width: 375, height: 812 });
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "settings-375.png"), fullPage: true });
   await axe("未连接状态与窄屏无障碍检查");
-  console.log("Telegram 状态动作验证通过：未邀请、等待、已连接、未配置、键盘操作、375px 与无障碍；无外部消息发送。");
+  console.log("Telegram 状态动作验证通过：未邀请、等待、已连接、键盘操作、375px 与无障碍；无外部消息发送。");
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

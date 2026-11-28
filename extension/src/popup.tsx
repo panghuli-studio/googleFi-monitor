@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { BellOff, Info, Plus, RefreshCw, Send, Settings, ShieldAlert, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { HostedOverview } from "@/components/extension-hosting";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
@@ -115,18 +116,19 @@ export function Popup() {
     : incident.type === "notify_failed" || state?.telegram.error
       ? <Button type="button" size="sm" className="shrink-0" onClick={() => openOptions("#settings")}><Send />检查 Telegram</Button>
       : <Button type="button" size="sm" className="shrink-0" disabled={busy || checking} onClick={() => void collect()}><RefreshCw />重试</Button>) : null;
+  const hosted = state?.hosting?.enabled;
   const sub = !state ? "" : running ? note || `上次更新 ${fmtAgo(state.lastSuccessAt, state.now)}` : state.accounts.some((a) => a.loginOk === true) ? "设置还没有完成" : "还没有连接 Google Fi";
   return <FaqLinkContext.Provider value={(faq) => openOptions(`#/faq/${faq}`)}><main className="popup-shell flex flex-col gap-2">
     <Toaster theme={theme} />
     <header className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
         <span className="brand-icon flex size-8 shrink-0 items-center justify-center rounded-[10px] text-base" aria-hidden>◉</span>
-        <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Google Fi Monitor</h1><p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{sub}{(checking || busy) && <>{sub && " · "}<span>正在更新…</span></>}</p></div>
+        <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Google Fi Monitor</h1><p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{hosted ? "服务器托管中" : sub}{!hosted && (checking || busy) && <>{sub && " · "}<span>正在更新…</span></>}</p></div>
       </div>
-      {running && (fix ? fix : <IconButton tip="update" variant="default" disabled={busy || checking} icon={<RefreshCw className={busy || checking ? "motion-safe:animate-spin" : ""} />} onClick={() => void collect()} />)}
+      {!hosted && running && (fix ? fix : <IconButton tip="update" variant="default" disabled={busy || checking} icon={<RefreshCw className={busy || checking ? "motion-safe:animate-spin" : ""} />} onClick={() => void collect()} />)}
     </header>
-    {checkError && <Strip tone="warn" action={<Button type="button" variant="ghost" size="sm" className="shrink-0 text-(--brand-text)" onClick={retry}>重试</Button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
-    {!state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><Button type="button" variant="outline" className="mt-3" onClick={() => void mutate()}>重试</Button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? checking ? <p role="status" className="rounded-[14px] bg-card px-4 py-3 text-sm text-muted-foreground">正在检查已有的 Google Fi 登录状态…</p> : checkError ? null : <SetupView state={state} /> : <>
+    {!hosted && checkError && <Strip tone="warn" action={<Button type="button" variant="ghost" size="sm" className="shrink-0 text-(--brand-text)" onClick={retry}>重试</Button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
+    {hosted && state ? <HostedOverview state={state} refresh={() => void mutate()} compact /> : !state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><Button type="button" variant="outline" className="mt-3" onClick={() => void mutate()}>重试</Button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? checking ? <p role="status" className="rounded-[14px] bg-card px-4 py-3 text-sm text-muted-foreground">正在检查已有的 Google Fi 登录状态…</p> : checkError ? null : <SetupView state={state} /> : <>
       {!state.readiness.ready && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><Info aria-hidden className="size-4 shrink-0 text-(--warn)" /><span className="grow">设置还没有完成：{state.readiness.missing[0]}</span><Button type="button" variant="ghost" size="sm" className="text-(--brand-text)" onClick={() => openOptions("#settings")}>继续设置</Button></div>}
       {incident && <Strip tone="bad">{incident.title}{state.incidents.length > 1 ? `等 ${state.incidents.length} 项` : ""}</Strip>}
       {((worst && !incident) || noContact.length > 0) && (
@@ -167,7 +169,7 @@ export function Popup() {
     </>}
     <footer className="-mx-4 -mb-4 mt-2 flex items-center justify-between rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
       <IconButton tip="open_overview" label="打开概览" size="icon-sm" icon={<Settings />} onClick={() => void openOverview()} />
-      <span className="text-muted-foreground">V 0.1.0</span>
+      <span className="text-muted-foreground">V 0.1.0{state?.environment ? ` · ${state.environment.label}` : ""}</span>
     </footer>
   </main></FaqLinkContext.Provider>;
 }

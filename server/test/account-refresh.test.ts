@@ -122,10 +122,11 @@ test("account API validates and persists intervals atomically and manual refresh
   setSetting(db, "browser_hosting_enabled", "1");
   await svc.schedule(); assert.equal([...alarms.keys()].some((name) => name.startsWith("monitor:collect")), false);
   await svc.collectAutomatic(ACCOUNT); assert.deepEqual(calls, [0]);
-  await assert.rejects(svc.collectNow(ACCOUNT), /托管/);
+  await assert.rejects(svc.collectNow(ACCOUNT), /请先连接网页版后台/);
   await assert.rejects(svc.useAccount(0), /托管/);
   const flow = new LoginFlow(svc, { async open() { assert.fail("no login tab"); }, async returnTo() {} });
-  assert.deepEqual(await flow.detect([]), { connected: false });
+  await assert.rejects(flow.detect([]), /请先连接网页版后台/);
+  assert.deepEqual(calls, [0]);
   db.close();
 });
 

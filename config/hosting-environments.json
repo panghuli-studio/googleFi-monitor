@@ -1,0 +1,4 @@
+{
+  "test": { "environment": "test", "label": "测试环境", "origin": "https://googlefi.tail000000.ts.net" },
+  "production": { "environment": "production", "label": "生产环境", "origin": "https://googlefi.panghuli.tech" }
+}

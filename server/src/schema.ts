@@ -295,7 +295,7 @@ export const MIGRATIONS: string[] = [
   `,
   // Google plan size in GB typed by the user; null means the overview bar falls back to the sum of card limits.
   `ALTER TABLE accounts ADD COLUMN plan_gb INTEGER;`,
-  `ALTER TABLE accounts ADD COLUMN collect_interval_minutes INTEGER CHECK (collect_interval_minutes IS NULL OR collect_interval_minutes IN (0,15,30,60,360));`,
+  `ALTER TABLE relay_clients ADD COLUMN hosting INTEGER NOT NULL DEFAULT 0;`,
   `CREATE TABLE IF NOT EXISTS telegram_replies (
     update_id INTEGER PRIMARY KEY, chat_id TEXT NOT NULL, text TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0
   );
@@ -304,6 +304,7 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE telegram_replies ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE telegram_replies ADD COLUMN next_attempt_at INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE telegram_replies ADD COLUMN last_error TEXT;`,
+  `ALTER TABLE accounts ADD COLUMN collect_interval_minutes INTEGER CHECK (collect_interval_minutes IS NULL OR collect_interval_minutes IN (0,15,30,60,360));`,
 ];
 
 

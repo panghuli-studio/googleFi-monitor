@@ -29,6 +29,7 @@ import {
   setLoginOk,
   setSetting,
   telegramEnabled,
+  notifyEnabled,
   VersionConflictError,
   type BusinessConfig,
   type CardRow,
@@ -55,7 +56,7 @@ export interface TelegramBridge {
 export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { bot: Pick<Service["bot"], "syncCommands">; telegram?: TelegramBridge };
 
 /** One account's current billing cycle and its per-day usage, one column per card. Accounts have different cycles, so never mix them. */
-function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
+export function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
   const samples = accountCards
     .map((c) => ({ card: c, s: latestSample(db, c.id) }))
     .filter((x) => x.s && x.s.cycle_end > t);
@@ -157,7 +158,7 @@ export function buildState(svc: ApiService) {
     accounts,
     ignored: listIgnored(db),
     account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
-    telegram: { enabled: telegramEnabled(db), error: getSetting(db, "telegram_error"), ...(svc.telegram?.state() ?? { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") }) },
+    telegram: { enabled: telegramEnabled(db), notify: notifyEnabled(db), error: getSetting(db, "telegram_error"), ...(svc.telegram?.state() ?? { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") }) },
     autoDisconnect: { available: false, enabled: false },
     intervalHours: cfg.intervalHours,
     timeoutMinutes: cfg.timeoutMinutes,
@@ -471,6 +472,14 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     } catch (err) {
       return c.json({ error: errorMessage(err) }, 400);
     }
+  });
+
+  app.put("/api/notify", async (c) => {
+    const b = await body<{ enabled?: unknown } | null>(c);
+    if (typeof b?.enabled !== "boolean") return c.json({ error: "enabled 必须是布尔值" }, 400);
+    setSetting(db, "notify_enabled", b.enabled ? "1" : "0");
+    if (b.enabled) void svc.flush();
+    return c.json({ enabled: b.enabled });
   });
 
   app.put("/api/auto-disconnect", (c) => c.json({ error: "自动下线功能尚未上线" }, 409));

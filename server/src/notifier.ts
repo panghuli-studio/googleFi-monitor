@@ -1,7 +1,7 @@
 import { Api, GrammyError, HttpError } from "grammy";
 import type { DB } from "./db.ts";
 import { closeIncident, isIncidentOpen, openIncident } from "./events.ts";
-import { adminContact, allAdminContacts, getSetting, now, telegramEnabled } from "./store.ts";
+import { adminContact, allAdminContacts, getSetting, now, notifyEnabled } from "./store.ts";
 
 export interface Sender {
   requiresToken?: boolean;
@@ -64,7 +64,7 @@ function stillValid(db: DB, row: OutboxRow): boolean {
 /** Sends due outbox messages once. Returns how many were sent. */
 export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSec = now(), persist?: () => Promise<void>): Promise<number> {
   const token = getSetting(db, "telegram_token");
-  if ((!token && sender.requiresToken !== false) || !telegramEnabled(db)) return 0;
+  if ((!token && sender.requiresToken !== false) || !notifyEnabled(db)) return 0;
   const rows = db
     .prepare(
       `SELECT o.id, o.event_id, o.target_kind, o.contact_key, o.text, o.attempts, e.incident_key, e.card_id, COALESCE(i.account_id, card.account_id) AS account_id
