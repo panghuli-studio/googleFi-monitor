@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { PlatformOnboarding } from "@/components/platform-settings"
+import { PlatformOnboarding } from "@/components/platform-onboarding"
 import { AdminAllowlist, AdminSettings } from "@/components/platform-admin"
 import { PlatformGate, PlatformAccount } from "@/components/platform-gate"
 import { usePlatform } from "@/lib/platform"
@@ -22,7 +22,6 @@ import { HostingPage } from "@/components/hosting-page"
 import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
-import { SettingsTab } from "@/components/settings-tab"
 import { api, useAppState, type AppState, type ScanResult } from "@/lib/api"
 import type { CardFocus, GoTo } from "@/lib/usage-view"
 import { Appearance } from "./appearance"
@@ -35,7 +34,6 @@ const sections = [
   { id: "contacts", title: "联系人" },
   { id: "events", title: "提醒记录" },
   { id: "hosting", title: "托管" },
-  { id: "settings", title: "基本设置" },
   { id: "faq", title: "常见问题" },
 ]
 
@@ -44,13 +42,9 @@ const adminSections = [
   { id: "admin-settings", title: "平台设置" },
 ]
 
-/** The dot on a nav item: Google login expired or a card unavailable (overview), Telegram not set up or unreachable (settings). */
+/** The dot on a nav item: Google login expired or a card unavailable (overview). */
 const needsAttention = (id: string, state: AppState) =>
-  id === "overview"
-    ? state.accounts.some((a) => a.loginOk === false) || state.cards.some((c) => c.status === "unavailable")
-    : id === "settings"
-      ? state.telegram.enabled && (!state.telegram.configured || !state.contacts.some((c) => c.isMain && c.connected) || Boolean(state.telegram.error))
-      : false
+  id === "overview" && (state.accounts.some((a) => a.loginOk === false) || state.cards.some((c) => c.status === "unavailable"))
 
 export default function Page() {
   return <PlatformGate><Dashboard /></PlatformGate>
@@ -61,8 +55,9 @@ function Dashboard() {
   const { data: state, error, mutate } = useAppState()
   const [tab, selectTab] = useHashTab()
   const [focus, setFocus] = useState<CardFocus | null>(null)
+  // ContactsTab is shared with the extension, whose "settings" page the web no longer has; the bot chip on the overview replaces it.
   const goTo: GoTo = (id, opts) => {
-    selectTab(id)
+    selectTab(id === "settings" ? "overview" : id)
     if (opts?.cardId) setFocus({ cardId: opts.cardId, nonce: Date.now() })
   }
   const [loginOpen, setLoginOpen] = useState(false)
@@ -170,7 +165,7 @@ function Dashboard() {
           ) : (
             <>
               <TabsContent value="overview">
-                <PlatformOnboarding state={state} connectFi={() => setLoginOpen(true)} openSettings={() => selectTab("settings")} />
+                <PlatformOnboarding state={state} connectFi={() => setLoginOpen(true)} openSettings={() => selectTab("overview")} />
                 <Overview state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
               </TabsContent>
               {state.telegram.enabled && (
@@ -178,7 +173,6 @@ function Dashboard() {
               )}
               <TabsContent value="events"><EventsTab state={state} /></TabsContent>
               {platform && <TabsContent value="hosting"><HostingPage state={state} /></TabsContent>}
-              <TabsContent value="settings"><SettingsTab state={state} refresh={refresh} relogin={() => setLoginOpen(true)} /></TabsContent>
               <TabsContent value="faq"><FaqTab /></TabsContent>
             </>
           )}
