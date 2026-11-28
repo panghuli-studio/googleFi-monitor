@@ -19,6 +19,7 @@ import { FaqNavTrigger, FaqTab } from "@/components/faq-page"
 import { IconButton, IconTip } from "@/components/icon-tip"
 import { EventsTab } from "@/components/events-tab"
 import { HostingPage } from "@/components/hosting-page"
+import { PairPage } from "@/components/pair-page"
 import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
@@ -109,6 +110,7 @@ function Dashboard() {
 
   const inAdmin = Boolean(platform?.user?.admin) && tab.startsWith("admin")
   const visible = inAdmin ? adminSections : sections.filter((s) => (s.id !== "contacts" || !state || state.telegram.enabled) && (s.id !== "hosting" || platform))
+  const pairId = /^\/pair\?id=([a-f0-9]{48})$/.exec(tab)?.[1]
   const current = visible.find((s) => s.id === tab) ?? visible[0]
   const navItems = visible.filter((s) => s.id !== "faq")
   const failure = error ? error.message : stalled ? "加载超时" : null
@@ -131,7 +133,7 @@ function Dashboard() {
           <PlatformAccount inAdmin={inAdmin} onNavigate={selectTab} />
         </div>
       </header>
-      <Tabs orientation="vertical" value={current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">
+      <Tabs orientation="vertical" value={pairId ? "" : current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">
         <aside className="options-aside">
           <TabsList aria-label="监控设置导航" className="options-nav">
             {navItems.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
@@ -145,8 +147,10 @@ function Dashboard() {
               <AlertDescription>还没有填写 Telegram bot token，通知会一直保留到填写后再发送。</AlertDescription>
             </Alert>
           )}
-          <h1 className="sr-only">{current.title}</h1>
-          {inAdmin ? (
+          {!pairId && <h1 className="sr-only">{current.title}</h1>}
+          {pairId ? (
+            <PairPage key={pairId} id={pairId} />
+          ) : inAdmin ? (
             <>
               <TabsContent value="admin"><AdminAllowlist /></TabsContent>
               <TabsContent value="admin-settings"><AdminSettings /></TabsContent>
