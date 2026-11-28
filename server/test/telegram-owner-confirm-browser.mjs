@@ -13,13 +13,14 @@ import { createRelayApi, issueRelayPairing } from "../src/relay.ts";
 import { currentVersion, loadConfig, saveConfig, bindAccount, setSetting } from "../src/store.ts";
 import { ACCOUNT, configuredDb } from "./helpers.ts";
 
-// 中心是真实的中继服务（内存库）；插件后台把 https://hub.example.test 的请求转到它。无真实 Telegram 网络、无真实 Fi。
+// 中心是真实的中继服务（内存库）；插件后台把 https://googlefi.tail1eafd1.ts.net 的请求转到它。无真实 Telegram 网络、无真实 Fi。
 const hub = configuredDb();
 setSetting(hub, "telegram_token", "123456:ABCDEFGHIJKLMNOPQRSTUVWX");
 setSetting(hub, "telegram_bot_username", "shared_bot");
 const relayRequests = [];
 let failInvite = false;
 const app = new Hono();
+app.get("/relay/environment", (c) => c.json({ environment: "test", label: "测试环境", origin: "https://googlefi.tail1eafd1.ts.net" }, 200, { "access-control-allow-origin": "*" }));
 app.use("/relay/*", async (c, next) => {
   relayRequests.push(`${c.req.method} ${new URL(c.req.url).pathname}`);
   if (failInvite && c.req.method === "POST" && c.req.path === "/relay/invites") return c.json({ error: "模拟生成失败" }, 503, { "access-control-allow-origin": c.req.header("origin") ?? "*" });
@@ -55,7 +56,7 @@ try {
       const request = indexedDB.open("keyval-store");
       request.onsuccess = () => {
         const tx = request.result.transaction("keyval", "readwrite");
-        tx.objectStore("keyval").put(new Uint8Array(data), "monitor-database");
+        tx.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
         tx.oncomplete = () => resolve(undefined);
         tx.onerror = () => reject(tx.error);
       };
@@ -71,7 +72,7 @@ try {
     const original = globalThis.fetch;
     globalThis.fetch = (input, init) => {
       const url = new URL(String(input));
-      if (url.origin === "https://hub.example.test") return original(`${hubUrl}${url.pathname}${url.search}`, init);
+      if (url.origin === "https://googlefi.tail1eafd1.ts.net") return original(`${hubUrl}${url.pathname}${url.search}`, init);
       if (url.protocol === "chrome-extension:") return original(input, init);
       throw new Error(`测试中不应访问 ${url.origin}`);
     };
@@ -87,7 +88,7 @@ try {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("heading", { name: "连接 Telegram", exact: true }).waitFor();
   const pair = async () => {
-    await dialog.getByLabel("网页版地址", { exact: true }).fill("https://hub.example.test");
+    assert.equal(await dialog.getByLabel("网页版地址", { exact: true }).inputValue(), "https://googlefi.tail1eafd1.ts.net");
     await dialog.getByLabel("配对码", { exact: true }).fill(issueRelayPairing(hub).code);
     await dialog.getByRole("button", { name: "连接", exact: true }).click();
   };

@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
 import { FaqNavTrigger, FaqTab } from "@/components/faq-page";
+import { HostedOverview } from "@/components/extension-hosting";
 import { Overview } from "@/components/overview";
 import { ContactsTab } from "@/components/contacts-tab";
 import { EventsTab } from "@/components/events-tab";
@@ -36,6 +37,7 @@ function sectionFromHash() {
 
 /** The dot on a nav item: set-up unfinished or the Google login expired (overview), Telegram unreachable (settings). */
 const needsAttention = (id: string, state: AppState, telegramError?: string | null) =>
+  state.hosting?.enabled ? id === "settings" && Boolean(state.hosting.error) || id === "overview" && Boolean(state.hosting.snapshot?.accounts.some((a) => a.loginOk === false)) :
   id === "overview" ? state.accounts.some((a) => a.loginOk === false) || state.cards.some((c) => c.status === "unavailable") : id === "settings" ? state.telegram.enabled && (!state.telegram.configured || !state.contacts.some((c) => c.isMain && c.connected) || Boolean(telegramError)) : false;
 
 export function Options() {
@@ -82,7 +84,7 @@ export function Options() {
   return <>
     <Toaster theme={theme} />
     <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
-      <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong><span className="text-[0.8125rem] text-muted-foreground">0.1.0</span></div>
+      <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong><span className="text-[0.8125rem] text-muted-foreground">0.1.0{state?.environment ? ` · ${state.environment.label}` : ""}</span></div>
       <AppearanceMenu mode={theme} onChange={setTheme} />
     </header>
     <Tabs orientation="vertical" value={tab} onValueChange={(value) => selectTab(String(value))} className="options-layout">
@@ -96,10 +98,10 @@ export function Options() {
         <h1 className="sr-only">{current.title}</h1>
         {!state ? <div role="status">{error ? <Alert variant="destructive"><AlertTitle>无法读取本机监控数据</AlertTitle><AlertDescription>{error.message}<Button variant="outline" onClick={refresh}>重试</Button></AlertDescription></Alert> : <><Skeleton className="mb-4 h-28 w-full" /><Skeleton className="h-64 w-full" /><span className="sr-only">正在加载</span></>}</div> : <>
           <TabsContent value="overview">
-            <Overview state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLogin(true)} />
+            {state.hosting?.enabled ? <HostedOverview state={state} refresh={refresh} /> : <Overview state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLogin(true)} />}
           </TabsContent>
-          <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={goTo} /></TabsContent>
-          <TabsContent value="events"><EventsTab state={state} /></TabsContent>
+          <TabsContent value="contacts">{state.hosting?.enabled ? <p>托管中的联系人请在网页版后台管理。</p> : <ContactsTab state={state} refresh={refresh} goTo={goTo} />}</TabsContent>
+          <TabsContent value="events">{state.hosting?.enabled ? <p>托管中的提醒记录请在网页版后台查看。</p> : <EventsTab state={state} />}</TabsContent>
           <TabsContent value="settings">
             <SettingsTab state={state} refresh={refresh} telegramError={browserStatus?.telegramError} />
           </TabsContent>
