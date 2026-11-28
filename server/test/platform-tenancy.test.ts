@@ -19,7 +19,7 @@ const users: Record<string, PlatformUser> = {
   aliceOtherSession: { id: "google-alice", email: "alice@example.test", admin: true, sessionId: "other-session" },
 };
 
-function setup() {
+function setup(staticRoot = "/nonexistent") {
   const allowed = new Set([users.alice.email, users.bob.email]);
   const services = new Map<string, Service>();
   const sends: { token: string | null; chat: string; text: string }[] = [];
@@ -39,7 +39,7 @@ function setup() {
   const root = mkdtempSync(join(tmpdir(), "fi-platform-test-"));
   let localReads = 0;
   const pairClock = { now: Date.now() };
-  const platform = new HostingPlatform({ auth, profile, dataRoot: root, encryptionKey: Buffer.alloc(32, 7), staticRoot: "/nonexistent", officialBotToken: "111111:OFFICIAL_TOKEN_FOR_TEST_ONLY", officialBotUsername: "official_example_bot", pairClock: () => pairClock.now,
+  const platform = new HostingPlatform({ auth, profile, dataRoot: root, encryptionKey: Buffer.alloc(32, 7), staticRoot, officialBotToken: "111111:OFFICIAL_TOKEN_FOR_TEST_ONLY", officialBotUsername: "official_example_bot", pairClock: () => pairClock.now,
     verifyBot: async (token) => ({ username: token.startsWith("111111:") ? "official_example_bot" : "custom_example_bot" }),
     sender: { async send(token, chat, text) { sends.push({ token, chat, text }); } },
     serviceFactory(options) {
@@ -287,4 +287,17 @@ test("a denied, expired or invalid pair request never yields a credential", asyn
   assert.deepEqual(await json(await call(null, "GET", `/relay/pair/${late.id}`, undefined, late.device)), { status: "expired" });
   assert.equal((await call("alice", "GET", "/api/pair/" + "0".repeat(48))).status, 404);
   assert.equal((await call("alice", "GET", "/api/pair/not-an-id")).status, 404);
+});
+
+test("privacy policy is served at /privacy without login", async (t) => {
+  const web = mkdtempSync(join(tmpdir(), "fi-web-test-"));
+  writeFileSync(join(web, "privacy.html"), "<!doctype html><h1>Google Fi Monitor 隐私政策</h1>");
+  const s = setup(web);
+  t.after(() => s.platform.close());
+  for (const path of ["/privacy", "/privacy/", "/privacy.html"]) {
+    const response = await s.call(null, "GET", path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type") ?? "", /text\/html/);
+    assert.match(await response.text(), /隐私政策/);
+  }
 });
