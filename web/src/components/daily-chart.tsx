@@ -7,7 +7,7 @@ import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, useXAxisSc
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "cn"
-import type { AccountView, AppState } from "@/lib/api"
+import { isExtensionRuntime, type AccountView, type AppState } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 import { accountCards, accountName } from "@/lib/usage-view"
 
@@ -239,7 +239,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
               <LineChart data={rows} accessibilityLayer={false} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="day" ticks={xTicks} interval={0} tickLine={false} axisLine={false} tickMargin={8} />
-                <YAxis width={60} ticks={yTicks} tickLine={false} axisLine={false} domain={[0, ymax]} tickFormatter={(v: number) => (v === ymax ? `${formatGb(v)} GB` : formatGb(v))} />
+                <YAxis width={isExtensionRuntime() ? "auto" : 60} ticks={yTicks} tickLine={false} axisLine={false} domain={[0, ymax]} tickFormatter={(v: number) => (v === ymax ? `${formatGb(v)} GB` : formatGb(v))} />
                 <Probe geomRef={geomRef} />
                 {active && <ReferenceLine x={String(rows[active.day].day)} stroke="var(--muted-foreground)" strokeDasharray="3 3" />}
                 {[...series].reverse().map((s) => (

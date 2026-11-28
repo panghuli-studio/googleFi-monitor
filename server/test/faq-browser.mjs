@@ -119,7 +119,7 @@ try {
   assert.equal(await page.getByRole("button", { name: "什么是托管？", exact: true }).getAttribute("aria-expanded"), "true");
   assert.match(await page.getByText(/先在网页版开启托管/).textContent(), /本机停止采集.*离线时保留缓存/);
   const navBox = await page.getByRole("tab", { name: "常见问题", exact: true }).boundingBox();
-  assert.equal(navBox.width, 44, "问号导航为 44px 圆形按钮");
+  assert.equal(navBox.width, 208, "常见问题为完整文字导航");
   assert.equal(navBox.height, 44);
   const rows = await page.locator("[data-tip-id]").count();
   assert.ok(rows >= 40, `图标说明只有 ${rows} 条`);

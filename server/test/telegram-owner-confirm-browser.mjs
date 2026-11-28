@@ -67,7 +67,7 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`chrome-extension://${id}/options.html#settings`);
+  await page.goto(`chrome-extension://${id}/options.html#overview`);
   const call = (path, body, method = "POST") => page.evaluate(({ path, body, method }) => chrome.runtime.sendMessage({ type: "monitor:request", path, body, method }), { path, body, method });
   assert.equal((await call("/api/telegram/token", { token: "123456:ABCDEFGHIJKLMNOPQRSTUVWX" }, "PUT")).status, 200);
   await page.reload();
@@ -76,11 +76,11 @@ try {
     globalThis.failInvite = true;
     chrome.runtime.sendMessage = (message) => (globalThis.failInvite && message?.path === "/api/contacts/main/invite" ? Promise.reject(new Error("模拟生成失败")) : original(message));
   });
-  const status = page.getByRole("button", { name: /，连接设置$/ });
-  await page.getByRole("button", { name: /待 Telegram 确认，连接设置$/ }).waitFor();
+  const status = page.getByRole("button", { name: /^@shared_bot/ });
+  await page.getByRole("button", { name: /^@shared_bot/ }).waitFor();
   await status.click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("heading", { name: "连接 Telegram", exact: true }).waitFor();
+  await dialog.getByRole("heading", { name: "通知设置", exact: true }).waitFor();
   await dialog.getByRole("alert").getByText("无法生成链接").waitFor();
   assert.equal(await dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true }).count(), 0, "生成失败时不显示链接");
   await page.evaluate(() => { globalThis.failInvite = false; });
@@ -93,7 +93,7 @@ try {
   await axe(page, "确认链接弹窗无障碍");
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: /待 Telegram 确认，连接设置$/ }).waitFor();
+  await page.getByRole("button", { name: /^@shared_bot/ }).waitFor();
   await status.click();
 
   let latest = first;
@@ -109,11 +109,11 @@ try {
   await send(worker, "/start");
   await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/browser/poll", method: "POST" }));
   await page.reload();
-  await page.getByRole("button", { name: /待 Telegram 确认，连接设置$/ }).waitFor();
+  await page.getByRole("button", { name: /^@shared_bot/ }).waitFor();
   assert.equal((await call("/api/state", undefined, "GET")).data.contacts.some((contact) => contact.connected), false, "裸 /start 不绑定");
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole("button", { name: /，连接设置$/ }).click();
+  await page.getByRole("button", { name: /^@shared_bot/ }).click();
   await anchor.waitFor();
   latest = await anchor.getAttribute("href");
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
@@ -126,7 +126,7 @@ try {
   await send(worker, `/start ${token}`);
   await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/browser/poll", method: "POST" }));
   await page.reload();
-  await page.getByRole("button", { name: /已连接，发送测试消息$/ }).waitFor();
+  await page.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" })).data.contacts.some((contact) => contact.isMain && contact.connected));
 
   await page.getByRole("tab", { name: "联系人", exact: true }).click();
   const panel = page.getByRole("tabpanel", { name: "联系人" });
