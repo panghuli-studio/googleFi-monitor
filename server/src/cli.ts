@@ -4,6 +4,9 @@ import { accessSync, constants, readFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Duplex } from "node:stream";
+import { HostingPlatform, platformDataDirectory } from "./platform.ts";
+import { createPlatformAuth } from "./platform-auth.ts";
+import type { PlatformProfile } from "./platform-contract.ts";
 import { createApp } from "./api.ts";
 import { createOpsApp } from "./api-core.ts";
 import { storageStateFromFirefoxCookies } from "./cookies.ts";
@@ -76,6 +79,51 @@ async function serve() {
     db.close();
     process.exit(0);
   };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+}
+
+async function servePlatform() {
+  const profiles = JSON.parse(readFileSync(new URL("../../config/hosting-environments.json", import.meta.url), "utf8")) as Record<string, PlatformProfile>;
+  const environment = process.env.HOSTING_ENVIRONMENT;
+  if (environment !== "test" && environment !== "production") throw new Error("HOSTING_ENVIRONMENT 必须显式设为 test 或 production");
+  const profile = profiles[environment];
+  const root = process.env.PLATFORM_DATA_ROOT;
+  if (!root) throw new Error("请配置 PLATFORM_DATA_ROOT，平台不会复用旧单用户 DATA_DIR");
+  const dataDir = platformDataDirectory(root, profile);
+  const encryptionKey = Buffer.from(process.env.DATA_ENCRYPTION_KEY ?? "", "base64");
+  if (encryptionKey.length !== 32) throw new Error("请配置 32 字节 Base64 DATA_ENCRYPTION_KEY");
+  const auth = await createPlatformAuth({
+    dataDir, environment, baseURL: profile.origin,
+    adminEmails: process.env.ADMIN_EMAILS ?? "",
+    secret: process.env.SESSION_SECRET,
+    googleClientId: process.env.GOOGLE_CLIENT_ID,
+    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    turnstileSiteKey: process.env.TURNSTILE_SITE_KEY,
+    turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY,
+  });
+  const platform = new HostingPlatform({ auth, profile, dataRoot: root, encryptionKey, staticRoot: STATIC_ROOT,
+    officialBotToken: process.env.OFFICIAL_BOT_TOKEN, officialBotUsername: process.env.OFFICIAL_BOT_USERNAME,
+    firefoxBin: onPath("firefox-esr") ? "firefox-esr" : "firefox",
+  });
+  const server = createAdaptorServer({ fetch: platform.app.fetch });
+  const proxy = createProxyServer({ ws: true });
+  proxy.on("error", () => console.error("托管登录窗口代理失败"));
+  server.on("upgrade", (req, socket: Duplex, head) => {
+    void (async () => {
+      const headers = new Headers();
+      for (const [name, values] of Object.entries(req.headers)) for (const value of Array.isArray(values) ? values : values ? [values] : []) headers.append(name, value);
+      const port = await platform.attachVnc(new Request(profile.origin + req.url, { headers }), socket);
+      if (!port || socket.destroyed) { socket.destroy(); return; }
+      proxy.ws(req, socket, head, { target: `ws://127.0.0.1:${port}` });
+    })().catch(() => socket.destroy());
+  });
+  const listen = parseListen(LISTEN_ADDR);
+  server.listen(listen.port, listen.host, () => console.log(`托管平台 ${environment} 监听 ${LISTEN_ADDR}`));
+  const opsServer = METRICS_ADDR ? createAdaptorServer({ fetch: platform.opsApp.fetch }) : null;
+  if (opsServer && METRICS_ADDR) { const address = parseListen(METRICS_ADDR); opsServer.listen(address.port, address.host); }
+  await platform.start();
+  const shutdown = () => { void platform.close().finally(() => { server.close(); opsServer?.close(); process.exit(0); }); };
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);
 }
@@ -153,6 +201,7 @@ function exportTelegramToken() {
 const [cmd, ...args] = process.argv.slice(2);
 const commands: Record<string, () => Promise<void> | void> = {
   serve,
+  "serve-platform": servePlatform,
   collect,
   status,
   backup: () => backup(args[0]),
@@ -161,7 +210,7 @@ const commands: Record<string, () => Promise<void> | void> = {
 };
 const run = commands[cmd ?? ""];
 if (!run) {
-  console.error("用法：cli.ts serve | collect | status | backup <file> | export-telegram-token | import-storage-state <file> [--no-verify]");
+  console.error("用法：cli.ts serve-platform | serve | collect | status | backup <file> | export-telegram-token | import-storage-state <file> [--no-verify]");
   process.exit(2);
 }
 Promise.resolve(run()).catch((err) => {

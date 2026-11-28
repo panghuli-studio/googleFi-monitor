@@ -1,6 +1,6 @@
 # Chrome Web Store — Google Fi Monitor
 
-Last Updated: 2026-11-26
+Last Updated: 2026-11-27
 
 ## Store Listing
 
@@ -18,7 +18,17 @@ Primary Language: 中文
 
 ## Graphics & Assets
 
-界面已改版，需要重新制作商店截图与图标。尚未准备正式商店素材，不发布。
+素材位于 `docs/store/assets/`。运行 `node server/test/store-assets.mjs` 可用脱敏样本重建四张真实选项页截图，尺寸为 1280×800。复用扩展已有的 128×128 图标。
+
+| 文件 | 内容 |
+|---|---|
+| overview.png | 账号及卡片概览 |
+| contacts.png | 联系人管理 |
+| settings.png | 基本设置 |
+| faq.png | 图标说明与常见问题 |
+| icon-128.png | 商店图标 |
+
+截图中的账号与联系人均为测试样本，提交时在截图说明中注明。界面调整后重新生成并检查。
 
 ## Permissions Justification
 
@@ -45,11 +55,11 @@ Primary Language: 中文
 
 ## Privacy Policy
 
-未发布，尚无公开隐私政策。正式提交前需补齐匹配上述行为的政策链接。
+隐私政策草稿位于 `docs/store/privacy.md`。计划地址为 https://googlefi.panghuli.tech/privacy，用户确认网站尚未上线，该地址尚不能用于提交。草稿中的运营者和公开联系邮箱需要补齐。
 
 ## Distribution
 
-仅本地未打包开发版本。最低 Chrome 144。
+最低 Chrome 144。商店可见性和投放区域待发布者确认。运行 `npm --workspace extension run zip`，由现有 WXT 0.21.5 生成 `extension/dist/googlefi-monitor-extension-0.1.0-chrome-production.zip`。压缩包根目录包含 manifest.json，仅包含扩展运行文件。
 
 ## Developer Info
 
@@ -77,3 +87,54 @@ Telegram 连接弹窗仅在基本设置中打开，只显示 Telegram 连接内�
 本轮交互：弹窗先显示本机缓存后后台刷新；卡片名称只从 Fi 同步；账号配置回车保存后失焦；联系人与 Telegram 状态入口合并。连接状态与自动下线配置分开，断开动作要求确认，真实 Fi 断开接口未验证时不会宣称执行成功。
 
 选项页与弹窗图标使用统一悬浮提示；FAQ 页面支持图标说明、常见问题及条目深链接。套餐流量可在账号名旁铅笔中设置，未设置则按各卡限额合计显示周期比例。未新增权限；商店素材须按本版本重新生成。
+
+卡片告警开启时显示绿色铃铛，关闭时显示灰色划线铃铛；权限未变更。
+
+## 数据使用披露填写依据
+
+商店的“收集或使用用户数据”选择“是”，本机处理也需要如实说明。以下按当前代码整理，提交前逐项与后台表单核对。
+
+| 数据类别 | 使用情况及用途 |
+|---|---|
+| 个人身份信息 | 账号标识、联系人昵称、Telegram 用户名与 ID，用于监控分组和通知绑定 |
+| 身份验证信息 | Chrome 携带 Google 会话进行读取；本机保存后台配对凭据，后台校验凭据 |
+| 网站内容 | 解析 Google Fi 账户页的卡片和用量；摘要发往用户指定后台 |
+| 个人通信 | 后台与 Telegram 处理邀请确认、用量查询和提醒消息 |
+| 健康、财务支付、位置、一般浏览历史 | 当前功能未主动采集这些类别 |
+| 用户活动 | 当前功能无广告、点击跟踪或分析服务 |
+
+认证请求、账户页解析、后台同步及 Telegram 处理方式见隐私政策草稿。不要将“没有分析统计”填成“完全不处理用户数据”。数据不出售、不用于无关目的、不用于信用评估或借贷的三项声明，须由实际发布者核对并确认。
+
+## 提交前剩余工作
+
+- 登录 https://chrome.google.com/webstore/devconsole 核实发布者账号。出现注册页面时，由账号所有者完成协议、注册费用和所需身份验证。
+- 补齐发布者名称、公开联系邮箱、可见性和投放区域。
+- 将隐私政策补齐后发布到公开 HTTPS 地址，核实无需登录即可读取。
+- 提供审核人员可执行的 Google Fi 登录与 Telegram 后台测试方式，参考 `docs/store/reviewer-instructions.md`。真实账户凭据通过商店受控审核字段交付。
+- 在用户真实 Chrome 和真实 Google Fi 账号中做最终验收，确认当前 Google Fi 页面可读取，Telegram 邀请、查询、通知可用。
+- 上传 ZIP、图标与截图，填写权限理由、数据披露和隐私政策链接，核对后提交审核。
+- 当前版本 0.1.0 按首次上架准备。若商店已有同版本项目，先核对该项目再递增版本重建。
+
+官方依据为 [首次发布](https://developer.chrome.com/docs/webstore/publish)、[图片要求](https://developer.chrome.com/docs/webstore/images)、[开发者注册](https://developer.chrome.com/docs/webstore/register/)及[用户数据政策](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)。审核结果由 Google 决定。
+
+## 发布者联系信息
+
+商店当前发布者显示名为 `panghuli-studio`。公开联系邮箱 `googlefi@panghuli.tech` 已在商店验证，Cloudflare Email Routing 转发到运营者的管理邮箱。开发者登录账号与公开邮箱独立。邮件规则名为 `Google Fi Monitor contact alias`，域名沿用既有 MX，不更换域名邮件服务。
+
+## 本地验收期间
+
+发布前必须完成本地验收、确认 CI 全部通过，并由发布者明确确认，之后才能上传安装包、提交审核或发布扩展与公开站点。安装包、截图、隐私政策和发布配置可提前在本地准备。
+
+卡片告警开启时显示绿色铃铛，关闭时显示灰色划线铃铛；权限未变更。
+
+## 扩展托管接入（本地验收）
+
+基本设置可复用已配对后台开启托管，展示服务器的卡片、账期、每日用量及采集时间。启用后停止本机采集和本机告警，离线缓存与本机历史分开；关闭恢复本机设置。后台保管独立登录的 Google 会话，扩展不上传 Chrome Cookie。托管状态通过现有 HTTPS 可选主机权限和客户端凭据读取，没有新增权限。`alarms` 用于周期同步和恢复本机调度，`notifications` 仍仅用于本机模式。需更新托管截图及隐私披露，当前不上传、不送审、不部署。
+
+## 官方托管与环境隔离
+
+生产扩展连接 `https://googlefi.panghuli.tech`，测试扩展连接独立内网测试后台。构建名称、输出目录、扩展存储、配对凭据和托管缓存按环境隔离；生产运行包不包含测试后台地址。配对前核对后台环境，环境不匹配时不提交配对码或凭据。
+
+可选主机权限由任意 HTTPS 缩小为对应环境的官方后台，用于用户主动配对后同步用量、联系人和消息状态；`https://fi.google.com/*` 仍用于本机模式只读采集。没有新增 Chrome API 权限。官方平台通过 Google 登录与白名单准入，用户数据按用户隔离，默认使用官方机器人，也可在网站设置自己的机器人。
+
+商店仅使用 production 构建和生产素材；测试版带“测试”名称与环境标签，当前不发布。生产截图需在平台联调后重新生成。

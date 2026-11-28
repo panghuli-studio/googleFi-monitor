@@ -6,6 +6,7 @@ import { usageText } from "../../server/src/bot.ts";
 import { DeliveryError, type Sender } from "../../server/src/notifier.ts";
 import { getSetting, listCards, loadConfig, now, setSetting } from "../../server/src/store.ts";
 
+import type { HostingEnvironment } from "../../server/src/environment-protocol.ts";
 import type { RelayState, RelayPairResponse, RelayMessageResult, RelayMessageState, RelaySnapshot } from "../../server/src/relay-protocol.ts";
 
 class RelayHttpError extends Error {
@@ -31,8 +32,10 @@ export class TelegramRelay implements TelegramBridge {
   private readonly db: DB;
   private readonly persist: () => Promise<void>;
   private readonly request: typeof fetch;
+  private readonly environment?: HostingEnvironment;
 
-  constructor(db: DB, persist: () => Promise<void>, request?: typeof fetch) {
+  constructor(db: DB, persist: () => Promise<void>, request?: typeof fetch, environment?: HostingEnvironment) {
+    this.environment = environment;
     this.db = db;
     this.persist = persist;
     this.request = request ?? ((input, init) => fetch(input, init));
@@ -75,11 +78,12 @@ export class TelegramRelay implements TelegramBridge {
     return text ? JSON.parse(text) as RelayState : null;
   }
 
-  private async call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  async call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
     const url = getSetting(this.db, "telegram_relay_url");
     const token = getSetting(this.db, "telegram_relay_token");
     if (!url || !token) throw new Error("请先连接网页版后台");
-    const response = await this.request(`${url}${path}`, { method: init.method ?? "GET", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
+    if (this.environment && url !== this.environment.origin) throw new Error(`当前为${this.environment.label}，请重新配对该环境后台`);
+    const response = await this.request(`${url}${path}`, { method: init.method ?? "GET", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { ...(this.environment ? { "x-googlefi-environment": this.environment.environment } : {}), authorization: `Bearer ${token}`, "content-type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
     const data = await response.json().catch(() => { throw new Error("后台返回的内容无法识别，请确认网页版地址"); }) as { error?: string };
     if (!response.ok) {
       if (response.status === 401) { setSetting(this.db, OWNER_INVITE, null); await this.persist(); }
@@ -90,7 +94,13 @@ export class TelegramRelay implements TelegramBridge {
 
   async pair(value: string, code: string) {
     const url = relayOrigin(value);
-    const response = await this.request(`${url}/relay/pair`, { method: "POST", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { "content-type": "application/json" }, body: JSON.stringify({ code: code.trim(), name: "Chrome 插件" }) });
+    if (this.environment) {
+      if (url !== this.environment.origin) throw new Error(`当前为${this.environment.label}，仅可连接 ${this.environment.origin}`);
+      const info = await this.request(`${url}/relay/environment`, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000) });
+      const profile = await info.json() as HostingEnvironment;
+      if (!info.ok || profile.environment !== this.environment.environment || profile.origin !== url) throw new Error("后台环境不匹配或尚未更新，配对已停止");
+    }
+    const response = await this.request(`${url}/relay/pair`, { method: "POST", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { "content-type": "application/json", ...(this.environment ? { "x-googlefi-environment": this.environment.environment } : {}) }, body: JSON.stringify({ code: code.trim(), name: "Chrome 插件" }) });
     const data = await response.json().catch(() => { throw new Error("后台返回的内容无法识别，请确认网页版地址"); }) as RelayPairResponse & { error?: string };
     if (!response.ok) throw new Error(data.error ?? "无法连接后台，请重新生成配对码");
     if (!data.clientId || !data.token || !data.botUsername) throw new Error("后台返回的连接信息不完整");
@@ -98,9 +108,9 @@ export class TelegramRelay implements TelegramBridge {
     const oldUrl = getSetting(this.db, "telegram_relay_url");
     const oldToken = getSetting(this.db, "telegram_relay_token");
     let cleanupWarning = getSetting(this.db, "telegram_relay_cleanup_warning");
-    if (oldUrl && oldToken) {
+    if (oldUrl && oldToken && (!this.environment || oldUrl === this.environment.origin)) {
       try {
-        const revoked = await this.request(`${oldUrl}/relay/client`, { method: "DELETE", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${oldToken}` } });
+        const revoked = await this.request(`${oldUrl}/relay/client`, { method: "DELETE", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${oldToken}`, ...(this.environment ? { "x-googlefi-environment": this.environment.environment } : {}) } });
         const confirmation = await revoked.json() as { ok?: boolean };
         if (!revoked.ok || confirmation.ok !== true) throw new Error("旧连接未撤销");
       } catch {
@@ -129,7 +139,13 @@ export class TelegramRelay implements TelegramBridge {
     return { cleanupWarning };
   }
 
+  async pauseForHosting() {
+    await this.syncing;
+    await this.call("/relay/client/hosting", { method: "PUT", body: { enabled: true } });
+  }
+
   sync(): Promise<void> {
+    if (getSetting(this.db, "browser_hosting_enabled") === "1") return Promise.resolve();
     if (!this.state().configured) return Promise.resolve();
     this.syncing ??= this.synchronize().finally(() => { this.syncing = null; });
     return this.syncing;
@@ -161,7 +177,7 @@ export class TelegramRelay implements TelegramBridge {
         if (!this.reusableOwnerInvite()) setSetting(this.db, OWNER_INVITE, null);
       })();
       await this.persist();
-    } while (JSON.stringify(snapshot) !== JSON.stringify(this.snapshot()));
+    } while (getSetting(this.db, "browser_hosting_enabled") !== "1" && JSON.stringify(snapshot) !== JSON.stringify(this.snapshot()));
   }
 
   /** The saved owner link, only while it can still bind: same client, still the main contact, unexpired, unbound and pending at the backend. */

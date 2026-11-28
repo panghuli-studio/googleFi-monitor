@@ -27,6 +27,8 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
+/* hidden 属性要压过 .row 等类的 display:flex，否则「隐藏」的报错会一直显示 */
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: var(--t-base)/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
 h1, h2, h3, p { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
@@ -394,12 +396,14 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 .menupanel button.mi svg[data-ck] { left: auto; right: 10px; color: var(--ok); }
 .page-head .menupanel { min-width: 160px; }
 
-/* 卡行告警铃铛：开为次要色铃铛，关为灰色划线铃铛；与连接图标成一组，主卡行用占位对齐 */
+/* 卡行告警铃铛：开为绿色铃铛，关为灰色划线铃铛；与连接图标成一组，主卡行用占位对齐 */
 td.cn { text-align: right; }
 .cg { display: inline-flex; align-items: center; justify-content: flex-end; }
 .cslot { display: inline-block; width: 36px; height: 36px; flex: none; }
-.btn.bellbtn { color: var(--fg-2); }
+.btn.bellbtn { color: var(--ok); }
 .btn.bellbtn.off { color: var(--fg-2); opacity: .55; }
+/* 告警开启是绿色，和登录、识别联系人一样用颜色表示开着（用户 2026-11-27，与 PR #81 一致） */
+.btn.bellbtn.tone-ok { color: var(--ok); }
 .alertoff { display: inline-flex; margin-left: var(--s2); color: var(--fg-2); opacity: .7; vertical-align: middle; flex: none; }
 .alertoff svg { width: 16px; height: 16px; }
 @media (max-width: 760px) { .table.cards td.cn { justify-self: end; white-space: nowrap; } }
@@ -459,3 +463,198 @@ tr:hover .tghover .btn.faint, .tghover .btn.faint:focus-visible { opacity: 1; }
 @media (max-width: 760px) { .tab { padding: 0 var(--s2); gap: var(--s1); font-size: var(--t-sm); } }
 
 .btn.dis:is(:hover, :focus-visible):has(.i-trash):not([disabled]) { color: inherit; background: transparent; }
+
+/* 2026-11-27 对齐 origin/main（1e9b06a）的实现 */
+.badge .badgeplus { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; }
+.badge .badgeplus:hover { background: var(--surface-2); text-decoration: none; }
+.badge .badgeplus svg { width: 12px; height: 12px; }
+.dotc { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--acct); flex: none; }
+.btn.dim { opacity: .6; }
+.btn.dim:is(:hover, :focus-visible) { opacity: 1; }
+.cardlink b { font-weight: 600; }
+.page-head .btn.icon svg, .main > .row .btn.icon svg { width: 16px; height: 16px; }
+@media (min-width: 761px) {
+  .table.cards th.c-card { width: 30%; }
+  .table.cards th.c-use { width: 34%; }
+  .table.cards th.c-ct { width: 24%; }
+  .table.cards th.c-cn { width: 112px; }
+}
+.table th.c-cn .thi { margin-right: 0; }
+td.cn { text-align: center; }
+.cg { justify-content: center; }
+.ctsel { min-height: 28px; height: 28px; font-size: 0.875rem; border-radius: 10px; padding: 0 8px 0 10px; }
+.selbox { gap: 6px; height: 28px; padding: 0 0 0 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 0.875rem; }
+.selbox .ctsel { border: 0; background: transparent; padding-left: 0; height: 26px; min-height: 26px; }
+.selbox .acct-dot { font-size: 0.625rem; }
+@media (max-width: 760px) {
+  .main > .group { padding: var(--s5); }
+  .table.cards tr { padding: var(--s3) var(--s1); gap: var(--s2) var(--s3); }
+  .table.cards td { padding: 0; }
+}
+.tab.faqlink { width: 44px; padding: 0; margin-top: var(--s2); border-radius: 50%; justify-content: center; align-self: center; }
+.tab.faqlink svg { width: 16px; height: 16px; }
+@media (max-width: 760px) {
+  .layout { gap: var(--s5); padding: var(--s5) var(--s4); }
+  .page-head { padding: var(--s4) var(--s6); }
+  .tab.faqlink { width: 34px; margin-top: 0; align-self: auto; }
+}
+b.nick { display: block; max-width: 144px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.table th.c-fit { width: 1px; }
+.table th.c-fit .thi { margin-right: 0; }
+.tglink, .tgplain { font-size: 0.875rem; font-weight: 500; }
+.linkbtn { font-size: 0.8rem; display: inline-flex; align-items: center; }
+.linkbtn { gap: 6px; }
+.linkbtn .acct-dot { font-size: 0.625rem; line-height: 1; }
+@media (max-width: 760px) {
+  .main > .group.ctgroup { padding: var(--s3); }
+  .ctgroup .table th, .ctgroup .table td { padding-inline: var(--s2); }
+  .ctgroup .addrow { padding-inline: var(--s2); }
+}
+.badge.evb svg { width: 14px; height: 14px; }
+.badge.evb.cyc { background: var(--surface-2); color: var(--ok); }
+.btn.icon.i32 { width: 32px; min-height: 32px; }
+.btn.icon.i32 svg { width: 16px; height: 16px; }
+.ivform .field input, .ivform .field select { min-height: 32px; height: 32px; padding: 4px 10px; font-size: 0.875rem; }
+.ivform .btn { min-height: 32px; padding: 0 10px; font-size: 0.875rem; }
+.ivgrid .field { min-width: 0; }
+.ivform .field input, .ivform .field select { width: 100%; min-width: 0; }
+@media (max-width: 767px) { .ivform .field input { font-size: 1rem; } }
+.faqsec h2 { padding: 0 var(--s3); }
+.faqsec.faqlist { gap: var(--s2); }
+.faqtable { font-size: 0.875rem; }
+.faqtable th { white-space: nowrap; }
+.faqtable th.fic { width: 64px; }
+.faqtable td { padding: 10px var(--s3); }
+.faqtable td.fnm { font-weight: 500; }
+details.faqitem { padding: 0 var(--s3); border-top: 0; border-bottom: 1px solid var(--line); }
+details.faqitem:last-child { border-bottom: 0; }
+details.faqitem summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: 10px 0; font-size: var(--t-base); line-height: 1.6; }
+details.faqitem summary::-webkit-details-marker { display: none; }
+details.faqitem summary .chev { color: var(--fg-2); }
+details.faqitem summary .chev svg { width: 16px; height: 16px; }
+details.faqitem[open] summary .chev { transform: rotate(180deg); }
+details.faqitem p { margin: 0 0 var(--s3); font-size: 0.875rem; }
+@media (max-width: 767px) { .main > .group.faqsec { padding: var(--s3); } }
+.faqtable td { line-height: 20px; }
+.faqtable td.fic svg { display: block; margin: 1px 0 4px; }
+.faqtable th { line-height: 18px; }
+details.faqitem summary { padding: 11px 0; }
+/* 弹窗 */
+.pop-brand { width: 32px; height: 32px; font-size: 16px; border-radius: 10px; }
+.popup header h1 { line-height: 1.375; }
+.popup header .btn.icon svg { width: 16px; height: 16px; }
+.btn.compact { min-height: 28px; padding: 0 10px; font-size: 0.8rem; border-radius: 11.2px; gap: 6px; }
+.btn.compact svg { width: 14px; height: 14px; }
+.strip .ico { display: inline-flex; }
+.strip .ico svg { width: 16px; height: 16px; }
+.strip .apart { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; min-width: 0; }
+.strip .nclink { padding: 2px 4px; border: 1px solid transparent; border-radius: 999px; }
+.strip .nclink:hover { background: var(--surface-2); }
+.popup .acct .crow.sev-warn, .popup .acct .crow.sev-bad { padding-inline: var(--s2) !important; margin-inline: var(--s2); }
+.crow .cname { display: flex; align-items: center; gap: 4px; }
+.crow .sevic { display: inline-flex; }
+.crow .sevic svg { width: 14px; height: 14px; }
+.footicon { padding: 6px; }
+.footicon svg { width: 16px; height: 16px; }
+.popup section.group:not(.acct) { padding: var(--s3) var(--s4); }
+.popup section.group:not(.acct) h2 { font-size: var(--t-base); line-height: 1.6; }
+.popup section.group:not(.acct) { gap: 0; }
+.popup section.group:not(.acct) h2 { margin-bottom: var(--s2); }
+.strip .icn { display: inline-flex; }
+.strip .nclink .icn svg { width: 16px; height: 16px; color: var(--warn); }
+/* 对话框：shadcn Dialog / AlertDialog 的默认外观 */
+dialog { width: min(384px, calc(100vw - 32px)); padding: var(--s4); border-radius: 19.6px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent); font-size: 0.875rem; overflow: visible; }
+dialog.w480 { width: min(480px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgb(0 0 0 / .1); backdrop-filter: blur(4px); }
+dialog h2 { font-size: 1rem; font-weight: 500; line-height: 1; padding-right: 28px; }
+dialog.alert h2 { line-height: 1.5; }
+dialog p.muted, dialog .muted.sm { font-size: 0.875rem; }
+dialog .field { gap: var(--s2); }
+dialog .field label, dialog legend { font-size: 0.875rem; font-weight: 500; line-height: 1; }
+dialog .field input, dialog .field select, dialog .inp { min-height: 32px; height: 32px; font-size: 0.875rem; padding: 0 10px; }
+dialog .btn { min-height: 32px; padding: 0 10px; font-size: 0.875rem; gap: 6px; }
+dialog .btn svg { width: 16px; height: 16px; }
+dialog .btn.icon { padding: 0; }
+dialog .btn.icon.i32 { width: 32px; min-height: 32px; }
+dialog .dfoot { justify-content: flex-end; gap: var(--s2); margin: 0 calc(var(--s4) * -1) calc(var(--s4) * -1); padding: var(--s4); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 50%, transparent); border-radius: 0 0 19.6px 19.6px; }
+dialog .dclose { position: absolute; top: var(--s2); right: var(--s2); }
+dialog .pfx { font-weight: 600; }
+dialog .cardpick label { padding: var(--s2) var(--s4); }
+dialog label { font-weight: 500; }
+dialog .btn.icon.dclose { width: 28px; min-height: 28px; border-radius: 11.2px; }
+dialog .btn.icon svg { width: 16px; height: 16px; }
+dialog p[role=status] svg, dialog p.err svg, dialog .okic svg, dialog .alertic svg { width: 16px; height: 16px; }
+:root { --destructive: light-dark(oklch(0.577 0.245 27.325), oklch(0.704 0.191 22.216)); }
+dialog .btn.danger { background: color-mix(in srgb, var(--destructive) 10%, transparent); border-color: transparent; color: var(--destructive); }
+:root[data-theme="dark"] dialog .btn.danger { background: color-mix(in srgb, var(--destructive) 20%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) dialog .btn.danger { background: color-mix(in srgb, var(--destructive) 20%, transparent); } }
+dialog .btn.danger:hover { filter: none; background: color-mix(in srgb, var(--destructive) 20%, transparent); }
+/* 页头图标按钮（网页版另有扫描卡片） */
+.page-head .btn.icon { width: 32px; min-height: 32px; }
+.page-head .hbtns { gap: var(--s1); }
+.page-head .hbtns > .muted { margin-right: var(--s2); }
+/* 托管卡片 */
+section[aria-label="托管"] h2 svg { width: 20px; height: 20px; }
+.helplink { display: inline-flex; color: var(--fg-2); border-radius: 50%; }
+.helplink:hover { color: var(--fg); }
+.helplink svg { width: 18px; height: 18px; }
+.btn.ghost.tone-bad { color: var(--bad); }
+.btn.sm32 { min-height: 32px; padding: 0 10px; font-size: 0.875rem; }
+/* 开关：shadcn Switch 默认尺寸 */
+.sw { width: 32px; height: 18.4px; border: 1px solid transparent; background: light-dark(#dce1e8, color-mix(in srgb, #36414c 80%, transparent)); box-shadow: none; }
+.sw i { top: 50%; left: 0; width: 16px; height: 16px; transform: translateY(-50%); background: light-dark(#f8f9fb, #e5eaf0); }
+.sw[aria-checked="true"] i { transform: translate(14px, -50%); background: light-dark(#f8f9fb, #ffffff); }
+.hostrows .btn.icon svg { width: 16px; height: 16px; }
+.table th .thi { vertical-align: top; height: 20.8px; }
+.table.cards th .thi { vertical-align: baseline; height: auto; }
+dialog.w672 { width: min(672px, calc(100vw - 32px)); }
+dialog.w896 { width: min(896px, calc(100vw - 32px)); }
+dialog .remote { aspect-ratio: 16 / 10; border-radius: 11.2px; }
+.scandlg .table th { font-size: 0.875rem; font-weight: 500; color: var(--fg); height: 40px; padding: 0 var(--s2); }
+.scandlg .table td { padding: var(--s2); }
+.scandlg .table td.nm { font-weight: 500; }
+.scandlg .badge { height: 20px; padding: 0 8px; font-size: 0.75rem; font-weight: 500; }
+.badge.brand { background: var(--brand); color: var(--on-brand); }
+
+.tone-bad { color: var(--bad); }
+
+/* 更新用量：参照 Grafana 的刷新选择器，两个按钮连成一组 */
+/* 不用 overflow:hidden 做圆角：会把下拉菜单裁掉；圆角落在两端的按钮上 */
+.updgroup { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: var(--r); }
+.updgroup .btn { border: 0; border-radius: 0; min-height: 32px; }
+.updgroup > .btn:first-child { border-radius: calc(var(--r) - 1px) 0 0 calc(var(--r) - 1px); }
+.updgroup .menuwrap > .btn { border-radius: 0 calc(var(--r) - 1px) calc(var(--r) - 1px) 0; }
+.updgroup .btn.icon { width: 34px; padding: 0; }
+.updgroup .menuwrap { display: inline-flex; border-left: 1px solid var(--line); }
+.updsel { padding: 0 var(--s2); gap: 2px; font-size: var(--t-sm); font-variant-numeric: tabular-nums; color: var(--fg-2); }
+.updsel.on { color: var(--ok); }
+.updsel svg { width: 14px; height: 14px; }
+/* 卡数是按钮（点了重新扫描卡片），要一眼看出能点：和旁边的刷新按钮组同样的描边，悬停加底色 */
+.btn.cntbtn { min-height: 28px; padding: 0 var(--s2); gap: 4px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg-2); font-size: var(--t-sm); }
+.btn.cntbtn:hover { background: var(--surface-2); color: var(--fg); }
+.btn.cntbtn svg { width: 14px; height: 14px; }
+
+/* 概览卡表不显示表头（用户 2026-11-27）：表头行压成 0 高度，列宽仍由它决定，列名留给读屏 */
+.table.nohead thead th { height: 0; padding-top: 0; padding-bottom: 0; border: 0; line-height: 0; overflow: hidden; }
+.table.nohead thead th .thi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 概览页头左侧：托管开关、告警（机器人）；右侧是添加 Fi 账号 */
+.hleft { margin-right: auto; gap: var(--s3); flex-wrap: wrap; min-width: 0; }
+.hleft .btn.tgstate { min-height: 32px; font-size: var(--t-sm); }
+
+/* 卡片式单选：开启通知（官方 / 我的机器人）、开启托管（官方 / 自建后台）共用 */
+.seg { display: inline-flex; padding: 3px; border-radius: var(--r); background: var(--surface-2); gap: 2px; flex-wrap: wrap; }
+.seg button { min-height: 34px; padding: 0 var(--s3); border: 0; border-radius: calc(var(--r) - 3px); background: transparent; color: var(--fg-2); font-weight: 500; cursor: pointer; }
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--line); }
+.seg button:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 1px; }
+
+.choice { display: grid; gap: var(--s2); }
+.choice label { display: flex; align-items: center; gap: var(--s3); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
+.choice label:has(input:checked) { border-color: var(--brand-text); }
+.choice .grow { min-width: 0; }
+.choice small { display: block; color: var(--fg-2); overflow-wrap: anywhere; }
+
+.choice label.off { opacity: .55; cursor: not-allowed; }
+.choice .tokrow { display: flex; flex-direction: column; gap: var(--s1); margin-top: var(--s1); }
+.choice .tokrow[hidden] { display: none; }
+.choice .tokrow .inp { width: 100%; }
