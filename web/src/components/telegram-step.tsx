@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, Check, ClipboardPaste, Copy, ExternalLink, Hourglass, LoaderCircle, RefreshCw, Send, TriangleAlert } from "lucide-react"
 
-import { TelegramRelayConnection } from "@/components/telegram-relay-connection"
 import { IconButton } from "@/components/icon-tip"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -92,8 +91,6 @@ export function TelegramStep({ state, refresh, onReplace }: { state: AppState; r
   const copy = () => {
     if (link) void navigator.clipboard.writeText(link).then(() => toast.success("链接已复制"), () => toast.error("无法复制"))
   }
-
-  if (isExtensionRuntime() && (!state.telegram.configured || replacing)) return <TelegramRelayConnection refresh={refresh} initialUrl={state.telegram.relayUrl ?? ""} />
 
   if (!state.telegram.configured || replacing) {
     return (

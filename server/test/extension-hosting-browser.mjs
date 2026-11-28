@@ -1,4 +1,4 @@
-/* global chrome, indexedDB, Response, console, document, location */
+/* global chrome, indexedDB, Response, Headers, console, document, location */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,9 +23,6 @@ source.prepare("UPDATE cards SET display_name = '服务器卡' WHERE role = 'mai
 const snapshot = hostingStatus(source, t);
 source.close();
 const db = await openPortableDb();
-setSetting(db, "telegram_relay_url", "https://googlefi.tail1eafd1.ts.net");
-setSetting(db, "telegram_relay_token", "test-client");
-setSetting(db, "telegram_relay_client", "test-client-id");
 setSetting(db, "telegram_bot_username", "sample_bot");
 const bytes = Array.from(db.export());
 db.close();
@@ -61,12 +58,29 @@ try {
   await worker.evaluate((snapshot) => {
     globalThis.hostOffline = false;
     globalThis.fiReads = 0;
+    globalThis.pairStarts = 0;
+    globalThis.pairOutcome = "pending";
+    globalThis.openedTabs = [];
+    chrome.permissions.request = async () => true;
+    chrome.tabs.create = async (options) => { globalThis.openedTabs.push(options.url); return {}; };
     const original = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return original(input, init);
       if (url.origin === "https://fi.google.com") { globalThis.fiReads++; throw new Error("must not collect locally"); }
       if (url.origin === "https://googlefi.tail1eafd1.ts.net") {
+        if (url.pathname === "/relay/pair/start") {
+          globalThis.pairStarts++;
+          const environment = { environment: "test", label: "测试环境", origin: url.origin };
+          return Response.json({ id: "a".repeat(48), code: "4821", deviceSecret: "device-secret", expiresAt: Math.floor(Date.now() / 1000) + 600, intervalSeconds: 1, verificationUrl: `${url.origin}/#/pair?id=${"a".repeat(48)}`, environment });
+        }
+        if (url.pathname === `/relay/pair/${"a".repeat(48)}`) {
+          if (new Headers(init?.headers).get("authorization") !== "Device device-secret") return Response.json({ error: "bad device secret" }, { status: 404 });
+          const outcome = globalThis.pairOutcome;
+          if (outcome === "pending") return Response.json({ status: "pending", intervalSeconds: 1 }, { status: 202 });
+          if (outcome === "approved") return Response.json({ status: "approved", token: "hosted-token", clientId: "hosted-client", botUsername: "sample_bot", environment: { environment: "test", label: "测试环境", origin: url.origin } });
+          return Response.json({ status: outcome });
+        }
         if (url.pathname === "/relay/hosting") {
           if (globalThis.hostOffline) throw new TypeError("offline");
           return Response.json(snapshot);
@@ -80,12 +94,36 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`chrome-extension://${id}/options.html#settings`);
-  const toggle = page.getByRole("switch", { name: "使用服务器托管" });
-  await toggle.click();
-  await page.getByRole("button", { name: "开启托管", exact: true }).click();
-  await page.getByText("服务器负责采集和告警，本机采集已停止。账号、卡片和联系人请在网页版管理。").waitFor();
+  await page.goto(`chrome-extension://${id}/options.html`);
   const request = (path, method = "GET", body) => page.evaluate(async ({ path, method, body }) => chrome.runtime.sendMessage({ type: "monitor:request", path, method, body }), { path, method, body });
+  const toggle = page.getByRole("switch", { name: "托管", exact: true });
+  const dialog = page.getByRole("dialog");
+  const setOutcome = (outcome) => worker.evaluate((value) => { globalThis.pairOutcome = value; }, outcome);
+  await toggle.click();
+  await dialog.getByRole("heading", { name: "开启托管", exact: true }).waitFor();
+  assert.equal(await dialog.getByRole("textbox").count(), 0, "托管弹窗没有手填地址或配对码");
+  await dialog.getByRole("button", { name: "连接", exact: true }).click();
+  await dialog.getByLabel("核对码 4821").waitFor();
+  assert.deepEqual(await worker.evaluate(() => globalThis.openedTabs), [`https://googlefi.tail1eafd1.ts.net/#/pair?id=${"a".repeat(48)}`]);
+  await page.screenshot({ path: join(output, "pair-waiting.png") });
+  await runAxe(page, "托管连接等待弹窗");
+  await setOutcome("denied");
+  await dialog.getByText("已在网页上拒绝这次连接").waitFor();
+  assert.equal((await request("/api/state")).data.hosting.enabled, false, "拒绝后不开启托管");
+  await setOutcome("expired");
+  await dialog.getByRole("button", { name: "连接", exact: true }).click();
+  await dialog.getByText("连接请求已过期，请重新连接").waitFor();
+  await setOutcome("pending");
+  await dialog.getByRole("button", { name: "连接", exact: true }).click();
+  await dialog.getByLabel("核对码 4821").waitFor();
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  assert.equal((await request("/api/state")).data.hosting.paired, false, "取消后没有保存凭据");
+  await toggle.click();
+  await dialog.getByRole("button", { name: "连接", exact: true }).click();
+  await dialog.getByLabel("核对码 4821").waitFor();
+  await setOutcome("approved");
+  await dialog.waitFor({ state: "detached" });
   renderedState = (await request("/api/state")).data;
   assert.equal((await request("/api/scan", "POST")).status, 409);
   assert.equal((await request("/api/browser/detect", "POST")).status, 200);
@@ -117,8 +155,9 @@ try {
   await popup.getByText(/以下为上次同步缓存/).waitFor();
   await popup.screenshot({ path: join(output, "popup-offline.png"), fullPage: true });
   assert.equal(await worker.evaluate(() => globalThis.fiReads), 0);
-  await page.getByRole("tab", { name: /^基本设置/ }).click();
-  await page.getByRole("switch", { name: "使用服务器托管" }).click();
+  await page.getByRole("switch", { name: "托管", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "关闭托管", exact: true }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
   assert.equal((await request("/api/state")).data.hosting.enabled, false);
   assert.deepEqual(errors, []);
   console.log("托管浏览器验证通过：开启、服务器卡片和图表、离线缓存、弹窗、禁止本机读取、关闭，以及四组无障碍检查");

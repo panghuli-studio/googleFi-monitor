@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Send } from "lucide-react";
+import { ExternalLink, LoaderCircle, Plus, Send, Server, TriangleAlert } from "lucide-react";
 import { Radio } from "@/components/ui/hosting-radio";
 import { RadioGroup } from "@/components/ui/hosting-radio";
 import { toast } from "sonner";
@@ -17,10 +17,19 @@ import {
 } from "@/components/ui/dialog";
 import { TelegramStep } from "@/components/telegram-step";
 import { IconTip } from "@/components/icon-tip";
-import { api, type AppState } from "@/lib/api";
+import { api, ApiError, type AppState } from "@/lib/api";
 
 import { hostingEnvironment } from "./environment";
 const officialOrigin = hostingEnvironment.origin;
+interface PairRequest {
+  code: string;
+  verificationUrl: string;
+  expiresAt: number;
+  intervalSeconds: number;
+}
+type PairPoll =
+  | { status: "pending"; intervalSeconds: number }
+  | { status: "approved" | "denied" | "expired" };
 const optionClass =
   "has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50 flex cursor-pointer items-center gap-3 rounded-2xl border p-4 has-data-checked:border-primary";
 function Choice({
@@ -60,17 +69,86 @@ export function PluginToolbar({
   addAccount: () => void;
 }) {
   const [dialog, setDialog] = useState<
-    "hosting" | "notify" | "settings" | "off" | null
+    "hosting" | "hostingOff" | "notify" | "settings" | "off" | null
   >(null);
   const [backend, setBackend] = useState("official");
   const [bot, setBot] = useState("custom");
-  const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pair, setPair] = useState<PairRequest | null>(null);
+  const [pairError, setPairError] = useState<string | null>(null);
+  const hosted = Boolean(state.hosting?.enabled);
+  const backendUrl = state.hosting?.backendUrl ?? officialOrigin;
+  const backendTone = state.hosting?.error
+    ? "bg-(--bad-bg) text-(--bad)"
+    : state.hosting?.snapshot?.accounts.some((a) => a.loginOk === false)
+      ? "bg-(--warn-bg) text-(--warn)"
+      : "bg-(--ok-bg) text-(--ok)";
   useEffect(() => {
     if (notificationRequest)
       setDialog(state.telegram.configured ? "settings" : "notify");
   }, [notificationRequest, state.telegram.configured]);
+  useEffect(() => {
+    if (!pair) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const result = await api<PairPoll>("/api/browser/hosting/pair");
+        if (stopped) return;
+        if (result.status === "pending") {
+          timer = setTimeout(() => void poll(), result.intervalSeconds * 1000);
+          return;
+        }
+        setPair(null);
+        if (result.status === "approved") {
+          toast.success("托管已开启");
+          setDialog(null);
+          refresh();
+        } else setPairError(result.status === "denied" ? "已在网页上拒绝这次连接" : "连接请求已过期，请重新连接");
+      } catch (error) {
+        if (stopped) return;
+        setPair(null);
+        setPairError(error instanceof Error ? error.message : String(error));
+        refresh();
+      }
+    };
+    timer = setTimeout(() => void poll(), 1000);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [pair, refresh]);
+  const closeDialog = () => {
+    if (pair) void api("/api/browser/hosting/pair", { method: "DELETE" }).catch(() => undefined);
+    setPair(null);
+    setPairError(null);
+    setDialog(null);
+    setToken("");
+  };
+  const connect = async () => {
+    setBusy(true);
+    setPairError(null);
+    try {
+      setPair(await api<PairRequest>("/api/browser/hosting/pair", { method: "POST" }));
+    } catch (error) {
+      setPairError(error instanceof ApiError || error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const leaveHosting = async () => {
+    setBusy(true);
+    try {
+      await api("/api/browser/hosting", { method: "PUT", body: { enabled: false } });
+      setDialog(null);
+      refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
   const mainConnected = state.contacts.some(
     (contact) => contact.isMain && contact.connected,
   );
@@ -111,18 +189,34 @@ export function PluginToolbar({
         <div className="flex flex-wrap items-center gap-4">
           <Label className="flex items-center gap-2 text-[0.8125rem] font-normal">
             <IconTip
-              id="host_sw_off"
+              id={hosted ? "host_sw_on" : "host_sw_off"}
               label="托管"
               render={
                 <Switch
-                  checked={false}
-                  onCheckedChange={() => setDialog("hosting")}
+                  checked={hosted}
+                  onCheckedChange={() => {
+                    setPair(null);
+                    setPairError(null);
+                    setDialog(hosted ? "hostingOff" : "hosting");
+                  }}
                 />
               }
             />
             托管
           </Label>
-          <div className="flex items-center gap-2">
+          {hosted && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className={backendTone}
+              render={<a href={backendUrl} target="_blank" rel="noreferrer" />}
+            >
+              <Server className="size-4" />
+              {new URL(backendUrl).host}
+              <ExternalLink className="size-3.5" />
+            </Button>
+          )}
+          {!hosted && <div className="flex items-center gap-2">
             <Label className="flex items-center gap-2 text-[0.8125rem] font-normal">
               <IconTip
                 id={
@@ -192,25 +286,24 @@ export function PluginToolbar({
                   : "连接机器人"}
               </IconTip>
             )}
-          </div>
+          </div>}
         </div>
-        <Button
-          variant="outline"
-          className="h-10 rounded-[14px] px-4 text-[0.9375rem]"
-          disabled={state.accounts.length >= 5}
-          onClick={addAccount}
-        >
-          <Plus />
-          添加 Fi 账号
-        </Button>
+        {!hosted && (
+          <Button
+            variant="outline"
+            className="h-10 rounded-[14px] px-4 text-[0.9375rem]"
+            disabled={state.accounts.length >= 5}
+            onClick={addAccount}
+          >
+            <Plus />
+            添加 Fi 账号
+          </Button>
+        )}
       </div>
       <Dialog
         open={dialog !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setDialog(null);
-            setToken("");
-          }
+          if (!open) closeDialog();
         }}
       >
         <DialogContent
@@ -221,58 +314,100 @@ export function PluginToolbar({
             <DialogTitle>
               {dialog === "hosting"
                 ? "开启托管"
-                : dialog === "off"
+                : dialog === "hostingOff"
+                  ? "关闭托管？"
+                  : dialog === "off"
                   ? "关闭通知"
                   : dialog === "settings"
                     ? "通知设置"
                     : "开启通知"}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              {dialog === "hosting" ? "选择要连接的后台" : "配置 Telegram 通知"}
+              {dialog === "hosting" || dialog === "hostingOff" ? "连接官方托管后台" : "配置 Telegram 通知"}
             </DialogDescription>
           </DialogHeader>
           {dialog === "hosting" ? (
+            pair ? (
+              <>
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm text-muted-foreground">插件上显示的代码</span>
+                  <span
+                    aria-label={`核对码 ${pair.code}`}
+                    className="font-mono text-3xl font-semibold tracking-[0.3em]"
+                  >
+                    {pair.code}
+                  </span>
+                </div>
+                <p
+                  role="status"
+                  className="flex items-center gap-2 text-sm text-muted-foreground"
+                >
+                  <LoaderCircle className="size-4 animate-spin" />
+                  在打开的网页里点「连接」，代码一致即可
+                </p>
+                <DialogFooter className="sm:justify-between">
+                  <a
+                    className="self-center text-sm text-primary underline"
+                    href={pair.verificationUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    重新打开网页
+                  </a>
+                  <Button variant="outline" onClick={closeDialog}>
+                    取消
+                  </Button>
+                </DialogFooter>
+              </>
+            ) : (
+              <>
+                <RadioGroup
+                  value={backend}
+                  onValueChange={(v) => setBackend(String(v))}
+                  aria-label="托管后台"
+                  className="grid gap-2"
+                >
+                  <Choice value="official">
+                    <b>官方后台</b>
+                    <small className="text-muted-foreground">
+                      {new URL(officialOrigin).host}
+                    </small>
+                  </Choice>
+                </RadioGroup>
+                {pairError && (
+                  <p
+                    role="alert"
+                    className="flex items-center gap-1 text-sm text-destructive"
+                  >
+                    <TriangleAlert className="size-4 shrink-0" />
+                    {pairError}
+                  </p>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  开启后由后台采集用量，用量与联系人管理在网页版进行。插件只显示后台的数据，后台连不上时显示最近一次同步的内容。
+                </p>
+                <DialogFooter>
+                  <Button variant="outline" onClick={closeDialog}>
+                    取消
+                  </Button>
+                  <Button disabled={busy} onClick={() => void connect()}>
+                    连接
+                  </Button>
+                </DialogFooter>
+              </>
+            )
+          ) : dialog === "hostingOff" ? (
             <>
-              <RadioGroup
-                value={backend}
-                onValueChange={(v) => setBackend(String(v))}
-                aria-label="托管后台"
-                className="grid gap-2"
-              >
-                <Choice value="official">
-                  <b>官方后台</b>
-                  <small className="text-muted-foreground">
-                    {new URL(officialOrigin).host}
-                  </small>
-                </Choice>
-                <Choice value="custom">
-                  <b>自建后台</b>
-                  {backend === "custom" && (
-                    <Input
-                      type="url"
-                      aria-label="后台地址"
-                      placeholder="https://"
-                      value={url}
-                      onChange={(e) => setUrl(e.target.value)}
-                    />
-                  )}
-                </Choice>
-              </RadioGroup>
               <p className="text-sm text-muted-foreground">
-                开启后由后台采集用量。用量与联系人管理和这个后台双向同步：插件里的改动直接保存到后台，网站上的改动插件也能看到。后台连不上时不能修改。
+                插件恢复本机采集，后台的数据不会删除。
               </p>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setDialog(null)}>
+                <Button variant="outline" onClick={closeDialog}>
                   取消
                 </Button>
-                <IconTip
-                  id="update"
-                  label={null}
-                  content="等待托管平台连接接口接入"
-                  render={<Button disabled />}
-                >
-                  连接
-                </IconTip>
+                <Button disabled={busy} onClick={() => void leaveHosting()}>
+                  关闭托管
+                </Button>
               </DialogFooter>
             </>
           ) : dialog === "off" ? (
