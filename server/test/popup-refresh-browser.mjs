@@ -1,4 +1,4 @@
-/* global chrome, Response, console, setTimeout, document */
+/* global chrome, indexedDB, Response, console, setTimeout, document */
 import assert from "node:assert/strict";
 import { readFile, mkdtemp, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,6 +7,8 @@ import { URL } from "node:url";
 import { performance } from "node:perf_hooks";
 import { chromium } from "playwright";
 import { assertSameUsage, assertTotalsMatchCards, usageSnapshot } from "./gb-assert.mjs";
+import { openPortableDb } from "../../extension/src/database.ts";
+import { setSetting } from "../src/store.ts";
 
 const html = await readFile(new URL("./fixtures/account-2026-11.html", import.meta.url), "utf8");
 const names = ["Main Phone", "Data SIM A", "Data SIM B", "Data SIM C"];
@@ -14,17 +16,41 @@ const extension = resolve("extension/dist/chrome-mv3");
 
 async function harness() {
   const profile = await mkdtemp(join(tmpdir(), "fi-popup-refresh-"));
-  const context = await chromium.launchPersistentContext(profile, {
-    channel: "chromium", headless: true,
-    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
-  });
-  context.setDefaultTimeout(5000);
-  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  const launch = async () => {
+    const launched = await chromium.launchPersistentContext(profile, {
+      channel: "chromium", headless: true,
+      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+    });
+    launched.setDefaultTimeout(5000);
+    return launched;
+  };
+  let context = await launch();
+  let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
   const options = await context.newPage();
   await options.goto(`chrome-extension://${id}/options.html`);
   await options.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
   await options.close();
+  // 未接通 Telegram 的账号不算就绪，按账号调度不会读取它；关闭通知，弹窗才会按到期时间检测。
+  const seed = await openPortableDb();
+  setSetting(seed, "telegram_enabled", "0");
+  const bytes = Array.from(seed.export());
+  seed.close();
+  await worker.evaluate(async (bytes) => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open("keyval-store");
+      request.onsuccess = () => {
+        const transaction = request.result.transaction("keyval", "readwrite");
+        transaction.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database");
+        transaction.oncomplete = () => resolve(undefined);
+        transaction.onerror = () => reject(transaction.error);
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }, bytes);
+  await context.close();
+  context = await launch();
+  worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   await worker.evaluate((html) => {
     const original = globalThis.fetch;
     globalThis.popupFi = { html, holding: false, fail: false, reads: 0, completed: 0, waiting: [] };
@@ -50,6 +76,11 @@ async function harness() {
     await popup.goto(`chrome-extension://${id}/popup.html`);
     return popup;
   };
+  // 弹窗只检测到期的账号；把后台时钟拨过一个采集周期，下一次打开才会真的去读 Fi。
+  const advance = (hours) => worker.evaluate((hours) => {
+    const real = Date.now.bind(Date);
+    Date.now = () => real() + hours * 3_600_000;
+  }, hours);
   const hold = () => worker.evaluate(() => { globalThis.popupFi.holding = true; globalThis.popupFi.fail = false; });
   const release = (fail = false) => worker.evaluate((fail) => {
     const state = globalThis.popupFi;
@@ -67,7 +98,7 @@ async function harness() {
   const cachedCards = async (popup) => {
     for (const name of names) await popup.getByText(name, { exact: true }).waitFor();
   };
-  return { worker, context, id, open, hold, release, waitHeld, cachedCards, async close() {
+  return { worker, context, id, open, advance, hold, release, waitHeld, cachedCards, async close() {
     await release();
     await context.close();
     await rm(profile, { recursive: true, force: true });
@@ -126,6 +157,7 @@ try {
   }
   await first.screenshot({ path: ".scratch/popup-merged-strip.png" });
   await first.close();
+  await cached.advance(2);
   await cached.hold();
   const started = performance.now();
   const popup = await cached.open();
@@ -147,6 +179,7 @@ try {
   await cached.cachedCards(popup);
   await popup.close();
 
+  await cached.advance(2);
   await cached.hold();
   const failing = await cached.open();
   await cached.waitHeld();
@@ -157,6 +190,7 @@ try {
   await failing.getByRole("button", { name: "重试", exact: true }).waitFor();
   await snapshot(failing, "refresh-failed");
   await cached.worker.evaluate(() => { globalThis.popupFi.fail = false; });
+  await cached.advance(2);
   await failing.getByRole("button", { name: "重试", exact: true }).click();
   await failing.getByRole("alert").filter({ hasText: "刷新失败" }).waitFor({ state: "hidden" });
   await cached.cachedCards(failing);

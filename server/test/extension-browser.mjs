@@ -139,15 +139,63 @@ db.close();
   await pairingPage.screenshot({ path: join(output, "relay-pairing-375.png") });
   await runAxe(pairingPage, "后台配对表单无障碍检查");
   await pairingPage.close();
-  await worker.evaluate(() => { globalThis.fiSessionExpired = true; });
-  const expiredPopup = await context.newPage();
-  await expiredPopup.goto(`chrome-extension://${id}/popup.html`);
-  await expiredPopup.getByRole("button", { name: "开始设置", exact: true }).waitFor();
-  await expiredPopup.close();
   await fi.close();
   } finally {
     await context.close();
     await rm(detectionProfile, { recursive: true, force: true });
+  }
+}
+{
+  // 弹窗只检测到期的账号，且未接通 Telegram 的账号不算就绪：关闭通知并把后台时钟拨过一个采集周期，登录过期才会被读到。
+  const expiredProfile = await mkdtemp(join(tmpdir(), "googlefi-expired-session-test-"));
+  let context = await launch(expiredProfile);
+  try {
+    let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+    const id = new URL(worker.url()).host;
+    const initPage = await context.newPage();
+    await initPage.goto(`chrome-extension://${id}/options.html`);
+    await initPage.getByRole("heading", { name: "概览", exact: true }).waitFor();
+    await initPage.close();
+    const quiet = await openPortableDb();
+    setSetting(quiet, "telegram_enabled", "0");
+    const quietBytes = Array.from(quiet.export());
+    quiet.close();
+    await worker.evaluate(async (data) => {
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.open("keyval-store");
+        request.onsuccess = () => {
+          const transaction = request.result.transaction("keyval", "readwrite");
+          transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database");
+          transaction.oncomplete = () => resolve(undefined);
+          transaction.onerror = () => reject(transaction.error);
+        };
+        request.onerror = () => reject(request.error);
+      });
+    }, quietBytes);
+    await context.close();
+    context = await launch(expiredProfile);
+    worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+    await mockFi(worker, { "1": FIXTURE });
+    const fi = await context.newPage();
+    await fi.route("https://fi.google.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Fi test</title>" }));
+    await fi.goto("https://fi.google.com/account?authuser=1#plan");
+    const detectedPopup = await context.newPage();
+    await detectedPopup.goto(`chrome-extension://${id}/popup.html`);
+    await detectedPopup.getByText("Data SIM A", { exact: true }).waitFor();
+    await detectedPopup.close();
+    await worker.evaluate(() => {
+      const real = Date.now.bind(Date);
+      Date.now = () => real() + 2 * 3_600_000;
+      globalThis.fiSessionExpired = true;
+    });
+    const expiredPopup = await context.newPage();
+    await expiredPopup.goto(`chrome-extension://${id}/popup.html`);
+    await expiredPopup.getByRole("button", { name: "开始设置", exact: true }).waitFor();
+    await expiredPopup.close();
+    await fi.close();
+  } finally {
+    await context.close();
+    await rm(expiredProfile, { recursive: true, force: true });
   }
 }
 let context = await launch();
@@ -547,12 +595,13 @@ try {
     assert.equal(saved.hours, minutes / 60);
     const observed = await options.evaluate(async () => ({
       state: await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }),
-      alarm: await chrome.alarms.get("monitor:collect"),
+      alarms: (await chrome.alarms.getAll()).filter((alarm) => alarm.name.startsWith("monitor:collect:")),
     }));
     const trace = await restoredWorker.evaluate(() => globalThis.intervalAlarmTrace);
     assert.equal(observed.state.data.intervalHours, minutes / 60, "已保存说明对应已持久化配置");
     assert.equal(observed.state.data.configVersion, saved.version, "读取到的是这次真实保存后的配置版本");
-    assert.equal(observed.alarm?.periodInMinutes, minutes, `保存后更新真实 Chrome 流量采集定时器：${JSON.stringify(trace)}`);
+    assert.equal(observed.alarms.length, 2, `每个账号一个流量采集定时器：${JSON.stringify(trace)}`);
+    assert.ok(observed.alarms.every((alarm) => alarm.periodInMinutes === minutes), `保存后更新真实 Chrome 流量采集定时器：${JSON.stringify(trace)}`);
   }
   assert.equal(workerStarts.length, 1, "配置保存过程中只使用一个扩展后台实例");
   console.log("定时器实测记录", await restoredWorker.evaluate(() => globalThis.intervalAlarmTrace));
