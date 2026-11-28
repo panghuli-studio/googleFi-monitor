@@ -204,6 +204,11 @@ export function telegramEnabled(db: DB): boolean {
   return getSetting(db, "telegram_enabled") !== "0";
 }
 
+/** The user's notification switch; separate from `telegram_enabled`, which the service constructor rewrites on every start. */
+export function notifyEnabled(db: DB): boolean {
+  return telegramEnabled(db) && getSetting(db, "notify_enabled") !== "0";
+}
+
 export function getNumberSetting(db: DB, key: string, fallback: number): number {
   const v = getSetting(db, key);
   return v === null ? fallback : Number(v);

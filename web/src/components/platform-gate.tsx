@@ -60,6 +60,9 @@ function noticeFromUrl(): LoginNotice {
   return params.get("error") === "access_denied" ? "denied" : "failed"
 }
 
+/** 从插件打开的确认页登录后要回到同一个请求，Google 往返会丢掉 # 部分。 */
+const pairHash = () => (/^#\/pair\?id=[a-f0-9]{48}$/.test(location.hash) ? location.hash : "")
+
 const NOTICE_TEXT: Record<Exclude<LoginNotice, "">, string> = {
   denied: "这个 Google 账号不在白名单里，请联系管理员添加",
   failed: "登录没有完成",
@@ -79,7 +82,7 @@ function PlatformSignIn({ status }: { status: PlatformStatus }) {
   const signIn = async (token: string) => {
     setBusy(true)
     try {
-      const response = await fetch("/api/auth/sign-in/social", { method: "POST", headers: { "content-type": "application/json", "x-captcha-response": token }, body: JSON.stringify({ provider: "google", callbackURL: "/", errorCallbackURL: "/?auth=error" }) })
+      const response = await fetch("/api/auth/sign-in/social", { method: "POST", headers: { "content-type": "application/json", "x-captcha-response": token }, body: JSON.stringify({ provider: "google", callbackURL: `/${pairHash()}`, errorCallbackURL: `/?auth=error${pairHash()}` }) })
       const data = await response.json()
       if (!response.ok || typeof data.url !== "string") throw new Error("无法登录，请重试")
       const target = new URL(data.url)

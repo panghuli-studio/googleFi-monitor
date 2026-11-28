@@ -108,8 +108,8 @@ try {
         await page.getByRole("button", { name: /^复制平台地址/ }).waitFor();
         status = { ...status, user: { id: "member", email: "member@example.test", admin: false } };
         await page.reload();
-        await page.getByRole("tab", { name: /^基本设置/ }).click();
-        await page.getByRole("heading", { name: "通知机器人", exact: true }).waitFor();
+        await page.getByRole("switch", { name: "通知", exact: true }).click();
+        await page.getByRole("dialog").getByRole("heading", { name: "开启通知", exact: true }).waitFor();
         assert.equal(await page.getByRole("heading", { name: "内测白名单", exact: true }).count(), 0);
         assert.deepEqual(errors, []);
         await context.close();

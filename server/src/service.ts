@@ -11,7 +11,7 @@ import { flushRelayMessages } from "./relay.ts";
 import { LoginSession } from "./login.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
 import { isStale } from "./rules.ts";
-import { boundAccountId, configReadiness, ensureAccount, getSetting, listCards, loadConfig, now, setLoginOk, setSetting, telegramEnabled } from "./store.ts";
+import { boundAccountId, configReadiness, ensureAccount, getSetting, listCards, loadConfig, now, setLoginOk, setSetting, telegramEnabled, notifyEnabled } from "./store.ts";
 
 /** Marks stale cards; runs on its own timer so a stuck collection loop is still detected. */
 export function checkStaleness(db: DB, nowSec = now()) {
@@ -109,7 +109,7 @@ export class Service {
     if (!this.allowed()) return;
     try {
       await flushOutbox(this.db, this.sender);
-      if (telegramEnabled(this.db)) await flushRelayMessages(this.db, this.sender);
+      if (notifyEnabled(this.db)) await flushRelayMessages(this.db, this.sender);
     } catch (err) {
       console.error("发送通知失败", err instanceof Error ? err.message : err);
     }

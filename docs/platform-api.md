@@ -15,6 +15,12 @@
 
 管理员页面的配对码和配对后插件凭据以随机租户标识加 `.` 前缀。平台按此前缀选择用户数据库，然后仍由原 relay 的一次性配对码、凭据散列进行校验。前缀只用于路由，不构成授权；更换前缀不能取得他人的数据。移出白名单立即拒绝 relay 请求。
 
+### 网站确认配对（`#/pair`）
+
+插件用 `POST /relay/pair/start`（头 `x-googlefi-environment`，body `{label}`）发起请求，得到 `id`、4 位核对码 `code`、只有插件持有的 `deviceSecret`、10 分钟有效期和 `verificationUrl`（`/#/pair?id=…`）。请求只存在平台进程内存里，重启后插件重新发起。
+
+用户在浏览器打开 `verificationUrl`，登录后 `GET /api/pair/:id` 读取；第一个读取的登录会话成为该请求的所有者，其他会话得到 403。`POST /api/pair/:id/approve`（body `{code, confirmed:true}`）或 `/deny`（body `{code}`）必须带正确的核对码并遵守同源检查。批准时在该用户的租户里走原 `issueRelayPairing` 和 `/relay/pair` 生成客户端，并**开启该用户的托管开关**；插件用 `GET /relay/pair/:id`（头 `Authorization: Device <deviceSecret>`）轮询，得到 `pending`(202)、`denied`、`expired` 或一次性的 `approved` 凭据 `{token, clientId, botUsername}`，取走后请求删除。
+
 官方机器人的邀请 `start` 参数加随机租户标识与 `_` 前缀，最长 59 个字符，低于 Telegram 的 64 字符限制。官方机器人只有一个轮询消费者，邀请绑定及 `/usage` 在每次消息处理时重新检查白名单和联系人授权。自配机器人仅轮询所属用户数据库。
 
 ## 机器人选择
