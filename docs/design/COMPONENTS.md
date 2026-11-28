@@ -34,6 +34,7 @@
 | 卡告警开关（卡行铃铛） | 业务组件 `card-alert-toggle.tsx`：`Button`（`ghost`、`icon-lg`）+ `Tooltip`，图标 lucide `Bell` / `BellOff` | 每张卡立即生效的开关；开启为绿色铃铛，关闭为灰色划线铃铛且该卡完全静音 | 不加确认框；不放进编辑弹窗 | `aria-pressed`、`aria-label` 告警、tooltip 写当前状态、命中区 36px、保存失败回滚并提示 |
 | 外观菜单（全局顶栏） | 业务组件 `appearance-menu.tsx`：`DropdownMenu` + `DropdownMenuRadioGroup`（`closeOnClick`）+ `Button` `ghost` `icon`，图标 lucide `Monitor` / `Sun` / `Moon` | 全局顶栏标题行右侧，切换颜色模式 | 不放进基本设置；不手写 `<select>` | `aria-label` 外观、当前项 `aria-checked`、键盘方向键、选后立即生效并收起 |
 | 托管卡片（基本设置，网页版） | 业务组件 `hosting-card.tsx`：`Switch`（`aria-label` 托管）+ `Tooltip` + `Button`；状态行是 `role=img` 的图标加文字 | 服务器托管采集开关，开启后三项状态 | 扩展形态不渲染 | 开关保存中禁用、失败 toast、登录失效盾牌变红且可点 |
+| 托管状态与通知（概览页头，网页版） | 业务组件 `notify-controls.tsx`：托管 chip 是 `Button`（`render` 为链接）+ `Tooltip`；通知 `Switch` + `Label`；机器人 chip 同设置页的 Telegram 按钮，只在通知开启时出现；关闭用 `AlertDialog`，开启用 `Dialog` + `RadioGroup`（官方机器人 / 我的机器人，后者展开 token `Input`） | 网站本身就是托管平台，托管 chip 只读不带开关；开关写 `PUT /api/notify`，机器人写 `PUT /api/platform/bot` | 扩展形态不渲染 | 开关聚焦、`aria-labelledby`；token 格式错或服务端拒绝时对话框内一行错误且不关闭；提交中禁用 |
 | 加载占位 | `Skeleton` | 首次加载、无缓存时 | 已有缓存时保留旧数据并显示更新中 | 与真实布局同尺寸，避免跳动 |
 
 ## 通用规则
