@@ -46,14 +46,23 @@ export interface CardRow extends CardConfig {
 
 export const now = () => Math.floor(Date.now() / 1000);
 
+interface SecretSettingsCodec { seal(value: string, key: string): string; open(value: string, key: string): string }
+const secretSettings = new WeakMap<DB, SecretSettingsCodec>();
+const encryptedKeys = new Set(["storage_state", "telegram_token"]);
+export function configureSecretSettings(db: DB, codec: SecretSettingsCodec) { secretSettings.set(db, codec); }
+
 export function getSetting(db: DB, key: string): string | null {
   const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
-  return row?.value ?? null;
+  const codec = secretSettings.get(db);
+  return row && codec && encryptedKeys.has(key) ? codec.open(row.value, key) : row?.value ?? null;
 }
 
 export function setSetting(db: DB, key: string, value: string | null) {
   if (value === null) db.prepare("DELETE FROM settings WHERE key = ?").run(key);
-  else db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
+  else {
+    const codec = secretSettings.get(db);
+    db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, codec && encryptedKeys.has(key) ? codec.seal(value, key) : value);
+  }
 }
 
 /** Placeholder id while a login or cards exist but no Fi account has been identified yet. */
@@ -197,6 +206,11 @@ export function takeTelegramToken(db: DB): string | null {
 
 export function telegramEnabled(db: DB): boolean {
   return getSetting(db, "telegram_enabled") !== "0";
+}
+
+/** The user's notification switch; separate from `telegram_enabled`, which the service constructor rewrites on every start. */
+export function notifyEnabled(db: DB): boolean {
+  return telegramEnabled(db) && getSetting(db, "notify_enabled") !== "0";
 }
 
 export function getNumberSetting(db: DB, key: string, fallback: number): number {

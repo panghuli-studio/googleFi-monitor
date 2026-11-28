@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
 import { FaqTab } from "@/components/faq-page";
+import { HostedOverview } from "@/components/extension-hosting";
 import { Overview } from "@/components/overview";
 import { ContactsTab } from "@/components/contacts-tab";
 import { EventsTab } from "@/components/events-tab";
@@ -40,7 +41,11 @@ const needsAttention = (
   state: AppState,
   telegramError?: string | null,
 ) =>
-  id === "overview"
+  state.hosting?.enabled
+    ? (id === "overview" &&
+        Boolean(state.hosting.snapshot?.accounts.some((a) => a.loginOk === false))) ||
+      (id === "overview" && Boolean(state.hosting.error))
+    : id === "overview"
     ? state.accounts.some((a) => a.loginOk === false) ||
       state.cards.some((c) => c.status === "unavailable")
     : id === "settings"
@@ -131,7 +136,7 @@ export function Options() {
             ◉
           </span>
           <strong className="text-lg">Google Fi Monitor</strong>
-          <span className="text-[0.8125rem] text-muted-foreground">0.1.0</span>
+          <span className="text-[0.8125rem] text-muted-foreground">0.1.0{state?.environment ? ` · ${state.environment.label}` : ""}</span>
         </div>
         <AppearanceMenu mode={theme} onChange={setTheme} />
       </header>
@@ -183,8 +188,8 @@ export function Options() {
           ) : (
             <>
               <TabsContent value="overview">
-                <Overview
-                  toolbar={
+                {state.hosting?.enabled ? (
+                  <div className="flex flex-col gap-6">
                     <PluginToolbar
                       notificationRequest={notificationRequest}
                       state={state}
@@ -192,22 +197,35 @@ export function Options() {
                       telegramError={browserStatus?.telegramError}
                       addAccount={() => setLogin(true)}
                     />
-                  }
-                  scanAccount={(id) => void scanAccount(id)}
-                  state={state}
-                  refresh={refresh}
-                  goTo={goTo}
-                  focus={focus}
-                  collect={() => void collect()}
-                  collecting={collecting}
-                  addAccount={() => setLogin(true)}
-                />
+                    <HostedOverview state={state} refresh={refresh} />
+                  </div>
+                ) : (
+                  <Overview
+                    toolbar={
+                      <PluginToolbar
+                        notificationRequest={notificationRequest}
+                        state={state}
+                        refresh={refresh}
+                        telegramError={browserStatus?.telegramError}
+                        addAccount={() => setLogin(true)}
+                      />
+                    }
+                    scanAccount={(id) => void scanAccount(id)}
+                    state={state}
+                    refresh={refresh}
+                    goTo={goTo}
+                    focus={focus}
+                    collect={() => void collect()}
+                    collecting={collecting}
+                    addAccount={() => setLogin(true)}
+                  />
+                )}
               </TabsContent>
               <TabsContent value="contacts">
-                <ContactsTab state={state} refresh={refresh} goTo={goTo} />
+                {state.hosting?.enabled ? <p>托管中的联系人请在网页版后台管理。</p> : <ContactsTab state={state} refresh={refresh} goTo={goTo} />}
               </TabsContent>
               <TabsContent value="events">
-                <EventsTab state={state} />
+                {state.hosting?.enabled ? <p>托管中的提醒记录请在网页版后台查看。</p> : <EventsTab state={state} />}
               </TabsContent>
 
               <TabsContent value="faq">

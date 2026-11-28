@@ -1,0 +1,22 @@
+/* 只新增，不改 proto.css */
+.ad-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.ad-row { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.ad-row:first-child { border-top: 0; }
+.ad-row .em { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ad-row .acts { display: flex; align-items: center; gap: var(--s1); flex: none; }
+.ad-row .acts .btn.icon[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.btn.icon.delbtn:hover:not([aria-disabled="true"]), .btn.icon.delbtn:focus-visible:not([aria-disabled="true"]) { color: var(--bad); background: var(--bad-bg); }
+.ad-form { display: grid; gap: var(--s2); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.ad-form .row { align-items: flex-start; }
+.ad-form label { display: grid; gap: var(--s1); flex: 1; min-width: 0; font-size: var(--t-sm); color: var(--fg-2); }
+.ad-form input { min-height: 40px; padding: 0 var(--s3); border-radius: var(--r); border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: 1rem; width: 100%; }
+.ad-form input[aria-invalid="true"] { border-color: var(--bad); }
+.ad-form .err { display: flex; align-items: center; gap: var(--s2); color: var(--bad); font-size: var(--t-sm); }
+.ad-form .acts { display: flex; gap: var(--s1); margin-top: 22px; }
+.ad-dlg { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--fg); padding: var(--s5); max-width: 400px; width: calc(100% - 32px); }
+.ad-dlg::backdrop { background: rgb(0 0 0 / .5); }
+.ad-dlg h2 { font-size: var(--t-lg); margin-bottom: var(--s2); }
+.ad-dlg .btns { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s5); }
+.btn.danger-solid { background: var(--bad-solid); border-color: var(--bad-solid); color: #fff; }
+.ad-sk { background: var(--surface-2); border-radius: var(--r); height: 96px; }
+@media (max-width: 760px) { .ad-main { padding: 0; } }

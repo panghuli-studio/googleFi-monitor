@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { loadEnvironmentDatabase } from "../../extension/src/environment-storage.ts";
-import { readFileSync } from "node:fs";
-import type { HostingEnvironment } from "../src/environment-protocol.ts";
-const profiles = JSON.parse(readFileSync(new URL("../../config/hosting-environments.json", import.meta.url), "utf8")) as Record<string, HostingEnvironment>;
-const environmentProfile = (environment: string) => profiles[environment];
+import { TelegramRelay } from "../../extension/src/telegram-relay.ts";
+import { environmentProfile } from "../src/environment.ts";
 import { setSetting, getSetting } from "../src/store.ts";
 
 const profile = environmentProfile("test");
@@ -38,3 +36,17 @@ test("only a matching legacy test connection migrates, without deleting legacy d
   }
 });
 
+test("a different environment is rejected before a pairing code or credential is transmitted", async () => {
+  const db = await openPortableDb();
+  let calls = 0;
+  const relay = new TelegramRelay(db, async () => {}, async () => { calls++; return Response.json(environmentProfile("production")); }, profile);
+  await assert.rejects(relay.pair(environmentProfile("production").origin, "private-pairing-code"), /仅可连接/);
+  assert.equal(calls, 0);
+  await assert.rejects(relay.pair(profile.origin, "private-pairing-code"), /环境不匹配/);
+  assert.equal(calls, 1, "only the public environment handshake was fetched");
+  setSetting(db, "telegram_relay_url", environmentProfile("production").origin);
+  setSetting(db, "telegram_relay_token", "private-credential");
+  await assert.rejects(relay.call("/relay/hosting"), /重新配对/);
+  assert.equal(calls, 1);
+  db.close();
+});
