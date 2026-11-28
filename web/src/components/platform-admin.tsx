@@ -14,7 +14,6 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
-const CAP = 500
 const MAX_TAGS = 5
 const TAG_LEN = 10
 
@@ -140,7 +139,7 @@ export function AdminAllowlist() {
         </li>
       })}
       {editing === "new" && <li className="border-b py-2.5 last:border-b-0"><MemberRow member={null} names={names} onCancel={() => setEditing(null)} onSaved={(email) => saved(`已添加 ${email}`)} /></li>}
-      {!editing && entries.length < CAP && <li className="flex justify-end pt-2"><IconButton tip="member_add" label="添加成员" size="icon" icon={<Plus />} onClick={() => setEditing("new")} /></li>}
+      {!editing && <li className="flex justify-end pt-2"><IconButton tip="member_add" label="添加成员" size="icon" icon={<Plus />} onClick={() => setEditing("new")} /></li>}
     </ul>
     <AlertDialog open={Boolean(removing)} onOpenChange={(open) => { if (!open && !busy) setRemoving(null) }}>
       <AlertDialogContent>
