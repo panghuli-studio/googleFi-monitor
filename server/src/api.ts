@@ -4,6 +4,9 @@ import { hostingEnabled, setHostingEnabled } from "./hosting.ts";
 import { createRelayApi, issueRelayPairing } from "./relay.ts";
 export { buildState, type CardStatus, type LoginController } from "./api-core.ts";
 
+// 静态导出只生成 privacy.html，商店要求的隐私政策网址是无后缀的 /privacy。
+export const serveWeb = (root: string) => serveStatic({ root, rewriteRequestPath: (path) => /^\/privacy\/?$/.test(path) ? "/privacy.html" : path });
+
 export function createApp(svc: ApiService, login: LoginController, metrics: Metrics, staticRoot: string, opts: { ops?: boolean } = {}) {
   const app = createApi(svc, login, metrics, opts);
   app.post("/api/telegram/relay/pairing", (c) => {
@@ -28,6 +31,6 @@ export function createApp(svc: ApiService, login: LoginController, metrics: Metr
     return c.json({ enabled: body.enabled });
   });
   app.route("/relay", createRelayApi(svc.db, () => svc.bot.syncCommands()));
-  app.use("/*", serveStatic({ root: staticRoot }));
+  app.use("/*", serveWeb(staticRoot));
   return app;
 }
