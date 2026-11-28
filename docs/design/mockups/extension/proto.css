@@ -396,11 +396,11 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 .menupanel button.mi svg[data-ck] { left: auto; right: 10px; color: var(--ok); }
 .page-head .menupanel { min-width: 160px; }
 
-/* 卡行告警铃铛：开为次要色铃铛，关为灰色划线铃铛；与连接图标成一组，主卡行用占位对齐 */
+/* 卡行告警铃铛：开为绿色铃铛，关为灰色划线铃铛；与连接图标成一组，主卡行用占位对齐 */
 td.cn { text-align: right; }
 .cg { display: inline-flex; align-items: center; justify-content: flex-end; }
 .cslot { display: inline-block; width: 36px; height: 36px; flex: none; }
-.btn.bellbtn { color: var(--fg-2); }
+.btn.bellbtn { color: var(--ok); }
 .btn.bellbtn.off { color: var(--fg-2); opacity: .55; }
 /* 告警开启是绿色，和登录、识别联系人一样用颜色表示开着（用户 2026-11-27，与 PR #81 一致） */
 .btn.bellbtn.tone-ok { color: var(--ok); }
