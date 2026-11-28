@@ -1,5 +1,7 @@
 # 架构
 
+> 本文描述采集、解析、规则、联系人与 Telegram 这些共用核心，以及 `serve` 单用户入口和本机扩展。托管平台（Google 登录、白名单、租户隔离、网站确认配对）见 [hosting.md](hosting.md)、[platform-api.md](platform-api.md)、[platform-auth.md](platform-auth.md)；下文「安全」中“网站本身没有登录”只适用于 `serve`。
+
 ## 范围
 
 监控一个 Google Fi 账号下的主卡和 data-only SIM（下称副卡），按 Fi 账期逐卡统计用量，到阈值用 Telegram 通知。所有业务配置在管理页面修改，存在 SQLite。

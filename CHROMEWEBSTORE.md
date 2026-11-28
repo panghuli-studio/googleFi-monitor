@@ -142,4 +142,4 @@ Telegram 连接弹窗仅在基本设置中打开，只显示 Telegram 连接内�
 
 ## 插件界面验收
 
-插件按 `docs/design/mockups/hosted/ext.html` 实现四项文字导航和概览页头设置。生产与测试包的官方后台地址及本地数据库分开，生产产物不含测试内网地址，不新增默认网站权限。本草稿不能上传商店。详见 `docs/plugin-approved-ui.md`。
+插件按 `docs/design/mockups/hosted/ext.html` 实现四项文字导航和概览页头设置。生产与测试包的官方后台地址及本地数据库分开，生产产物不含测试内网地址，不新增默认网站权限。本草稿不能上传商店。详见 `docs/extension-ui.md`。
