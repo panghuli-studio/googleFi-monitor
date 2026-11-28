@@ -6,8 +6,7 @@ import { Mutex } from "async-mutex";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
-import { serveStatic } from "@hono/node-server/serve-static";
-import { createApp } from "./api.ts";
+import { createApp, serveWeb } from "./api.ts";
 import { BotRunner, commandPlan, handleIncomingMessage, NOT_INVITED, type BotController, type Command } from "./bot.ts";
 import { openDataDb } from "./db.ts";
 import { createOpsApp } from "./api-core.ts";
@@ -405,7 +404,7 @@ export class HostingPlatform {
     });
     app.get("/healthz", (c) => c.notFound());
     app.get("/metrics", (c) => c.notFound());
-    app.use("/*", serveStatic({ root: this.options.staticRoot }));
+    app.use("/*", serveWeb(this.options.staticRoot));
     return app;
   }
 
