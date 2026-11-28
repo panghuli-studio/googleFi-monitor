@@ -9,7 +9,6 @@ import { createHostingApi } from "../src/hosting-api.ts";
 import { loadEnvironmentDatabase, environmentDatabaseKey } from "../src/environment-storage.ts";
 import { hostingEnvironment } from "../src/environment.ts";
 import { BrowserMonitor } from "../src/service.ts";
-import { relayOrigin } from "../src/telegram-relay.ts";
 import { LoginFlow } from "../src/login-flow.ts";
 
 /** Toolbar badge: how many cards need attention (warning, limit reached, unavailable) plus open alerts. */
@@ -69,14 +68,24 @@ async function initialize() {
     try { await svc.pollNow(); return c.json({ telegramError: getSetting(db, "telegram_error") }); }
     catch (error) { const message = getSetting(db, "telegram_error"); return c.json({ error: message, telegramError: message }, error instanceof GrammyError && error.error_code === 409 ? 409 : 503); }
   });
-  app.put("/api/browser/relay", async (c) => {
+  app.post("/api/browser/hosting/pair", async (c) => {
     try {
-      const { url, code } = await c.req.json<{ url: string; code: string }>();
-      const result = await svc.connection.pair(url, code, { telegram: false });
-      await svc.schedule();
-      return c.json({ ok: true, ...result });
-    } catch (error) { return c.json({ error: error instanceof TypeError ? "无法连接后台，请检查网页版地址和浏览器网络" : error instanceof Error ? error.message : "无法连接后台" }, 400); }
+      const request = await svc.connection.startDevicePair();
+      await browser.tabs.create({ url: request.verificationUrl, active: true });
+      return c.json(request);
+    } catch (error) { return c.json({ error: error instanceof TypeError ? "无法连接官方后台，请检查浏览器网络" : error instanceof Error ? error.message : "无法发起连接" }, 400); }
   });
+  app.get("/api/browser/hosting/pair", async (c) => {
+    try {
+      const result = await svc.connection.pollDevicePair();
+      if (result.status === "approved") {
+        await svc.exclusive(() => svc.hosting.setEnabled(true));
+        await svc.schedule();
+      }
+      return c.json(result);
+    } catch (error) { return c.json({ error: error instanceof TypeError ? "无法连接官方后台，请检查浏览器网络" : error instanceof Error ? error.message : "无法完成连接" }, 400); }
+  });
+  app.delete("/api/browser/hosting/pair", async (c) => { await svc.connection.cancelDevicePair(); return c.json({ ok: true }); });
   app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: primaryAccount(db)?.loginOk === true }));
   app.post("/api/browser/detect", async (c) => {
     const tabs = await browser.tabs.query({ url: "https://fi.google.com/account*" });
@@ -123,13 +132,10 @@ export default defineBackground(() => {
       return false;
     }
     let permission: Promise<boolean> | undefined;
-    if (message.path === "/api/browser/relay" && message.method === "PUT") {
-      try { permission = browser.permissions.request({ origins: [`${relayOrigin(message.body?.url)}/*`] }); }
-      catch { reply({ status: 400, data: { error: "请输入网页版的 HTTPS 首页地址" } }); return false; }
-    }
+    if (message.path === "/api/browser/hosting/pair" && message.method === "POST") permission = browser.permissions.request({ origins: [`${hostingEnvironment.origin}/*`] });
     void (async () => {
       try {
-        if (permission && !await permission) { reply({ status: 403, data: { error: "需要允许访问这个后台地址才能连接" } }); return; }
+        if (permission && !await permission) { reply({ status: 403, data: { error: "需要允许访问官方后台才能开启托管" } }); return; }
         const { svc, app } = await ready;
         if (typeof message.path !== "string" || !message.path.startsWith("/api/")) throw new Error("接口路径无效");
         if (message.path === "/api/state") void svc.syncTelegram();

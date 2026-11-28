@@ -44,11 +44,11 @@ try {
   context = await launch();
   for (const [environment, id] of ids) {
     const page = await context.newPage();
-    await page.goto(`chrome-extension://${id}/options.html#settings`);
+    await page.goto(`chrome-extension://${id}/options.html`);
     const response = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
     assert.equal(response.data.environment.environment, environment);
     assert.deepEqual(response.data.accounts.map((a) => a.name), [environment === "test" ? "测试账号" : "生产账号"]);
-    await page.getByRole("heading", { name: `托管 · ${environment === "test" ? "测试环境" : "生产环境"}`, exact: true }).waitFor();
+    await page.locator("header").getByText(`· ${environment === "test" ? "测试环境" : "生产环境"}`).waitFor();
   }
   console.log("测试和生产扩展同时安装、不同安装ID、独立数据库和环境标签验证通过");
 } finally {

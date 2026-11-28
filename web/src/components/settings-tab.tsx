@@ -4,7 +4,6 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, Send } from "lucide-react"
 
-import { ExtensionHostingCard } from "@/components/extension-hosting"
 import { TelegramStep } from "@/components/telegram-step"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -41,7 +40,6 @@ export function SettingsTab({ state, refresh, telegramError }: {
 
   return (
     <div className="flex flex-col gap-6">
-      {isExtensionRuntime() && <ExtensionHostingCard state={state} refresh={refresh} />}
       {!state.hosting?.enabled && state.telegram.enabled && (
       <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
         <h2 className="text-lg font-semibold">告警设置</h2>
