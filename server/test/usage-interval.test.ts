@@ -45,13 +45,13 @@ test("the extension reschedules its collection alarm using the configured minute
     async clearAlarm(name) { alarms.delete(name); },
   });
   await monitor.schedule();
-  assert.equal(alarms.get("monitor:collect"), 360);
+  assert.equal(alarms.get(`monitor:collect:${ACCOUNT}`), 360);
   for (const minutes of [7, 1, 90]) {
     const config = loadConfig(db);
     config.intervalHours = minutes / 60;
     saveConfig(db, config, currentVersion(db));
     await monitor.schedule();
-    assert.equal(alarms.get("monitor:collect"), minutes);
+    assert.equal(alarms.get(`monitor:collect:${ACCOUNT}`), minutes);
     assert.equal(alarms.get("monitor:maintenance"), 0.5);
   }
   let release!: () => void;
@@ -59,7 +59,7 @@ test("the extension reschedules its collection alarm using the configured minute
   const blocked = new Promise<void>((resolve) => { release = resolve; });
   const writingOldInterval = new Promise<void>((resolve) => { entered = resolve; });
   monitor.host.alarm = async (name, minutes) => {
-    if (name === "monitor:collect" && minutes === 90) { entered(); await blocked; }
+    if (name === `monitor:collect:${ACCOUNT}` && minutes === 90) { entered(); await blocked; }
     alarms.set(name, minutes);
   };
   const oldSchedule = monitor.schedule();
@@ -70,6 +70,6 @@ test("the extension reschedules its collection alarm using the configured minute
   const latestSchedule = monitor.schedule();
   release();
   await Promise.all([oldSchedule, latestSchedule]);
-  assert.equal(alarms.get("monitor:collect"), 1, "延迟完成的旧计划不能覆盖最后保存的更新间隔");
+  assert.equal(alarms.get(`monitor:collect:${ACCOUNT}`), 1, "延迟完成的旧计划不能覆盖最后保存的更新间隔");
   db.close();
 });

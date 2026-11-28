@@ -116,7 +116,7 @@ test("hosted mode stops all local Telegram work and does not send the local toke
   await assert.rejects(s.svc.collectNow(), /请先连接网页版后台/, "hosted collection reads the platform, never Telegram or Fi");
   assert.equal(s.requests.length, before);
   assert.equal(s.alarms.has("monitor:telegram"), false);
-  assert.equal(s.alarms.has("monitor:collect"), false);
+  assert.equal([...s.alarms.keys()].some((name) => name.startsWith("monitor:collect")), false);
   assert.equal((await s.configure(nextToken)).status, 400);
   assert.equal(getSetting(s.db, "telegram_token"), token);
 });
@@ -189,9 +189,10 @@ test("a newly accepted owner invitation schedules collection without opening a s
   setSetting(s.db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
   s.db.prepare("UPDATE contacts SET chat_id = NULL WHERE key = 'admin'").run();
   await s.svc.schedule();
-  assert.equal(s.alarms.has("monitor:collect"), false);
+  const collectAlarm = `monitor:collect:${encodeURIComponent(ACCOUNT)}`;
+  assert.equal(s.alarms.has(collectAlarm), false);
   const invite = issueInvite(s.db, "admin");
   s.updates.push(message(1, 1001, `/start ${invite.token}`));
   await s.svc.pollNow();
-  assert.equal(s.alarms.get("monitor:collect"), cfg.intervalHours * 60);
+  assert.equal(s.alarms.get(collectAlarm), cfg.intervalHours * 60);
 });

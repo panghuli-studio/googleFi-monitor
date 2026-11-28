@@ -304,6 +304,7 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE telegram_replies ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE telegram_replies ADD COLUMN next_attempt_at INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE telegram_replies ADD COLUMN last_error TEXT;`,
+  `ALTER TABLE accounts ADD COLUMN collect_interval_minutes INTEGER CHECK (collect_interval_minutes IS NULL OR collect_interval_minutes IN (0,15,30,60,360));`,
 ];
 
 

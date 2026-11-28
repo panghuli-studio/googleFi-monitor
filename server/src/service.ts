@@ -10,32 +10,36 @@ import { BotRunner, type BotController } from "./bot.ts";
 import { flushRelayMessages } from "./relay.ts";
 import { LoginSession } from "./login.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
-import { isStale } from "./rules.ts";
-import { boundAccountId, configReadiness, ensureAccount, getSetting, listCards, loadConfig, now, setLoginOk, setSetting, telegramEnabled, notifyEnabled } from "./store.ts";
+import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "./account-schedule.ts";
+import { boundAccountId, configReadiness, ensureAccount, getSetting, listAccounts, listCards, loadConfig, now, setLoginOk, setSetting, telegramEnabled, notifyEnabled } from "./store.ts";
 
 /** Marks stale cards; runs on its own timer so a stuck collection loop is still detected. */
 export function checkStaleness(db: DB, nowSec = now()) {
+  const enabled = listAccounts(db).filter((account) => accountIntervalMinutes(db, account) !== null);
+  for (const account of listAccounts(db)) if (accountIntervalMinutes(db, account) === null) closeIncident(db, "stale", account.id, "已关闭自动更新，停止检查采集有效期。");
+  if (!enabled.length) { closeIncident(db, "not_ready", "config", "已关闭自动更新。"); return; }
   const readiness = configReadiness(db);
-  if (!readiness.ready) {
+  if (!readiness.ready && !listAccounts(db).some((account) => accountReadiness(db, account).ready)) {
     const collectedBefore = db.prepare("SELECT 1 FROM rounds WHERE ok = 1 LIMIT 1").get();
     if (collectedBefore) openIncident(db, "not_ready", "config", `配置未就绪，采集已暂停：${readiness.missing.join("；")}。`);
     return;
   }
   closeIncident(db, "not_ready", "config", "配置已就绪，采集恢复。");
-  const cfg = loadConfig(db);
-  const cards = listCards(db);
+  const active = new Set(listAccounts(db).filter((account) => accountReadiness(db, account).ready || accountIntervalMinutes(db, account) === null).map((account) => account.id));
+  const cards = listCards(db).filter((card) => active.has(card.accountId));
   const stale = new Map<string, string[]>(cards.map((c) => [c.accountId, []]));
   for (const card of cards) {
     if (card.disconnected) continue;
     const st = db.prepare("SELECT last_success_at FROM card_state WHERE card_id = ?").get(card.id) as { last_success_at: number | null } | undefined;
-    if (isStale(st?.last_success_at ?? null, card.firstConfiguredAt, nowSec, cfg.intervalHours, cfg.timeoutMinutes)) stale.get(card.accountId)!.push(card.displayName);
+    if (cardIsStale(db, card, st?.last_success_at ?? null, nowSec)) stale.get(card.accountId)!.push(card.displayName);
   }
   db.transaction(() => {
     for (const [accountId, names] of stale) {
       if (names.length) {
-        openIncident(db, "stale", accountId, `以下卡超过 ${2 * cfg.intervalHours} 小时加超时时间没有成功采集：${names.join("、")}。`);
+        openIncident(db, "stale", accountId, `以下卡超过账号更新间隔的两倍加超时时间没有成功采集：${names.join("、")}。`);
       } else {
-        closeIncident(db, "stale", accountId, "所有卡已恢复成功采集。");
+        const account = listAccounts(db).find((account) => account.id === accountId);
+        closeIncident(db, "stale", accountId, account && accountIntervalMinutes(db, account) === null ? "已关闭自动更新，停止检查采集有效期。" : "所有卡已恢复成功采集。");
       }
     }
   })();
@@ -97,10 +101,22 @@ export class Service {
     });
   }
 
-  async collectNow(): Promise<RoundResult> {
+  async collectNow(accountId?: string): Promise<RoundResult> {
     if (!this.allowed()) return { ok: false, error: "托管访问权限已撤销" };
-    const result = await this.exclusive(() => collectRound(this.db, this.fetcher));
+    const result = await this.exclusive(() => collectRound(this.db, this.fetcher, undefined, accountId ? [accountId] : undefined));
     this.lastRound = { ...result, at: now() };
+    if (this.started) this.schedule();
+    void this.flush();
+    return result;
+  }
+
+  async collectAutomatic(accountId?: string): Promise<RoundResult> {
+    const result = await this.exclusive(() => {
+      const ids = dueAccountIds(this.db, now(), accountId);
+      return ids.length ? collectRound(this.db, this.fetcher, undefined, ids) : Promise.resolve({ ok: true, cards: 0 });
+    });
+    this.lastRound = { ...result, at: now() };
+    if (this.started) this.schedule();
     void this.flush();
     return result;
   }
@@ -133,31 +149,20 @@ export class Service {
     this.schedule();
   }
 
-  /** Re-plans the next collection from the last successful round; call after config changes. */
   schedule() {
     if (this.stopped) return;
     if (this.nextRun) clearTimeout(this.nextRun);
-    const { ready } = configReadiness(this.db);
-    const interval = loadConfig(this.db).intervalHours * 3600;
-    const last = this.db.prepare("SELECT MAX(started_at) AS t FROM rounds WHERE ok = 1").get() as { t: number | null };
-    const lastAttempt = this.db.prepare("SELECT MAX(started_at) AS t FROM rounds").get() as { t: number | null };
-    let delay: number;
-    if (!ready) delay = 60;
-    else if (last.t === null || now() - last.t >= interval) {
-      // Failed rounds retry after a quarter of the interval instead of hammering Google.
-      const sinceAttempt = lastAttempt.t === null ? Infinity : now() - lastAttempt.t;
-      delay = sinceAttempt >= interval / 4 ? 0 : interval / 4 - sinceAttempt;
-    } else delay = interval - (now() - last.t);
+    const time = now();
+    const enabled = listAccounts(this.db).filter((account) => accountIntervalMinutes(this.db, account) !== null);
+    const deadlines = enabled.map((account) => accountCollectionAt(this.db, account, time)).filter((at): at is number => at !== null);
+    // Telegram invitation redemption can make an account ready without a configuration write.
+    if (deadlines.length < enabled.length) deadlines.push(time + 60);
+    if (!deadlines.length) { this.nextRun = null; return; }
     this.nextRun = setTimeout(async () => {
-      if (this.allowed() && configReadiness(this.db).ready) {
-        try {
-          await this.collectNow();
-        } catch (err) {
-          console.error("采集失败", err instanceof Error ? err.message : err);
-        }
-      }
-      this.schedule();
-    }, Math.max(1, delay) * 1000);
+      if (!this.allowed()) { this.schedule(); return; }
+      try { await this.collectAutomatic(); }
+      catch (err) { console.error("采集失败", err instanceof Error ? err.message : err); this.schedule(); }
+    }, Math.max(1, Math.min(...deadlines) - time) * 1000);
   }
 
   /** Only a running server polls Telegram; tests and one-shot CLI commands must not. */
