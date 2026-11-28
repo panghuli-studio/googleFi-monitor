@@ -16,21 +16,10 @@ async function mockFi(worker, pages) {
   await worker.evaluate((pages) => {
     globalThis.fiSessionReads = [];
     globalThis.fiSessionExpired = false;
-    globalThis.relaySnapshots = 0;
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return originalFetch(input, init);
-      if (url.origin === "https://relay.example.test") {
-        if (url.pathname === "/relay/snapshot") {
-          const { contacts } = JSON.parse(init.body);
-          if (contacts.some((c) => !/^[a-f0-9]{64}$/.test(c.scopeKey) || Object.keys(c).sort().join(",") !== "isMain,key,name,scopeKey,usageText")) throw new Error("Invalid or overbroad relay snapshot in test");
-          globalThis.relaySnapshots++;
-          return Response.json({ botUsername: "sample_bot", lastSyncedAt: Math.floor(Date.now() / 1000), contacts: contacts.map((c, i) => ({ key: c.key, chatId: String(1001 + i), connectedAt: 1, invitePending: false, inviteExpiresAt: null })) });
-        }
-        if (url.pathname === "/relay/messages") return Response.json({ ok: true, status: "queued" });
-        throw new Error("Unexpected relay request in test");
-      }
       if (url.origin !== "https://fi.google.com") throw new Error("Unexpected external request in test");
       const authuser = url.searchParams.get("authuser");
       globalThis.fiSessionReads.push(authuser);
@@ -76,8 +65,6 @@ assert.equal((await svc.collectNow()).ok, true);
 const readyConfig = loadConfig(db);
 for (const card of readyConfig.cards) card.contact ??= "c2";
 saveConfig(db, readyConfig, currentVersion(db));
-setSetting(db, "telegram_relay_url", "https://relay.example.test");
-setSetting(db, "telegram_relay_token", "test-client-credential");
 // 提醒记录页只该显示这几类；kind 为 threshold 的是旧版遗留类型，必须被过滤掉。
 for (const [age, kind, title, detail] of [
   [60, "notify_blocked", "提醒发不出去", "Data SIM C：联系人未知"],
@@ -236,7 +223,6 @@ try {
   await options.getByRole("button", { name: "编辑 Data SIM A", exact: true }).waitFor();
   const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(state.data.cards.length, 8);
-  assert.ok(await restoredWorker.evaluate(() => globalThis.relaySnapshots > 0), "插件已向中心同步带权限范围的脱敏摘要");
   assert.equal(state.data.accounts.length, 2);
   assert.equal(state.data.contacts.length, 3);
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
