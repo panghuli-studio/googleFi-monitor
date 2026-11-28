@@ -52,7 +52,7 @@ try {
       const request = indexedDB.open("keyval-store");
       request.onsuccess = () => {
         const tx = request.result.transaction("keyval", "readwrite");
-        tx.objectStore("keyval").put(new Uint8Array(data), "monitor-database");
+        tx.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
         tx.oncomplete = () => resolve(undefined);
         tx.onerror = () => reject(tx.error);
       };

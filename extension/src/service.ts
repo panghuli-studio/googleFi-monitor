@@ -9,6 +9,9 @@ import { configReadiness, getSetting, telegramEnabled, listAccounts, listCards, 
 import type { PortableDatabase } from "./database.ts";
 import { DirectTelegram, telegramErrorText } from "./direct-telegram.ts";
 export { telegramErrorText } from "./direct-telegram.ts";
+import { BrowserHosting } from "./hosting.ts";
+import { TelegramRelay } from "./telegram-relay.ts";
+import type { HostingEnvironment } from "../../server/src/environment-protocol.ts";
 import type { FetchResult } from "../../server/src/fetcher.ts";
 
 export interface MonitorHost {
@@ -29,22 +32,31 @@ export class BrowserMonitor implements ApiService {
   readonly loginSession = null;
   readonly bot = { syncCommands: () => this.telegramTask(() => this.telegram.syncCommands()) };
   readonly telegram: DirectTelegram;
+  readonly connection: TelegramRelay;
+  readonly hosting: BrowserHosting;
+  readonly environment?: HostingEnvironment;
   readonly fetcher: PageFetcher;
   readonly sender: Sender;
   readonly db: PortableDatabase;
   readonly host: MonitorHost;
   private readonly accountFetcher: (authuser: number, timeout: number) => Promise<FetchResult>;
 
-  constructor(db: PortableDatabase, host: MonitorHost, deps: { fetcher?: PageFetcher; sender?: Sender; telegramFetch?: typeof fetch; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
+  constructor(db: PortableDatabase, host: MonitorHost, deps: { environment?: HostingEnvironment; fetcher?: PageFetcher; sender?: Sender; telegramFetch?: typeof fetch; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
     this.db = db;
+    this.environment = deps.environment;
     this.host = host;
     this.accountFetcher = deps.accountFetcher ?? ((authuser, timeout) => this.fetchPage(authuser, timeout));
-    this.fetcher = deps.fetcher ?? ((_state, timeout, authuser) => this.accountFetcher(authuser ?? this.authuser(), timeout));
+    this.fetcher = async (...args) => {
+      if (this.hosting.enabled()) throw new Error("托管中，本机采集已停止");
+      return deps.fetcher ? deps.fetcher(...args) : this.accountFetcher(args[2] ?? this.authuser(), args[1]);
+    };
     this.telegram = new DirectTelegram(db, () => host.persist(), () => this.localActive(), this.lock, deps.telegramFetch);
+    this.connection = new TelegramRelay(db, () => host.persist(), undefined, deps.environment);
+    this.hosting = new BrowserHosting(db, this.connection, () => host.persist());
     this.sender = deps.sender ?? this.telegram.sender;
   }
 
-  localActive() { return getSetting(this.db, "browser_hosting_enabled") !== "1"; }
+  localActive() { return !this.hosting.enabled(); }
 
   authuser() { return primaryAccount(this.db)?.authuser ?? 0; }
 
@@ -57,11 +69,11 @@ export class BrowserMonitor implements ApiService {
   }
 
   async useAccount(authuser: number) {
-    if (!this.localActive()) throw new Error("托管中请在后台管理 Google Fi 登录");
     if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw new Error("账号序号必须为 0–99 的整数");
-    const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
-    const parsed = parseAccountHtml(page.html, page.finalUrl);
-    await this.exclusive(async () => {
+    const count = await this.exclusive(async () => {
+      if (this.hosting.enabled()) throw new Error("托管中，请在网页版管理 Google Fi 账号");
+      const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
+      const parsed = parseAccountHtml(page.html, page.finalUrl);
       registerAccount(this.db, parsed.accountId, authuser);
       setSetting(this.db, "storage_state", JSON.stringify(browserState));
       setLoginOk(this.db, true, parsed.accountId);
@@ -70,10 +82,11 @@ export class BrowserMonitor implements ApiService {
       // Login validation already fetched this page; synchronizing must not issue a second account GET.
       const result = await collectAccount(this.db, this.fetcher, browserState, account, { parsed, fetched: page });
       if (!result.ok) throw new Error(result.error ?? "无法同步 Google Fi 卡片");
+      return parsed.cards.length;
     });
     await this.schedule();
     void this.telegramTask(() => this.telegram.sync());
-    return { ok: true, cards: parsed.cards.length };
+    return { ok: true, cards: count };
   }
 
   loginStorageState() { return getSetting(this.db, "storage_state") ? browserState : null; }
@@ -85,8 +98,14 @@ export class BrowserMonitor implements ApiService {
   }
 
   async collectNow() {
-    if (!this.localActive()) return { ok: true };
-    const result = await this.exclusive(() => collectRound(this.db, this.fetcher, this.loginStorageState()));
+    const result = await this.exclusive(async () => {
+      if (this.hosting.enabled()) {
+        const data = await this.hosting.sync();
+        return { ok: true, cards: data.cards.length };
+      }
+      return collectRound(this.db, this.fetcher, this.loginStorageState());
+    });
+    if (!this.localActive()) return result;
     await this.syncTelegram();
     await this.flush();
     return result;
@@ -96,14 +115,14 @@ export class BrowserMonitor implements ApiService {
     await this.scheduling.runExclusive(async () => {
       if (this.localActive() && configReadiness(this.db).ready) await this.host.alarm("monitor:collect", loadConfig(this.db).intervalHours * 60);
       else await this.host.clearAlarm("monitor:collect");
-      if (this.localActive()) await this.host.alarm("monitor:maintenance", 0.5);
-      else await this.host.clearAlarm("monitor:maintenance");
+      await this.host.alarm("monitor:maintenance", 0.5);
       if (this.localActive() && telegramEnabled(this.db) && this.telegram.state().configured) await this.host.alarm("monitor:telegram", 0.5);
       else await this.host.clearAlarm("monitor:telegram");
     });
   }
 
   async flush() {
+    if (this.hosting.enabled()) return;
     await this.notifications.runExclusive(async () => {
       if (!this.localActive()) return;
       await this.lock.runExclusive(() => flushOutbox(this.db, this.sender, now(), () => this.host.persist()));
@@ -139,6 +158,7 @@ export class BrowserMonitor implements ApiService {
   }
 
   async syncTelegram() {
+    if (this.hosting.enabled()) return;
     await this.telegramTask(() => this.telegram.sync());
     await this.schedule();
   }
@@ -158,8 +178,12 @@ export class BrowserMonitor implements ApiService {
   }
 
   async maintain() {
-    if (!this.localActive()) return;
+    if (this.hosting.enabled()) {
+      try { await this.hosting.sync(); } catch { /* The saved error and snapshot remain available offline. */ }
+      return;
+    }
     await this.exclusive(async () => {
+      if (this.hosting.enabled()) return;
       reevaluateAll(this.db);
       if (!configReadiness(this.db).ready) return;
       const cfg = loadConfig(this.db);

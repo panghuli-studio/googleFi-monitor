@@ -4,9 +4,8 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, Send } from "lucide-react"
 
-import { HostingCard } from "@/components/hosting-card"
+import { ExtensionHostingCard } from "@/components/extension-hosting"
 import { TelegramStep } from "@/components/telegram-step"
-import { TelegramRelayPairing } from "@/components/telegram-relay-connection"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -16,10 +15,9 @@ import { IconButton, IconTip } from "@/components/icon-tip"
 import { cn } from "cn"
 import { api, isExtensionRuntime, saveConfig, type AppState } from "@/lib/api"
 
-export function SettingsTab({ state, refresh, relogin, telegramError }: {
+export function SettingsTab({ state, refresh, telegramError }: {
   state: AppState
   refresh: () => void
-  relogin?: () => void
   telegramError?: string | null
 }) {
   const [setupOpen, setSetupOpen] = useState(false)
@@ -43,8 +41,8 @@ export function SettingsTab({ state, refresh, relogin, telegramError }: {
 
   return (
     <div className="flex flex-col gap-6">
-      {!isExtensionRuntime() && relogin && <HostingCard state={state} relogin={relogin} />}
-      {state.telegram.enabled && (
+      {isExtensionRuntime() && <ExtensionHostingCard state={state} refresh={refresh} />}
+      {!state.hosting?.enabled && state.telegram.enabled && (
       <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
         <h2 className="text-lg font-semibold">告警设置</h2>
         {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
@@ -57,10 +55,9 @@ export function SettingsTab({ state, refresh, relogin, telegramError }: {
       </section>
       )}
 
-      <UsageIntervalForm key={state.intervalHours} state={state} refresh={refresh} />
+      {!state.hosting?.enabled && <UsageIntervalForm key={state.intervalHours} state={state} refresh={refresh} />}
 
       <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>连接 Telegram</DialogTitle></DialogHeader><TelegramStep state={state} refresh={refresh} /></DialogContent></Dialog>
-      {!isExtensionRuntime() && <TelegramRelayPairing />}
     </div>
   )
 }
