@@ -27,3 +27,212 @@ telegram-owner-confirm-browser.mjs exit=0
 telegram-status-actions-browser.mjs exit=0
 popup-refresh-browser.mjs exit=0
 web-shell-browser.mjs exit=0
+
+## Review round 1 corrections, worktree base 1e9b06a (origin/main fetched at e89abca; account-period-bar.tsx guard identical there, extension-browser.mjs tap lines shifted +1)
+### Run enumeration (gh run list --all --commit <sha> --limit 200 --json databaseId,event,conclusion,status,workflowName,headSha,headBranch,attempt,url)
+b9338e783e3fda3aeccced23fb6dbe8fde89045d:
+[{"attempt":1,"conclusion":"failure","databaseId":45935650659,"event":"pull_request","headBranch":"feat/resume-faq","headSha":"b9338e783e3fda3aeccced23fb6dbe8fde89045d","status":"completed","url":"https://github.com/panghuli-studio/googleFi-monitor/actions/runs/45935650659","workflowName":"CI"}]
+
+6a1a50d8b05802e3304c9c152ac798586d918bc5:
+[{"attempt":1,"conclusion":"success","databaseId":45935553685,"event":"push","headBranch":"main","headSha":"6a1a50d8b05802e3304c9c152ac798586d918bc5","status":"completed","url":"https://github.com/panghuli-studio/googleFi-monitor/actions/runs/45935553685","workflowName":"CI"}]
+
+### Per-run attempt metadata (gh run view <id> --attempt 1 --json attempt,event,conclusion,headSha,url,jobs; jq keeps job conclusions and non-success steps)
+45935650659: {"attempt":1,"conclusion":"failure","event":"pull_request","headSha":"b9338e783e3fda3aeccced23fb6dbe8fde89045d","jobs":[{"conclusion":"success","failedSteps":[],"name":"lint / typecheck / test / build"},{"conclusion":"failure","failedSteps":["10 浏览器脚本 failure"],"name":"playwright 浏览器脚本"}]}
+45935553685: {"attempt":1,"conclusion":"success","event":"push","headSha":"6a1a50d8b05802e3304c9c152ac798586d918bc5","jobs":[{"conclusion":"failure","failedSteps":["10 浏览器脚本 failure"],"name":"playwright 浏览器脚本"},{"conclusion":"success","failedSteps":[],"name":"lint / typecheck / test / build"}]}
+46169198204: {"attempt":1,"conclusion":"failure","event":"pull_request","headSha":"6bc30c2ce611b07fe4597723dcb98c051f77814b","jobs":[{"conclusion":"failure","failedSteps":["12 浏览器脚本 failure"],"name":"playwright 浏览器脚本"},{"conclusion":"success","failedSteps":[],"name":"lint / typecheck / test / build"}]}
+46171194296: {"attempt":1,"conclusion":"failure","event":"pull_request","headSha":"7b740f5c67637bc577346d1c2de707dcc85c3f88","jobs":[{"conclusion":"success","failedSteps":[],"name":"lint / typecheck / test / build"},{"conclusion":"failure","failedSteps":["12 浏览器脚本 failure"],"name":"playwright 浏览器脚本"}]}
+45965106321: {"attempt":1,"conclusion":"failure","event":"pull_request","headSha":"54ea9d3e92453ea6bfa7adcb494b57c60a078595","jobs":[{"conclusion":"failure","failedSteps":["10 浏览器脚本 failure"],"name":"playwright 浏览器脚本"},{"conclusion":"success","failedSteps":[],"name":"lint / typecheck / test / build"}]}
+45964024165: {"attempt":1,"conclusion":"failure","event":"pull_request","headSha":"77978b5117c47a4e5dd1760eec01e979da807da5","jobs":[{"conclusion":"failure","failedSteps":["10 浏览器脚本 failure"],"name":"playwright 浏览器脚本"},{"conclusion":"success","failedSteps":[],"name":"lint / typecheck / test / build"}]}
+45963797645: {"attempt":1,"conclusion":"failure","event":"pull_request","headSha":"083fd6be0fc2d149280d7dcc6e3d1898f16514db","jobs":[{"conclusion":"failure","failedSteps":["10 浏览器脚本 failure"],"name":"playwright 浏览器脚本"},{"conclusion":"success","failedSteps":[],"name":"lint / typecheck / test / build"}]}
+### A1 probe: temporary instrumentation patch (reverted with git checkout afterwards)
+diff --git a/server/test/extension-browser.mjs b/server/test/extension-browser.mjs
+index 7748064..c7d5436 100644
+--- a/server/test/extension-browser.mjs
++++ b/server/test/extension-browser.mjs
+@@ -184,6 +184,7 @@ try {
+   const errors = [];
+   const options = await context.newPage();
+   options.on("pageerror", (error) => errors.push(error.message));
++  options.on("console", (m) => { if (m.text().startsWith("A1|")) console.log(m.text()); }); // A1-PROBE
+   await options.goto(`chrome-extension://${id}/options.html`);
+   await options.getByRole("button", { name: "编辑 Data SIM A", exact: true }).waitFor();
+   const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
+@@ -244,6 +245,7 @@ try {
+       }
+       await bar.and(options.locator(":focus")).waitFor();
+       await tip.filter({ hasText: `${used} / ${limit} GB（${pct}%）` }).waitFor();
++      console.log("A1-PHASE escape bar" + i); // A1-PROBE
+       await options.keyboard.press("Escape");
+       await tip.waitFor({ state: "hidden" });
+       const box = await bar.boundingBox();
+@@ -274,13 +276,17 @@ try {
+     assert.ok(narrow.scroll <= 375, "375px 无横向溢出");
+     await options.screenshot({ path: join(output, "period-bar-375.png"), fullPage: true });
+     const reading = /^\d+\.\d{2} \/ \d+ GB（\d+%）/;
++    console.log("A1-PHASE before-tap1 activeElementIsBar1=" + await bars.nth(1).evaluate((el) => el === document.activeElement)); // A1-PROBE
+     await bars.nth(0).tap();
++    console.log("A1-PHASE after-tap1-returned"); // A1-PROBE
+     await tip.filter({ hasText: reading }).waitFor();
++    console.log("A1-PHASE tip-open-observed"); // A1-PROBE
+     await bars.nth(0).tap();
+     await tip.waitFor({ state: "hidden" });
+     await bars.nth(0).tap();
+     await tip.filter({ hasText: reading }).waitFor();
+     await options.screenshot({ path: join(output, "period-bar-375-tip.png") });
++    console.log("A1-PHASE before-outside-tap"); // A1-PROBE
+     await options.touchscreen.tap(8, 400);
+     await tip.waitFor({ state: "hidden" });
+     await options.setViewportSize({ width: 1280, height: 800 });
+diff --git a/web/src/components/account-period-bar.tsx b/web/src/components/account-period-bar.tsx
+index 4080dc9..5d410b5 100644
+--- a/web/src/components/account-period-bar.tsx
++++ b/web/src/components/account-period-bar.tsx
+@@ -22,6 +22,20 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
+     document.addEventListener("pointerdown", close)
+     return () => document.removeEventListener("pointerdown", close)
+   }, [open])
++  // A1-PROBE (temporary)
++  const probe = (event: string, extra: Record<string, unknown> = {}) => {
++    const el = trigger.current
++    console.log("A1|" + JSON.stringify({ t: Math.round(performance.now()), bar: account.id.slice(-4), event, open, touch: touch.current, focused: el === document.activeElement, focusVisible: el?.matches(":focus-visible") ?? null, ...extra }))
++  }
++  useEffect(() => {
++    const el = trigger.current
++    if (!el) return
++    const names = ["pointerdown", "pointerup", "pointerenter", "pointerleave", "mouseenter", "mouseleave", "mousemove", "mousedown", "mouseup", "focus", "blur", "touchstart", "touchend", "click"]
++    const handler = (e: Event) => console.log("A1|" + JSON.stringify({ t: Math.round(performance.now()), bar: account.id.slice(-4), event: "dom:" + e.type, pointerType: (e as PointerEvent).pointerType ?? null, focused: el === document.activeElement, focusVisible: el.matches(":focus-visible") }))
++    for (const n of names) el.addEventListener(n, handler, true)
++    return () => { for (const n of names) el.removeEventListener(n, handler, true) }
++  }, [account.id])
++  useEffect(() => { probe("state", { committedOpen: open }) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+   const range = cycleRange(account)
+   if (!range) return null
+   const { used, limit, percent } = periodUsage(cards, account.planGb)
+@@ -33,6 +47,7 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
+       contentRef={content}
+       open={open}
+       onOpenChange={(next, details) => {
++        probe("onOpenChange", { next, reason: details.reason, guardWouldIgnore: touch.current && !next && details.reason === "trigger-hover" })
+         // 触屏点开后，之前鼠标悬停的延迟关闭不能覆盖这次点按。
+         if (touch.current && !next && details.reason === "trigger-hover") return
+         setOpen(next)
+@@ -50,7 +65,7 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
+           data-testid="period-bar"
+           className="w-full cursor-default rounded-md py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:w-50"
+           onPointerDown={(e) => { touch.current = e.pointerType === "touch" }}
+-          onClick={() => { if (touch.current) setOpen((o) => !o) }}
++          onClick={() => { probe("onClick-toggle", { willToggle: touch.current }); if (touch.current) setOpen((o) => !o) }}
+         />
+       }
+       content={
+### A1 guard present: npm run build:extension (exit 0); node server/test/extension-browser.mjs exit=0
+# lines from the A1-PHASE before-tap1 marker to the second tap's toggle, verbatim
+A1-PHASE before-tap1 activeElementIsBar1=true
+A1|{"t":3413,"bar":"0001","event":"dom:pointerenter","pointerType":"touch","focused":false,"focusVisible":false}
+A1|{"t":3413,"bar":"0001","event":"dom:pointerenter","pointerType":"touch","focused":false,"focusVisible":false}
+A1|{"t":3413,"bar":"0001","event":"dom:pointerdown","pointerType":"touch","focused":false,"focusVisible":false}
+A1|{"t":3414,"bar":"0001","event":"dom:touchstart","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3414,"bar":"0001","event":"dom:pointerup","pointerType":"touch","focused":false,"focusVisible":false}
+A1|{"t":3414,"bar":"0001","event":"dom:pointerleave","pointerType":"touch","focused":false,"focusVisible":false}
+A1|{"t":3414,"bar":"0001","event":"dom:pointerleave","pointerType":"touch","focused":false,"focusVisible":false}
+A1|{"t":3414,"bar":"0001","event":"dom:touchend","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3415,"bar":"0001","event":"dom:mouseenter","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3415,"bar":"0001","event":"dom:mouseenter","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3415,"bar":"0001","event":"dom:mousemove","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3415,"bar":"0001","event":"dom:mousedown","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3415,"bar":"0002","event":"dom:blur","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3415,"bar":"0001","event":"dom:focus","pointerType":null,"focused":true,"focusVisible":false}
+A1|{"t":3418,"bar":"0001","event":"dom:mouseup","pointerType":null,"focused":true,"focusVisible":false}
+A1|{"t":3418,"bar":"0001","event":"dom:click","pointerType":"touch","focused":true,"focusVisible":false}
+A1|{"t":3419,"bar":"0001","event":"onClick-toggle","open":false,"touch":true,"focused":true,"focusVisible":false,"willToggle":true}
+A1|{"t":3420,"bar":"0001","event":"state","open":true,"touch":true,"focused":true,"focusVisible":false,"committedOpen":true}
+A1|{"t":3430,"bar":"0001","event":"dom:mouseleave","pointerType":null,"focused":true,"focusVisible":false}
+A1|{"t":3430,"bar":"0001","event":"dom:mouseleave","pointerType":null,"focused":true,"focusVisible":false}
+A1|{"t":3430,"bar":"0001","event":"onOpenChange","open":true,"touch":true,"focused":true,"focusVisible":false,"next":false,"reason":"trigger-hover","guardWouldIgnore":true}
+A1|{"t":3434,"bar":"0002","event":"onOpenChange","open":false,"touch":false,"focused":false,"focusVisible":false,"next":false,"reason":"trigger-focus","guardWouldIgnore":false}
+A1-PHASE after-tap1-returned
+A1-PHASE tip-open-observed
+A1|{"t":3479,"bar":"0001","event":"dom:pointerenter","pointerType":"touch","focused":true,"focusVisible":false}
+A1|{"t":3479,"bar":"0001","event":"dom:pointerenter","pointerType":"touch","focused":true,"focusVisible":false}
+# outside tap, verbatim
+A1-PHASE before-outside-tap
+A1|{"t":3630,"bar":"0001","event":"state","open":false,"touch":true,"focused":true,"focusVisible":false,"committedOpen":false}
+A1|{"t":3635,"bar":"0001","event":"dom:blur","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3693,"bar":"0001","event":"onOpenChange","open":false,"touch":true,"focused":false,"focusVisible":false,"next":false,"reason":"trigger-focus","guardWouldIgnore":false}
+### A1 guard absent (probe patch + trigger-hover guard line deleted): npm run build:extension (exit 0); node server/test/extension-browser.mjs exit=1
+# lines from the A1-PHASE before-tap1 marker, verbatim except dom:pointer*/touch*/mousemove/mousedown/mouseup lines removed with grep -v
+A1-PHASE before-tap1 activeElementIsBar1=true
+A1|{"t":3296,"bar":"0001","event":"dom:mouseenter","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3296,"bar":"0001","event":"dom:mouseenter","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3297,"bar":"0002","event":"dom:blur","pointerType":null,"focused":false,"focusVisible":false}
+A1|{"t":3297,"bar":"0001","event":"dom:focus","pointerType":null,"focused":true,"focusVisible":false}
+A1|{"t":3301,"bar":"0001","event":"dom:click","pointerType":"touch","focused":true,"focusVisible":false}
+A1|{"t":3301,"bar":"0001","event":"onClick-toggle","open":false,"touch":true,"focused":true,"focusVisible":false,"willToggle":true}
+A1|{"t":3303,"bar":"0001","event":"state","open":true,"touch":true,"focused":true,"focusVisible":false,"committedOpen":true}
+A1|{"t":3314,"bar":"0001","event":"dom:mouseleave","pointerType":null,"focused":true,"focusVisible":false}
+A1|{"t":3314,"bar":"0001","event":"dom:mouseleave","pointerType":null,"focused":true,"focusVisible":false}
+A1|{"t":3314,"bar":"0001","event":"onOpenChange","open":true,"touch":true,"focused":true,"focusVisible":false,"next":false,"reason":"trigger-hover","guardWouldIgnore":true}
+A1|{"t":3315,"bar":"0001","event":"state","open":false,"touch":true,"focused":true,"focusVisible":false,"committedOpen":false}
+A1|{"t":3320,"bar":"0002","event":"onOpenChange","open":false,"touch":false,"focused":false,"focusVisible":false,"next":false,"reason":"trigger-focus","guardWouldIgnore":false}
+A1-PHASE after-tap1-returned
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('[data-slot=tooltip-content][data-open]').filter({ hasText: /^\d+\.\d{2} \/ \d+ GB（\d+%）/ }) to be visible
+
+    at <repo>/server/test/extension-browser.mjs:282:44 {
+  log: [
+    "  - waiting for locator('[data-slot=tooltip-content][data-open]').filter({ hasText: /^\\d+\\.\\d{2} \\/ \\d+ GB（\\d+%）/ }) to be visible"
+  ],
+### Restored: git checkout -- web/src/components/account-period-bar.tsx server/test/extension-browser.mjs; git status clean; npm run build:extension exit=0; node server/test/extension-browser.mjs exit=0, 0 A1 probe lines in output
+### Historical (at 1e9b06a, before the 7447bfe merge) working-tree gates (only docs/ci-playwright-failures-93.md and this file modified; run separately, 2026-11-29)
+npm run lint exit=0
+npm run typecheck exit=0
+npm run test exit=0
+npm run build exit=0
+# lint tail, verbatim
+✖ 2 problems (0 errors, 2 warnings)
+
+✓ 未超出基线（1 个文件、2 处）
+# test summary, verbatim
+ℹ tests 226
+ℹ pass 226
+ℹ fail 0
+# superseded by the 7447bfe section below
+### Integrated validation: origin/main 7447bfe merged (merge commit 71302c3) plus uncommitted docs changes; run separately, once each, no retries, 2026-11-29
+git merge-base --is-ancestor <c> 7447bfe: 7b740f5=1 ccb7da7=1 6dcb88d=1 2932671=1 453f270=1 776a252=0 6b60ba0=0
+git diff 1e9b06a 7447bfe -- web/src/components/account-period-bar.tsx: empty
+npm run lint exit=0
+npm run typecheck exit=0
+npm run test exit=0
+npm run build exit=0
+npm run build:extension:production exit=0
+node scripts/check-extension-environments.mjs exit=0
+node server/test/environment-browser.mjs exit=0
+node server/test/extension-browser.mjs exit=0
+node server/test/extension-hosting-browser.mjs exit=0
+node server/test/account-inline-browser.mjs exit=0
+node server/test/faq-browser.mjs exit=0
+node server/test/faq-web-browser.mjs exit=0
+node server/test/telegram-owner-confirm-browser.mjs exit=0
+node server/test/telegram-status-actions-browser.mjs exit=0
+node server/test/popup-refresh-browser.mjs exit=0
+node server/test/web-shell-browser.mjs exit=0
+node server/test/platform-ui-browser.mjs exit=0
+browser scripts passed: 11/11
+# lint tail, verbatim
+✖ 6 problems (0 errors, 6 warnings)
+
+✓ 未超出基线（1 个文件、2 处）
+# test summary, verbatim
+ℹ tests 261
+ℹ pass 261
+ℹ fail 0
+# check-extension-environments output, verbatim
+test 构建环境、后台权限和产物检查通过
+production 构建环境、后台权限和产物检查通过
+本地更新脚本：同环境同步通过，跨环境覆盖在写入前被拒绝
+# post-commit lint:baseline and CI for the new head: pending (coordinator)

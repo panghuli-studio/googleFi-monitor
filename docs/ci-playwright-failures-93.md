@@ -1,6 +1,6 @@
 # Playwright check failures (#93): evidence
 
-Each named failure has an identified cause specific to one revision. Only A3 failed on `main` (push run at `6a1a50d`). A1 and A2 failed on PR #79's merge ref `080ebe5` (head `b9338e7` into base `6a1a50d`) and were fixed by `776a252` on that branch before it merged as `1e9b06a`; they never failed on `main`. A3 is fixed by `6b60ba0`, also an ancestor of `1e9b06a`. The four PR failures (B1–B4) are fixed only on their own unmerged branches. A3 and B1–B4 are behavior mismatches; A1 depends on event ordering (see A1). Part of the apparent intermittence is that different causes hit different revisions, and that until `b9338e7` the browser job had `continue-on-error: true`, so the `6a1a50d` failure produced a green run.
+Each named failure has an identified cause specific to one revision. Only A3 failed on `main` (push run at `6a1a50d`). A1 and A2 failed on PR #79's merge ref `080ebe5` (head `b9338e7` into base `6a1a50d`) and were fixed by `776a252` on that branch before it merged as `1e9b06a`; they never failed on `main`. A3 is fixed by `6b60ba0`, also an ancestor of `1e9b06a`. The four PR failures (B1–B4) are fixed only on their own unmerged branches. A3 and B1–B4 are behavior mismatches. A1 is an event order observed in one local run per condition (see A1). Part of the apparent intermittence is that different causes hit different revisions, and that until `b9338e7` the browser job had `continue-on-error: true`, so the `6a1a50d` failure produced a green run.
 
 No product or test code changes in this PR: the fixes already exist, and each has a regression line listed under "Regression guards". This covers the reported failures only; it does not show that no other intermittent failure exists.
 
@@ -8,7 +8,7 @@ Labels: **CI log** means the signature appears in the failed-step log downloaded
 
 ## Evidence matrix
 
-Run metadata comes from `gh run view <id> --json attempt,conclusion,headSha`. Every listed run has one attempt. Pull request runs test GitHub's merge commit; the CI log shows which one (`HEAD is now at ...`).
+Run enumeration (2026-11-29): `gh run list --all --commit <full SHA> --limit 200` returns exactly one run per named commit. For `b9338e783e3fda3aeccced23fb6dbe8fde89045d` it is 45935650659 (`pull_request`, branch `feat/resume-faq`, conclusion `failure`), and for `6a1a50d8b05802e3304c9c152ac798586d918bc5` it is 45935553685 (`push` on `main`, conclusion `success`). `gh run view <id> --attempt 1 --json attempt,event,conclusion,headSha,url,jobs` reports `attempt: 1` for every run in the table below, so there are no reruns to enumerate. In 45935553685 the job `playwright 浏览器脚本` concluded `failure` (step 10 `浏览器脚本`) while the run concluded `success`, because the job had `continue-on-error: true`. In every other run the `playwright 浏览器脚本` job and the run both concluded `failure`, and `lint / typecheck / test / build` concluded `success`. Raw output is in `docs/validation-evidence-93.log`. Pull request runs test GitHub's merge commit; the CI log shows which one (`HEAD is now at ...`).
 
 | Named item | Run (attempt 1) | Revision tested | Failure signature (CI log) | Cause | Fixed by |
 |---|---|---|---|---|---|
@@ -23,19 +23,31 @@ Run metadata comes from `gh run view <id> --json attempt,conclusion,headSha`. Ev
 
 ## Causes
 
-### A1: a touch tap's open is overridden by Base UI's hover close (fixed in `776a252`)
+### A1: a touch tap's open is overridden by the hover close from the tap's compatibility `mouseleave` (fixed in `776a252`)
 
-`AccountPeriodBar` opens its tooltip on touch from its own `onClick` toggle. From the current source: Base UI can deliver a delayed `onOpenChange(false, { reason: "trigger-hover" })` after that toggle, which overrides the explicit touch open. `776a252` ignores `trigger-hover` closes while the last pointer was touch, so the override cannot happen. Inferred, not measured: the delayed hover close comes from the compatibility mouse events a tap emits.
+`AccountPeriodBar` opens its tooltip on touch from its own `onClick` toggle. `776a252` added the guard at `web/src/components/account-period-bar.tsx:37`, which ignores `onOpenChange(false)` with reason `trigger-hover` while the last pointer was touch.
 
-Experiment (measured locally, one run per condition). Same current tree; delete only the `trigger-hover` guard line in `web/src/components/account-period-bar.tsx`; rebuild; run `node server/test/extension-browser.mjs`:
+Experiment (measured locally on `1e9b06a`, 2026-11-29, one run per condition, real Playwright input only: `keyboard.press`, `setViewportSize`, `screenshot`, `locator.tap`, `touchscreen.tap`). A temporary patch logged every `onOpenChange` call (`next`, `details.reason`), the `onClick` toggle, each committed `open` state, and the trigger's DOM pointer, mouse, touch, focus and click events, together with whether the trigger was focused and matched `:focus-visible`. The script forwarded these logs and printed phase markers. Commands: `npm run build:extension`, then `node server/test/extension-browser.mjs`. The patch and the logs are in `docs/validation-evidence-93.log`.
 
-```text
-locator.waitFor: Timeout 30000ms exceeded.
-  - waiting for locator('[data-slot=tooltip-content][data-open]').filter({ hasText: /^\d+\.\d{2} \/ \d+ GB（\d+%）/ }) to be visible
-    at .../server/test/extension-browser.mjs:278:44
-```
+Before the first tap, the script focuses each bar with Tab and closes its tooltip with Escape (`reason: "escape-key"` at that moment, `focusVisible: true` on the second bar), resizes to 375 px and takes a screenshot. The first `bars.nth(0).tap()` then produced this order in both conditions (times in ms):
 
-This is the same file, line and locator as the CI log of run 45935650659. One failing run shows the guard is needed for this test; it does not show that every tap fails without it. The cause depends on the order of the toggle and the delayed close, so its failure rate may vary with timing (not measured).
+| Order | Guard present (exit 0) | Guard removed (exit 1) |
+|---|---|---|
+| tap DOM events | `pointerdown` (touch), `touchstart`, `pointerup`, `pointerleave`, `touchend`, then compatibility `mouseenter`, `mousemove`, `mousedown`, focus moves from bar 2 to bar 1 with `focusVisible: false`, `mouseup`, `click` | same |
+| toggle | `onClick-toggle` → committed `open: true` (3420) | same (3303) |
+| hover close | `mouseleave` → `onOpenChange(false, "trigger-hover")` at 3430, ignored by the guard | `mouseleave` → `onOpenChange(false, "trigger-hover")` at 3314 → committed `open: false` at 3315 |
+| result | tooltip seen open; second tap closes it, third tap opens it (again followed by an ignored `trigger-hover` close) | `extension-browser.mjs:282:44` (line 278 without the four probe lines) times out waiting for the open tooltip with the usage reading: the same locator as the CI log of run 45935650659 |
+
+Findings from this run:
+
+- The close that overrides the tap is not delayed. It is a `trigger-hover` close fired by the `mouseleave` that Chromium dispatches about 10 ms after the tap's `click`. The tooltip was open for 12 ms before it closed.
+- Focus-visible state is not involved. After the earlier Escape the focus was on bar 2. The tap moved focus to bar 1 without `:focus-visible`, and the only focus-related `onOpenChange` was a `trigger-focus` close on bar 2, which was already closed.
+- No `onOpenChange(true)` happened during any tap. The open state comes only from the component's own toggle.
+- The outside tap (`touchscreen.tap(8, 400)`) closes the tooltip through the component's `pointerdown` handler (committed `open: false` with no `onOpenChange` before it). Only after that does a `trigger-focus` close arrive from the blur.
+
+Sample size: one run with the guard (exit 0) and one run without it (exit 1, the CI signature). In that one guard-removed run the event sequence above put the `trigger-hover` close after the toggle's open. One run cannot show that the sequence never varies, so it does not rule out timing dependence, locally or in CI. CI ran this check once on PR #79's merge ref, and that run failed. The A1 guard and its assertion are unchanged between `1e9b06a` and `7447bfe` (`git diff 1e9b06a 7447bfe -- web/src/components/account-period-bar.tsx` is empty), so the experiment was not repeated on `7447bfe`.
+
+The instrumentation was removed with `git checkout -- web/src/components/account-period-bar.tsx server/test/extension-browser.mjs`. After a rebuild, `node server/test/extension-browser.mjs` exits 0 and prints no probe lines.
 
 ### A2: the first Escape closes the tooltip on the dialog's Close button (fixed in `776a252`)
 
@@ -69,34 +81,43 @@ This is the same file, line and locator as the CI log of run 45935553685.
 
 ### B1–B4: scripts not yet updated for the PR's intended change (fixed on each branch)
 
-Each PR changed behavior on purpose. The browser scripts on that branch still exercised the old behavior until a later test-only commit on the same branch. None of these PRs or their fixing commits (`7b740f5`, `ccb7da7`, `6dcb88d`, `2932671`, `453f270`) is in `main` yet (measured with `git merge-base --is-ancestor`), so these failures never affected `main`:
+Each PR changed behavior on purpose. The browser scripts on that branch still exercised the old behavior until a later test-only commit on the same branch. None of these PRs or their fixing commits (`7b740f5`, `ccb7da7`, `6dcb88d`, `2932671`, `453f270`) is in `origin/main` (`7447bfe`, fetched 2026-11-29; `git merge-base --is-ancestor <commit> 7447bfe` exits 1 for each). `776a252` and `6b60ba0` are ancestors of `7447bfe` (exit 0). These failures never affected `main`. Traced from the code at the failing head. None of them was rerun locally:
 
-- B1 (#92) removed the hosted site's `基本设置` tab. At `6bc30c2`, `web/src/app/page.tsx` no longer contains `基本设置` (measured with `git grep`), while the scripts still click it (`platform-ui-browser.mjs:111` at `6bc30c2` is that click).
-- B2 (#86) removed the extension's `基本设置` tab (`extension/src/options.tsx` maps `settings` to `overview`) and changed the connection status button.
-- B3 (#85) scheduled collection per account, so the expired-login popup and the popup's background check changed timing.
-- B4 (#84) sent Telegram notifications directly from the extension, so the summary sync to the server and the pairing-link error path were removed.
+- **B1 (#92, head `6bc30c2`).** `git show 6bc30c2:web/src/app/page.tsx | grep -c 基本设置` gives 0, compared with 1 at `1e9b06a`. The settings tab is gone from the hosted page. The four failing lines (`faq-web-browser.mjs:56`, `telegram-status-actions-browser.mjs:135`, `web-shell-browser.mjs:57`, `platform-ui-browser.mjs:111`) each click `getByRole('tab', { name: /^基本设置/ })`, which no longer exists, so the click waits until the timeout. `7b740f5` updated three of the scripts. The second run (46171194296, at `7b740f5`) then failed only at `platform-ui-browser.mjs:111`, the one script it had not updated. `ccb7da7` changed that script.
+- **B2 (#86, head `54ea9d3`).** `extension/src/options.tsx` no longer imports or renders `SettingsTab`. Its `基本设置` tab entry was removed, and `#settings` now maps to `overview` (`git diff 1e9b06a 54ea9d3 -- extension/src/options.tsx`). The `未连接后台，连接设置` status button exists only in `web/src/components/settings-tab.tsx:41`, which at `54ea9d3` is still used by the hosted page but not by the extension. So `telegram-owner-confirm-browser.mjs:85` (opening `options.html#settings` and waiting for that button) and `popup-refresh-browser.mjs:177` (clicking the `基本设置` tab) wait for elements that the extension no longer renders. The fix is the test changes merged in through `6dcb88d`.
+- **B3 (#85, head `77978b5`).** Automatic collection now reads only accounts returned by `dueAccountIds` (`extension/src/service.ts`, `collectAutomatic`). An account is due only if `accountCollectionAt` is not null and has passed (`server/src/account-schedule.ts` at `77978b5`). That value is null unless `accountReadiness` is ready, and when Telegram is enabled, readiness requires every main-card contact to have a `chatId` (`主卡联系人尚未通过邀请链接接通 Telegram`). Once an account has a round, it next becomes due at `MAX(started_at) + interval`. Neither script's fixture had a connected main contact, and the popup had just collected, so opening the popup started no Fi read. Two assertions waited for a Fi read that never happened:
+  - `popup-refresh-browser.mjs:132`. `waitHeld` polls for up to 5 s for a held Fi request and throws `弹窗没有在后台发起登录检测`.
+  - `extension-browser.mjs:145`. The expired-session popup waits for `开始设置`, which only appears after a read observes the expired session.
 
-The CI-log signatures name exactly the selectors and assertions these changes removed. Inferred from the diffs (not rerun locally): the mismatches are deterministic. The green runs on each branch are CI-reported results.
+  `2932671` changes only tests: it sets `telegram_enabled` to `0` (so the accounts count as ready) and advances the worker's `Date.now` by 2 h before each popup open (so they become due). It also replaces the single `monitor:collect` alarm assertion with per-account `monitor:collect:` alarms. The fault is a change in eligibility, not a timing race.
+- **B4 (#84, head `083fd6b`).** The extension stopped syncing through `TelegramRelay` (`git diff 1e9b06a 083fd6b -- extension/src/service.ts extension/entrypoints/background.ts` removes the `TelegramRelay` import, `syncTelegram`, and the `PUT /api/browser/relay` pairing route and its permission request). So `globalThis.relaySnapshots`, which counts mocked `/relay/snapshot` posts, stays at 0 (`extension-browser.mjs:191`, `插件已向中心同步带权限范围的脱敏摘要`). With no relay pairing request, the pairing-link failure that `telegram-owner-confirm-browser.mjs:96` injects (`failInvite`, expecting `无法生成链接`) is never reached. `453f270` removes the snapshot assertion and rewrites that script for direct Telegram.
 
-## Current `main` (`1e9b06a`), measured locally
+The green runs on each branch (listed in the matrix) are CI-reported results at the fixing head. They show that these scripts pass with the updated scripts, and the diffs above show which assertion each fix changes.
 
-Measured locally on a clean tree, once each: `npm run lint`, `npm run typecheck`, `npm test` (226 pass, 0 fail), `npm run build`, and the eight scripts in the CI browser job all exit 0. `docs/validation-evidence-93.log` summarizes these runs (exit codes and failure excerpts); it is not the full output.
+## Historical snapshot: `main` at `1e9b06a`, measured locally
 
-## Regression guards on `main`
+Measured locally on a clean tree at `1e9b06a`, once each: `npm run lint`, `npm run typecheck`, `npm test` (226 pass, 0 fail), `npm run build`, and the eight scripts the CI browser job ran at that revision all exit 0. This is not the current gate; see "Validation of this PR" for `7447bfe`. `docs/validation-evidence-93.log` summarizes these runs (exit codes and failure excerpts); it is not the full output.
+
+## Regression guards on `main` (`7447bfe`)
 
 | Cause | Product line | Guarding assertion |
 |---|---|---|
-| A1 | `web/src/components/account-period-bar.tsx:37` ignores `trigger-hover` closes after touch | `server/test/extension-browser.mjs:277-280` taps the bar, waits for the open tooltip, taps again, waits for it to hide |
-| A2 | Close button wrapped in `IconTip` (`web/src/components/ui/dialog.tsx:64`) | `server/test/telegram-owner-confirm-browser.mjs:109-116` closes the dialog with its Close button and then reaches the status button; Escape closing a dialog: `account-inline-browser.mjs:334-336`; Escape closing a tooltip: `faq-browser.mjs:95-96` |
-| A3 | `web/src/components/card-alert-toggle.tsx:32` `closeOnClick={false}` | `server/test/account-inline-browser.mjs:445-452` hovers, clicks the bell, waits for the new tooltip text |
+| A1 | `web/src/components/account-period-bar.tsx:37` ignores `trigger-hover` closes after touch | `server/test/extension-browser.mjs:278-286` taps the bar and waits for the open tooltip (fails without the guard, see A1), taps again, taps once more, then taps outside |
+| A2 | Close button wrapped in `IconTip` (`web/src/components/ui/dialog.tsx:64`) | `server/test/telegram-owner-confirm-browser.mjs:110-112` closes the dialog with its Close button and then reaches the status button; Escape closing a dialog: `account-inline-browser.mjs:334-336`; Escape closing a tooltip: `faq-browser.mjs:95-96` |
+| A3 | `web/src/components/card-alert-toggle.tsx:31` `closeOnClick={false}` | `server/test/account-inline-browser.mjs:445-452` hovers, clicks the bell, waits for the new tooltip text |
 
-The outside-tap close relevant to A1 is the tooltip's `pointerdown` handler (`web/src/components/account-period-bar.tsx:19-24`), not a dialog. `extension-browser.mjs:277-280` closes the tooltip by tapping the same trigger again; no script asserts the outside-tap close. That handler is unchanged by these fixes and is not a cause of any named failure, so no test is added here.
+The outside-tap close relevant to A1 is the tooltip's `pointerdown` handler (`web/src/components/account-period-bar.tsx:19-24`), not a dialog. `extension-browser.mjs:278-286` covers tap-open, second-tap close, tap-open again, and outside-tap close (`touchscreen.tap(8, 400)`, then waiting for the tooltip to hide). The A1 probe shows the outside-tap close goes through that handler. Keyboard focus and Escape on the same bar are asserted at `extension-browser.mjs:243-249`.
 
 ## Signature check
 
-| Signature | Cause | Reproduced locally with the fix reverted | Passes locally on `1e9b06a` |
+| Signature | Cause | Reproduced locally with the fix reverted | Passes locally on `1e9b06a` and on the `7447bfe` merge |
 |---|---|---|---|
-| `extension-browser.mjs:278:44` | A1 | yes, same location | yes |
-| `telegram-owner-confirm-browser.mjs:115:18` | A2 | yes, same location (the `b9338e7` script) | yes |
-| `account-inline-browser.mjs:452:49` | A3 | yes, same location | yes |
-| #92, #86, #85, #84 signatures | B1–B4 | not rerun | not applicable: the changes are not in `main` |
+| `extension-browser.mjs:278:44` | A1 | yes, same locator (instrumented run: line 282 because of the probe lines) | yes, both |
+| `telegram-owner-confirm-browser.mjs:115:18` | A2 | yes, same location (the `b9338e7` script) | yes, both |
+| `account-inline-browser.mjs:452:49` | A3 | yes, same location | yes, both |
+| #92, #86, #85, #84 signatures | B1–B4 | not rerun; traced to the removed element, assertion or eligibility rule (see B1–B4) | not applicable: the changes are not in `main` |
+
+## Validation of this PR
+
+- Earlier reviewed head `e13416ad07ec9b7d845013b785d7607a4d0dc799` (docs-only, before this revision): the coordinator ran `npm run lint:baseline` after the commit and it passed. PR #95's CI on that head concluded `success` for both `playwright 浏览器脚本` and `lint / typecheck / test / build` (CI wait tool: success after 6 polls). These results apply to that head only, not to the revision that adds this section.
+- This revision: working tree of `agent/issue-93-a1` after the coordinator merged `origin/main` `7447bfe` (merge commit `71302c3`), with only `docs/ci-playwright-failures-93.md` and `docs/validation-evidence-93.log` modified. Measured locally once each, separately, 2026-11-29: `npm run lint` exit 0 (0 errors, 6 warnings, within the UI baseline), `npm run typecheck` exit 0, `npm test` exit 0 (261 pass, 0 fail), `npm run build` exit 0, `npm run build:extension:production` exit 0, `node scripts/check-extension-environments.mjs` exit 0, and all 11 scripts of the current CI browser job (`environment`, `extension`, `extension-hosting`, `account-inline`, `faq`, `faq-web`, `telegram-owner-confirm`, `telegram-status-actions`, `popup-refresh`, `web-shell`, `platform-ui`) exit 0, 11 of 11, no retries. Output excerpts are at the end of `docs/validation-evidence-93.log`. These are local results, not CI results for the new head; post-commit `lint:baseline` and CI are still pending.
