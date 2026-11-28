@@ -92,7 +92,7 @@ const SCREENS = [
       ["内容卡片", ".main > .group", "main section.bg-card"],
       ["表头", ".table th", "main th"],
       ["表格行", ".table tbody tr", "main tbody tr"],
-      ...(route === "events" ? [] : [["徽章", ".badge", "main span.rounded-full"]]),
+      ...(route === "events" ? [] : [["徽章", ".badge", "main span.rounded-full:not([data-slot^=switch])"]]),
     ],
     counts: route === "settings" ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
     offsets: ["usage", "settings"].includes(route) ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
@@ -118,7 +118,7 @@ async function openReal(bytes) {
       request.onsuccess = () => {
         const database = request.result;
         const tx = database.transaction("keyval", "readwrite");
-        tx.objectStore("keyval").put(new Uint8Array(data), "monitor-database");
+        tx.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
         tx.oncomplete = () => { database.close(); resolve(undefined); };
         tx.onerror = () => reject(tx.error);
       };
