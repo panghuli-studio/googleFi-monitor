@@ -2,7 +2,7 @@
 
 Last Updated: 2026-11-29
 
-本文是上架资料草稿，对应托管版：生产包连接官方托管平台 `https://googlefi.panghuli.tech`。标注“待发布者确认”的条目由发布者在提交前核对，不代表已确认。
+本文是上架资料草稿，对应托管版：生产包连接官方托管平台 `https://googlefi.panghuli.tech`。需要发布者本人决定的事项集中在“提交前需发布者决定”一节，其余内容均已对照代码核实。
 
 ## Store Listing
 
@@ -31,7 +31,7 @@ Google Fi Monitor 帮你盯住 Google Fi 主卡和副卡（data-only SIM）的�
 - 托管模式：连接官方托管平台后，由平台代为采集并发送提醒，不开 Chrome 也持续监控；账号、联系人和提醒记录在网站统一管理，扩展显示最近同步的用量
 - 支持深色和浅色主题
 
-说明：官方托管平台目前为内测，需使用受邀的 Google 账号登录（待发布者确认）。自动下线（断开 SIM）功能尚未上线，目前只发送通知。Google Fi 和 Telegram 是第三方服务，本扩展由独立开发者提供，与它们没有隶属关系。
+说明：官方托管平台目前为内测，仅限白名单内受邀用户使用 Google 账号登录。自动下线（断开 SIM）功能尚未上线，目前只发送通知。Google Fi 和 Telegram 是第三方服务，本扩展由独立开发者提供，与它们没有隶属关系。
 
 ### English
 
@@ -48,7 +48,7 @@ Google Fi Monitor keeps an eye on the data usage of your Google Fi primary line 
 - Hosted mode: connect to the official hosted platform and it collects usage and sends alerts for you, even when Chrome is closed; manage accounts, contacts and the alert log on the website, while the extension shows the latest synced usage
 - Light and dark themes
 
-Notes: the official hosted platform is currently in closed testing and requires an invited Google account (to be confirmed by the publisher). Automatic or manual SIM disconnect is not available yet; the extension only sends notifications. Google Fi and Telegram are third-party services; this extension is provided by an independent developer and is not affiliated with them.
+Notes: the official hosted platform is currently in closed testing and is limited to allowlisted, invited users who sign in with a Google account. Automatic or manual SIM disconnect is not available yet; the extension only sends notifications. Google Fi and Telegram are third-party services; this extension is provided by an independent developer and is not affiliated with them.
 
 ## Graphics & Assets
 
@@ -62,8 +62,12 @@ Notes: the official hosted platform is currently in closed testing and requires 
 | events.png | 提醒记录 | 托管网站 |
 | hosting.png | 已连接的插件 | 托管网站 |
 | icon-128.png | 商店图标 | 扩展图标 |
+| promo-small-440x280.png | 小宣传图 440×280 | HTML 加 headless Playwright 渲染 |
+| marquee-1400x560.png | 备用大宣传图 1400×560 | 同上 |
 
-小宣传图（440×280）尚未制作，需发布者提供设计需求或素材。截图含托管网站页面，商店对截图的要求以官方说明为准，提交前核对。
+宣传图沿用炭黑与玫红的设计变量（见 `DESIGN.md`），只含产品名和一句已有功能的描述。
+
+截图含托管网站页面，商店对截图的要求以官方说明为准，提交前核对。
 
 ## Permissions Justification
 
@@ -93,15 +97,17 @@ Notes: the official hosted platform is currently in closed testing and requires 
 
 ## Privacy Policy
 
-隐私政策位于 `docs/store/privacy.md`，是唯一文案来源；其中的待确认条目需发布者补齐后才能公开。计划地址为 https://googlefi.panghuli.tech/privacy。截至 2026-11-29 该地址尚不能用于提交：平台（`serve-platform`）把 `web/out` 当静态目录提供，实测 `/privacy.html` 返回 200，而 `/privacy` 返回 404；官方站点也尚未部署。需要二选一：在平台加 `/privacy` 路由或让静态导出生成 `privacy/index.html`，或改用 `/privacy.html` 作为提交地址；并在站点上线后核实无需登录即可读取。`deploy/store-public` 的独立静态站点与平台使用同一域名，二者只能保留一个。
+隐私政策位于 `docs/store/privacy.md`，是唯一文案来源。提交用地址：https://googlefi.panghuli.tech/privacy。平台已能提供 `/privacy`（#99），生产站点部署后才生效；部署后核实无需登录即可读取，再提交。
+
+`deploy/store-public` 是只含隐私政策的独立 Cloudflare Worker 静态站，路由同样是 `googlefi.panghuli.tech`。评估结论：保留平台自己的 `/privacy`，不部署 `deploy/store-public`。理由：生产域名已由 Cloudflare Tunnel 指向平台，同一主机名不能同时挂 Worker 自定义域和 Tunnel；平台的 `/privacy` 与站点同源、同一份文案，无需维护第二个站点。该目录保留不删，仅在平台长期无法上线又必须先公开政策时作为应急方案（需先换一个不冲突的域名）。
 
 ## Distribution
 
-最低 Chrome 144。商店可见性和投放区域待发布者确认。运行 `npm --workspace extension run zip`，由 WXT 0.21.5 生成 `extension/dist/googlefi-monitor-extension-0.1.0-chrome-production.zip`，压缩包根目录包含 `manifest.json`，只有扩展运行文件（脚本、样式、页面、图标、SQLite WebAssembly、`hosting-environment.json`）。压缩包不提交进仓库；提交用的包应在最终合并提交上重新构建，并记录路径与 sha256。
+最低 Chrome 144。商店可见性和投放区域见“提交前需发布者决定”。运行 `npm --workspace extension run zip`，由 WXT 0.21.5 生成 `extension/dist/googlefi-monitor-extension-0.1.0-chrome-production.zip`，压缩包根目录包含 `manifest.json`，只有扩展运行文件（脚本、样式、页面、图标、SQLite WebAssembly、`hosting-environment.json`）。压缩包不提交进仓库；提交用的包应在最终合并提交上重新构建，并记录路径与 sha256。
 
 ## Developer Info
 
-商店发布者显示名为 `panghuli-studio`，公开联系邮箱 `googlefi@panghuli.tech`（见“发布者联系信息”）。开发者账号信息、可见性、投放区域待发布者确认。
+商店发布者显示名为 `panghuli-studio`，公开联系邮箱 `googlefi@panghuli.tech`（见“发布者联系信息”）。可见性与投放区域见“提交前需发布者决定”。
 
 ## Version History
 
@@ -122,34 +128,31 @@ Notes: the official hosted platform is currently in closed testing and requires 
 
 | 数据类别 | 是否收集 | 实际行为 |
 |---|---|---|
-| 个人身份信息 | 是 | 平台登录邮箱与 Google 账号标识；管理员可为成员填写昵称、Telegram ID；联系人昵称、Telegram 用户名与聊天标识。用于准入、监控分组和通知绑定 |
-| 身份验证信息 | 是 | 平台保存用户在远程浏览器中登录得到的 Google 会话（加密保存）；自配机器人的 token（加密保存）；扩展与平台之间的配对凭据。不保存 Google 密码（待发布者核对：密码只输入到远程浏览器） |
+| 个人身份信息 | 是 | 平台登录邮箱与 Google 账号标识，认证库按 Google ID 令牌记录的姓名和头像地址；管理员可为成员填写昵称、Telegram ID；联系人昵称、Telegram 用户名与聊天标识。用于准入、监控分组和通知绑定 |
+| 身份验证信息 | 是 | 平台保存用户在远程浏览器中登录得到的 Google 会话（加密保存）；自配机器人的 token（加密保存）；扩展与平台之间的配对凭据（平台只存散列）。平台代码不读取、不保存 Google 密码：登录在远程浏览器里完成，平台只读取其中 google.com 的 Cookie |
 | 网站内容 | 是 | 解析 Google Fi 账户页的卡片名称、设备标识、账期和用量；原始页面不保存 |
 | 个人通信 | 是 | 通过 Telegram 机器人处理邀请确认、用量查询和提醒消息 |
-| 位置 | 待确认 | 平台认证库的会话表有 IP 地址和浏览器标识字段，是否写入未核实；确认前不能填“否” |
+| 位置 | 是 | 平台会话记录创建时的 IP 地址和浏览器标识，登录限流按 IP 在数据库计数；按商店表单口径 IP 地址属于位置类别（依据：better-auth 会话创建源码写入 `ipAddress`、`userAgent`，`platform-auth.ts` 未关闭 IP 记录） |
 | 健康信息、财务和支付信息、网页浏览记录 | 否 | 当前功能不采集 |
 | 用户活动 | 否 | 无广告、点击跟踪或分析服务 |
 
-三项声明（数据不出售给第三方、不用于与单一用途无关的目的、不用于信用评估或借贷）与产品实际行为一致：代码中没有对外出售、广告、画像或信用相关处理。该结论由发布者提交前确认（待发布者确认）。不要将“没有分析统计”填成“完全不处理用户数据”。
+三项声明（不出售给第三方、不用于与单一用途无关的目的、不用于信用评估或借贷）：代码中只有对 Google（`accounts.google.com`、`fi.google.com`）、Telegram 和 Cloudflare Turnstile 的网络请求，没有广告、分析、画像、信用或向其他第三方提供数据的代码，因此三项均可如实勾选。不要将“没有分析统计”填成“完全不处理用户数据”。
 
-## 待发布者确认的条目
+## 提交前需发布者决定
 
-| 条目 | 位置 | 说明 |
-|---|---|---|
-| 官方平台是否仅限受邀用户 | 商店描述、审核说明 | 当前文案写“内测，需受邀的 Google 账号” |
-| 数据保留期限 | `docs/store/privacy.md` | 代码没有自动清理用量、事件、联系人和 Google 登录态；期限与处理方式由运营者决定 |
-| 用户数据删除的范围与时限 | `docs/store/privacy.md` | 代码里移出白名单只终止访问并删除登录会话与白名单资料，不删除用户的租户数据；也没有用户自助删除接口 |
-| 会话 IP 与浏览器标识 | 隐私政策、数据披露“位置” | 认证库表有字段，是否写入待核实 |
-| Google 姓名、头像是否写入认证库 | 隐私政策 | 认证库 `user` 表有 `name`、`image` 字段，登录映射只显式设置邮箱 |
-| 三项数据使用声明 | 后台表单 | 见上节 |
-| 隐私政策公开地址 | 提交前 | 见“Privacy Policy” |
-| 可见性、投放区域、发布者账号 | 后台 | 发布者提供 |
-| 审核员测试方式 | 后台受控字段 | 不写入公开文档 |
+下面几项只有发布者本人能定。下列“推荐”是建议，保留期限与删除机制目前在代码中都不存在，决定后才能据此实现并更新隐私政策；隐私政策现在只写现状。
+
+| 事项 | 现状 | 推荐 | 理由 |
+|---|---|---|---|
+| 数据保留期限 | 用量、提醒记录、配置历史、联系人、Google Fi 登录态没有自动清理，保存到被删除为止 | 用量历史与提醒记录保留 12 个月；用户被移出白名单后 30 天内删除其全部数据 | 12 个月足够对比账期趋势，又不无限累积；移出后保留一段时间便于误删恢复，之后删除符合数据最小化 |
+| 删除方式与时限 | 无自助删除；移出白名单只删登录会话与白名单资料；仅能邮件联系 googlefi@panghuli.tech | 先承诺邮件申请、30 天内处理；之后再做自助删除 | 30 天是常见隐私法规的响应时限，邮件渠道已存在，不需要先开发新接口 |
+| 商店可见性与地区 | 未设置 | 可见性选“不公开”（Unlisted），地区选全部地区 | 平台只对白名单用户开放，不公开上架可避免无关用户安装后无法使用；地区限制没有额外保护，反而可能挡住境外的受邀用户 |
+| 审核员的 Google Fi 测试账号 | 未提供 | 准备一个专用的 Google 账号，有 Google Fi 订阅，加入白名单，仅在商店后台受控字段中提供；审核结束后移出白名单并更换密码 | 审核需要真实订阅和登录态；专用账号避免暴露个人数据，用后撤销降低风险 |
 
 ## 提交前剩余工作
 
 - 登录 https://chrome.google.com/webstore/devconsole 核实发布者账号。出现注册页面时，由账号所有者完成协议、注册费用和所需身份验证。
-- 补齐上节的待确认条目，隐私政策发布到公开 HTTPS 地址并核实无需登录即可读取。
+- 决定上节的事项；生产站点部署后，核实 https://googlefi.panghuli.tech/privacy 无需登录即可读取。
 - 在商店后台受控字段中提供审核员的 Google Fi 与白名单账号及说明，见 `docs/store/reviewer-instructions.md`。
 - 在用户真实 Chrome 和真实 Google Fi 账号中做最终验收，确认 Fi 页面可读取、Telegram 邀请与通知可用、官方平台配对与托管可用。
 - 上传 ZIP、图标与截图，填写权限理由、数据披露和隐私政策链接，核对后提交审核。

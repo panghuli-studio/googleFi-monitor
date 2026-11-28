@@ -52,7 +52,7 @@ npm run build:extension:local -- /Chrome实际加载的绝对目录
 
 ## 公开隐私政策发布
 
-`docs/store/privacy.md` 是唯一文案来源，`web/src/app/privacy/page.tsx` 构建为 `/privacy` 静态页面（导出文件是 `privacy.html`）。注意：平台 `serve-platform` 当前只提供 `/privacy.html`，`/privacy` 返回 404（2026-11-29 实测），见 `CHROMEWEBSTORE.md`。生成独立发布目录：
+`docs/store/privacy.md` 是唯一文案来源，`web/src/app/privacy/page.tsx` 构建为 `/privacy` 静态页面（导出文件是 `privacy.html`）。平台 `serve-platform` 已同时提供 `/privacy` 与 `/privacy.html`（#99）。提交用地址与 `deploy/store-public` 的取舍见 `CHROMEWEBSTORE.md`，下面的独立发布目录只作应急。生成独立发布目录：
 
 ```sh
 npm --prefix web run build
