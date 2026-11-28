@@ -19,8 +19,11 @@ export class BrowserHosting {
   state(): BrowserHostingState {
     const matches = getSetting(this.db, "browser_hosting_connection") === this.connection();
     const text = matches ? getSetting(this.db, "browser_hosting_snapshot") : null;
+    const connection = this.relay.state();
     return {
       enabled: this.enabled(),
+      paired: connection.configured,
+      backendUrl: connection.relayUrl,
       syncedAt: matches ? Number(getSetting(this.db, "browser_hosting_synced_at")) || null : null,
       error: matches ? getSetting(this.db, "browser_hosting_error") : this.enabled() ? "后台连接已变更，请重新开启托管" : null,
       snapshot: text ? JSON.parse(text) as HostingStatus : null,

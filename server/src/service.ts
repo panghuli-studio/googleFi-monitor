@@ -162,7 +162,9 @@ export class Service {
 
   /** Only a running server polls Telegram; tests and one-shot CLI commands must not. */
   tokenChanged() {
-    if (this.started && !this.stopped && telegramEnabled(this.db)) void this.bot.restart(getSetting(this.db, "telegram_token"));
+    if (!this.started || this.stopped) return;
+    if (telegramEnabled(this.db)) void this.bot.restart(getSetting(this.db, "telegram_token"));
+    else void this.bot.stop();
   }
 
   loginStorageState(): StorageState | null {

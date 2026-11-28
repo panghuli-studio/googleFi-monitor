@@ -62,7 +62,7 @@ function stillValid(db: DB, row: OutboxRow): boolean {
 }
 
 /** Sends due outbox messages once. Returns how many were sent. */
-export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSec = now()): Promise<number> {
+export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSec = now(), persist?: () => Promise<void>): Promise<number> {
   const token = getSetting(db, "telegram_token");
   if ((!token && sender.requiresToken !== false) || !notifyEnabled(db)) return 0;
   const rows = db
@@ -90,6 +90,7 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
       continue;
     }
     try {
+      await persist?.();
       const result = await sender.send(token, contact.chat_id, row.text, `outbox:${row.id}`, row.contact_key);
       if (result === "queued") {
         db.prepare("UPDATE outbox SET next_attempt_at = ?, last_error = NULL WHERE id = ?").run(nowSec + 30, row.id);
@@ -118,6 +119,7 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
         );
       }
     }
+    await persist?.();
   }
   return sent;
 }
@@ -137,5 +139,6 @@ export async function sendTestMessage(db: DB, contactKey: string, sender: Sender
 
 export async function verifyToken(token: string): Promise<{ username: string }> {
   const me = await new Api(token).getMe();
+  if (!me.username) throw new Error("Telegram 未返回机器人用户名");
   return { username: me.username };
 }

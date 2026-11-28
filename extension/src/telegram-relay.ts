@@ -92,7 +92,9 @@ export class TelegramRelay implements TelegramBridge {
     return data as T;
   }
 
-  async pair(value: string, code: string) {
+  /** `telegram: false` is the hosting connection: it must not touch the standalone bot token, bindings or queue. */
+  async pair(value: string, code: string, options: { telegram?: boolean } = {}) {
+    const telegram = options.telegram !== false;
     const url = relayOrigin(value);
     if (this.environment) {
       if (url !== this.environment.origin) throw new Error(`当前为${this.environment.label}，仅可连接 ${this.environment.origin}`);
@@ -103,7 +105,7 @@ export class TelegramRelay implements TelegramBridge {
     const response = await this.request(`${url}/relay/pair`, { method: "POST", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { "content-type": "application/json", ...(this.environment ? { "x-googlefi-environment": this.environment.environment } : {}) }, body: JSON.stringify({ code: code.trim(), name: "Chrome 插件" }) });
     const data = await response.json().catch(() => { throw new Error("后台返回的内容无法识别，请确认网页版地址"); }) as RelayPairResponse & { error?: string };
     if (!response.ok) throw new Error(data.error ?? "无法连接后台，请重新生成配对码");
-    if (!data.clientId || !data.token || !data.botUsername) throw new Error("后台返回的连接信息不完整");
+    if (!data.clientId || !data.token || (telegram && !data.botUsername)) throw new Error("后台返回的连接信息不完整");
     await this.syncing?.catch(() => undefined);
     const oldUrl = getSetting(this.db, "telegram_relay_url");
     const oldToken = getSetting(this.db, "telegram_relay_token");
@@ -123,6 +125,7 @@ export class TelegramRelay implements TelegramBridge {
       setSetting(this.db, "telegram_relay_url", url);
       setSetting(this.db, "telegram_relay_token", data.token);
       setSetting(this.db, "telegram_relay_client", data.clientId);
+      if (!telegram) return;
       setSetting(this.db, "telegram_bot_username", data.botUsername);
       setSetting(this.db, "telegram_token", null);
       setSetting(this.db, "telegram_offset", null);
@@ -133,9 +136,11 @@ export class TelegramRelay implements TelegramBridge {
       this.db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '后台连接已变更' WHERE status = 'pending'").run();
     })();
     await this.persist();
-    await this.sync();
-    setSetting(this.db, "telegram_error", null);
-    await this.persist();
+    if (telegram) {
+      await this.sync();
+      setSetting(this.db, "telegram_error", null);
+      await this.persist();
+    }
     return { cleanupWarning };
   }
 

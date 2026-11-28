@@ -1,3 +1,4 @@
+import { GrammyError } from "grammy";
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { get, set } from "idb-keyval";
@@ -62,11 +63,14 @@ async function initialize() {
     },
   });
   const app = createHostingApi(svc);
-  app.post("/api/browser/poll", async (c) => { await svc.pollNow(); return c.json({ telegramError: getSetting(db, "telegram_error") }); });
+  app.post("/api/browser/poll", async (c) => {
+    try { await svc.pollNow(); return c.json({ telegramError: getSetting(db, "telegram_error") }); }
+    catch (error) { const message = getSetting(db, "telegram_error"); return c.json({ error: message, telegramError: message }, error instanceof GrammyError && error.error_code === 409 ? 409 : 503); }
+  });
   app.put("/api/browser/relay", async (c) => {
     try {
       const { url, code } = await c.req.json<{ url: string; code: string }>();
-      const result = await svc.telegram.pair(url, code);
+      const result = await svc.connection.pair(url, code, { telegram: false });
       await svc.schedule();
       return c.json({ ok: true, ...result });
     } catch (error) { return c.json({ error: error instanceof TypeError ? "无法连接后台，请检查网页版地址和浏览器网络" : error instanceof Error ? error.message : "无法连接后台" }, 400); }
@@ -148,6 +152,7 @@ export default defineBackground(() => {
     const { svc } = await ready;
     if (name === "monitor:collect") await svc.collectNow();
     if (name === "monitor:maintenance") await svc.maintain();
+    if (name === "monitor:telegram") { try { await svc.pollNow(); } catch { /* pollNow persists an actionable Telegram error for the UI. */ } }
     await updateBadge(svc);
   });
 });
