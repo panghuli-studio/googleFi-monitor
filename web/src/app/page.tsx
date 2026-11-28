@@ -169,7 +169,7 @@ function Dashboard() {
           ) : (
             <>
               <TabsContent value="overview">
-                <PlatformOnboarding state={state} connectFi={() => setLoginOpen(true)} openSettings={() => selectTab("overview")} />
+                <PlatformOnboarding state={state} connectFi={() => setLoginOpen(true)} />
                 <Overview state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
               </TabsContent>
               {state.telegram.enabled && (
