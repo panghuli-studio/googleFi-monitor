@@ -211,3 +211,15 @@ test("tag routes require a session and the same origin, and map errors to their 
   assert.equal((await s.call("alice", "DELETE", "/platform/tags/%E6%B5%8B%E8%AF%95")).status, 200);
   assert.deepEqual(seen.at(-1), ["delete", "alice@example.test", "测试"]);
 });
+
+test("each hosted user controls only their own notification switch", async (t) => {
+  const s = setup();
+  t.after(() => s.platform.close());
+  const { call } = s;
+  assert.equal((await call(null, "PUT", "/api/notify", { enabled: false })).status, 401);
+  assert.equal((await call("alice", "PUT", "/api/notify", { enabled: "off" })).status, 400);
+  assert.deepEqual(await (await call("alice", "PUT", "/api/notify", { enabled: false })).json(), { enabled: false });
+  const notify = async (user: string) => ((await (await call(user, "GET", "/api/state")).json()) as { telegram: { notify: boolean } }).telegram.notify;
+  assert.equal(await notify("alice"), false);
+  assert.equal(await notify("bob"), true);
+});
