@@ -16,21 +16,10 @@ async function mockFi(worker, pages) {
   await worker.evaluate((pages) => {
     globalThis.fiSessionReads = [];
     globalThis.fiSessionExpired = false;
-    globalThis.relaySnapshots = 0;
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return originalFetch(input, init);
-      if (url.origin === "https://relay.example.test") {
-        if (url.pathname === "/relay/snapshot") {
-          const { contacts } = JSON.parse(init.body);
-          if (contacts.some((c) => !/^[a-f0-9]{64}$/.test(c.scopeKey) || Object.keys(c).sort().join(",") !== "isMain,key,name,scopeKey,usageText")) throw new Error("Invalid or overbroad relay snapshot in test");
-          globalThis.relaySnapshots++;
-          return Response.json({ botUsername: "sample_bot", lastSyncedAt: Math.floor(Date.now() / 1000), contacts: contacts.map((c, i) => ({ key: c.key, chatId: String(1001 + i), connectedAt: 1, invitePending: false, inviteExpiresAt: null })) });
-        }
-        if (url.pathname === "/relay/messages") return Response.json({ ok: true, status: "queued" });
-        throw new Error("Unexpected relay request in test");
-      }
       if (url.origin !== "https://fi.google.com") throw new Error("Unexpected external request in test");
       const authuser = url.searchParams.get("authuser");
       globalThis.fiSessionReads.push(authuser);
@@ -76,8 +65,6 @@ assert.equal((await svc.collectNow()).ok, true);
 const readyConfig = loadConfig(db);
 for (const card of readyConfig.cards) card.contact ??= "c2";
 saveConfig(db, readyConfig, currentVersion(db));
-setSetting(db, "telegram_relay_url", "https://relay.example.test");
-setSetting(db, "telegram_relay_token", "test-client-credential");
 // 提醒记录页只该显示这几类；kind 为 threshold 的是旧版遗留类型，必须被过滤掉。
 for (const [age, kind, title, detail] of [
   [60, "notify_blocked", "提醒发不出去", "Data SIM C：联系人未知"],
@@ -131,15 +118,63 @@ db.close();
   await pairingPage.screenshot({ path: join(output, "notification-375.png") });
   await runAxe(pairingPage, "通知选择表单无障碍检查");
   await pairingPage.close();
-  await worker.evaluate(() => { globalThis.fiSessionExpired = true; });
-  const expiredPopup = await context.newPage();
-  await expiredPopup.goto(`chrome-extension://${id}/popup.html`);
-  await expiredPopup.getByRole("button", { name: "开始设置", exact: true }).waitFor();
-  await expiredPopup.close();
   await fi.close();
   } finally {
     await context.close();
     await rm(detectionProfile, { recursive: true, force: true });
+  }
+}
+{
+  // 弹窗只检测到期的账号，且未接通 Telegram 的账号不算就绪：关闭通知并把后台时钟拨过一个采集周期，登录过期才会被读到。
+  const expiredProfile = await mkdtemp(join(tmpdir(), "googlefi-expired-session-test-"));
+  let context = await launch(expiredProfile);
+  try {
+    let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+    const id = new URL(worker.url()).host;
+    const initPage = await context.newPage();
+    await initPage.goto(`chrome-extension://${id}/options.html`);
+    await initPage.getByRole("heading", { name: "概览", exact: true }).waitFor();
+    await initPage.close();
+    const quiet = await openPortableDb();
+    setSetting(quiet, "telegram_enabled", "0");
+    const quietBytes = Array.from(quiet.export());
+    quiet.close();
+    await worker.evaluate(async (data) => {
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.open("keyval-store");
+        request.onsuccess = () => {
+          const transaction = request.result.transaction("keyval", "readwrite");
+          transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
+          transaction.oncomplete = () => resolve(undefined);
+          transaction.onerror = () => reject(transaction.error);
+        };
+        request.onerror = () => reject(request.error);
+      });
+    }, quietBytes);
+    await context.close();
+    context = await launch(expiredProfile);
+    worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+    await mockFi(worker, { "1": FIXTURE });
+    const fi = await context.newPage();
+    await fi.route("https://fi.google.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Fi test</title>" }));
+    await fi.goto("https://fi.google.com/account?authuser=1#plan");
+    const detectedPopup = await context.newPage();
+    await detectedPopup.goto(`chrome-extension://${id}/popup.html`);
+    await detectedPopup.getByText("Data SIM A", { exact: true }).waitFor();
+    await detectedPopup.close();
+    await worker.evaluate(() => {
+      const real = Date.now.bind(Date);
+      Date.now = () => real() + 2 * 3_600_000;
+      globalThis.fiSessionExpired = true;
+    });
+    const expiredPopup = await context.newPage();
+    await expiredPopup.goto(`chrome-extension://${id}/popup.html`);
+    await expiredPopup.getByRole("button", { name: "开始设置", exact: true }).waitFor();
+    await expiredPopup.close();
+    await fi.close();
+  } finally {
+    await context.close();
+    await rm(expiredProfile, { recursive: true, force: true });
   }
 }
 let context = await launch();
@@ -180,7 +215,6 @@ try {
   await options.getByRole("button", { name: "编辑 Data SIM A", exact: true }).waitFor();
   const state = await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(state.data.cards.length, 8);
-  assert.ok(await restoredWorker.evaluate(() => globalThis.relaySnapshots > 0), "插件已向中心同步带权限范围的脱敏摘要");
   assert.equal(state.data.accounts.length, 2);
   assert.equal(state.data.contacts.length, 3);
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
@@ -499,7 +533,7 @@ try {
   assert.equal(await options.getByRole("dialog").getByRole("spinbutton").count(), 0);
   await options.keyboard.press("Escape");
   assert.equal(await options.getByRole("tab", { name: /^基本设置/ }).count(), 0);
-  assert.equal(await options.getByRole("button", {name:"自动更新间隔",exact:true}).count(), 2);
+  assert.equal(await options.getByRole("button", { name: /^自动更新间隔/ }).count(), 2);
   assert.equal(workerStarts.length, 1, "只使用一个扩展后台实例");
   {
     // 顶栏外观菜单：标题行右侧，点选立即换主题并写入 googlefi-theme；基本设置没有外观卡片。

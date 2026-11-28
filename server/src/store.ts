@@ -74,6 +74,8 @@ export interface AccountRow {
   openLogin: boolean;
   /** Plan data allowance in GB, typed by the user; null when not set. */
   planGb: number | null;
+  /** Null follows the legacy global interval; zero is manual-only. */
+  refreshIntervalMinutes: number | null;
 }
 
 interface AccountDbRow {
@@ -86,6 +88,7 @@ interface AccountDbRow {
   detect_contacts: number;
   open_login: number;
   plan_gb: number | null;
+  collect_interval_minutes: number | null;
 }
 
 const toAccount = (r: AccountDbRow): AccountRow => ({
@@ -98,6 +101,7 @@ const toAccount = (r: AccountDbRow): AccountRow => ({
   detectContacts: r.detect_contacts === 1,
   openLogin: r.open_login === 1,
   planGb: r.plan_gb,
+  refreshIntervalMinutes: r.collect_interval_minutes,
 });
 
 /** One account is supported for now; this is the single row, whichever id it has. */
