@@ -117,7 +117,8 @@ db.close();
   assert.equal(await telegramDialog.getByRole("table").count(), 0, "Telegram 弹窗不包含卡片表");
   assert.equal(await telegramDialog.getByRole("button", { name: /^删除 / }).count(), 0, "Telegram 弹窗不包含删卡入口");
   assert.equal(await telegramDialog.getByRole("heading", { name: "开始使用", exact: true }).count(), 0, "Telegram 弹窗没有步骤向导");
-  await pairingPage.getByLabel("网页版地址", { exact: true }).fill("https://relay.example.test");
+  assert.equal(await pairingPage.getByLabel("网页版地址", { exact: true }).inputValue(), "https://googlefi.tail1eafd1.ts.net");
+  assert.equal(await pairingPage.getByLabel("网页版地址", { exact: true }).getAttribute("readonly"), "");
   await pairingPage.getByLabel("配对码", { exact: true }).fill("test-pairing-code");
   assert.equal(await pairingPage.getByRole("button", { name: "粘贴 token", exact: true }).count(), 0);
   await pairingPage.setViewportSize({ width: 375, height: 812 });
@@ -152,7 +153,7 @@ db.close();
         const request = indexedDB.open("keyval-store");
         request.onsuccess = () => {
           const transaction = request.result.transaction("keyval", "readwrite");
-          transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database");
+          transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
           transaction.oncomplete = () => resolve(undefined);
           transaction.onerror = () => reject(transaction.error);
         };
@@ -200,7 +201,7 @@ try {
       request.onsuccess = () => {
         const database = request.result;
         const transaction = database.transaction("keyval", "readwrite");
-        transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database");
+        transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
         transaction.oncomplete = () => { database.close(); resolve(undefined); };
         transaction.onerror = () => reject(transaction.error);
       };

@@ -41,7 +41,7 @@ async function harness() {
       const request = indexedDB.open("keyval-store");
       request.onsuccess = () => {
         const transaction = request.result.transaction("keyval", "readwrite");
-        transaction.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database");
+        transaction.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database:test");
         transaction.oncomplete = () => resolve(undefined);
         transaction.onerror = () => reject(transaction.error);
       };

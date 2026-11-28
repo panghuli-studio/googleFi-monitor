@@ -53,15 +53,13 @@ try {
     await question.focus();
     await page.keyboard.press("Enter");
     assert.equal(await question.getAttribute("aria-expanded"), "false");
-    await page.getByRole("tab", { name: /^基本设置/ }).click();
-    await page.getByRole("link", { name: "托管说明：由服务器定时采集用量" }).click();
-    await page.waitForURL("**#/faq/hosting");
+    await page.goto(`${origin}/#/faq/hosting`);
     assert.equal(await page.getByRole("button", { name: "什么是托管？", exact: true }).getAttribute("aria-expanded"), "true");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
     await context.close();
   }
-  console.log(`FAQ 网页版 ${engine.name()}：375/1280、深链接、键盘折叠、设置页跳转、axe 通过`);
+  console.log(`FAQ 网页版 ${engine.name()}：375/1280、深链接、键盘折叠、托管问答深链接、axe 通过`);
 } finally {
   await browser.close();
   server.close();

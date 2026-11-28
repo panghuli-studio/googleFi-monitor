@@ -4,9 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "wxt build",
+    "build": "wxt build --mode testing",
     "typecheck": "wxt prepare && tsc --noEmit",
-    "dev": "wxt"
+    "dev": "wxt",
+    "zip": "wxt zip --mode production",
+    "build:production": "wxt build --mode production"
   },
   "dependencies": {
     "idb-keyval": "6.3.0",

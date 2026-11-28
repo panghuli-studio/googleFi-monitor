@@ -1,0 +1,71 @@
+import { Mutex } from "async-mutex";
+import type { DB } from "../../server/src/db.ts";
+import type { HostingStatus, BrowserHostingState } from "../../server/src/hosting-protocol.ts";
+import { getSetting, now, setSetting } from "../../server/src/store.ts";
+import type { TelegramRelay } from "./telegram-relay.ts";
+
+export class BrowserHosting {
+  private readonly syncLock = new Mutex();
+  private readonly db: DB;
+  private readonly relay: TelegramRelay;
+  private readonly persist: () => Promise<void>;
+  constructor(db: DB, relay: TelegramRelay, persist: () => Promise<void>) {
+    this.db = db; this.relay = relay; this.persist = persist;
+  }
+
+  enabled() { return getSetting(this.db, "browser_hosting_enabled") === "1"; }
+  private connection() { return JSON.stringify([getSetting(this.db, "telegram_relay_url"), getSetting(this.db, "telegram_relay_client")]); }
+
+  state(): BrowserHostingState {
+    const matches = getSetting(this.db, "browser_hosting_connection") === this.connection();
+    const text = matches ? getSetting(this.db, "browser_hosting_snapshot") : null;
+    const connection = this.relay.state();
+    return {
+      enabled: this.enabled(),
+      paired: connection.configured,
+      backendUrl: connection.relayUrl,
+      syncedAt: matches ? Number(getSetting(this.db, "browser_hosting_synced_at")) || null : null,
+      error: matches ? getSetting(this.db, "browser_hosting_error") : this.enabled() ? "后台连接已变更，请重新开启托管" : null,
+      snapshot: text ? JSON.parse(text) as HostingStatus : null,
+    };
+  }
+
+  async sync() {
+    return this.syncLock.runExclusive(async () => {
+      const connection = this.connection();
+      try {
+        const data = await this.relay.call<HostingStatus>("/relay/hosting");
+        if (data.version !== 1 || data.enabled !== true || !Array.isArray(data.accounts) || !Array.isArray(data.cards) || !Number.isFinite(data.now) || !Number.isFinite(data.intervalHours) || !Number.isFinite(data.timeoutMinutes) || data.cards.some((c) => !Number.isInteger(c.accountIndex)) || data.accounts.some((a) => !Array.isArray(a.daily))) throw new Error("后台托管数据格式不兼容，请更新网页版后台");
+        if (connection !== this.connection()) throw new Error("后台连接已变更，请重新开启托管");
+        setSetting(this.db, "browser_hosting_connection", connection);
+        setSetting(this.db, "browser_hosting_snapshot", JSON.stringify(data));
+        setSetting(this.db, "browser_hosting_synced_at", String(now()));
+        setSetting(this.db, "browser_hosting_error", null);
+        await this.persist();
+        return data;
+      } catch (error) {
+        if (connection === this.connection()) setSetting(this.db, "browser_hosting_error", error instanceof TypeError ? "无法连接托管服务器，仍显示上次同步的数据" : error instanceof Error ? error.message : "同步失败");
+        await this.persist();
+        throw error;
+      }
+    });
+  }
+
+  async setEnabled(on: boolean) {
+    const previous = this.enabled();
+    setSetting(this.db, "browser_hosting_enabled", on ? "1" : null);
+    if (on) {
+      try {
+        await this.sync();
+        await this.relay.pauseForHosting();
+      } catch (error) {
+        setSetting(this.db, "browser_hosting_enabled", previous ? "1" : null);
+        await this.persist();
+        throw error;
+      }
+    }
+    setSetting(this.db, "browser_login_pending", null);
+    await this.persist();
+    return this.state();
+  }
+}
