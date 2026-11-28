@@ -102,7 +102,7 @@ docs/              项目文档，索引见 docs/README.md
 
 ## 部署
 
-镜像入口是 `node server/src/cli.ts`，默认命令 `serve-platform`；镜像名 `ghcr.io/panghuli-studio/googlefi-monitor`（见 `deploy/platform/base`）。测试环境在 vm-149，生产环境只部署在 mini-m4 的 K3s（域名 `googlefi.panghuli.tech`），清单和部署步骤在基础设施仓库 `home-lab`。命令、端点、备份恢复、监控和环境对照见 [docs/operations.md](docs/operations.md)。
+镜像入口是 `node server/src/cli.ts`，默认命令 `serve-platform`；镜像名 `ghcr.io/panghuli-studio/googlefi-monitor`（见 `deploy/platform/base`），由 `.github/workflows/image.yml` 构建 amd64 与 arm64。测试环境在 vm-149，生产环境只部署在 mini-m4 的 K3s（域名 `googlefi.panghuli.tech`），清单和部署步骤在基础设施仓库 `home-lab`。命令、端点、备份恢复、监控和环境对照见 [docs/operations.md](docs/operations.md)。
 
 ## 文档索引
 
