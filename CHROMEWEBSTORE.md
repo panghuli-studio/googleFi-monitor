@@ -26,26 +26,27 @@ Primary Language: 中文
 
 | Permission | Type | Justification |
 |---|---|---|
-| alarms | permissions | Schedule account usage collection and synchronize contact connection status with the user-selected backend while Chrome is running. |
+| alarms | permissions | Schedule each account independently at its selected 15/30/60/360-minute interval (or disable automatic reads), and poll the user’s own Telegram bot for private invitation bindings and usage commands while Chrome is running. |
 | notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. |
 | https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. |
+| https://api.telegram.org/* | host_permissions | Verify the user-provided bot token, receive private invitation and usage commands, send authorized usage alerts, and maintain that bot’s command menus directly with Telegram. The token is stored only on the user’s device and is never sent to a hosting platform. |
 | https://*/* | optional_host_permissions | Allow the user to connect their own HTTPS backend. At pairing, request access only to the exact backend origin they enter, to synchronize authorized usage summaries and contact bindings and queue reminders. No other website access is granted by default. |
 
 不申请 tabs、cookies 或下载权限。可选 HTTPS 来源模式用于用户自建后台，连接时只申请用户输入的具体来源；不默认获得所有网站访问权。打开设置与 Fi 页面不需要读取其他标签页。IndexedDB 不需要 storage 权限。
 
-打开弹窗时，利用现有 Fi 网站权限查询已打开的账户页，取得账号序号，并携带 Chrome 管理的会话校验账户页；校验成功后复用同一份页面同步卡片和用量，无需先从插件发起登录或手动扫描。遵守账号的自动扫描开关及手动删除记录。无 Fi 标签页时检查已登记账号，初次使用则检查默认账号。网络异常不当作退出登录，不新增权限。
+首次连接时，利用现有 Fi 网站权限查询已打开的账户页，取得账号序号，并携带 Chrome 管理的会话校验账户页；校验成功后复用同一份页面同步卡片和用量，无需先从插件发起登录或手动扫描。遵守账号的自动扫描开关及手动删除记录。无 Fi 标签页时检查已登记账号，初次使用则检查默认账号。已连接账号仅在其自动更新到期时读取；关闭自动更新仍可手动刷新该账号，打开弹窗不绕过间隔或关闭状态。托管模式暂停所有本机 Fi 读取并移除采集闹钟。网络异常不当作退出登录，不新增权限。
 
 `extension-spike/` 是单独的诊断扩展，额外使用 storage 保存样本，并声明 devtools_page 观察指定 Fi 数据响应。诊断工具不打包进本版，不作为生产权限申请理由。
 
 ## Privacy & Data Use
 
-账户页仅在后台解析，不保存原始 HTML。配置、用量历史、联系人和后台连接凭据保存在本扩展的本机数据库中。机器人密钥只由后台保存，插件不再向 Telegram 接收消息。升级时已有机器人密钥不会发送到后台；成功配对后删除插件里的旧密钥。Google 登录由 Chrome 管理，扩展不导出或保存 Cookie。机器人密钥不在界面或配置导出中回显。
+账户页仅在后台解析，不保存原始 HTML。配置、用量历史、联系人、接收进度和待发消息保存在本扩展的本机数据库中。独立模式不需要后台：用户提供自己的机器人 token，本机验证和保存后直接与 Telegram 通信。token 仅用于 Telegram 请求认证，不发送到托管平台，不在界面、日志或配置导出中回显。Google 登录由 Chrome 管理，扩展不导出或保存 Cookie。
 
-向 Google Fi 发账户页读取请求；向用户指定并授权的后台同步每位联系人有权查看的卡片名称、用量摘要、采集时间和联系人绑定信息，并提交提醒。后台统一接收 Telegram 消息、处理邀请、查询并发送通知。另同步本地授权卡片集合的不可逆摘要以取消权限变化前的待发消息，不上传集合中的设备或账号标识。重新配对会尝试撤销旧后台连接；无法确认撤销时界面保留提示。Cookie、Google 登录凭据、完整 SIM ID 和原始账户 HTML 不上传。浏览器关闭时机器人可查询后台最近收到的摘要，回复注明采集时间。不使用分析、广告或追踪服务。
+向 Google Fi 发账户页读取请求；向 Telegram 发送获准联系人有权查看的卡片名称、用量、账期、采集时间、提醒及命令回复，并接收邀请、私聊标识和 Telegram 返回的用户名。群聊不兑换邀请，未获邀私聊不能查询用量。关闭通知保留本机联系人和 token，但停止轮询和发送；更换机器人清空旧绑定、邀请及待发消息。托管开启后，本机停止采集和机器人任务，平台使用它自己的机器人配置；用户本机 token 不上传。不使用分析、广告或追踪服务。
 
 ## Privacy Policy
 
-未发布，尚无公开隐私政策。正式提交前需补齐匹配上述行为的政策链接。
+隐私政策草稿位于 `docs/privacy-policy.md`，尚未公开部署。正式提交前需提供公开政策链接。
 
 ## Distribution
 
@@ -65,7 +66,7 @@ Telegram 连接弹窗仅在基本设置中打开，只显示 Telegram 连接内�
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.1.0 | 2026-11-26 | 支持新账期仅返回已上报日期，区分累计摘要与本期用量，避免已登录账号被误报校验失败； 完整本机监控、联系人、提醒、配置历史及新弹窗和设置页；在概览管理账号与卡片 | 本地开发，未发布 |
+| 0.1.0 | 2026-11-27 | 独立模式直接连接用户自己的 Telegram 机器人，支持持久化邀请、命令与通知队列；新增 api.telegram.org 精准权限； 支持新账期仅返回已上报日期，区分累计摘要与本期用量，避免已登录账号被误报校验失败； 完整本机监控、联系人、提醒、配置历史及新弹窗和设置页；在概览管理账号与卡片 | 本地开发，未发布 |
 | 0.0.1 | 2026-11-25 | 独立采样与诊断工具 | 诊断历史版本 |
 
 ## Review Notes

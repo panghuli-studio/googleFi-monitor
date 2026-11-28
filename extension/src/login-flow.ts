@@ -21,7 +21,16 @@ export class LoginFlow {
   }
 
   private async detectExisting(urls: string[]) {
+    if (!this.svc.localActive()) return { connected: false };
     const accounts = listAccounts(this.svc.db);
+    if (accounts.length && getSetting(this.svc.db, "storage_state")) {
+      const result = await this.svc.collectAutomatic();
+      if (!result.ok) {
+        if (listAccounts(this.svc.db).every((account) => account.loginOk === false)) return { connected: false };
+        throw new Error(`暂时无法校验 Google Fi 登录状态，请检查网络后重试：${result.error}`);
+      }
+      return { connected: listAccounts(this.svc.db).some((account) => account.loginOk === true) };
+    }
     const candidates = new Set<number>();
     for (const value of urls) {
       const url = new URL(value);
@@ -29,7 +38,9 @@ export class LoginFlow {
       const authuser = Number(url.searchParams.get("authuser") ?? 0);
       if (Number.isInteger(authuser) && authuser >= 0 && authuser <= 99) candidates.add(authuser);
     }
-    for (const account of accounts) if (account.authuser !== null) candidates.add(account.authuser);
+    for (const account of accounts) if (account.authuser !== null && account.refreshIntervalMinutes !== 0) candidates.add(account.authuser);
+    for (const account of accounts) if (account.refreshIntervalMinutes === 0 && account.authuser !== null) candidates.delete(account.authuser);
+    if (accounts.length && !candidates.size) return { connected: false };
     if (!candidates.size) candidates.add(0);
     let connected = false;
     let unavailable: string | null = null;
@@ -57,6 +68,7 @@ export class LoginFlow {
   }
 
   async begin(returnTabId: number | null) {
+    if (!this.svc.localActive()) throw new Error("托管模式已暂停本机登录检查");
     const authuser = primaryAccount(this.svc.db)?.authuser ?? null;
     const tab = await this.tabs.open(`https://fi.google.com/account${authuser === null ? "" : `?authuser=${authuser}`}`);
     if (tab.id === undefined) throw new Error("无法打开 Google Fi 登录页面");
@@ -67,6 +79,7 @@ export class LoginFlow {
 
   async updated(tabId: number, url: string) {
     const pending = this.pending();
+    if (!this.svc.localActive()) return;
     if (!pending || pending.fiTabId !== tabId || this.checking) return;
     const page = new URL(url);
     if (page.origin !== "https://fi.google.com" || !/^\/account\/?$/.test(page.pathname)) return;

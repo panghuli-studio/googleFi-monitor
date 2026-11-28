@@ -79,6 +79,7 @@ export interface AccountView {
   detectContacts: boolean
   openLogin: boolean
   planGb: number | null
+  collectIntervalMinutes: number | null
   cardIds: string[]
   cycle: { start: number; end: number } | null
   daily: Record<string, number | string>[]
@@ -100,7 +101,7 @@ export interface AppState {
   accounts: AccountView[]
   ignored: IgnoredCard[]
   account: { id: string | null; loginStored: boolean; loginOk: boolean | null }
-  telegram: { enabled: boolean; configured: boolean; last4: string | null; botUsername: string | null; relayUrl?: string | null; cleanupWarning?: string | null; error: string | null }
+  telegram: { transport?: "direct"; enabled: boolean; configured: boolean; last4: string | null; botUsername: string | null; relayUrl?: string | null; cleanupWarning?: string | null; error: string | null }
   autoDisconnect: { available: boolean; enabled: boolean }
   intervalHours: number
   timeoutMinutes: number

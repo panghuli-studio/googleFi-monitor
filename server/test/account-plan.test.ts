@@ -8,7 +8,7 @@ import { registerAccount } from "../src/store.ts";
 import { fakeFetcher, FIXTURE } from "./helpers.ts";
 
 test("the plan_gb migration adds a nullable column and leaves existing accounts empty", () => {
-  const db = openDb(":memory:", MIGRATIONS.length - 1);
+  const db = openDb(":memory:", MIGRATIONS.findIndex((sql) => sql.includes("ADD COLUMN plan_gb")));
   db.prepare("INSERT INTO accounts (id, created_at) VALUES ('100000000001', 1)").run();
   assert.ok(!(db.prepare("PRAGMA table_info(accounts)").all() as { name: string }[]).some((c) => c.name === "plan_gb"));
   migrate(db);
