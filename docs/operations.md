@@ -13,7 +13,7 @@
 | 入口 | tailnet，ingress-nginx | Cloudflare Tunnel `home-lab-prod` → Traefik，只路由 8080，不挂 Cloudflare Access |
 | 工作负载 | 待确认：home-lab 的 `production.md` 称测试清单仍是旧单用户部署，应用仓库另有平台版覆盖 `deploy/platform/test` | `serve-platform`，`HOSTING_ENVIRONMENT=production` |
 
-生产环境只部署在 mini-m4，测试环境才在 vm-149，两者互不引用，生产从全新数据库开始。部署步骤、密钥来源、回滚和上线验证清单以 home-lab 的 `projects/googlefi-monitor/docs/production.md` 为准，本文不复制，也不记录任何密钥。截至 2026-11-29 该文档所在的草稿 PR（home-lab #702，分支 `feat/googlefi-production`）尚未合并：清单就绪，Deployment 副本数为 0，未部署；GHCR 上尚无该镜像包，本仓库 CI 也没有镜像发布步骤。
+生产环境只部署在 mini-m4，测试环境才在 vm-149，两者互不引用，生产从全新数据库开始。部署步骤、密钥来源、回滚和上线验证清单以 home-lab 的 `projects/googlefi-monitor/docs/production.md` 为准，本文不复制，也不记录任何密钥。截至 2026-11-29 该文档所在的草稿 PR（home-lab #702，分支 `feat/googlefi-production`）尚未合并：清单就绪，Deployment 副本数为 0，未部署；镜像由 `.github/workflows/image.yml` 构建 amd64 与 arm64（arm64 经 QEMU），push 到 main 时发布 `main-<短 SHA>`，打 `v*` 标签时发布对应标签；GHCR 上的包是否已发布、arm64 镜像的采集冒烟是否通过，尚未验证。
 
 镜像 tag 不在本仓库记录，以 home-lab 清单里的 `kustomization.yaml` 为准。构建与导入镜像的做法见 home-lab 的 `projects/googlefi-monitor/docs/deployment.md`（面向测试环境，amd64，不适用于生产）。
 
