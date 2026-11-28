@@ -171,7 +171,7 @@ Object.assign(I, {
 });
 
 Object.assign(I, {
- "web.role.admin": "管理员", "web.role.member": "成员", "web.admin.count": "白名单 {n} 人，上限 500 人",
+ "web.role.admin": "管理员", "web.role.member": "成员",
  "web.pset.platform": "平台", "web.pset.login": "登录", "web.pset.notify": "通知",
  "web.pset.callback": "Google 回跳地址", "web.pset.session": "会话", "web.pset.session.v": "空闲 7 天，最长 30 天",
  "web.platform.warn": "异常", "web.platform.bad": "不可用", "web.platform.allok": "全部可用", "web.platform.somebad": "有组件异常",

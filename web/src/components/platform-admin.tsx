@@ -14,7 +14,6 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
-const CAP = 500
 const MAX_TAGS = 5
 const TAG_LEN = 10
 
@@ -112,7 +111,7 @@ export function AdminAllowlist() {
   const saved = (message?: string) => { setEditing(null); void mutate(); if (message) toast.success(message) }
   const rowGrid = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b py-2.5 last:border-b-0 md:grid-cols-[28px_minmax(0,1fr)_308px_156px_72px]"
   return <section aria-label="白名单" className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
-    <div className="flex items-center gap-2"><h2 className="text-lg font-semibold">白名单</h2><Badge variant="secondary" aria-label={`白名单 ${entries.length} 人，上限 ${CAP} 人`}>{entries.length} / {CAP}</Badge></div>
+    <div className="flex items-center gap-2"><h2 className="text-lg font-semibold">白名单</h2></div>
     {tags.length > 0 && <div role="group" aria-label="按标签筛选" className="flex flex-wrap items-center gap-2">
       <Button type="button" size="sm" variant={filter === null ? "default" : "outline"} className="rounded-full font-normal" aria-pressed={filter === null} onClick={() => setFilter(null)}>全部 <span className="tabular-nums">{entries.length}</span></Button>
       {tags.map((t) => <Button key={t.name} type="button" size="sm" variant={filter === t.name ? "default" : "outline"} className="rounded-full font-normal" aria-pressed={filter === t.name} onClick={() => setFilter(filter === t.name ? null : t.name)}><Tag data-icon="inline-start" />{t.name} <span className="tabular-nums">{t.count}</span></Button>)}
@@ -140,7 +139,7 @@ export function AdminAllowlist() {
         </li>
       })}
       {editing === "new" && <li className="border-b py-2.5 last:border-b-0"><MemberRow member={null} names={names} onCancel={() => setEditing(null)} onSaved={(email) => saved(`已添加 ${email}`)} /></li>}
-      {!editing && entries.length < CAP && <li className="flex justify-end pt-2"><IconButton tip="member_add" label="添加成员" size="icon" icon={<Plus />} onClick={() => setEditing("new")} /></li>}
+      {!editing && <li className="flex justify-end pt-2"><IconButton tip="member_add" label="添加成员" size="icon" icon={<Plus />} onClick={() => setEditing("new")} /></li>}
     </ul>
     <AlertDialog open={Boolean(removing)} onOpenChange={(open) => { if (!open && !busy) setRemoving(null) }}>
       <AlertDialogContent>
