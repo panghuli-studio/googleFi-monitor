@@ -18,6 +18,7 @@ import { ContactsTab } from "@/components/contacts-tab"
 import { FaqNavTrigger, FaqTab } from "@/components/faq-page"
 import { IconButton, IconTip } from "@/components/icon-tip"
 import { EventsTab } from "@/components/events-tab"
+import { HostingPage } from "@/components/hosting-page"
 import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
@@ -33,6 +34,7 @@ const sections = [
   { id: "overview", title: "概览" },
   { id: "contacts", title: "联系人" },
   { id: "events", title: "提醒记录" },
+  { id: "hosting", title: "托管" },
   { id: "settings", title: "基本设置" },
   { id: "faq", title: "常见问题" },
 ]
@@ -111,7 +113,7 @@ function Dashboard() {
   }
 
   const inAdmin = Boolean(platform?.user?.admin) && tab.startsWith("admin")
-  const visible = inAdmin ? adminSections : sections.filter((s) => s.id !== "contacts" || !state || state.telegram.enabled)
+  const visible = inAdmin ? adminSections : sections.filter((s) => (s.id !== "contacts" || !state || state.telegram.enabled) && (s.id !== "hosting" || platform))
   const current = visible.find((s) => s.id === tab) ?? visible[0]
   const navItems = visible.filter((s) => s.id !== "faq")
   const failure = error ? error.message : stalled ? "加载超时" : null
@@ -175,6 +177,7 @@ function Dashboard() {
                 <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={goTo} /></TabsContent>
               )}
               <TabsContent value="events"><EventsTab state={state} /></TabsContent>
+              {platform && <TabsContent value="hosting"><HostingPage state={state} /></TabsContent>}
               <TabsContent value="settings"><SettingsTab state={state} refresh={refresh} relogin={() => setLoginOpen(true)} /></TabsContent>
               <TabsContent value="faq"><FaqTab /></TabsContent>
             </>

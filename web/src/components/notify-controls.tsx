@@ -27,7 +27,7 @@ function HostingChip() {
   const clients = useSWR("/api/telegram/relay/clients", (path: string) => api<RelayClient[]>(path))
   const n = clients.data?.length ?? 0
   return (
-    <IconTip id="hd_web_hosting" label={`托管中，已连接 ${n} 个插件`} render={<Button variant="ghost" size="sm" className="h-8 gap-2 rounded-[14px] bg-(--ok-bg) px-3 text-[0.8125rem] text-(--ok)" nativeButton={false} render={<a href="#/hosting" />} />}>
+    <IconTip id="hd_web_hosting" label={`托管中，已连接 ${n} 个插件`} render={<Button variant="ghost" size="sm" className="h-8 gap-2 rounded-[14px] bg-(--ok-bg) px-3 text-[0.8125rem] text-(--ok)" nativeButton={false} render={<a href="#hosting" />} />}>
       <Server className="size-[18px]" />
       <span>托管中</span>
       <span className="font-normal text-muted-foreground">· 已连接 {n} 个插件</span>
