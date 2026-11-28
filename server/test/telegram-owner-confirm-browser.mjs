@@ -1,36 +1,32 @@
-/* global chrome, indexedDB, console, document, getComputedStyle, innerWidth, localStorage, URL */
+/* global chrome, indexedDB, console, document, getComputedStyle, innerWidth, localStorage, URL, Response */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { Hono } from "hono";
-import { serve } from "@hono/node-server";
 import { chromium } from "playwright";
 import { runAxe } from "./axe.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
-import { handleIncomingMessage } from "../src/bot.ts";
-import { createRelayApi, issueRelayPairing } from "../src/relay.ts";
-import { currentVersion, loadConfig, saveConfig, bindAccount, setSetting } from "../src/store.ts";
+import { currentVersion, loadConfig, saveConfig, bindAccount } from "../src/store.ts";
 import { ACCOUNT, configuredDb } from "./helpers.ts";
 
-// 中心是真实的中继服务（内存库）；插件后台把 https://googlefi.tail000000.ts.net 的请求转到它。无真实 Telegram 网络、无真实 Fi。
-const hub = configuredDb();
-setSetting(hub, "telegram_token", "123456:ABCDEFGHIJKLMNOPQRSTUVWX");
-setSetting(hub, "telegram_bot_username", "shared_bot");
-const relayRequests = [];
-let failInvite = false;
-const app = new Hono();
-app.get("/relay/environment", (c) => c.json({ environment: "test", label: "测试环境", origin: "https://googlefi.tail000000.ts.net" }, 200, { "access-control-allow-origin": "*" }));
-app.use("/relay/*", async (c, next) => {
-  relayRequests.push(`${c.req.method} ${new URL(c.req.url).pathname}`);
-  if (failInvite && c.req.method === "POST" && c.req.path === "/relay/invites") return c.json({ error: "模拟生成失败" }, 503, { "access-control-allow-origin": c.req.header("origin") ?? "*" });
-  await next();
-});
-app.route("/relay", createRelayApi(hub));
-const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
-await new Promise((r) => server.once("listening", r));
-const hubUrl = `http://127.0.0.1:${server.address().port}`;
-const invites = () => relayRequests.filter((r) => r === "POST /relay/invites").length;
+// Telegram 网络是替身：getUpdates 只返回测试排入的消息，不访问真实 Telegram 与 Fi。
+async function prepareTelegram(worker) {
+  await worker.evaluate(() => {
+    const original = globalThis.fetch;
+    globalThis.telegramUpdates = [];
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if (url.protocol === "chrome-extension:") return original(input, init);
+      if (url.origin !== "https://api.telegram.org") throw new Error(`测试中不应访问 ${url.origin}`);
+      const method = url.pathname.split("/").at(-1);
+      const result = method === "getMe" ? { id: 123456, is_bot: true, first_name: "Test", username: "shared_bot" } : method === "getUpdates" ? globalThis.telegramUpdates.splice(0) : true;
+      return Response.json({ ok: true, result });
+    };
+  });
+}
+const send = (worker, text) => worker.evaluate((text) => {
+  globalThis.telegramUpdates.push({ update_id: Date.now(), message: { message_id: 1, date: 0, from: { id: 1001, is_bot: false, first_name: "Test", username: "verified_owner" }, chat: { id: 1001, type: "private", first_name: "Test" }, text } });
+}, text);
 
 const source = await openPortableDb();
 const cfg = loadConfig(configuredDb());
@@ -66,45 +62,33 @@ try {
   await context.close();
   context = await launch();
   worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
-  await worker.evaluate((hubUrl) => {
-    // 浏览器自动化里没有权限弹窗，直接放行；并把演示域名转到本机中心。
-    chrome.permissions.request = async () => true;
-    const original = globalThis.fetch;
-    globalThis.fetch = (input, init) => {
-      const url = new URL(String(input));
-      if (url.origin === "https://googlefi.tail000000.ts.net") return original(`${hubUrl}${url.pathname}${url.search}`, init);
-      if (url.protocol === "chrome-extension:") return original(input, init);
-      throw new Error(`测试中不应访问 ${url.origin}`);
-    };
-  }, hubUrl);
+  await prepareTelegram(worker);
 
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${id}/options.html#settings`);
+  const call = (path, body, method = "POST") => page.evaluate(({ path, body, method }) => chrome.runtime.sendMessage({ type: "monitor:request", path, body, method }), { path, body, method });
+  assert.equal((await call("/api/telegram/token", { token: "123456:ABCDEFGHIJKLMNOPQRSTUVWX" }, "PUT")).status, 200);
+  await page.reload();
+  await page.evaluate(() => {
+    const original = chrome.runtime.sendMessage.bind(chrome.runtime);
+    globalThis.failInvite = true;
+    chrome.runtime.sendMessage = (message) => (globalThis.failInvite && message?.path === "/api/contacts/main/invite" ? Promise.reject(new Error("模拟生成失败")) : original(message));
+  });
   const status = page.getByRole("button", { name: /，连接设置$/ });
-  await page.getByRole("button", { name: /未连接后台，连接设置$/ }).waitFor();
+  await page.getByRole("button", { name: /待 Telegram 确认，连接设置$/ }).waitFor();
   await status.click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("heading", { name: "连接 Telegram", exact: true }).waitFor();
-  const pair = async () => {
-    assert.equal(await dialog.getByLabel("网页版地址", { exact: true }).inputValue(), "https://googlefi.tail000000.ts.net");
-    await dialog.getByLabel("配对码", { exact: true }).fill(issueRelayPairing(hub).code);
-    await dialog.getByRole("button", { name: "连接", exact: true }).click();
-  };
-  failInvite = true;
-  await pair();
   await dialog.getByRole("alert").getByText("无法生成链接").waitFor();
   assert.equal(await dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true }).count(), 0, "生成失败时不显示链接");
-  const failedPairs = relayRequests.filter((r) => r === "POST /relay/pair").length;
-  failInvite = false;
+  await page.evaluate(() => { globalThis.failInvite = false; });
   await dialog.getByRole("button", { name: "重新生成链接", exact: true }).click();
   const anchor = dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true });
   await anchor.waitFor();
-  assert.equal(relayRequests.filter((r) => r === "POST /relay/pair").length, failedPairs, "重试只重新生成链接，不重新配对");
   const first = await anchor.getAttribute("href");
-  assert.match(first, /^https:\/\/t\.me\/shared_bot\?start=r_/);
-  const generated = invites();
+  assert.match(first, /^https:\/\/t\.me\/shared_bot\?start=/);
   await page.screenshot({ path: join(output, "confirm-1280.png"), fullPage: true });
   await axe(page, "确认链接弹窗无障碍");
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
@@ -112,32 +96,35 @@ try {
   await page.getByRole("button", { name: /待 Telegram 确认，连接设置$/ }).waitFor();
   await status.click();
 
+  let latest = first;
   for (let i = 0; i < 3; i++) {
     await dialog.getByRole("button", { name: "关闭", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     await status.click();
     await dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true }).waitFor();
-    assert.equal(await anchor.getAttribute("href"), first, "重新打开弹窗复用同一链接");
+    latest = await anchor.getAttribute("href");
+    assert.match(latest, /^https:\/\/t\.me\/shared_bot\?start=/, "重新打开弹窗仍给出确认链接");
   }
-  assert.equal(invites(), generated, "重复打开不再生成链接");
 
-  handleIncomingMessage(hub, "1001", "/start");
+  await send(worker, "/start");
   await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/browser/poll", method: "POST" }));
   await page.reload();
   await page.getByRole("button", { name: /待 Telegram 确认，连接设置$/ }).waitFor();
-  assert.equal((hub.prepare("SELECT COUNT(*) AS n FROM relay_contacts WHERE chat_id IS NOT NULL").get()).n, 0, "裸 /start 不绑定插件");
+  assert.equal((await call("/api/state", undefined, "GET")).data.contacts.some((contact) => contact.connected), false, "裸 /start 不绑定");
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: /，连接设置$/ }).click();
   await anchor.waitFor();
+  latest = await anchor.getAttribute("href");
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "confirm-375.png"), fullPage: true });
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  const token = new URL(first).searchParams.get("start");
-  assert.match(handleIncomingMessage(hub, "1001", `/start ${token}`), /已连接/);
+  const token = new URL(latest).searchParams.get("start");
+  await send(worker, `/start ${token}`);
+  await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/browser/poll", method: "POST" }));
   await page.reload();
   await page.getByRole("button", { name: /已连接，发送测试消息$/ }).waitFor();
 
@@ -199,11 +186,9 @@ try {
     await axe(page, `联系人无障碍：${theme}`);
   }
   assert.deepEqual(errors, []);
-  console.log("主卡确认链路验证通过：配对→待确认→链接复用→裸 /start 不绑定→带参数 /start→已连接→昵称三处一致→深浅主题、375px、无障碍。");
+  console.log("主卡确认链路验证通过：设置机器人→待确认→重开弹窗换新链接→裸 /start 不绑定→带参数 /start→已连接→昵称三处一致→深浅主题、375px、无障碍。");
   console.log(`截图保存到 ${output}`);
 } finally {
   await context.close();
-  await new Promise((r) => server.close(r));
-  hub.close();
   await rm(profile, { recursive: true, force: true });
 }

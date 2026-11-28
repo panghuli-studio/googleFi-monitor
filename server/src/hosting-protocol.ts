@@ -28,6 +28,8 @@ export interface HostingStatus {
 
 export interface BrowserHostingState {
   enabled: boolean;
+  paired: boolean;
+  backendUrl: string | null;
   syncedAt: number | null;
   error: string | null;
   snapshot: HostingStatus | null;

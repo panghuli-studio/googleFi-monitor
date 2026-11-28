@@ -6,9 +6,9 @@ import { openPortableDb } from "../../extension/src/database.ts";
 import { createHostingApi } from "../../extension/src/hosting-api.ts";
 import { LoginFlow } from "../../extension/src/login-flow.ts";
 import { createApi } from "../src/api-core.ts";
-import { createRelayApi, issueRelayPairing, handleRelayMessage } from "../src/relay.ts";
+import { createRelayApi, issueRelayPairing } from "../src/relay.ts";
 import { setHostingEnabled, hostingStatus } from "../src/hosting.ts";
-import { bindAccount, currentVersion, loadConfig, saveConfig, setSetting } from "../src/store.ts";
+import { bindAccount, currentVersion, getSetting, loadConfig, saveConfig, setSetting } from "../src/store.ts";
 import { bindChats, configuredDb, FIXTURE, fakeFetcher } from "./helpers.ts";
 
 test("hosting switches the data source, stops all local collectors and survives offline/restart/revocation", async (t) => {
@@ -36,7 +36,11 @@ test("hosting switches the data source, stops all local collectors and survives 
   const app = createHostingApi(svc).route("/", createApi(svc, { current: () => null, async start() { throw new Error("local login"); }, async finish() {}, async cancel() {} }, { contentType: "text/plain", async render() { return ""; } }));
   const call = (method: string, path: string, body?: unknown) => app.request(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   t.after(() => { fetchMock.mock.restore(); hubDb.close(); db.close(); });
-  await svc.telegram.pair("https://hub.example", issueRelayPairing(hubDb).code);
+  setSetting(db, "telegram_token", "654321:ZYXWVUTSRQPONMLKJIHGFEDC");
+  setSetting(db, "telegram_bot_username", "own_bot");
+  await svc.connection.pair("https://hub.example", issueRelayPairing(hubDb).code, { telegram: false });
+  assert.equal(getSetting(db, "telegram_token"), "654321:ZYXWVUTSRQPONMLKJIHGFEDC", "hosting pairing keeps the user's own bot");
+  assert.equal(getSetting(db, "telegram_bot_username"), "own_bot");
   const cfg = loadConfig(hubDb);
   saveConfig(db, cfg, currentVersion(db));
   bindAccount(db, "100000000001");
@@ -47,14 +51,9 @@ test("hosting switches the data source, stops all local collectors and survives 
   assert.ok(alarms.has("monitor:collect"));
   assert.equal((await call("PUT", "/api/browser/hosting", { enabled: true })).status, 400, "server must explicitly enable hosting first");
   assert.equal(svc.hosting.enabled(), false);
-  await svc.telegram.sync();
-  hubDb.prepare("UPDATE relay_contacts SET chat_id = '1001', usage_text = 'LOCAL_DUPLICATE'").run();
-  assert.match(handleRelayMessage(hubDb, "1001", "/usage")!, /LOCAL_DUPLICATE/);
-  bindChats(db, cfg.contacts);
   setHostingEnabled(hubDb, true);
   assert.equal((await call("PUT", "/api/browser/hosting", { enabled: true })).status, 200);
   assert.equal(alarms.has("monitor:collect"), false);
-  assert.equal(handleRelayMessage(hubDb, "1001", "/usage"), null, "paused local summaries must not duplicate server usage");
   const snapshot = svc.hosting.state().snapshot;
   assert.ok(snapshot?.cards.length);
   assert.ok(snapshot.accounts.every((a) => Array.isArray(a.daily)));
