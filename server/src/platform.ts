@@ -15,6 +15,9 @@ import { Registry, Gauge, collectDefaultMetrics } from "prom-client";
 import { telegramSender, verifyToken, type Sender } from "./notifier.ts";
 import { getSetting, setSetting } from "./store.ts";
 import { Service, type ServiceOptions } from "./service.ts";
+import { PairError, PairRequests } from "./platform-pair.ts";
+import { issueRelayPairing } from "./relay.ts";
+import { setHostingEnabled } from "./hosting.ts";
 import { PlatformRegistry, type TenantRow } from "./platform-registry.ts";
 import { protectTenantSettings } from "./platform-secrets.ts";
 import type { PlatformIdentityProvider, PlatformProfile, PlatformUser } from "./platform-contract.ts";
@@ -35,6 +38,7 @@ export interface PlatformOptions {
   sender?: Sender;
   verifyBot?: typeof verifyToken;
   firefoxBin?: string;
+  pairClock?: () => number;
 }
 type PlatformEnv = { Variables: { platformUser: PlatformUser } };
 interface Tenant {
@@ -63,6 +67,7 @@ export class HostingPlatform {
   readonly opsApp: Hono;
   readonly dataDir: string;
   private readonly options: PlatformOptions;
+  private readonly pairs: PairRequests;
   private readonly tenants = new Map<string, Tenant>();
   private readonly officialBot: BotRunner;
   private running = false;
@@ -72,6 +77,7 @@ export class HostingPlatform {
     if (options.encryptionKey.byteLength !== 32) throw new Error("DATA_ENCRYPTION_KEY 必须是 32 字节 Base64 密钥");
     if (new URL(options.profile.origin).origin !== options.profile.origin || !options.profile.origin.startsWith("https://")) throw new Error("托管平台 origin 必须是 HTTPS 首页地址");
     this.options = options;
+    this.pairs = new PairRequests(options.pairClock);
     this.dataDir = platformDataDirectory(options.dataRoot, options.profile);
     this.registry = new PlatformRegistry(this.dataDir);
     const metrics = new Registry();
@@ -165,6 +171,32 @@ export class HostingPlatform {
     return replies.length ? [...new Set(replies)].join("\n\n") : NOT_INVITED;
   }
 
+  private pairFailure(c: { json(body: unknown, status?: number): Response }, error: unknown) {
+    if (error instanceof PairError) return c.json({ error: error.message, ...(error.status === 410 ? { status: "expired" } : {}) }, error.status);
+    throw error;
+  }
+
+  private async pairBrowser(c: { req: { method: string; json(): Promise<unknown> }; json(body: unknown, status?: number): Response }, user: PlatformUser, tenant: Tenant, id: string, action?: "approve" | "deny") {
+    try {
+      if (!action) {
+        if (c.req.method !== "GET") return c.json({ error: "不支持的操作" }, 405);
+        return c.json({ ...this.pairs.read(id, user.sessionId), environment: this.options.profile, user: { email: user.email } });
+      }
+      if (c.req.method !== "POST") return c.json({ error: "不支持的操作" }, 405);
+      const request = this.pairs.begin(id, user.sessionId, await c.req.json().catch(() => null) as { code?: unknown; confirmed?: unknown } | null, action === "approve");
+      if (action === "deny") { this.pairs.deny(request); return c.json({ ok: true, status: "denied" }); }
+      let code: string;
+      try { code = issueRelayPairing(tenant.svc.db).code; } catch { return c.json({ error: "请先在后台设置 Telegram 机器人" }, 409); }
+      const response = await tenant.app.request("/relay/pair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, name: request.label }) });
+      if (!response.ok) return c.json({ error: "暂时无法连接，请稍后重试" }, 409);
+      const paired = await response.json() as { clientId: string; token: string; botUsername: string };
+      // The website is the hosting platform, so confirming a plugin turns hosting on for this user (there is no separate switch).
+      setHostingEnabled(tenant.svc.db, true);
+      this.pairs.approve(request, { token: `${tenant.row.id}.${paired.token}`, clientId: paired.clientId, botUsername: paired.botUsername });
+      return c.json({ ok: true, status: "approved" });
+    } catch (e) { return this.pairFailure(c, e); }
+  }
+
   private botStatus(tenant: Tenant) {
     return { mode: this.official(tenant) ? "official" : "custom", officialAvailable: this.officialAvailable(), officialBotUsername: this.options.officialBotUsername ?? null, botUsername: getSetting(tenant.svc.db, "telegram_bot_username"), configured: Boolean(getSetting(tenant.svc.db, "telegram_token")) };
   }
@@ -245,6 +277,22 @@ export class HostingPlatform {
     app.get("/platform/status", (c) => this.options.auth.status(c.req.raw).then((data) => c.json(data)));
     app.get("/relay/environment", (c) => c.json(this.options.profile));
     app.use("/relay/*", cors({ origin: (origin) => origin.startsWith("chrome-extension://") ? origin : "", allowHeaders: ["authorization", "content-type", "x-googlefi-environment"], allowMethods: ["GET", "PUT", "POST", "DELETE", "OPTIONS"] }));
+    app.post("/relay/pair/start", async (c) => {
+      if (c.req.header("x-googlefi-environment") !== this.options.profile.environment) return c.json({ error: "后台环境不匹配" }, 409);
+      const body = await c.req.json().catch(() => null) as { label?: unknown } | null;
+      try {
+        const started = this.pairs.start(body?.label);
+        const { origin } = this.options.profile;
+        return c.json({ ...started, verificationUrl: `${origin}/#/pair?id=${started.id}`, environment: this.options.profile });
+      } catch (e) { return this.pairFailure(c, e); }
+    });
+    app.get("/relay/pair/:id", async (c) => {
+      if (c.req.header("x-googlefi-environment") !== this.options.profile.environment) return c.json({ error: "后台环境不匹配" }, 409);
+      try {
+        const result = this.pairs.poll(c.req.param("id"), c.req.header("authorization")?.replace(/^Device /, "") ?? "");
+        return c.json(result.status === "approved" ? { ...result, environment: this.options.profile } : result, result.status === "pending" ? 202 : 200);
+      } catch (e) { return this.pairFailure(c, e); }
+    });
     app.all("/relay/*", async (c) => {
       if (c.req.header("x-googlefi-environment") !== this.options.profile.environment) return c.json({ error: "后台环境不匹配" }, 409);
       let body: Record<string, unknown> | undefined;
@@ -309,6 +357,8 @@ export class HostingPlatform {
       if (!user) return c.json({ error: "请先登录" }, 401);
       if (!["GET", "HEAD"].includes(c.req.method) && c.req.header("origin") !== this.options.profile.origin) return c.json({ error: "跨站请求被拒绝" }, 403);
       const tenant = this.tenant(this.registry.forUser(user));
+      const pairing = /^\/api\/pair\/([a-f0-9]{48})(?:\/(approve|deny))?$/.exec(c.req.path);
+      if (pairing) return this.pairBrowser(c, user, tenant, pairing[1], pairing[2] as "approve" | "deny" | undefined);
       if (c.req.path === "/api/platform/bot") {
         if (c.req.method === "GET") return c.json(this.botStatus(tenant));
         if (c.req.method === "PUT") return c.json(await this.switchBot(tenant, await c.req.json().catch(() => ({}))));
