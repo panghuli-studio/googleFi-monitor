@@ -54,11 +54,10 @@ try {
   {
     const { context, page } = await open("dark");
     await page.goto(origin);
-    await page.getByRole("tab", { name: /^基本设置/ }).click();
-    await page.getByRole("heading", { level: 1, name: "基本设置" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "概览" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), true, "默认跟随系统：系统深色时页面深色");
     assert.ok(await brightness(page, "body", "backgroundColor") < 60, "深色页面背景");
-    await axe(page, "深色设置页无障碍检查");
+    await axe(page, "深色概览页无障碍检查");
 
     await page.getByRole("button", { name: "扫描卡片", exact: true }).click();
     const toast = page.locator("[data-sonner-toast]").first();
@@ -71,13 +70,13 @@ try {
     await page.waitForFunction(() => !document.documentElement.classList.contains("dark"));
     assert.equal(await page.evaluate(() => localStorage.getItem("googlefi-theme")), "light");
     await page.reload();
-    await page.getByRole("heading", { level: 1, name: "基本设置" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "概览" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), false, "选择保存在本地，刷新后仍为浅色");
     assert.ok(await brightness(page, "body", "backgroundColor") > 200, "浅色页面背景");
     await page.getByRole("button", { name: "扫描卡片", exact: true }).click();
     await page.locator("[data-sonner-toast]").first().getByText("扫描失败").waitFor();
     assert.ok(await brightness(page, "[data-sonner-toast]", "backgroundColor") > 200, "浅色主题下 toast 为浅色");
-    await axe(page, "浅色设置页无障碍检查");
+    await axe(page, "浅色概览页无障碍检查");
     await context.close();
   }
 
@@ -91,7 +90,7 @@ try {
     assert.equal(await accountSelect.count(), 1, "只有一个账号时账号下拉也显示");
     assert.equal(await accountSelect.isDisabled(), true, "只有一个账号时账号下拉禁用");
     assert.equal(await stats.getByRole("combobox", { name: "卡", exact: true }).isEnabled(), true);
-    for (const name of [/^概览/, /^联系人/, /^提醒记录/, /^基本设置/]) {
+    for (const name of [/^概览/, /^联系人/, /^提醒记录/]) {
       await page.getByRole("tab", { name }).click();
       await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
     }
