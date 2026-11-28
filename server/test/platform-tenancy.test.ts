@@ -226,6 +226,7 @@ test("each hosted user controls only their own notification switch", async (t) =
 });
 
 const ENV = { "x-googlefi-environment": "test" };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const json = async (response: Response) => await response.json() as Record<string, any>;
 
 test("a plugin pair request is confirmed on the website, turns hosting on and hands the credential out once", async (t) => {
