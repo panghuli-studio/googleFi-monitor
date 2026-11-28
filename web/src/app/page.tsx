@@ -2,21 +2,27 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { ScanSearch } from "lucide-react"
+import { PlatformOnboarding } from "@/components/platform-onboarding"
+import { AdminAllowlist, AdminSettings } from "@/components/platform-admin"
+import { PlatformGate, PlatformAccount } from "@/components/platform-gate"
+import { usePlatform } from "@/lib/platform"
+import { ScanSearch, ShieldCheck } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "cn"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toaster } from "@/components/ui/sonner"
 import { ContactsTab } from "@/components/contacts-tab"
 import { FaqNavTrigger, FaqTab } from "@/components/faq-page"
-import { IconButton } from "@/components/icon-tip"
+import { IconButton, IconTip } from "@/components/icon-tip"
 import { EventsTab } from "@/components/events-tab"
+import { HostingPage } from "@/components/hosting-page"
+import { PairPage } from "@/components/pair-page"
 import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
-import { SettingsTab } from "@/components/settings-tab"
 import { api, useAppState, type AppState, type ScanResult } from "@/lib/api"
 import type { CardFocus, GoTo } from "@/lib/usage-view"
 import { Appearance } from "./appearance"
@@ -28,24 +34,31 @@ const sections = [
   { id: "overview", title: "概览" },
   { id: "contacts", title: "联系人" },
   { id: "events", title: "提醒记录" },
-  { id: "settings", title: "基本设置" },
+  { id: "hosting", title: "托管" },
   { id: "faq", title: "常见问题" },
 ]
 
-/** The dot on a nav item: Google login expired or a card unavailable (overview), Telegram not set up or unreachable (settings). */
+const adminSections = [
+  { id: "admin", title: "白名单" },
+  { id: "admin-settings", title: "平台设置" },
+]
+
+/** The dot on a nav item: Google login expired or a card unavailable (overview). */
 const needsAttention = (id: string, state: AppState) =>
-  id === "overview"
-    ? state.accounts.some((a) => a.loginOk === false) || state.cards.some((c) => c.status === "unavailable")
-    : id === "settings"
-      ? state.telegram.enabled && (!state.telegram.configured || !state.contacts.some((c) => c.isMain && c.connected) || Boolean(state.telegram.error))
-      : false
+  id === "overview" && (state.accounts.some((a) => a.loginOk === false) || state.cards.some((c) => c.status === "unavailable"))
 
 export default function Page() {
+  return <PlatformGate><Dashboard /></PlatformGate>
+}
+
+function Dashboard() {
+  const platform = usePlatform()
   const { data: state, error, mutate } = useAppState()
   const [tab, selectTab] = useHashTab()
   const [focus, setFocus] = useState<CardFocus | null>(null)
+  // ContactsTab is shared with the extension, whose "settings" page the web no longer has; the bot chip on the overview replaces it.
   const goTo: GoTo = (id, opts) => {
-    selectTab(id)
+    selectTab(id === "settings" ? "overview" : id)
     if (opts?.cardId) setFocus({ cardId: opts.cardId, nonce: Date.now() })
   }
   const [loginOpen, setLoginOpen] = useState(false)
@@ -95,7 +108,9 @@ export default function Page() {
     }
   }
 
-  const visible = sections.filter((s) => s.id !== "contacts" || !state || state.telegram.enabled)
+  const inAdmin = Boolean(platform?.user?.admin) && tab.startsWith("admin")
+  const visible = inAdmin ? adminSections : sections.filter((s) => (s.id !== "contacts" || !state || state.telegram.enabled) && (s.id !== "hosting" || platform))
+  const pairId = /^\/pair\?id=([a-f0-9]{48})$/.exec(tab)?.[1]
   const current = visible.find((s) => s.id === tab) ?? visible[0]
   const navItems = visible.filter((s) => s.id !== "faq")
   const failure = error ? error.message : stalled ? "加载超时" : null
@@ -103,20 +118,26 @@ export default function Page() {
   return (
     <>
       <Toaster />
-      <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
-        <div className="flex items-center gap-3"><span aria-hidden className="brand-icon">◉</span><strong className="text-lg">Google Fi Monitor</strong></div>
+      <header className="page-head flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className="brand-icon">◉</span>
+          <strong className="brandname whitespace-nowrap text-lg">Google Fi Monitor</strong>
+          {platform?.environment.environment === "test" && <IconTip id="hd_env" label={null} render={<span tabIndex={0} className="envtag" />}>{platform.environment.label}</IconTip>}
+          {inAdmin && <span className="adminbadge"><ShieldCheck aria-hidden />平台管理</span>}
+        </div>
         <div className="flex items-center gap-1">
-          {state && (
+          {state && !inAdmin && (
             <IconButton tip="scan_cards" label="扫描卡片" size="icon" icon={<ScanSearch />} disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan} />
           )}
           <Appearance />
+          <PlatformAccount inAdmin={inAdmin} onNavigate={selectTab} />
         </div>
       </header>
-      <Tabs orientation="vertical" value={current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">
+      <Tabs orientation="vertical" value={pairId ? "" : current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">
         <aside className="options-aside">
           <TabsList aria-label="监控设置导航" className="options-nav">
             {navItems.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
-            <FaqNavTrigger />
+            {!inAdmin && <FaqNavTrigger />}
           </TabsList>
         </aside>
         <main className="options-content">
@@ -126,8 +147,15 @@ export default function Page() {
               <AlertDescription>还没有填写 Telegram bot token，通知会一直保留到填写后再发送。</AlertDescription>
             </Alert>
           )}
-          <h1 className="sr-only">{current.title}</h1>
-          {!state ? (
+          {!pairId && <h1 className="sr-only">{current.title}</h1>}
+          {pairId ? (
+            <PairPage key={pairId} id={pairId} />
+          ) : inAdmin ? (
+            <>
+              <TabsContent value="admin"><AdminAllowlist /></TabsContent>
+              <TabsContent value="admin-settings"><AdminSettings /></TabsContent>
+            </>
+          ) : !state ? (
             <div role="status">
               {failure ? (
                 <Alert variant="destructive">
@@ -141,13 +169,14 @@ export default function Page() {
           ) : (
             <>
               <TabsContent value="overview">
+                <PlatformOnboarding state={state} connectFi={() => setLoginOpen(true)} />
                 <Overview state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
               </TabsContent>
               {state.telegram.enabled && (
                 <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={goTo} /></TabsContent>
               )}
               <TabsContent value="events"><EventsTab state={state} /></TabsContent>
-              <TabsContent value="settings"><SettingsTab state={state} refresh={refresh} relogin={() => setLoginOpen(true)} /></TabsContent>
+              {platform && <TabsContent value="hosting"><HostingPage state={state} /></TabsContent>}
               <TabsContent value="faq"><FaqTab /></TabsContent>
             </>
           )}
