@@ -50,13 +50,15 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: web
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox
       - run: npm --prefix web run build
       - run: npm run build:extension
+      - run: npm run build:extension:production
+      - run: node scripts/check-extension-environments.mjs
       - name: 浏览器脚本
         run: |
           status=0
-          for f in extension account-inline faq faq-web direct-telegram telegram-owner-confirm telegram-status-actions popup-refresh web-shell; do
+          for f in environment extension extension-hosting account-inline faq faq-web direct-telegram telegram-owner-confirm telegram-status-actions popup-refresh web-shell platform-ui; do
             echo "::group::$f"
             node "server/test/$f-browser.mjs" || { echo "::error::$f-browser.mjs 失败"; status=1; }
             echo "::endgroup::"

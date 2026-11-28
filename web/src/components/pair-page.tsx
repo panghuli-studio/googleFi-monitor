@@ -1,0 +1,74 @@
+"use client"
+
+import { useState } from "react"
+import useSWR, { useSWRConfig } from "swr"
+import { toast } from "sonner"
+import { Icon, TriangleAlert } from "lucide-react"
+
+import { CHROME } from "@/components/hosting-page"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { api } from "@/lib/api"
+
+interface PairRequest { id: string; code: string; label: string; status: "pending" | "approved" | "denied" | "expired" }
+type Outcome = "approved" | "denied" | "gone"
+
+const CARD = "mx-auto mt-8 flex w-fit max-w-[440px] flex-col gap-4 rounded-[20px] bg-card p-6"
+const RESULT: Record<Exclude<Outcome, "gone">, string> = { approved: "插件已连接", denied: "已拒绝这次连接" }
+const GONE = "连接请求已过期，请在插件里重新开启托管"
+
+/** 插件打开 `#/pair?id=…`，在这里核对代码后确认或拒绝；读取和登录都不会自动批准。 */
+export function PairPage({ id }: { id: string }) {
+  const { mutate } = useSWRConfig()
+  const { data, error } = useSWR(`/api/pair/${id}`, (path: string) => api<PairRequest>(path), { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false })
+  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [busy, setBusy] = useState(false)
+  const decide = async (action: "approve" | "deny") => {
+    if (!data) return
+    setBusy(true)
+    try {
+      await api(`/api/pair/${id}/${action}`, { method: "POST", body: action === "approve" ? { code: data.code, confirmed: true } : { code: data.code } })
+      setOutcome(action === "approve" ? "approved" : "denied")
+      if (action === "approve") void mutate("/api/telegram/relay/clients")
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e)
+      if (/过期|已处理|不存在|另一个/.test(message)) setOutcome("gone")
+      else toast.error(message)
+    } finally { setBusy(false) }
+  }
+  const result = outcome === "approved" || outcome === "denied" ? outcome : data?.status === "approved" || data?.status === "denied" ? data.status : null
+  if (result) {
+    return (
+      <section className={CARD}>
+        <h1 className="text-2xl font-semibold">{RESULT[result]}</h1>
+        <Button variant="outline" className="w-fit rounded-full" nativeButton={false} render={<a href="#hosting" />}>查看已连接的插件</Button>
+      </section>
+    )
+  }
+  if (outcome === "gone" || error || data?.status === "expired") {
+    return (
+      <section className={CARD}>
+        <h1 className="sr-only">连接 Chrome 插件？</h1>
+        <p role="status" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-sm"><TriangleAlert aria-hidden className="size-4 shrink-0 text-(--warn)" /><span className="grow">{GONE}</span></p>
+      </section>
+    )
+  }
+  if (!data) {
+    return <section className={CARD} role="status"><Skeleton className="h-6 w-48" /><Skeleton className="h-6 w-56" /><Skeleton className="h-12 w-full" /><span className="sr-only">正在加载</span></section>
+  }
+  return (
+    <section className={CARD} aria-labelledby="pair-title">
+      <h1 id="pair-title" className="text-lg font-semibold">连接 Chrome 插件？</h1>
+      <div className="flex items-center gap-3"><Icon iconNode={CHROME} aria-hidden className="size-[18px] text-muted-foreground" /><b>{data.label}</b></div>
+      <div className="flex flex-col gap-1">
+        <span className="text-[0.8125rem] text-muted-foreground">插件上显示的代码</span>
+        <span className="rounded-lg bg-secondary px-2 py-px font-mono text-[28px] leading-[1.2] font-semibold tracking-[.12em]" aria-label={`代码 ${data.code.split("").join(" ")}`}>{data.code}</span>
+      </div>
+      <p className="text-muted-foreground">请核对插件显示的代码，只确认你本人发起的连接。</p>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" className="h-10 rounded-full px-4" disabled={busy} onClick={() => void decide("deny")}>拒绝</Button>
+        <Button className="h-10 rounded-full px-4" disabled={busy} aria-busy={busy} onClick={() => void decide("approve")}>连接</Button>
+      </div>
+    </section>
+  )
+}

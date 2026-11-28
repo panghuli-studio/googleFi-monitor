@@ -14,3 +14,7 @@
 3. 对照验证：跑 `npm run test:design`，并自己读 375 和 1280、浅色和深色的截图，抽查 WebKit 或 Firefox；结果填进 PR 模板的「界面改动」一节。
 
 提交前 `npm run lint` 会拦住手写原生控件和 `<svg>`；Claude Code 收工时的 Stop 钩子（`.claude/hooks/frontend-stop.mjs`）会在改过 `web/` 前端文件后自动打开页面截图并查报错。
+
+## 托管网站中文初稿
+
+`mockups/web/ux.html` 汇集页面地图、用户与管理员路径及状态链接。此为待评审交互设计稿，沿用插件视觉；不接真实账号。`mockups/web/INVENTORY.md` 记录事实边界，`REVIEW.md` 记录验证与未覆盖项。共享的插件原型资源只读，网站增量只放在 `web/` 目录。走查命令：在原型目录提供静态服务后运行 `node scripts/design/check-web-prototype.mjs`；公网地址可用 `PROTOTYPE_URL` 指定。无障碍检查运行 `node scripts/design/check-web-accessibility.mjs`。
