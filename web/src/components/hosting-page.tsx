@@ -12,7 +12,7 @@ import { api, fmtAgo, type AppState } from "@/lib/api"
 interface RelayClient { id: string; name: string; lastSyncedAt: number | null }
 
 /** lucide-react 已不带品牌图标，Chrome 沿用设计稿用的旧版图形。 */
-const CHROME: LucideIconNode[] = [
+export const CHROME: LucideIconNode[] = [
   ["path", { d: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0" }],
   ["path", { d: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0" }],
   ["path", { d: "M21.17 8H12" }],
