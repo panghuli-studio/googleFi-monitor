@@ -1,4 +1,4 @@
-/* global chrome, indexedDB, console */
+/* global chrome, indexedDB, console, fetch */
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,13 +16,13 @@ try {
   while (context.serviceWorkers().length < 2) await context.waitForEvent("serviceworker", { timeout: 10_000 });
   const ids = new Map();
   for (const worker of context.serviceWorkers()) {
-    const metadata = await worker.evaluate(() => ({environment:chrome.runtime.getManifest().name.includes("测试") ? "test" : "production"}));
+    const metadata = await worker.evaluate(async () => (await fetch(chrome.runtime.getURL("/hosting-environment.json"))).json());
     const id = new URL(worker.url()).host;
     ids.set(metadata.environment, id);
     const page = await context.newPage();
     await page.goto(`chrome-extension://${id}/options.html`);
     const response = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-    assert.equal(response.status, 200);
+    assert.equal(response.data.environment.environment, metadata.environment);
     const db = await openPortableDb();
     registerAccount(db, metadata.environment === "test" ? "100000000001" : "200000000001", 0);
     db.prepare("UPDATE accounts SET name = ?").run(metadata.environment === "test" ? "测试账号" : "生产账号");
@@ -44,11 +44,11 @@ try {
   context = await launch();
   for (const [environment, id] of ids) {
     const page = await context.newPage();
-    await page.goto(`chrome-extension://${id}/options.html`);
+    await page.goto(`chrome-extension://${id}/options.html#settings`);
     const response = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-    assert.equal(response.status, 200);
+    assert.equal(response.data.environment.environment, environment);
     assert.deepEqual(response.data.accounts.map((a) => a.name), [environment === "test" ? "测试账号" : "生产账号"]);
-    await page.getByRole("heading", {name: environment === "test" ? "测试账号" : "生产账号", exact:true}).waitFor();
+    await page.getByRole("heading", { name: `托管 · ${environment === "test" ? "测试环境" : "生产环境"}`, exact: true }).waitFor();
   }
   console.log("测试和生产扩展同时安装、不同安装ID、独立数据库和环境标签验证通过");
 } finally {

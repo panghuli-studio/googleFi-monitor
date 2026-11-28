@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "build": "wxt build --mode testing",
-    "build:production": "wxt build --mode production",
     "typecheck": "wxt prepare && tsc --noEmit",
-    "dev": "wxt"
+    "dev": "wxt",
+    "zip": "wxt zip --mode production",
+    "build:production": "wxt build --mode production"
   },
   "dependencies": {
     "idb-keyval": "6.3.0",

@@ -113,7 +113,7 @@ test("hosted mode stops all local Telegram work and does not send the local toke
   await s.svc.schedule();
   const before = s.requests.length;
   await s.svc.pollNow(); await s.svc.syncTelegram(); await s.svc.flush(); await s.svc.maintain();
-  await assert.rejects(s.svc.collectNow(), /托管/);
+  await assert.rejects(s.svc.collectNow(), /请先连接网页版后台/, "hosted collection reads the platform, never Telegram or Fi");
   assert.equal(s.requests.length, before);
   assert.equal(s.alarms.has("monitor:telegram"), false);
   assert.equal([...s.alarms.keys()].some((name) => name.startsWith("monitor:collect")), false);

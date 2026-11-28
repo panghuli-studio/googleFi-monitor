@@ -31,9 +31,10 @@
 | 常见问题 | `faq-page.tsx`：`Table` + `Accordion` | 导航底部问号；图标说明和折叠问答 | `#/faq/<条目>` 展开对应条目；弹窗通过选项页打开 | 方向键与 Enter 使用组件默认键盘交互 |
 | 周期用量进度条（账号头部） | 业务组件 `account-period-bar.tsx`：`Tooltip` + `usage-bar.tsx`（装饰条）；触发器是带 `role=progressbar`、`tabIndex=0` 的 div | 账号本周期已用 ÷ 账号套餐流量（`planGb`，用户填）；没填时回退为各卡限额之和；详情放 tooltip | 不在条上写数字；无本账期读数时不显示 | 悬停、键盘聚焦、触屏点按开关（再点或点外部关闭）、`aria-label` 含用量与剩余天数 |
 | 账号改名弹窗（账号名旁铅笔） | 业务组件 `account-controls.tsx` 的 `AccountName`：`Dialog` + `Field`、`FieldLabel`、`Input`（账号名称；套餐流量 `type="number"`，右侧 GB 单位文字）+ `Button` 取消、保存；触发器 `Button` `ghost` `icon-lg` + lucide `Pencil` | 改账号名称和套餐流量（GB，整数 1–10000，可空） | 不用行内输入框；不写说明文字 | 聚焦落在账号名称、校验错误一行（`FieldError`，`aria-invalid`）且弹窗不关、保存中禁用、`Esc` 关闭、关闭后焦点回到铅笔；名称没改不发送 `name` |
-| 卡告警开关（卡行铃铛） | 业务组件 `card-alert-toggle.tsx`：`Button`（`ghost`、`icon-lg`）+ `Tooltip`，图标 lucide `Bell` / `BellOff` | 每张卡立即生效的开关，关闭后该卡完全静音 | 不加确认框；不放进编辑弹窗 | `aria-pressed`、`aria-label` 告警、tooltip 写当前状态、命中区 36px、保存失败回滚并提示 |
+| 卡告警开关（卡行铃铛） | 业务组件 `card-alert-toggle.tsx`：`Button`（`ghost`、`icon-lg`）+ `Tooltip`，图标 lucide `Bell` / `BellOff` | 每张卡立即生效的开关；开启为绿色铃铛，关闭为灰色划线铃铛且该卡完全静音 | 不加确认框；不放进编辑弹窗 | `aria-pressed`、`aria-label` 告警、tooltip 写当前状态、命中区 36px、保存失败回滚并提示 |
 | 外观菜单（全局顶栏） | 业务组件 `appearance-menu.tsx`：`DropdownMenu` + `DropdownMenuRadioGroup`（`closeOnClick`）+ `Button` `ghost` `icon`，图标 lucide `Monitor` / `Sun` / `Moon` | 全局顶栏标题行右侧，切换颜色模式 | 不放进基本设置；不手写 `<select>` | `aria-label` 外观、当前项 `aria-checked`、键盘方向键、选后立即生效并收起 |
-| 托管卡片（基本设置，网页版） | 业务组件 `hosting-card.tsx`：`Switch`（`aria-label` 托管）+ `Tooltip` + `Button`；状态行是 `role=img` 的图标加文字 | 服务器托管采集开关，开启后三项状态 | 扩展形态不渲染 | 开关保存中禁用、失败 toast、登录失效盾牌变红且可点 |
+| 托管状态与通知（概览页头，网页版） | 业务组件 `notify-controls.tsx`：托管 chip 是 `Button`（`render` 为链接）+ `Tooltip`；通知 `Switch` + `Label`；机器人 chip 同设置页的 Telegram 按钮，只在通知开启时出现；关闭用 `AlertDialog`，开启用 `Dialog` + `RadioGroup`（官方机器人 / 我的机器人，后者展开 token `Input`） | 网站本身就是托管平台，托管 chip 只读不带开关；开关写 `PUT /api/notify`，机器人写 `PUT /api/platform/bot` | 扩展形态不渲染 | 开关聚焦、`aria-labelledby`；token 格式错或服务端拒绝时对话框内一行错误且不关闭；提交中禁用 |
+| 托管页（网页版，已连接的插件） | 业务组件 `hosting-page.tsx`：`Card` 式分组内的列表；每行 Chrome 图标（lucide 的 `Icon` + 设计稿用的旧版图形）、插件名、最近连接时间（`IconTip` + `Clock`）、断开用 `IconButton`（`Unplug`）；断开用 `AlertDialog`（危险色确认） | 网站本身就是托管平台，托管 chip 指向此页；列表来自 `GET /api/telegram/relay/clients`，断开是 `DELETE /api/telegram/relay/clients/:id` | 扩展形态不渲染 | 空（说明文字）、断开中禁用、失败 toast |
 | 加载占位 | `Skeleton` | 首次加载、无缓存时 | 已有缓存时保留旧数据并显示更新中 | 与真实布局同尺寸，避免跳动 |
 
 ## 通用规则
@@ -48,6 +49,13 @@
 - 存量违规记在仓库根 `eslint.ui-baseline.json`（文件到违规数）：基线内的文件为警告，数量不许增加，新文件一处都不许有。
 - 清理存量后运行 `npm run lint:baseline -- --update` 收紧基线（只会变少），把更新后的文件一起提交；基线清空后删除文件和相关配置。
 - 例外只在确实无法用组件表达时才有，写进 `docs/design/deviations.md`，不要为通过检查加进基线。
+
+## 公开隐私政策
+
+`/privacy` 使用现有 Card/CardContent 排版，内容仅来源于 `docs/store/privacy.md`。以 `react-markdown` 10.1.0（MIT，React >=18；本项目 React 19.3.0）渲染，不另建组件体系、不启用 HTML 注入。无需登录，375/1280 宽度均可阅读；部署上线前核对运营者、邮箱和实际数据流。
+扩展托管：`ExtensionHostingCard` 复用 `Switch`、`Dialog`、`Button`、已有配对表单；`HostedOverview` 复用 `UsageBar` 和 `DailyChart`，只读展示服务端卡片，不提供本机编辑操作。
+
+平台登录：`PlatformGate` 复用 `Card`、`Button`、`Skeleton`、现有外观菜单和 `@marsidev/react-turnstile` 1.6.3；Google OAuth 与会话由 Better Auth 1.7.28 处理。两库均 MIT，React peer 兼容本项目 React 19.3，不引入第二套界面底座。
 
 ## 插件设置页（已认可的 hosted/ext.html）
 

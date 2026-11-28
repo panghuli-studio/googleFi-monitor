@@ -34,7 +34,7 @@ db.prepare("UPDATE cards SET disconnected = 1 WHERE id = ?").run("data_b");
 db.prepare("INSERT INTO contacts (key, name) VALUES ('c9', '未接通联系人')").run();
 db.prepare("UPDATE contacts SET tg_id = 'owner_main' WHERE key = 'admin'").run();
 setSetting(db, "telegram_bot_username", "sample_bot");
-setSetting(db, "telegram_relay_url", "https://relay.example.test");
+setSetting(db, "telegram_relay_url", "https://googlefi.tail000000.ts.net");
 setSetting(db, "telegram_relay_token", "test-client-credential");
 const bytes = Array.from(db.export());
 source.close(); db.close();
@@ -73,11 +73,11 @@ try {
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return original(input, init);
-      if (url.origin === "https://relay.example.test" && url.pathname === "/relay/snapshot") {
+      if (url.origin === "https://googlefi.tail000000.ts.net" && url.pathname === "/relay/snapshot") {
         const { contacts } = JSON.parse(init.body);
         return Response.json({ botUsername: "sample_bot", lastSyncedAt: Math.floor(Date.now() / 1000), contacts: contacts.map((c, i) => ({ key: c.key, chatId: c.key === "c9" ? null : String(1001 + i), connectedAt: c.key === "c9" ? null : 1, invitePending: false, inviteExpiresAt: null })) });
       }
-      if (url.origin === "https://relay.example.test" && url.pathname === "/relay/messages") return Response.json({ status: "queued" });
+      if (url.origin === "https://googlefi.tail000000.ts.net" && url.pathname === "/relay/messages") return Response.json({ status: "queued" });
       throw new Error("测试禁止访问真实 Google Fi 或 Telegram");
     };
   });
