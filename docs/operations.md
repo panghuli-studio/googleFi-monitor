@@ -1,6 +1,23 @@
 # 运行与维护
 
-## 环境变量
+## 部署形态与环境
+
+镜像默认命令是 `serve-platform`（官方托管平台，多用户）；`serve` 是只应在受控网络内使用的单用户入口。下文「首次配置」「备份与恢复」等章节按 `serve` 写成；平台的数据在 `PLATFORM_DATA_ROOT/<环境>/` 下，每个租户一个 SQLite，备份与恢复步骤见 home-lab 的 `projects/googlefi-monitor/docs/production.md`。平台环境变量见 [deploy/platform/README.md](../deploy/platform/README.md) 和 `deploy/platform/*.env.example`，密钥不进仓库，由各环境的 Secret 注入。
+
+| 项 | 测试环境 | 生产环境 |
+|---|---|---|
+| 位置 | test-node（Kubernetes context `home-lab-test`，Tailscale 内网） | prod-node 的 K3s（context `prod-node-prod`，单节点，arm64） |
+| 域名 | `googlefi.tail000000.ts.net` | `googlefi.panghuli.tech` |
+| 清单来源 | home-lab 仓库 `projects/googlefi-monitor/test`，Flux 从 `main` 同步 | home-lab 仓库 `projects/googlefi-monitor/production`，Flux 从 `fluxcd/prod` 同步 |
+| 镜像 | `imagePullPolicy: Never`，人工导入 test-node 的 containerd | `ghcr.io/panghuli-studio/googlefi-monitor`，arm64，默认拉取策略 |
+| 入口 | tailnet，ingress-nginx | Cloudflare Tunnel `home-lab-prod` → Traefik，只路由 8080，不挂 Cloudflare Access |
+| 工作负载 | 待确认：home-lab 的 `production.md` 称测试清单仍是旧单用户部署，应用仓库另有平台版覆盖 `deploy/platform/test` | `serve-platform`，`HOSTING_ENVIRONMENT=production` |
+
+生产环境只部署在 prod-node，测试环境才在 test-node，两者互不引用，生产从全新数据库开始。部署步骤、密钥来源、回滚和上线验证清单以 home-lab 的 `projects/googlefi-monitor/docs/production.md` 为准，本文不复制，也不记录任何密钥。截至 2026-11-29 该文档所在的草稿 PR（home-lab #702，分支 `feat/googlefi-production`）尚未合并：清单就绪，Deployment 副本数为 0，未部署；镜像由 `.github/workflows/image.yml` 构建 amd64 与 arm64（arm64 经 QEMU），push 到 main 时发布 `main-<短 SHA>`，打 `v*` 标签时发布对应标签；GHCR 上的包是否已发布、arm64 镜像的采集冒烟是否通过，尚未验证。
+
+镜像 tag 不在本仓库记录，以 home-lab 清单里的 `kustomization.yaml` 为准。构建与导入镜像的做法见 home-lab 的 `projects/googlefi-monitor/docs/deployment.md`（面向测试环境，amd64，不适用于生产）。
+
+## 环境变量（`serve`）
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
@@ -8,7 +25,7 @@
 | `LISTEN_ADDR` | `127.0.0.1:8080` | 监听地址；镜像内设为 `0.0.0.0:8080` |
 | `METRICS_ADDR` | 未设置 | 设置后 `/healthz` 与 `/metrics` 只在这个地址提供，`LISTEN_ADDR` 上不再响应；用于让它们只在集群内可达，见「监控」 |
 
-没有其他配置项。镜像内部另设 `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`（浏览器安装位置），不用改。
+`serve` 没有其他配置项。镜像内部另设 `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`（浏览器安装位置），不用改。
 
 ## 流量更新间隔
 
@@ -26,7 +43,9 @@ node server/src/cli.ts import-storage-state <文件>     # 导入登录态，见
 
 镜像的入口是 `node server/src/cli.ts`，默认参数 `serve`；在容器里执行其他命令：`kubectl exec <pod> -- node server/src/cli.ts status`。
 
-## 端点
+## 端点（`serve`）
+
+平台入口另有 `/platform/*`、`/api/auth/*`、`/relay/environment` 等，见 [platform-api.md](platform-api.md)。
 
 | 路径 | 用途 |
 |---|---|
@@ -55,6 +74,8 @@ docker run -d --name googlefi-monitor --shm-size=1g -p 127.0.0.1:8080:8080 -v go
 ```
 
 ## 首次配置
+
+> 本节与下一节描述 `serve` 单用户入口及其网页版。官方平台的配对由网站确认完成（插件发起请求，用户在网页核对 4 位代码），不再生成配对码，见 [platform-api.md](platform-api.md)。
 
 Telegram 连接仅在基本设置的“连接设置”入口中以对话框打开，默认不弹出；弹窗只显示 Telegram 连接内容，不包含 Fi 账号、监控卡片或步骤计数。概览始终显示已有账号和添加入口。各账号的卡表默认展开，可手动折叠。点击卡名编辑限额、提醒阈值和联系人。已删除的卡可在概览底部恢复。Chrome 扩展旧的 `#accounts` 链接会打开概览。网页版设置机器人后，插件用后台配对码连接同一个机器人，再通过 Telegram 链接接通自己；副卡联系人仍通过邀请链接接通。配对成功只表示后台已连接；还需点“前往 Telegram 确认连接”，在完整绑定链接打开的聊天中点“开始”，确认身份后才显示已连接。主卡联系人接通后自动开始定时采集；副卡没有联系人不阻止采集，只是不给它发提醒。曾经成功采集过的后台一旦因配置未就绪而暂停，会开出“采集已暂停”事件并写明原因，恢复后自动关闭。 网页版没有基本设置页，Telegram 连接入口是概览页头的机器人 chip；插件的配对码生成入口随网页版基本设置一起移除，等待插件配对确认页补回。
 
@@ -205,22 +226,11 @@ Grafana 看板：`deploy/grafana/googlefi-monitor.json`，数据源用变量 `da
 
 `export-telegram-token` 会导出并移除后台 token，不用于共用机器人配置。已经执行过该命令时，需要重新在后台设置机器人 token，然后再给插件配对。整个过程中不要把 token 粘贴到聊天、Issue 或日志。
 
-## 共用机器人版本的升级与回滚
+## 升级与回滚
 
-以下部署事实于 2026-11-26 只读核验：生产使用 Kubernetes context `home-lab-test`，namespace 和 Deployment 均为 `googlefi-monitor`，容器名 `app`，单副本、`Recreate` 策略，数据存于 PVC。工作负载调度到 `test-node`，平台为 `linux/amd64`。
+- 部署走 GitOps：改 home-lab 里的镜像 tag 再由 Flux 应用，直接给 Deployment 执行 `set image` 不是持久做法，会被覆盖。
+- 同一个机器人 token 同一时刻只能有一个轮询者，否则 Telegram 返回 409；升级时先让旧进程退出，生产应使用独立于测试的官方机器人。单副本加 `Recreate` 策略即为此。
+- 升级前先取得一致性备份，保存到数据卷之外并校验可打开。备份含 Google 登录态和机器人 token，只放受控位置，不提交仓库，不打印内容。
+- 版本若改过数据库 schema，只退镜像不恢复升级前的备份不构成可靠回滚；回滚会丢失升级后新增的数据，故障版本的数据库副本应保留用于排查。
 
-Flux 的 `flux-system/googlefi-monitor` 每 10 分钟从 `panghuli-studio/home-lab` 的 `main` 同步 `projects/googlefi-monitor/test`。该目录的 `app.yaml` 使用 `imagePullPolicy: Never`，`kustomization.yaml` 当时指定 `main-b362595`。镜像由 `nuc` 构建后人工导入 `test-node` 的 containerd；当前没有可依赖的自动构建工作流或可用 GHCR 包。直接给 Deployment 执行 `set image` 不是持久发布方法，会被 GitOps 覆盖。
-
-这次程序会把线上数据库从 schema 3 迁移到 schema 12。升级前必须具备以下条件，再执行已获批准的发布：
-
-1. 使用仍在运行的旧镜像里的 `backup` 命令取得一致性备份；保存到数据卷之外，校验可打开、`PRAGMA integrity_check` 返回 `ok`，并记录备份校验和与 schema 版本。备份包含 Google 登录态和机器人 token，只放受控位置，不提交仓库、不打印内容。不要在写入中的数据库上仅复制单个 `.db` 文件。
-2. 保留可恢复的 schema 3 备份及旧镜像。核验时节点缓存旧 tag 为 `main-b362595`，containerd 镜像清单索引摘要为 `sha256:a2bb0e1eaccab76267096b8c4b2e651a7e2b63bc8f6110147da43af2d9fe6179`；它与 Kubernetes 显示的镜像配置摘要不是同一口径，不能混用。
-3. 从通过测试的提交构建 `linux/amd64` 镜像，使用固定新 tag，导入实际运行节点的 Kubernetes containerd 镜像命名空间，并核对完整镜像名、tag 和摘要。`Never` 策略不会自动从仓库补拉缺失镜像。
-4. 在 `home-lab` 的 GitOps 配置里更新为节点已具备的新镜像 tag，再让 Flux 应用；确保旧接收进程先退出，不能让旧扩展继续直接轮询同一个机器人。后台保留 token，插件用新的中心配对流程连接。
-5. 验证服务健康、数据库版本和联系人状态，再通过受控测试确认插件邀请能由后台兑换、插件能同步绑定结果；查询用量应标明数据来源与采集/同步时间。生产 Telegram 消息测试另需明确授权，不作为普通构建测试执行。
-
-已有 schema 11 中心数据库升级到 schema 12 时，配对凭据及聊天绑定保留；新增范围指纹先为空。插件首次同步范围后，会取消此前没有匹配范围指纹的旧待发提醒，不转投给新范围。普通采样数值更新不会取消范围未变的提醒。
-
-若需要回滚，先停止新进程，再恢复升级前的 schema 3 一致性备份，并让 GitOps 配置指回旧镜像，然后启动并核验。**只退镜像而不恢复旧数据库不构成可靠回滚。** 回滚会丢失升级后新增的配对、绑定、事件和采样，应保留故障版本数据库副本用于受控排查。
-
-镜像构建发布、节点导入、GitOps 推送、生产数据库备份/恢复及 Pod 切换应按发布授权执行；以上记录部署前提，不代表这些生产变更已经执行。
+镜像构建、节点导入、GitOps 推送、生产数据库备份恢复和 Pod 切换按发布授权执行；本文只记录原则，不代表这些生产变更已经执行。
