@@ -38,7 +38,8 @@ function setup() {
   };
   const root = mkdtempSync(join(tmpdir(), "fi-platform-test-"));
   let localReads = 0;
-  const platform = new HostingPlatform({ auth, profile, dataRoot: root, encryptionKey: Buffer.alloc(32, 7), staticRoot: "/nonexistent", officialBotToken: "111111:OFFICIAL_TOKEN_FOR_TEST_ONLY", officialBotUsername: "official_example_bot",
+  const pairClock = { now: Date.now() };
+  const platform = new HostingPlatform({ auth, profile, dataRoot: root, encryptionKey: Buffer.alloc(32, 7), staticRoot: "/nonexistent", officialBotToken: "111111:OFFICIAL_TOKEN_FOR_TEST_ONLY", officialBotUsername: "official_example_bot", pairClock: () => pairClock.now,
     verifyBot: async (token) => ({ username: token.startsWith("111111:") ? "official_example_bot" : "custom_example_bot" }),
     sender: { async send(token, chat, text) { sends.push({ token, chat, text }); } },
     serviceFactory(options) {
@@ -65,7 +66,7 @@ function setup() {
     setSetting(svc.db, "storage_state", JSON.stringify({ cookies: [{ name: "SID", value: `${user}-session-cookie-secret`, domain: ".google.com", path: "/", expires: -1, httpOnly: true, secure: true, sameSite: "Lax" }], origins: [] }));
     source.close();
   };
-  return { platform, auth, root, services, allowed, call, svcFor, seed, sends, reads: () => localReads };
+  return { platform, auth, root, services, allowed, call, svcFor, seed, sends, pairClock, reads: () => localReads };
 }
 
 test("platform authenticates each request and isolates users, secrets, pairing, bots and revoked membership", async (t) => {
@@ -222,4 +223,67 @@ test("each hosted user controls only their own notification switch", async (t) =
   const notify = async (user: string) => ((await (await call(user, "GET", "/api/state")).json()) as { telegram: { notify: boolean } }).telegram.notify;
   assert.equal(await notify("alice"), false);
   assert.equal(await notify("bob"), true);
+});
+
+const ENV = { "x-googlefi-environment": "test" };
+const json = async (response: Response) => await response.json() as Record<string, any>;
+
+test("a plugin pair request is confirmed on the website, turns hosting on and hands the credential out once", async (t) => {
+  const s = setup();
+  t.after(() => s.platform.close());
+  const { call } = s;
+  const start = await call(null, "POST", "/relay/pair/start", { label: "MacBook Air · Chrome" }, ENV);
+  assert.equal(start.status, 200);
+  const req = await json(start);
+  assert.match(req.code, /^\d{4}$/);
+  assert.equal(req.verificationUrl, `${profile.origin}/#/pair?id=${req.id}`);
+  const device = { ...ENV, authorization: `Device ${req.deviceSecret}` };
+  assert.equal((await call(null, "GET", `/relay/pair/${req.id}`, undefined, device)).status, 202);
+  assert.equal((await call(null, "GET", `/relay/pair/${req.id}`, undefined, { ...ENV, authorization: "Device wrong" })).status, 404);
+
+  assert.equal((await call(null, "GET", `/api/pair/${req.id}`)).status, 401);
+  assert.equal((await call("alice", "POST", `/api/pair/${req.id}/approve`, { code: req.code, confirmed: true })).status, 409, "must read the request first");
+  const read = await json(await call("alice", "GET", `/api/pair/${req.id}`));
+  assert.deepEqual({ code: read.code, label: read.label, status: read.status, email: read.user.email, env: read.environment.environment }, { code: req.code, label: "MacBook Air · Chrome", status: "pending", email: "alice@example.test", env: "test" });
+  assert.equal((await call("aliceOtherSession", "GET", `/api/pair/${req.id}`)).status, 403);
+  assert.equal((await call("alice", "POST", `/api/pair/${req.id}/approve`, { code: req.code })).status, 400);
+  assert.equal((await call("alice", "POST", `/api/pair/${req.id}/approve`, { code: "0000", confirmed: true })).status, 400);
+  assert.equal((await call("alice", "POST", `/api/pair/${req.id}/approve`, { code: req.code, confirmed: true }, { origin: "https://evil.example" })).status, 403);
+  assert.deepEqual(await (await call("alice", "GET", "/api/hosting")).json(), { enabled: false });
+
+  assert.equal((await call("alice", "POST", `/api/pair/${req.id}/approve`, { code: req.code, confirmed: true })).status, 200);
+  assert.equal((await call("alice", "POST", `/api/pair/${req.id}/approve`, { code: req.code, confirmed: true })).status, 409, "repeat approval");
+  assert.deepEqual(await (await call("alice", "GET", "/api/hosting")).json(), { enabled: true });
+  assert.deepEqual(await (await call("bob", "GET", "/api/hosting")).json(), { enabled: false });
+
+  const done = await json(await call(null, "GET", `/relay/pair/${req.id}`, undefined, device));
+  assert.equal(done.status, "approved");
+  assert.match(done.token, /^[a-f0-9]{32}\./);
+  assert.equal((await call(null, "GET", "/relay/hosting", undefined, { ...ENV, authorization: `Bearer ${done.token}` })).status, 200);
+  assert.equal((await call(null, "GET", `/relay/pair/${req.id}`, undefined, device)).status, 404, "credential is handed out once");
+  assert.deepEqual((await json(await call("alice", "GET", "/api/telegram/relay/clients")))[0].name, "MacBook Air · Chrome");
+});
+
+test("a denied, expired or invalid pair request never yields a credential", async (t) => {
+  const s = setup();
+  t.after(() => s.platform.close());
+  const { call } = s;
+  assert.equal((await call(null, "POST", "/relay/pair/start", { label: "x" }, { "x-googlefi-environment": "production" })).status, 409);
+  for (const label of ["", "  ", "a".repeat(81), "bad\u0007"]) assert.equal((await call(null, "POST", "/relay/pair/start", { label }, ENV)).status, 400);
+  const make = async (): Promise<{ id: string; code: string; device: Record<string, string> }> => { const r = await json(await call(null, "POST", "/relay/pair/start", { label: "Windows · Chrome" }, ENV)); return { id: r.id, code: r.code, device: { ...ENV, authorization: `Device ${r.deviceSecret}` } }; };
+
+  const denied = await make();
+  await call("alice", "GET", `/api/pair/${denied.id}`);
+  assert.equal((await call("alice", "POST", `/api/pair/${denied.id}/deny`, { code: denied.code })).status, 200);
+  assert.deepEqual(await json(await call(null, "GET", `/relay/pair/${denied.id}`, undefined, denied.device)), { status: "denied" });
+  assert.deepEqual(await (await call("alice", "GET", "/api/hosting")).json(), { enabled: false });
+
+  const late = await make();
+  await call("alice", "GET", `/api/pair/${late.id}`);
+  s.pairClock.now += 11 * 60_000;
+  assert.equal((await json(await call("alice", "GET", `/api/pair/${late.id}`))).status, "expired");
+  assert.equal((await call("alice", "POST", `/api/pair/${late.id}/approve`, { code: late.code, confirmed: true })).status, 410);
+  assert.deepEqual(await json(await call(null, "GET", `/relay/pair/${late.id}`, undefined, late.device)), { status: "expired" });
+  assert.equal((await call("alice", "GET", "/api/pair/" + "0".repeat(48))).status, 404);
+  assert.equal((await call("alice", "GET", "/api/pair/not-an-id")).status, 404);
 });
