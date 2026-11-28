@@ -1,0 +1,29 @@
+# issue #93 summary of local runs (exit codes and excerpts, not full output), base 1e9b06af477a9af784de6b53c374da1a2503f41d
+A1 revert exit=1
+locator.waitFor: Timeout 30000ms exceeded.
+  - waiting for locator('[data-slot=tooltip-content][data-open]').filter({ hasText: /^\d+\.\d{2} \/ \d+ GB（\d+%）/ }) to be visible
+    at <repo>/server/test/extension-browser.mjs:278:44 {
+A3 revert(closeOnClick removed) exit=1
+locator.waitFor: Timeout 5000ms exceeded.
+  - waiting for locator('[data-slot=tooltip-content]').filter({ hasText: '告警已关闭，点击开启' }) to be visible
+    at <repo>/server/test/account-inline-browser.mjs:452:49 {
+A2 current product + b9338e7 script exit=1
+locator.click: Timeout 30000ms exceeded.
+  - waiting for getByRole('button', { name: /，连接设置$/ })
+# annotation, not verbatim output: stack frame at telegram-owner-confirm-browser.mjs:115:18, using the b9338e7 version of that script
+## clean state 1e9b06a, git diff empty: yes
+npm run lint exit=0
+npm run typecheck exit=0
+npm test exit=0
+npm run build exit=0
+ℹ tests 226
+ℹ pass 226
+ℹ fail 0
+extension-browser.mjs exit=0
+account-inline-browser.mjs exit=0
+faq-browser.mjs exit=0
+faq-web-browser.mjs exit=0
+telegram-owner-confirm-browser.mjs exit=0
+telegram-status-actions-browser.mjs exit=0
+popup-refresh-browser.mjs exit=0
+web-shell-browser.mjs exit=0
