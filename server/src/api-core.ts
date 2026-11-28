@@ -1,3 +1,4 @@
+import { ACCOUNT_COLLECTION_INTERVALS, accountIntervalMinutes, cardIsStale } from "./account-schedule.ts";
 import { Hono } from "hono";
 import type { DB } from "./db.ts";
 import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
@@ -6,7 +7,7 @@ import { closeIncident, EVENT_KINDS, latestSample, openIncidents, reevaluateAll 
 import type { LoginSession } from "./login.ts";
 import { ContactError, TELEGRAM_USERNAME_HINT, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
 import { sendTestMessage, verifyToken } from "./notifier.ts";
-import { formatGb, isStale, levelFor, percentOf } from "./rules.ts";
+import { formatGb, levelFor, percentOf } from "./rules.ts";
 import type { Service } from "./service.ts";
 import {
   boundAccountId,
@@ -101,7 +102,7 @@ export function buildState(svc: ApiService) {
     const st = db.prepare("SELECT last_success_at, last_attempt_at, last_ok, last_error FROM card_state WHERE card_id = ?").get(card.id) as
       | { last_success_at: number | null; last_attempt_at: number | null; last_ok: number | null; last_error: string | null }
       | undefined;
-    const stale = isStale(st?.last_success_at ?? null, card.firstConfiguredAt, t, cfg.intervalHours, cfg.timeoutMinutes);
+    const stale = cardIsStale(db, card, st?.last_success_at ?? null, t);
     const current = s && s.cycle_end > t ? s : null;
     let status: CardStatus;
     if (card.disconnected) status = "disconnected";
@@ -136,6 +137,7 @@ export function buildState(svc: ApiService) {
     name: account.name,
     openLogin: account.openLogin,
     planGb: account.planGb,
+    collectIntervalMinutes: accountIntervalMinutes(db, account),
     cardIds: cards.filter((c) => c.accountId === account.id).map((c) => c.id),
     ...cycleAndDaily(db, listCards(db).filter((c) => c.accountId === account.id), t),
     lastSuccessAt: (db.prepare("SELECT MAX(finished_at) AS t FROM rounds WHERE ok = 1 AND account_id = ?").get(account.id) as { t: number | null }).t,
@@ -338,11 +340,13 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   app.put("/api/accounts/:id", async (c) => {
     const id = c.req.param("id");
     if (!hasAccount(db, id)) return c.json({ error: "账号不存在" }, 404);
-    const b = await body<{ autoScan?: boolean; detectContacts?: boolean; openLogin?: boolean; name?: string; planGb?: unknown }>(c);
+    const b = await body<{ autoScan?: boolean; detectContacts?: boolean; openLogin?: boolean; name?: string; planGb?: unknown; collectIntervalMinutes?: unknown }>(c);
     const clearsPlan = b.planGb === null || b.planGb === "";
     if ("planGb" in b && !clearsPlan && !(Number.isInteger(b.planGb) && (b.planGb as number) >= 1 && (b.planGb as number) <= 10000)) {
       return c.json({ error: "套餐流量需为 1–10000 的整数 GB，留空则不设置" }, 400);
     }
+    if ("collectIntervalMinutes" in b && b.collectIntervalMinutes !== null && !(typeof b.collectIntervalMinutes === "number" && ACCOUNT_COLLECTION_INTERVALS.includes(b.collectIntervalMinutes as 15))) return c.json({ error: "自动更新间隔需为关闭、15 分钟、30 分钟、1 小时或 6 小时" }, 400);
+    if ("collectIntervalMinutes" in b) db.prepare("UPDATE accounts SET collect_interval_minutes = ? WHERE id = ?").run(b.collectIntervalMinutes === null ? 0 : b.collectIntervalMinutes, id);
     if ("planGb" in b) db.prepare("UPDATE accounts SET plan_gb = ? WHERE id = ?").run(clearsPlan ? null : b.planGb, id);
     if (typeof b.name === "string") {
       const name = b.name.trim().slice(0, 30);
@@ -352,6 +356,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
       if (typeof b[key] === "boolean") db.prepare(`UPDATE accounts SET ${column} = ? WHERE id = ?`).run(b[key] ? 1 : 0, id);
     }
     if (b.detectContacts === true && id !== UNBOUND_ACCOUNT) linkContactsFromNames(db, id);
+    await svc.schedule();
     return c.json({ ok: true });
   });
 
@@ -364,6 +369,13 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
 
   app.post("/api/ignored/:fiDeviceId/restore", (c) =>
     restoreIgnored(db, c.req.param("fiDeviceId")) ? c.json({ ok: true }) : c.json({ error: "没有这条忽略记录" }, 404));
+
+  app.post("/api/accounts/:id/collect", async (c) => {
+    const id = c.req.param("id");
+    if (!hasAccount(db, id) || id === UNBOUND_ACCOUNT) return c.json({ error: "账号不存在" }, 404);
+    try { return c.json(await svc.collectNow(id)); }
+    catch (error) { return c.json({ error: errorMessage(error) }, 500); }
+  });
 
   app.post("/api/collect", async (c) => {
     try {

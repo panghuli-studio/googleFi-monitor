@@ -32,6 +32,7 @@ test("hosting switches the data source, stops all local collectors and survives 
   let localReads = 0;
   const alarms = new Map<string, number>();
   const host = { async persist() {}, async alarm(name: string, minutes: number) { alarms.set(name, minutes); }, async clearAlarm(name: string) { alarms.delete(name); }, async openFi() { throw new Error("must not open Fi while hosted"); } };
+  const collectAlarm = () => [...alarms.keys()].some((name) => name.startsWith("monitor:collect"));
   const svc = new BrowserMonitor(db, host, { fetcher: async (state) => { localReads++; return fakeFetcher([FIXTURE])(state); }, accountFetcher: async () => { localReads++; throw new Error("must not fetch local Fi"); } });
   const app = createHostingApi(svc).route("/", createApi(svc, { current: () => null, async start() { throw new Error("local login"); }, async finish() {}, async cancel() {} }, { contentType: "text/plain", async render() { return ""; } }));
   const call = (method: string, path: string, body?: unknown) => app.request(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -48,12 +49,12 @@ test("hosting switches the data source, stops all local collectors and survives 
   setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
   await svc.schedule();
   assert.equal(svc.hosting.enabled(), false);
-  assert.ok(alarms.has("monitor:collect"));
+  assert.ok(collectAlarm());
   assert.equal((await call("PUT", "/api/browser/hosting", { enabled: true })).status, 400, "server must explicitly enable hosting first");
   assert.equal(svc.hosting.enabled(), false);
   setHostingEnabled(hubDb, true);
   assert.equal((await call("PUT", "/api/browser/hosting", { enabled: true })).status, 200);
-  assert.equal(alarms.has("monitor:collect"), false);
+  assert.equal(collectAlarm(), false);
   const snapshot = svc.hosting.state().snapshot;
   assert.ok(snapshot?.cards.length);
   assert.ok(snapshot.accounts.every((a) => Array.isArray(a.daily)));
@@ -86,7 +87,7 @@ test("hosting switches the data source, stops all local collectors and survives 
   assert.equal(restarted.hosting.enabled(), true);
   assert.deepEqual(restarted.hosting.state().snapshot, snapshot);
   await restarted.schedule();
-  assert.equal(alarms.has("monitor:collect"), false);
+  assert.equal(collectAlarm(), false);
   restored.close();
   offline = false; revoked = true;
   await assert.rejects(svc.collectNow(), /撤销/);
@@ -95,7 +96,7 @@ test("hosting switches the data source, stops all local collectors and survives 
   assert.equal(samples(), initialSamples);
   assert.equal(localReads, 0);
   assert.equal((await call("PUT", "/api/browser/hosting", { enabled: false })).status, 200, "offline or revoked clients can always leave hosting");
-  assert.ok(alarms.has("monitor:collect"));
+  assert.ok(collectAlarm());
   assert.equal(loadConfig(db).cards.length, cfg.cards.length, "local configuration remains intact");
   setSetting(db, "telegram_relay_client", "another-client");
   assert.equal(svc.hosting.state().snapshot, null, "a different connection cannot inherit old cached account data");

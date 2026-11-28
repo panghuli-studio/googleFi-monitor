@@ -7,7 +7,7 @@ import { LoginFlow } from "../../extension/src/login-flow.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { buildState } from "../src/api-core.ts";
 import { FIXTURE, variant } from "./helpers.ts";
-import { currentVersion, loadConfig, registerAccount, saveConfig } from "../src/store.ts";
+import { currentVersion, loadConfig, registerAccount, saveConfig, setSetting } from "../src/store.ts";
 
 async function setup(read: (authuser: number) => void = () => {}, html = FIXTURE) {
   const db = await openPortableDb();
@@ -63,13 +63,13 @@ test("session detection synchronizes a signed-in account on the first day of a n
 });
 
 test("automatic detection respects disabled auto-scan and does not restore manually deleted cards", async () => {
-  const { db, flow, calls } = await setup();
+  const { db, svc, flow, calls } = await setup();
   registerAccount(db, "100000000001", 1);
   db.prepare("UPDATE accounts SET auto_scan = 0").run();
   await flow.detect([]);
   assert.equal(loadConfig(db).cards.length, 0);
   db.prepare("UPDATE accounts SET auto_scan = 1").run();
-  await flow.detect([]);
+  await svc.useAccount(1);
   const cfg = loadConfig(db);
   assert.equal(cfg.cards.length, 4);
   const removed = cfg.cards.pop()!;
@@ -77,7 +77,7 @@ test("automatic detection respects disabled auto-scan and does not restore manua
   await flow.detect([]);
   assert.equal(loadConfig(db).cards.length, 3);
   assert.ok(!loadConfig(db).cards.some((card) => card.fiDeviceId === removed.fiDeviceId));
-  assert.deepEqual(calls, [1, 1, 1]);
+  assert.deepEqual(calls, [1, 1]);
   db.close();
 });
 
@@ -93,6 +93,8 @@ test("a signed-out session invalidates the cached login marker", async () => {
   const { db, svc, flow } = await setup(() => { if (expired) throw new LoginRequiredError(); });
   await svc.useAccount(1);
   expired = true;
+  setSetting(db, "telegram_enabled", "0");
+  db.prepare("UPDATE rounds SET started_at=started_at-99999").run();
   assert.deepEqual(await flow.detect([]), { connected: false });
   assert.equal(buildState(svc).account.loginOk, false);
   db.close();
@@ -110,6 +112,8 @@ test("network errors do not turn a known account into a signed-out account", asy
   const { db, svc, flow } = await setup(() => { if (offline) throw new TypeError("Failed to fetch"); });
   await svc.useAccount(1);
   offline = true;
+  setSetting(db, "telegram_enabled", "0");
+  db.prepare("UPDATE rounds SET started_at=started_at-99999").run();
   await assert.rejects(flow.detect([]), /网络/);
   assert.equal(buildState(svc).account.loginOk, true);
   db.close();

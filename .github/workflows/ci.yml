@@ -58,7 +58,7 @@ jobs:
       - name: 浏览器脚本
         run: |
           status=0
-          for f in environment extension extension-hosting account-inline faq faq-web direct-telegram telegram-owner-confirm telegram-status-actions popup-refresh web-shell platform-ui; do
+          for f in environment extension extension-hosting account-inline faq faq-web direct-telegram account-refresh telegram-owner-confirm telegram-status-actions popup-refresh web-shell platform-ui; do
             echo "::group::$f"
             node "server/test/$f-browser.mjs" || { echo "::error::$f-browser.mjs 失败"; status=1; }
             echo "::endgroup::"

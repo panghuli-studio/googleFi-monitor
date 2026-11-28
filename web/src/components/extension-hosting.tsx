@@ -49,7 +49,7 @@ export function hostedAppState(local: AppState): AppState {
   const t = Date.now() / 1000
   return {
     ...local, now: t, contacts: [], incidents: [], ignored: [], daily: [],
-    accounts: snapshot.accounts.map((a) => ({ id: `host-${a.index}`, authuser: null, name: a.name, loginOk: a.loginOk, autoScan: false, detectContacts: false, openLogin: false, planGb: a.planGb, cardIds: snapshot.cards.filter((c) => c.accountIndex === a.index).map((c) => c.id), cycle: a.cycle && a.cycle.end > t ? a.cycle : null, daily: a.cycle && a.cycle.end > t ? a.daily : [], lastSuccessAt: a.lastSuccessAt })),
+    accounts: snapshot.accounts.map((a) => ({ id: `host-${a.index}`, authuser: null, name: a.name, loginOk: a.loginOk, autoScan: false, detectContacts: false, openLogin: false, collectIntervalMinutes: null, planGb: a.planGb, cardIds: snapshot.cards.filter((c) => c.accountIndex === a.index).map((c) => c.id), cycle: a.cycle && a.cycle.end > t ? a.cycle : null, daily: a.cycle && a.cycle.end > t ? a.daily : [], lastSuccessAt: a.lastSuccessAt })),
     cards: snapshot.cards.map((c) => {
       const current = c.cycleEnd !== null && c.cycleEnd > t
       const usage = current ? c.usageBytes : null

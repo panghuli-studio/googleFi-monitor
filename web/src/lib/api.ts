@@ -79,6 +79,7 @@ export interface AccountView {
   detectContacts: boolean
   openLogin: boolean
   planGb: number | null
+  collectIntervalMinutes: number | null
   cardIds: string[]
   cycle: { start: number; end: number } | null
   daily: Record<string, number | string>[]
