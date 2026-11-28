@@ -208,8 +208,8 @@ try {
   const overviewUsage = await usageSnapshot(opened);
   assertTotalsMatchCards(overviewUsage, "概览");
   assertSameUsage(popupUsage, overviewUsage, "弹窗与概览");
-  await opened.getByRole("tab", { name: /^基本设置/ }).click();
-  await opened.getByRole("tab", { name: /^基本设置/ }).and(opened.locator("[aria-selected=true]")).waitFor();
+  await opened.getByRole("tab", { name: /^联系人/ }).click();
+  await opened.getByRole("tab", { name: /^联系人/ }).and(opened.locator("[aria-selected=true]")).waitFor();
   const pagesBefore = cached.context.pages().length;
   await gear(failing).click();
   await opened.getByRole("tab", { name: "概览", exact: true }).and(opened.locator("[aria-selected=true]")).waitFor();

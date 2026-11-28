@@ -32,7 +32,7 @@ Primary Language: 中文
 
 ## Permissions Justification
 
-生产清单位于 `extension/wxt.config.ts`，构建产物 `extension/dist/chrome-mv3/manifest.json`。
+生产清单位于 `extension/wxt.config.ts`，生产构建产物 `extension/dist/production/chrome-mv3/manifest.json`（`npm run build:extension:production`）；测试包为 `extension/dist/chrome-mv3`，名称带“测试”。
 
 | Permission | Type | Justification |
 |---|---|---|
@@ -139,3 +139,7 @@ Telegram 连接弹窗仅在基本设置中打开，只显示 Telegram 连接内�
 可选主机权限由任意 HTTPS 缩小为对应环境的官方后台，用于用户主动配对后读取托管用量快照；`https://fi.google.com/*` 仍用于本机模式只读采集。没有新增 Chrome API 权限。官方平台通过 Google 登录与白名单准入，用户数据按用户隔离，默认使用官方机器人，也可在网站设置自己的机器人。
 
 商店仅使用 production 构建和生产素材；测试版带“测试”名称与环境标签，当前不发布。生产截图需在平台联调后重新生成。
+
+## 插件界面验收
+
+插件按 `docs/design/mockups/hosted/ext.html` 实现四项文字导航和概览页头设置。生产与测试包的官方后台地址及本地数据库分开，生产产物不含测试内网地址，不新增默认网站权限。本草稿不能上传商店。详见 `docs/plugin-approved-ui.md`。

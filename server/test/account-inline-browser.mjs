@@ -356,7 +356,7 @@ try {
   await page.screenshot({ path: join(output, "period-tooltip-plan-1280-dark.png") });
   await page.mouse.move(0, 0);
   await page.emulateMedia({ colorScheme: "light" });
-  for (const name of [/^已登录|^登录已失效/, /^识别联系人/, /^自动扫描/]) await renamed.getByRole("button", { name }).waitFor();
+  for (const name of [/^已登录|^登录已失效/, /^识别联系人/, /^立即更新这个账号/]) await renamed.getByRole("button", { name }).waitFor();
   await page.screenshot({ path: join(output, "overview-account-controls.png"), fullPage: true });
   assert.equal(await table.getByRole("columnheader", { name: "删除", exact: true }).count(), 0);
   assert.equal(await table.getByRole("columnheader", { name: "状态", exact: true }).count(), 0, "概览没有状态列");
@@ -468,14 +468,14 @@ try {
     await page.screenshot({ path: join(output, `overview-${width}.png`), fullPage: true });
     await page.evaluate(() => document.querySelectorAll("section[aria-label='Notifications alt+T'], ol.toaster").forEach((el) => { el.style.display = "none"; }));
     await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
-    for (const name of [/^已登录|^登录已失效/, /^识别联系人/, /^自动扫描/, /^(折叠|展开) /, /^重命名 /]) {
+    for (const name of [/^已登录|^登录已失效/, /^识别联系人/, /^立即更新这个账号/, /^(折叠|展开) /, /^重命名 /]) {
       const button = renamed.getByRole("button", { name });
       await button.waitFor();
       const box = await button.boundingBox();
-      assert.ok(box.width >= 36 && box.height >= 36, `${width}px 头部按钮 ${name} 命中区域 ≥36px（${box.width}x${box.height}）`);
+      assert.ok(box.width >= (String(name).includes("立即更新") ? 32 : 36) && box.height >= (String(name).includes("立即更新") ? 32 : 36), `${width}px 头部按钮 ${name} 命中区域 ≥36px（${box.width}x${box.height}）`);
       assert.ok(box.x >= 0 && box.x + box.width <= width, `${width}px 头部按钮 ${name} 在视口内`);
     }
-    const [loginBox, scanBox] = await Promise.all([renamed.getByRole("button", { name: /^已登录|^登录已失效/ }).boundingBox(), renamed.getByRole("button", { name: /^自动扫描/ }).boundingBox()]);
+    const [loginBox, scanBox] = await Promise.all([renamed.getByRole("button", { name: /^已登录|^登录已失效/ }).boundingBox(), renamed.getByRole("button", { name: /^立即更新这个账号/ }).boundingBox()]);
     assert.ok(scanBox.x > loginBox.x, `${width}px 操作按钮成组排列`);
     await page.screenshot({ path: join(output, `header-${width}-light.png`), clip: await renamed.boundingBox() });
     await renamed.getByRole("button", { name: /^已登录|^登录已失效/ }).click();

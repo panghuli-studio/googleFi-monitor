@@ -4,13 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { ArrowLeftRight, Check, ClipboardPaste, Copy, ExternalLink, Hourglass, LoaderCircle, RefreshCw, Send, TriangleAlert } from "lucide-react"
 
-import { TelegramRelayConnection } from "@/components/telegram-relay-connection"
 import { IconButton } from "@/components/icon-tip"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { api, ApiError, isExtensionRuntime, type AppState, type Invite } from "@/lib/api"
 
-export function TelegramStep({ state, refresh }: { state: AppState; refresh: () => void }) {
+export function TelegramStep({ state, refresh, onReplace }: { state: AppState; refresh: () => void; onReplace?: () => void }) {
   const [token, setToken] = useState("")
   const [busy, setBusy] = useState(false)
   const [manual, setManual] = useState(false)
@@ -93,8 +92,6 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
     if (link) void navigator.clipboard.writeText(link).then(() => toast.success("链接已复制"), () => toast.error("无法复制"))
   }
 
-  if (isExtensionRuntime() && (!state.telegram.configured || replacing)) return <TelegramRelayConnection refresh={refresh} initialUrl={state.telegram.relayUrl ?? ""} />
-
   if (!state.telegram.configured || replacing) {
     return (
       <div className="flex flex-col gap-3">
@@ -149,7 +146,7 @@ export function TelegramStep({ state, refresh }: { state: AppState; refresh: () 
         <Check className="size-[18px] text-(--ok)" />
         <b>@{bot}</b>
         <IconButton tip="test" label="发送测试消息" icon={<Send />} onClick={() => void test()} />
-        <IconButton tip="swap_bot" icon={<ArrowLeftRight />} onClick={() => setReplacing(true)} />
+        <IconButton tip="swap_bot" icon={<ArrowLeftRight />} onClick={() => onReplace ? onReplace() : setReplacing(true)} />
       </p>
       {state.telegram.cleanupWarning && <p role="status" className="text-sm text-muted-foreground">{state.telegram.cleanupWarning}</p>}
     </div>

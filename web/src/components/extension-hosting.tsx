@@ -4,43 +4,10 @@ import { useState } from "react"
 import { Server } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Switch } from "@/components/ui/switch"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { TelegramRelayConnection } from "@/components/telegram-relay-connection"
 import { UsageBar } from "@/components/usage-bar"
 import { DailyChart } from "@/components/daily-chart"
 import { api, fmtAgo, fmtTime, type AppState } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
-
-export function ExtensionHostingCard({ state, refresh }: { state: AppState; refresh: () => void }) {
-  const [busy, setBusy] = useState(false)
-  const [confirm, setConfirm] = useState(false)
-  const [pair, setPair] = useState(false)
-  const enabled = state.hosting?.enabled ?? false
-  const backendUrl = state.environment?.origin ?? state.hosting?.backendUrl
-  const toggle = async (on: boolean) => {
-    setBusy(true)
-    try {
-      await api("/api/browser/hosting", { method: "PUT", body: { enabled: on } })
-      setConfirm(false)
-      refresh()
-    } catch (e) { toast.error(e instanceof Error ? e.message : "无法切换托管") }
-    finally { setBusy(false) }
-  }
-  return <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-labelledby="extension-hosting-title">
-    <div className="flex items-center justify-between gap-3"><h2 id="extension-hosting-title" className="flex items-center gap-2 text-lg font-semibold"><Server className="size-5" />托管{state.environment ? ` · ${state.environment.label}` : ""}</h2><Switch aria-label="使用服务器托管" checked={enabled} disabled={busy || !state.hosting?.paired} onCheckedChange={(on) => on ? setConfirm(true) : void toggle(false)} /></div>
-    <p className="text-sm text-muted-foreground">{enabled ? "服务器负责采集和告警，本机采集已停止。账号、卡片和联系人请在网页版管理。" : "连接你信任的网页版后台，由服务器持续采集；关闭 Chrome 后也能更新。"}</p>
-    {state.hosting?.error && <p role="alert" className="text-sm text-destructive">{state.hosting.error}</p>}
-    {!enabled && <p className="text-sm text-muted-foreground">连接后台会同步用量摘要和联系人昵称；托管服务器保管独立登录的 Google 会话，请只连接自建或信任的服务器。</p>}
-    <div className="flex flex-wrap gap-3">
-      {!enabled && <Button variant="outline" onClick={() => setPair(true)}>{state.hosting?.paired ? "重新配对" : "连接后台"}</Button>}
-      {backendUrl && <Button variant="outline" render={<a href={backendUrl} target="_blank" rel="noreferrer" />}>打开网页版后台</Button>}
-      <Button variant="ghost" render={<a href="#/faq/hosting" />}>托管说明</Button>
-    </div>
-    <Dialog open={confirm} onOpenChange={(open) => { if (!busy) setConfirm(open) }}><DialogContent><DialogHeader><DialogTitle>开启托管？</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">请先在网页版开启托管并登录 Google Fi。扩展将显示服务器用量，停止所有本机采集；连接失败时保留缓存。不会传送本机 Google 登录凭据。</p><Button disabled={busy} onClick={() => void toggle(true)}>{busy ? "连接中…" : "开启托管"}</Button></DialogContent></Dialog>
-    <Dialog open={pair} onOpenChange={setPair}><DialogContent><DialogHeader><DialogTitle>连接网页版后台</DialogTitle></DialogHeader><TelegramRelayConnection initialUrl={state.hosting?.backendUrl ?? ""} refresh={() => { setPair(false); refresh() }} /></DialogContent></Dialog>
-  </section>
-}
 
 /** Read-only projection: remote readings never enter the local sample or configuration tables. */
 export function hostedAppState(local: AppState): AppState {

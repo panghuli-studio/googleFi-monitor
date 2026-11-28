@@ -22,6 +22,8 @@ export const FAQ_ENTRIES = [
 export type FaqId = (typeof FAQ_ENTRIES)[number]["id"]
 
 export const TIP_ITEMS = {
+  notify_on: { icon: "send", tip: "通知已开启，点击关闭", desc: "用量达到阈值时通过 Telegram 通知联系人" },
+  notify_off: { icon: "send", tip: "通知已关闭，点击开启", desc: "开启后选择官方机器人或自己的机器人" },
   th_smartphone: { icon: "smartphone", tip: "卡", desc: "每一行是一张 Fi 卡，点卡名可改限额与提醒" },
   th_gauge: { icon: "gauge", tip: "用量", desc: "本账期已用流量，竖线是提醒阈值" },
   th_user: { icon: "user", tip: "联系人", desc: "这张卡的提醒发给谁" },
@@ -117,8 +119,6 @@ export const TIP_ITEMS = {
   tg_invite: { icon: "send", tip: "点击发送邀请", desc: "向这位联系人发送 Telegram 邀请", faq: "tgcolor" },
   tg_reinvite: { icon: "send", tip: "点击重新邀请", desc: "邀请还没人点开始，重新发一次", faq: "tgcolor" },
   hd_web_hosting: { icon: "server", tip: "由这个网站采集，点击查看已连接的插件", desc: "网站本身就是托管平台，用量由这里采集" },
-  notify_on: { icon: "send", tip: "通知已开启，点击关闭", desc: "用量达到阈值时通过 Telegram 通知联系人" },
-  notify_off: { icon: "send", tip: "通知已关闭，点击开启", desc: "开启后选择官方机器人或自己的机器人" },
   hd_ext_unpair: { icon: "unplug", tip: "断开连接", desc: "断开这个插件，它回到本机模式" },
   hd_ext_sync: { icon: "clock", tip: "最近连接 {n}", desc: "这个插件最近一次连到平台的时间" },
   hd_env: { icon: "server", tip: "测试环境", desc: "这是测试环境，数据与正式环境分开" },

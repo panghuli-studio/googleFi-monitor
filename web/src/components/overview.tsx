@@ -13,11 +13,11 @@ import { DailyChart } from "@/components/daily-chart"
 import { NotifyControls } from "@/components/notify-controls"
 import { toast } from "sonner"
 
-import { IconButton, IconTip } from "@/components/icon-tip"
+import { IconButton, IconTip, tipText } from "@/components/icon-tip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
-import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
+import { fmtAgo, isExtensionRuntime, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 import { usePlatform } from "@/lib/platform"
 import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo } from "@/lib/usage-view"
@@ -31,7 +31,7 @@ const CHIP: Record<string, string> = {
 
 function Chip({ tone, title, children }: { tone: keyof typeof CHIP; title?: string; children: React.ReactNode }) {
   return (
-    <span title={title} className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.8125rem]", CHIP[tone])}>
+    <span data-usage-chip title={title} className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.8125rem]", CHIP[tone])}>
       {children}
     </span>
   )
@@ -79,16 +79,18 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
 
 function IconTh({ icon: Icon, tip, className, lead }: { icon: typeof Gauge; tip: "th_smartphone" | "th_gauge" | "th_user" | "th_wrench"; className?: string; lead?: boolean }) {
   return (
-    <th className={cn("border-b px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground", className)}>
-      <IconTip id={tip} className="items-center gap-1">
+    <th className={cn("border-b px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground", className, isExtensionRuntime() && "h-0 border-0 py-0")}>
+      {isExtensionRuntime() ? <span className="sr-only">{tipText(tip)}</span> : <IconTip id={tip} className="items-center gap-1">
         {lead && <span aria-hidden className="invisible inline-flex size-4" />}
         <Icon className="size-4" />
-      </IconTip>
+      </IconTip>}
     </th>
   )
 }
 
-export function Overview({ state, goTo, focus, collect, collecting, refresh, addAccount }: {
+export function Overview({ state, goTo, focus, collect, collecting, refresh, addAccount, toolbar, scanAccount }: {
+  toolbar?: React.ReactNode
+  scanAccount?: (accountId: string) => void
   state: AppState
   goTo: GoTo
   focus?: CardFocus | null
@@ -108,7 +110,7 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {toolbar ?? <div className="flex flex-wrap items-center justify-between gap-3">
         {platform && <NotifyControls state={state} refresh={refresh} />}
         <div className="ml-auto flex items-center gap-3">
           <IconButton tip="add_acct" label="添加另一个 Fi 账号" variant="outline" icon={<Plus />} disabled={accounts.length >= 5} onClick={addAccount} />
@@ -116,6 +118,8 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
           <IconButton tip="update" variant="default" className="hover:bg-primary/80" icon={<RefreshCw className={collecting ? "animate-spin" : ""} />} disabled={collecting || !canCollect} aria-busy={collecting} onClick={collect} />
         </div>
       </div>
+
+      }
 
       {state.incidents.map((i) => (
         <div key={i.key} role="alert" className="flex items-center gap-2 rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem]">
@@ -144,7 +148,7 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
       )}
 
       {accounts.map((account, i) => (
-        <AccountGroup key={account.id} state={state} account={account} index={i} focus={focus} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={collect} />
+        <AccountGroup key={account.id} state={state} account={account} index={i} focus={focus} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={() => scanAccount ? scanAccount(account.id) : collect()} />
       ))}
 
       {chosen && <DailyChart state={state} account={chosen} accounts={accounts} onPick={setChartAccount} />}

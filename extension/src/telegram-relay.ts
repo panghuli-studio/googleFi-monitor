@@ -21,11 +21,15 @@ export function relayOrigin(value: string): string {
 }
 
 const OWNER_INVITE = "telegram_relay_main_invite";
+const DEVICE_PAIR = "hosting_pair_request";
+
+interface DevicePair { id: string; deviceSecret: string; code: string; expiresAt: number; intervalSeconds: number; verificationUrl: string }
 
 interface OwnerInvite { link: string; expiresAt: number; clientId: string; contactKey: string }
 
 export class TelegramRelay implements TelegramBridge {
   private syncing: Promise<void> | null = null;
+  private devicePolling: ReturnType<TelegramRelay["pollOnce"]> | null = null;
   private readonly ownerRequests = new Map<string, Promise<{ contactKey: string; link: string; expiresAt: number }>>();
   readonly sender: Sender;
 
@@ -106,6 +110,55 @@ export class TelegramRelay implements TelegramBridge {
     const data = await response.json().catch(() => { throw new Error("后台返回的内容无法识别，请确认网页版地址"); }) as RelayPairResponse & { error?: string };
     if (!response.ok) throw new Error(data.error ?? "无法连接后台，请重新生成配对码");
     if (!data.clientId || !data.token || (telegram && !data.botUsername)) throw new Error("后台返回的连接信息不完整");
+    return this.adopt(url, data, telegram);
+  }
+
+  /** Hosting pairing confirmed on the website: the device secret never leaves this extension, the user only compares the four-digit code. */
+  async startDevicePair(label = "Chrome 插件") {
+    const environment = this.environment;
+    if (!environment) throw new Error("当前构建没有官方后台地址");
+    const response = await this.request(`${environment.origin}/relay/pair/start`, { method: "POST", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { "content-type": "application/json", "x-googlefi-environment": environment.environment }, body: JSON.stringify({ label }) });
+    const data = await response.json().catch(() => { throw new Error("后台返回的内容无法识别，请稍后重试"); }) as Partial<DevicePair> & { error?: string; environment?: HostingEnvironment };
+    if (!response.ok) throw new Error(data.error ?? "无法发起连接，请稍后重试");
+    if (typeof data.id !== "string" || typeof data.deviceSecret !== "string" || !/^\d{4}$/.test(data.code ?? "") || !Number.isFinite(data.expiresAt) || !Number.isFinite(data.intervalSeconds) || typeof data.verificationUrl !== "string") throw new Error("后台返回的连接请求不完整，请更新后台后重试");
+    if (data.environment?.environment !== environment.environment || data.environment.origin !== environment.origin || !data.verificationUrl.startsWith(`${environment.origin}/#/pair?id=`)) throw new Error("后台环境不匹配，连接已停止");
+    const pending: DevicePair = { id: data.id, deviceSecret: data.deviceSecret, code: data.code!, expiresAt: data.expiresAt!, intervalSeconds: data.intervalSeconds!, verificationUrl: data.verificationUrl };
+    setSetting(this.db, DEVICE_PAIR, JSON.stringify(pending));
+    await this.persist();
+    return { code: pending.code, verificationUrl: pending.verificationUrl, expiresAt: pending.expiresAt, intervalSeconds: pending.intervalSeconds };
+  }
+
+  async cancelDevicePair() {
+    if (getSetting(this.db, DEVICE_PAIR) === null) return;
+    setSetting(this.db, DEVICE_PAIR, null);
+    await this.persist();
+  }
+
+  /** One poll. `approved` hands over the credential exactly once and stores it; every other final status clears the request. */
+  pollDevicePair(): Promise<{ status: "pending"; intervalSeconds: number } | { status: "approved" | "denied" | "expired"; cleanupWarning?: string | null }> {
+    this.devicePolling ??= this.pollOnce().finally(() => { this.devicePolling = null; });
+    return this.devicePolling;
+  }
+
+  private async pollOnce() {
+    const environment = this.environment;
+    const text = getSetting(this.db, DEVICE_PAIR);
+    if (!environment || !text) throw new Error("没有进行中的连接请求");
+    const pending = JSON.parse(text) as DevicePair;
+    const finish = async <T,>(result: T) => { setSetting(this.db, DEVICE_PAIR, null); await this.persist(); return result; };
+    if (pending.expiresAt * 1000 <= Date.now()) return finish({ status: "expired" as const });
+    const response = await this.request(`${environment.origin}/relay/pair/${pending.id}`, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { authorization: `Device ${pending.deviceSecret}`, "x-googlefi-environment": environment.environment } });
+    const data = await response.json().catch(() => { throw new Error("后台返回的内容无法识别，请稍后重试"); }) as { status?: string; token?: string; clientId?: string; intervalSeconds?: number; error?: string; environment?: HostingEnvironment };
+    if (response.status === 404) return finish({ status: "expired" as const });
+    if (!response.ok) throw new Error(data.error ?? `后台返回 HTTP ${response.status}`);
+    if (data.status === "pending") return { status: "pending" as const, intervalSeconds: data.intervalSeconds ?? pending.intervalSeconds };
+    if (data.status === "denied" || data.status === "expired") return finish({ status: data.status as "denied" | "expired" });
+    if (data.status !== "approved" || !data.token || !data.clientId || data.environment?.environment !== environment.environment) throw new Error("后台返回的连接信息不完整");
+    const { cleanupWarning } = await this.adopt(environment.origin, { clientId: data.clientId, token: data.token }, false);
+    return finish({ status: "approved" as const, cleanupWarning });
+  }
+
+  private async adopt(url: string, data: { clientId: string; token: string; botUsername?: string }, telegram: boolean) {
     await this.syncing?.catch(() => undefined);
     const oldUrl = getSetting(this.db, "telegram_relay_url");
     const oldToken = getSetting(this.db, "telegram_relay_token");
@@ -126,7 +179,7 @@ export class TelegramRelay implements TelegramBridge {
       setSetting(this.db, "telegram_relay_token", data.token);
       setSetting(this.db, "telegram_relay_client", data.clientId);
       if (!telegram) return;
-      setSetting(this.db, "telegram_bot_username", data.botUsername);
+      setSetting(this.db, "telegram_bot_username", data.botUsername ?? null);
       setSetting(this.db, "telegram_token", null);
       setSetting(this.db, "telegram_offset", null);
       setSetting(this.db, "telegram_relay_state", null);
