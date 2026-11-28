@@ -21,9 +21,9 @@ function head() {
   const s = S.get("setup"), h = S.get("health");
   const stale = h === "login" || h === "collect";
   const sub = S.running()
-    ? (toast || (stale ? `<span style="color:var(--warn)">${t("pop.last", { t: t("ago.hour", { n: 6 }) })}</span>` : t("pop.last", { t: t("ago.now") })))
+    ? (toast || (stale ? t("pop.last", { t: t("ago.hour", { n: 6 }) }) : t("pop.last", { t: t("ago.now") })))
     : s === "checking" ? t("pop.checking") : ["fresh", "failed"].includes(s) ? t("pop.sub.fresh") : t("pop.sub.setup");
-  return `<header class="row between"><div class="row" style="min-width:0"><span class="brand-icon" style="width:32px;height:32px;font-size:16px;border-radius:10px" aria-hidden="true">◉</span><div style="min-width:0"><h1>${t("app")}</h1><p class="sm muted" role="status" aria-live="polite">${sub}</p></div></div>${S.running() ? headAction() : ""}</header>`;
+  return `<header class="row between"><div class="row" style="min-width:0"><span class="brand-icon pop-brand" aria-hidden="true">◉</span><div style="min-width:0"><h1>${t("app")}</h1><p class="sm muted" role="status" aria-live="polite">${sub}</p></div></div>${S.running() ? headAction() : ""}</header>`;
 }
 function footer() {
   return `<footer class="popfoot"><a class="footicon" href="${goto("#/usage")}" aria-label="${t("pop.openOverview")}" title="${t("pop.openOverview")}">${ic("settings")}</a><span class="muted">V 0.1.0</span></footer>`;
@@ -50,7 +50,7 @@ function alertBanner() {
 }
 function cardRows(list) {
   return list.map((c) => { const lv = level(c); const st = lv === "ok" ? "" : `，${levelText(c)} ${P.pct(c)}%`;
-    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${esc(c.name)}：限额 ${c.limit} GB，${c.warn}% 提醒"><span class="cname">${lv !== "ok" ? `<span class="sevic" data-tip-id="sev_${lv}" aria-hidden="true" style="color:var(--${lv})">▲ </span>` : ""}${cname(c, false)}${c.alerts === false ? `<span class="alertoff" role="img" aria-label="${t("card.alerts.off")}" data-tip-id="alert_off">${ic("belloff")}</span>` : ""}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
+    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${esc(c.name)}：限额 ${c.limit} GB，${c.warn}% 提醒"><span class="cname">${lv !== "ok" ? `<span class="sevic" data-tip-id="sev_${lv}" role="img" aria-label="${levelText(c)} ${P.pct(c)}%" style="color:var(--${lv})">${ic("alert")}</span>` : ""}${cname(c, false)}${c.alerts === false ? `<span class="alertoff" role="img" aria-label="${t("card.alerts.off")}" data-tip-id="alert_off">${ic("belloff")}</span>` : ""}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
 }
 function strips() {
   const worst = sorted().find((c) => level(c) !== "ok");
@@ -58,8 +58,8 @@ function strips() {
   const alert = worst && S.get("health") === "ok" ? worst : null;
   if (!alert && !nc.length) return "";
   const lv = alert ? level(alert) : "warn";
-  const aPart = alert ? `<span role="alert" title="${esc(alert.name)} ${t("pop.alert.t", { name: "", p: P.pct(alert) }).trim()} · ${alertNote(alert)}"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">▲</span> ${esc(alert.name.replace(/ tg-.*/, ""))} ${P.pct(alert)}%</span>` : "";
-  const nPart = nc.length ? `<a class="nclink" href="${goto("#/contacts")}" title="${t("pop.nocontact", { n: nc.length })} · ${t("pop.nocontact.cta")}"><span class="ico" data-tip-id="ico_info" aria-hidden="true">i</span> ${t("pop.nocontact", { n: nc.length })} ${ic("plus")}</a>` : "";
+  const aPart = alert ? `<span role="alert" class="apart" title="${esc(alert.name)} ${t("pop.alert.t", { name: "", p: P.pct(alert) }).trim()} · ${alertNote(alert)}"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">${ic("alert")}</span>${esc(alert.name.replace(/ tg-.*/, ""))} ${P.pct(alert)}%</span>` : "";
+  const nPart = nc.length ? `<a class="nclink" href="${goto("#/contacts")}" data-tip-id="no_contact"><span class="icn" aria-hidden="true">${ic("info")}</span>${t("pop.nocontact", { n: nc.length })}${ic("plus")}</a>` : "";
   return `<div class="strip ${lv === "bad" ? "bad" : ""}">${aPart}${aPart && nPart ? '<span aria-hidden="true">·</span>' : ""}${nPart}</div>`;
 }
 function cycleRange(a) {
@@ -68,7 +68,7 @@ function cycleRange(a) {
 }
 function runView() {
   const groups = P.accounts().map((a, i) => `<section class="group acct" style="--acct:var(--acct-${i + 1})" aria-label="${esc(a.name)}"><div class="acct-head"><span><b>${esc(a.name)}</b> <span class="sm muted">${cycleRange(a)}</span></span><span class="num"><b>${total(a.id)}</b> <span class="sm muted">GB</span></span></div>${cardRows(sorted(a.id))}</section>`).join("");
-  return `${healthBanner()}${strips()}${groups}`;
+  return `${healthBanner(true)}${strips()}${groups}`;
 }
 function render() {
   toolbar();
