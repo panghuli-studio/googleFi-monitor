@@ -1,0 +1,71 @@
+/* 只新增，不改 proto.css。颜色引用 proto.css 的设计变量；Google 按钮的色值是 Google 品牌规范里的固定值，单独命名。 */
+:root {
+  --g-bg: light-dark(#ffffff, #131314);
+  --g-line: light-dark(#747775, #8e918f);
+  --g-fg: light-dark(#1f1f1f, #e3e3e3);
+  --g-bg-off: light-dark(#ffffff61, #13131461);
+  --g-line-off: light-dark(#1f1f1f1f, #8e918f1f);
+  --g-fg-off: light-dark(#1f1f1f61, #e3e3e361);
+}
+.lg-wrap { min-height: 100dvh; display: grid; place-items: center; padding: var(--s5) var(--s4); align-content: center; gap: var(--s4); }
+.lg-card { width: 100%; max-width: 380px; background: var(--surface); border-radius: var(--r-lg); padding: var(--s6) var(--s5); display: grid; gap: var(--s5); justify-items: center; }
+.lg-brand { display: flex; flex-direction: column; align-items: center; gap: var(--s3); text-align: center; }
+.lg-brand .brand-icon { width: 56px; height: 56px; border-radius: 16px; }
+.lg-brand .brand-icon svg { width: 30px; height: 30px; }
+.lg-brand h1 { font-size: var(--t-lg); line-height: 1.3; }
+.lg-stack { width: 100%; display: grid; gap: var(--s3); justify-items: center; }
+.ic { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ic svg { width: 20px; height: 20px; }
+.ic.ok { color: var(--ok); } .ic.bad { color: var(--bad); } .ic.warn { color: var(--warn); } .ic.mute { color: var(--fg-2); }
+.ic.big svg { width: 32px; height: 32px; }
+
+/* Turnstile 占位：与官方 widget 同为 300×65 */
+.tsw { display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: 300px; height: 65px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: 8px; background: var(--bg); text-align: left; }
+button.tsw { cursor: pointer; transition: background var(--dur); }
+button.tsw:hover { background: var(--surface-2); }
+button.tsw:focus-visible, .gbtn:focus-visible, .lg-avatar:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.tsw .box { width: 24px; height: 24px; border: 2px solid var(--fg-2); border-radius: 4px; flex: none; }
+.tsw .lbl { flex: 1; min-width: 0; }
+.tsw .btn.icon { margin-right: calc(var(--s2) * -1); }
+
+/* Google 登录按钮：Google 品牌规范的标准样式（标志、高度 40、圆角 20、字号 14 / 500） */
+.lg-gwrap { width: 100%; display: flex; align-items: center; gap: var(--s2); }
+.gbtn { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid var(--g-line); background: var(--g-bg); color: var(--g-fg); font: 500 14px/20px Roboto, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; cursor: pointer; text-decoration: none; }
+.gbtn svg { width: 18px; height: 18px; flex: none; }
+.gbtn:hover:not([aria-disabled="true"]) { background-image: linear-gradient(rgb(0 0 0 / .08), rgb(0 0 0 / .08)); }
+.gbtn[aria-disabled="true"] { background: var(--g-bg-off); border-color: var(--g-line-off); color: var(--g-fg-off); cursor: not-allowed; }
+.gbtn[aria-disabled="true"] svg { opacity: .38; }
+.gbtn[aria-busy="true"] { cursor: progress; }
+.gbtn .spin { width: 18px; height: 18px; }
+
+.lg-notice { width: 100%; display: grid; justify-items: center; gap: var(--s3); text-align: center; }
+.lg-notice p { max-width: 30ch; }
+.banner.lg-expired { width: 100%; align-items: center; }
+.banner.lg-expired .grow { color: var(--fg); }
+
+.lg-note { max-width: 380px; display: grid; gap: var(--s1); text-align: center; }
+.lg-note p { font-size: var(--t-sm); color: var(--fg-2); }
+
+/* 工具提示：前景色做底、表面色做字 */
+#tip { position: fixed; z-index: 30; max-width: 240px; padding: 4px 8px; border-radius: 6px; background: var(--fg); color: var(--bg); font-size: var(--t-sm); line-height: 1.4; pointer-events: none; }
+#tip[hidden] { display: none; }
+
+/* 登录后页头的账号菜单示意 */
+.lg-app { min-height: 100dvh; }
+.lg-avatar { display: inline-flex; align-items: center; gap: var(--s2); height: 40px; padding: 0 var(--s3) 0 var(--s1); border-radius: 999px; border: 1px solid var(--line); background: transparent; cursor: pointer; }
+.lg-avatar:hover { background: var(--surface-2); }
+.lg-dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--acct-1); color: var(--bg); font-weight: 600; font-size: var(--t-sm); }
+.lg-dot::after { content: attr(data-ch); }
+.lg-menuwrap { position: relative; }
+.lg-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 240px; padding: var(--s1); border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgb(0 0 0 / .25); display: grid; gap: 2px; }
+.lg-menu[hidden] { display: none; }
+.lg-menu .who { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); color: var(--fg-2); font-size: var(--t-sm); }
+.lg-menu .who .t { color: var(--fg); overflow-wrap: anywhere; }
+.lg-menu button { display: flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s3); border: 0; background: none; border-radius: 8px; cursor: pointer; text-align: left; }
+.lg-menu button:hover, .lg-menu button:focus-visible { background: var(--surface-2); outline: none; }
+.lg-menu button:focus-visible { box-shadow: inset 0 0 0 2px var(--brand-text); }
+.lg-menu hr { border: 0; border-top: 1px solid var(--line); margin: var(--s1) 0; }
+.lg-ghost { display: grid; gap: var(--s4); max-width: 1120px; margin: 0 auto; padding: var(--s6) var(--s5); }
+.lg-ghost .sk { background: var(--surface-2); border-radius: var(--r); height: 120px; }
+.lg-ghost .sk.s { height: 28px; width: 40%; }
+@media (max-width: 480px) { .lg-card { padding: var(--s5) var(--s4); } .lg-avatar .em { display: none; } .lg-avatar { padding-right: var(--s1); } }

@@ -94,6 +94,8 @@ export interface IgnoredCard {
 }
 
 export interface AppState {
+  environment?: { environment: "test" | "production"; label: string; origin: string }
+
   hosting?: import("../../../server/src/hosting-protocol").BrowserHostingState
 
   now: number
@@ -102,7 +104,7 @@ export interface AppState {
   accounts: AccountView[]
   ignored: IgnoredCard[]
   account: { id: string | null; loginStored: boolean; loginOk: boolean | null }
-  telegram: { enabled: boolean; configured: boolean; last4: string | null; botUsername: string | null; relayUrl?: string | null; cleanupWarning?: string | null; error: string | null }
+  telegram: { enabled: boolean; notify: boolean; configured: boolean; last4: string | null; botUsername: string | null; relayUrl?: string | null; cleanupWarning?: string | null; error: string | null }
   autoDisconnect: { available: boolean; enabled: boolean }
   intervalHours: number
   timeoutMinutes: number

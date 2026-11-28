@@ -21,7 +21,7 @@ async function mockFi(worker, pages) {
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return originalFetch(input, init);
-      if (url.origin === "https://relay.example.test") {
+      if (url.origin === "https://googlefi.tail1eafd1.ts.net") {
         if (url.pathname === "/relay/snapshot") {
           const { contacts } = JSON.parse(init.body);
           if (contacts.some((c) => !/^[a-f0-9]{64}$/.test(c.scopeKey) || Object.keys(c).sort().join(",") !== "isMain,key,name,scopeKey,usageText")) throw new Error("Invalid or overbroad relay snapshot in test");
@@ -76,7 +76,7 @@ assert.equal((await svc.collectNow()).ok, true);
 const readyConfig = loadConfig(db);
 for (const card of readyConfig.cards) card.contact ??= "c2";
 saveConfig(db, readyConfig, currentVersion(db));
-setSetting(db, "telegram_relay_url", "https://relay.example.test");
+setSetting(db, "telegram_relay_url", "https://googlefi.tail1eafd1.ts.net");
 setSetting(db, "telegram_relay_token", "test-client-credential");
 // 提醒记录页只该显示这几类；kind 为 threshold 的是旧版遗留类型，必须被过滤掉。
 for (const [age, kind, title, detail] of [
@@ -130,7 +130,8 @@ db.close();
   assert.equal(await telegramDialog.getByRole("table").count(), 0, "Telegram 弹窗不包含卡片表");
   assert.equal(await telegramDialog.getByRole("button", { name: /^删除 / }).count(), 0, "Telegram 弹窗不包含删卡入口");
   assert.equal(await telegramDialog.getByRole("heading", { name: "开始使用", exact: true }).count(), 0, "Telegram 弹窗没有步骤向导");
-  await pairingPage.getByLabel("网页版地址", { exact: true }).fill("https://relay.example.test");
+  assert.equal(await pairingPage.getByLabel("网页版地址", { exact: true }).inputValue(), "https://googlefi.tail1eafd1.ts.net");
+  assert.equal(await pairingPage.getByLabel("网页版地址", { exact: true }).getAttribute("readonly"), "");
   await pairingPage.getByLabel("配对码", { exact: true }).fill("test-pairing-code");
   assert.equal(await pairingPage.getByRole("button", { name: "粘贴 token", exact: true }).count(), 0);
   await pairingPage.setViewportSize({ width: 375, height: 812 });
@@ -165,7 +166,7 @@ try {
       request.onsuccess = () => {
         const database = request.result;
         const transaction = database.transaction("keyval", "readwrite");
-        transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database");
+        transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
         transaction.oncomplete = () => { database.close(); resolve(undefined); };
         transaction.onerror = () => reject(transaction.error);
       };

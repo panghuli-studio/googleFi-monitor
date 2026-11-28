@@ -4,7 +4,7 @@ import type { BrowserMonitor } from "./service.ts";
 
 export function createHostingApi(svc: BrowserMonitor) {
   const app = new Hono();
-  app.get("/api/state", (c) => c.json({ ...buildState(svc), hosting: svc.hosting.state() }));
+  app.get("/api/state", (c) => c.json({ ...buildState(svc), environment: svc.environment, hosting: svc.hosting.state() }));
   app.put("/api/browser/hosting", async (c) => {
     const body = await c.req.json().catch(() => null) as { enabled?: unknown } | null;
     if (typeof body?.enabled !== "boolean") return c.json({ error: "托管开关必须是布尔值" }, 400);

@@ -4,10 +4,12 @@
 
 ## 安装
 
+测试包与生产包分别安装：测试包为 `extension/dist/chrome-mv3`，名称带“测试”；生产包为 `extension/dist/production/chrome-mv3`。Chrome 以不同加载路径分配不同安装 ID，扩展内部还按环境使用独立数据库键。禁止通过覆盖同一安装目录切换环境。已有生产安装可运行 `npm run build:extension:production:local -- <生产加载目录绝对路径>` 更新；同步脚本遇到环境不匹配会拒绝覆盖。
+
 1. 开发者执行 `npm ci`、`npm --prefix web ci` 和 `npm run build:extension`。
 2. 将 `extension/dist/chrome-mv3/` 整个目录交给测试者。
 3. 测试者访问 `chrome://extensions`，打开开发者模式，选择“加载已解压的扩展程序”，选中该目录。
-4. 每次更新覆盖同一目录，并在扩展管理页面点击重新加载。扩展内数据按安装保存，卸载前先确认数据处理需求。
+4. 每次更新覆盖同一环境的目录，并在扩展管理页面点击重新加载。扩展内数据按安装保存，卸载前先确认数据处理需求。
 
 ### 已安装扩展的更新目录
 
@@ -60,3 +62,15 @@ node scripts/prepare-store-public.mjs
 `deploy/store-public/wrangler.jsonc` 准备了仅含政策和样式资源的独立静态站点，拟用 `googlefi.panghuli.tech`。发布前需要项目负责人确认正文和域名；不得把完整管理站点或服务端 API 放入这份公开发布目录。该站点不提供后台管理能力，正式托管登录上线时再迁移域名。
 
 公开联系邮箱使用 `googlefi@panghuli.tech`，由域名既有 Cloudflare Email Routing 转发到运营者管理邮箱；已收到转发的商店验证邮件并完成验证。
+
+## 两个构建
+
+```sh
+npm run build:extension
+npm run build:extension:production
+node scripts/check-extension-environments.mjs
+```
+
+前者用于现有内网测试后台；后者用于官方托管生产域名。官方配对表单只允许输入配对码，后台地址随构建固定；服务器返回的环境不匹配时配对停止。原有未分环境数据库仅在测试后台地址匹配时迁移至测试存储，生产安装始终使用独立存储。
+
+平台验收先用两个白名单用户分别登录、连接各自 Fi 和 Telegram，确认互相不可见；分别生成配对码连接同环境插件。官方机器人与自配机器人各验证一次，切换后重新绑定联系人。真实 Google、Turnstile 和 Telegram 联调需要环境凭据和用户本人参与。

@@ -23,7 +23,7 @@ source.prepare("UPDATE cards SET display_name = '服务器卡' WHERE role = 'mai
 const snapshot = hostingStatus(source, t);
 source.close();
 const db = await openPortableDb();
-setSetting(db, "telegram_relay_url", "https://relay.example.test");
+setSetting(db, "telegram_relay_url", "https://googlefi.tail1eafd1.ts.net");
 setSetting(db, "telegram_relay_token", "test-client");
 setSetting(db, "telegram_relay_client", "test-client-id");
 setSetting(db, "telegram_bot_username", "sample_bot");
@@ -48,7 +48,7 @@ try {
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("keyval", "readwrite");
-        tx.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database");
+        tx.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database:test");
         tx.oncomplete = () => { db.close(); resolve(); };
         tx.onerror = () => reject(tx.error);
       };
@@ -66,7 +66,7 @@ try {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return original(input, init);
       if (url.origin === "https://fi.google.com") { globalThis.fiReads++; throw new Error("must not collect locally"); }
-      if (url.origin === "https://relay.example.test") {
+      if (url.origin === "https://googlefi.tail1eafd1.ts.net") {
         if (url.pathname === "/relay/hosting") {
           if (globalThis.hostOffline) throw new TypeError("offline");
           return Response.json(snapshot);

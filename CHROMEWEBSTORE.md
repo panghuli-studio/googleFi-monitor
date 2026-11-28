@@ -59,7 +59,7 @@ Primary Language: 中文
 
 ## Distribution
 
-最低 Chrome 144。商店可见性和投放区域待发布者确认。运行 `npm --workspace extension run zip`，由现有 WXT 0.21.5 生成 `extension/dist/googlefi-monitor-extension-0.1.0-chrome.zip`。压缩包根目录包含 manifest.json，仅包含扩展运行文件。
+最低 Chrome 144。商店可见性和投放区域待发布者确认。运行 `npm --workspace extension run zip`，由现有 WXT 0.21.5 生成 `extension/dist/googlefi-monitor-extension-0.1.0-chrome-production.zip`。压缩包根目录包含 manifest.json，仅包含扩展运行文件。
 
 ## Developer Info
 
@@ -127,3 +127,11 @@ Telegram 连接弹窗仅在基本设置中打开，只显示 Telegram 连接内�
 ## 扩展托管接入（本地验收）
 
 基本设置可复用已配对后台开启托管，展示服务器的卡片、账期、每日用量及采集时间。启用后停止本机采集和本机告警，离线缓存与本机历史分开；关闭恢复本机设置。后台保管独立登录的 Google 会话，扩展不上传 Chrome Cookie。托管状态通过现有 HTTPS 可选主机权限和客户端凭据读取，没有新增权限。`alarms` 用于周期同步和恢复本机调度，`notifications` 仍仅用于本机模式。需更新托管截图及隐私披露，当前不上传、不送审、不部署。
+
+## 官方托管与环境隔离
+
+生产扩展连接 `https://googlefi.panghuli.tech`，测试扩展连接独立内网测试后台。构建名称、输出目录、扩展存储、配对凭据和托管缓存按环境隔离；生产运行包不包含测试后台地址。配对前核对后台环境，环境不匹配时不提交配对码或凭据。
+
+可选主机权限由任意 HTTPS 缩小为对应环境的官方后台，用于用户主动配对后同步用量、联系人和消息状态；`https://fi.google.com/*` 仍用于本机模式只读采集。没有新增 Chrome API 权限。官方平台通过 Google 登录与白名单准入，用户数据按用户隔离，默认使用官方机器人，也可在网站设置自己的机器人。
+
+商店仅使用 production 构建和生产素材；测试版带“测试”名称与环境标签，当前不发布。生产截图需在平台联调后重新生成。

@@ -2,14 +2,21 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSyn
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
+import { parseArgs } from "node:util";
 
-const source = resolve(import.meta.dirname, "../extension/dist/chrome-mv3");
-const target = process.argv[2];
-if (!target || !target.startsWith("/")) throw new Error("用法：node scripts/sync-local-extension.mjs <Chrome 实际加载目录的绝对路径>");
+const { values, positionals } = parseArgs({ options: { environment: { type: "string", default: "test" } }, allowPositionals: true });
+if (!["test", "production"].includes(values.environment)) throw new Error("environment 必须为 test 或 production");
+const source = resolve(import.meta.dirname, values.environment === "production" ? "../extension/dist/production/chrome-mv3" : "../extension/dist/chrome-mv3");
+const target = positionals[0];
+if (!target || positionals.length !== 1 || !target.startsWith("/")) throw new Error("用法：node scripts/sync-local-extension.mjs [--environment test|production] <Chrome 实际加载目录的绝对路径>");
 const readManifest = (dir) => JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
 const current = readManifest(target);
 const built = readManifest(source);
-if (current.name !== "Google Fi Monitor" || built.name !== current.name || built.manifest_version !== 3) throw new Error("目标或构建不是 Google Fi Monitor 扩展，已停止");
+if (!["Google Fi Monitor", "Google Fi Monitor（测试）"].includes(current.name) || !["Google Fi Monitor", "Google Fi Monitor（测试）"].includes(built.name) || built.manifest_version !== 3) throw new Error("目标或构建不是 Google Fi Monitor 扩展，已停止");
+const profile = JSON.parse(readFileSync(join(source, "hosting-environment.json"), "utf8"));
+const targetMetadata = join(target, "hosting-environment.json");
+const targetEnvironment = existsSync(targetMetadata) ? JSON.parse(readFileSync(targetMetadata, "utf8")).environment : "test";
+if (targetEnvironment !== profile.environment) throw new Error("拒绝跨环境覆盖已安装的扩展，请分别加载测试和生产目录");
 if (realpathSync(source) === realpathSync(target)) {
   console.log("Chrome 已指向本次构建目录，只需重新加载扩展。");
 } else {

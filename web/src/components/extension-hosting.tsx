@@ -17,6 +17,7 @@ export function ExtensionHostingCard({ state, refresh }: { state: AppState; refr
   const [confirm, setConfirm] = useState(false)
   const [pair, setPair] = useState(false)
   const enabled = state.hosting?.enabled ?? false
+  const backendUrl = state.environment?.origin ?? state.telegram.relayUrl
   const toggle = async (on: boolean) => {
     setBusy(true)
     try {
@@ -27,13 +28,13 @@ export function ExtensionHostingCard({ state, refresh }: { state: AppState; refr
     finally { setBusy(false) }
   }
   return <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-labelledby="extension-hosting-title">
-    <div className="flex items-center justify-between gap-3"><h2 id="extension-hosting-title" className="flex items-center gap-2 text-lg font-semibold"><Server className="size-5" />托管</h2><Switch aria-label="使用服务器托管" checked={enabled} disabled={busy || !state.telegram.configured} onCheckedChange={(on) => on ? setConfirm(true) : void toggle(false)} /></div>
+    <div className="flex items-center justify-between gap-3"><h2 id="extension-hosting-title" className="flex items-center gap-2 text-lg font-semibold"><Server className="size-5" />托管{state.environment ? ` · ${state.environment.label}` : ""}</h2><Switch aria-label="使用服务器托管" checked={enabled} disabled={busy || !state.telegram.configured} onCheckedChange={(on) => on ? setConfirm(true) : void toggle(false)} /></div>
     <p className="text-sm text-muted-foreground">{enabled ? "服务器负责采集和告警，本机采集已停止。账号、卡片和联系人请在网页版管理。" : "连接你信任的网页版后台，由服务器持续采集；关闭 Chrome 后也能更新。"}</p>
     {state.hosting?.error && <p role="alert" className="text-sm text-destructive">{state.hosting.error}</p>}
     {!enabled && <p className="text-sm text-muted-foreground">连接后台会同步用量摘要和联系人昵称；托管服务器保管独立登录的 Google 会话，请只连接自建或信任的服务器。</p>}
     <div className="flex flex-wrap gap-3">
-      {!enabled && <Button variant="outline" onClick={() => setPair(true)}>{state.telegram.configured ? "更换后台" : "连接后台"}</Button>}
-      {state.telegram.relayUrl && <Button variant="outline" render={<a href={state.telegram.relayUrl} target="_blank" rel="noreferrer" />}>打开网页版后台</Button>}
+      {!enabled && <Button variant="outline" onClick={() => setPair(true)}>{state.telegram.configured ? "重新配对" : "连接后台"}</Button>}
+      {backendUrl && <Button variant="outline" render={<a href={backendUrl} target="_blank" rel="noreferrer" />}>打开网页版后台</Button>}
       <Button variant="ghost" render={<a href="#/faq/hosting" />}>托管说明</Button>
     </div>
     <Dialog open={confirm} onOpenChange={(open) => { if (!busy) setConfirm(open) }}><DialogContent><DialogHeader><DialogTitle>开启托管？</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">请先在网页版开启托管并登录 Google Fi。扩展将显示服务器用量，停止所有本机采集；连接失败时保留缓存。不会传送本机 Google 登录凭据。</p><Button disabled={busy} onClick={() => void toggle(true)}>{busy ? "连接中…" : "开启托管"}</Button></DialogContent></Dialog>
