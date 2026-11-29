@@ -162,7 +162,7 @@ Telegram 临时错误（网络、429、5xx）按 30 秒起、翻倍、最长 1 �
 
 1. 点“登录 Google”：服务端建临时配置目录，启动 `Xvfb`、`firefox-esr`（非自动化模式，打开 Google 登录页）、`x11vnc`（只监听本机）、`websockify`。
 2. 页面用 noVNC 经 `/api/login/vnc`（同源 WebSocket，服务端转发到 websockify）显示浏览器。
-3. 点“登录完成”：结束 Firefox 让它写盘，从临时目录的 `cookies.sqlite` 读出 google.com 的 Cookie，转成 Playwright `storageState`，打开一次账户页校验；读到未登记的账号时作为新账号等待添加（最多 5 个），存库，关闭全部进程并删除临时目录。
+3. 页面每 2 秒查询 `GET /api/login/status`：服务端复制 `cookies.sqlite` 与 `-wal`（运行中的 Firefox 独占锁着原文件）查找登录 Cookie，出现后页面自动执行下一步；也可手动点“登录完成”。随后结束 Firefox 让它写盘，从临时目录的 `cookies.sqlite` 读出 google.com 的 Cookie，转成 Playwright `storageState`，打开一次账户页校验；读到未登记的账号时作为新账号等待添加（最多 5 个），存库，关闭全部进程并删除临时目录。
 4. 15 分钟没有画面交互自动关闭。
 
 用真实 Firefox 而不是 Playwright 浏览器登录，是因为 Google 常拒绝自动化浏览器登录。

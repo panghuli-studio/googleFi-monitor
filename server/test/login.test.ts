@@ -105,3 +105,26 @@ test("an X server that exits before allocating a display cannot launch Firefox o
   await assert.rejects(login.start(), /尚未就绪/);
   assert.deepEqual(sp.calls.map((call) => call.cmd), ["Xvfb"]);
 });
+
+test("detects the login cookie while the running browser keeps its cookie database locked", { timeout: 20_000 }, async (t) => {
+  let profile = "";
+  const sp = fakeSpawner(() => {});
+  const spawn = sp.spawn.bind(sp);
+  sp.spawn = (cmd, args, env) => {
+    if (cmd === "firefox-esr") profile = args[args.indexOf("--profile") + 1];
+    return spawn(cmd, args, env);
+  };
+  const s = new LoginSession({ onIdle: () => {}, spawner: sp });
+  t.after(async () => { await s.close(); for (const srv of sp.servers) srv.close(); });
+  await s.start();
+  assert.equal(await s.signedIn(), false, "no cookie database yet");
+  const browser = new Database(join(profile, "cookies.sqlite"));
+  browser.pragma("locking_mode = EXCLUSIVE");
+  browser.pragma("journal_mode = WAL");
+  browser.exec("CREATE TABLE moz_cookies (name TEXT, value TEXT, host TEXT, path TEXT, expiry INTEGER, isSecure INTEGER, isHttpOnly INTEGER, sameSite INTEGER)");
+  assert.equal(await s.signedIn(), false);
+  browser.prepare("INSERT INTO moz_cookies VALUES ('SID', 'v', '.google.com', '/', 1829756911340, 1, 1, 256)").run();
+  assert.throws(() => new Database(join(profile, "cookies.sqlite"), { readonly: true, timeout: 50 }).prepare("SELECT 1 FROM moz_cookies").get(), /lock|busy/i);
+  assert.equal(await s.signedIn(), true);
+  browser.close();
+});
