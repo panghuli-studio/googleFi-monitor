@@ -82,7 +82,7 @@ function lockEdits() {
 const baseRender = render;
 window.render = function () {
   baseRender();
-  if (route() === "usage") { overviewHostSwitch(); labelAddAccount(); }
+  if (route() === "usage") overviewHostSwitch();
   if (hosted() && ["offline", "gone"].includes(S.get("hb"))) lockEdits();
 };
 document.addEventListener("proto:state", () => window.render());
