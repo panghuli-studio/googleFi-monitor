@@ -9,6 +9,7 @@ import { fetchAccountPage, type StorageState } from "./fetcher.ts";
 import { BotRunner, type BotController } from "./bot.ts";
 import { flushRelayMessages } from "./relay.ts";
 import { LoginSession } from "./login.ts";
+import { purgeExpiredHistory } from "./retention.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
 import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "./account-schedule.ts";
 import { boundAccountId, configReadiness, ensureAccount, getSetting, listAccounts, listCards, loadConfig, now, setLoginOk, setSetting, telegramEnabled, notifyEnabled } from "./store.ts";
@@ -131,6 +132,8 @@ export class Service {
     }
   }
 
+  private lastPurge = 0;
+
   start() {
     if (this.started || this.stopped) return;
     reevaluateAll(this.db);
@@ -143,6 +146,15 @@ export class Service {
           checkStaleness(this.db);
         } catch (err) {
           console.error("过期检查失败", err);
+        }
+        // Rides this timer; its own try/catch keeps a failed purge from touching staleness checks or collection.
+        if (Date.now() - this.lastPurge >= 24 * 3600_000) {
+          this.lastPurge = Date.now();
+          try {
+            purgeExpiredHistory(this.db);
+          } catch (err) {
+            console.error("历史数据清理失败", err);
+          }
         }
       }, 60_000),
     );

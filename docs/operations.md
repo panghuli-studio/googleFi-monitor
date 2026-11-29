@@ -142,6 +142,25 @@ sqlite3 "file:./googlefi-monitor-$(date +%F).db?immutable=1" 'PRAGMA integrity_c
 
 恢复后已发过的通知不会重发（去重记录在库里）；停机期间的数据不补造，启动后按最近成功采集时间决定是否立即补采。
 
+## 数据保留与清除
+
+**自动清理。** 用量历史与提醒记录保留 12 个月（常量 `RETENTION_DAYS`，`server/src/retention.ts`）。清理挂在服务已有的每分钟维护定时器上，启动后第一次触发即执行，之后每 24 小时一次；`serve` 和平台里每个租户都适用。只删超过期限的行：`samples`、`rounds`、`main_device_usage`、`events` 及其已处理的 `outbox` 记录。每张卡最新的一条读数、每个账号最新的采集轮次（含最新成功轮次）、待发送的通知及其事件不会被删，配置、联系人、登录态等其他数据不动。清理失败只记日志（`历史数据清理失败`），不影响过期检查和采集。扩展本机数据库不在此列。
+
+**清除某个平台用户的全部数据**（用户申请删除时，30 天内处理）。这是离线运维命令，会永久删除数据：
+
+1. 先备份，见上一节和 home-lab 的 `production.md`。
+2. 停掉平台（Deployment 副本数设 0），用临时 Pod 或同一数据卷执行命令；服务运行中不要执行。
+3. 先看将删除什么（默认 dry-run，不删除）：
+
+   ```bash
+   HOSTING_ENVIRONMENT=production PLATFORM_DATA_ROOT=/data/platform ADMIN_EMAILS=... \
+     node server/src/cli.ts purge-tenant user@example.com
+   ```
+
+4. 确认无误后加 `--confirm` 真正删除：该用户的租户目录（租户 SQLite 与 Google 登录 profile）、登录会话、登录账号与用户记录、白名单条目、成员资料和标签；`registry.sqlite` 中的租户登记与机器人占用一并删除。
+5. `ADMIN_EMAILS` 里的管理员邮箱会被拒绝；找不到该邮箱会报错。
+6. 恢复服务。移出白名单本身不会删除数据，必须单独执行本命令。
+
 ## 监控
 
 每个环境各自对接自己的 Prometheus 和 Grafana：测试环境（Tailscale 内网的 `home-lab-test` 集群）和生产环境（mini-m4 上的生产集群，公网域名 `googlefi.panghuli.tech`）互不抓取、互不共用看板。
