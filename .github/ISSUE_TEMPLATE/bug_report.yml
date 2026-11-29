@@ -1,0 +1,68 @@
+name: 缺陷反馈
+description: 某个功能的表现和预期不一致
+labels: ["bug"]
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我搜索过已有的 issue，没有找到相同的问题
+          required: true
+        - label: 我已去掉内容和截图里的 Cookie、密码、机器人 token、手机号、SIM ID、邮箱和账号标识
+          required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: 出问题的部分
+      options:
+        - Chrome 插件（本机模式）
+        - Chrome 插件（连接自建服务器）
+        - 自建服务器的网页
+        - Telegram 通知
+        - 部署与升级
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 插件版本见弹窗底部；服务器写镜像标签或提交号
+      placeholder: 例如插件 0.1.0，服务器 main-c62611c
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      placeholder: 例如 Chrome 144 / macOS；服务器用 Docker，Linux amd64
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开……
+        2. 点击……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 可以附截图
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: 服务端日志或插件后台控制台报错，同样先去掉个人信息
+      render: shell
