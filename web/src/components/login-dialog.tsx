@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Check, Keyboard, LoaderCircle, SendHorizontal, TriangleAlert, X } from "lucide-react"
 
@@ -26,6 +26,7 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   const [text, setText] = useState("")
   const [typing, setTyping] = useState(false)
   const [remoteCopy, setRemoteCopy] = useState("")
+  const completing = useRef(false)
 
   useEffect(() => {
     let cancelled = false
@@ -76,6 +77,8 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   }
 
   const finish = async () => {
+    if (completing.current) return
+    completing.current = true
     setPhase("finishing")
     try {
       await api("/api/login/finish", { method: "POST" })
@@ -88,6 +91,15 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
       onClose()
     }
   }
+  // Finishes by itself once the server sees the login cookie; the check button stays as a fallback.
+  const autoFinish = useEffectEvent(() => void finish())
+  useEffect(() => {
+    if (phase !== "ready") return
+    const timer = setInterval(() => {
+      void api<{ signedIn: boolean }>("/api/login/status").then(({ signedIn }) => { if (signedIn) autoFinish() }, () => {})
+    }, 2000)
+    return () => clearInterval(timer)
+  }, [phase])
 
   return (
     <DialogContent showCloseButton={false} className="sm:max-w-4xl">
@@ -101,6 +113,11 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
           <p role="alert" className="absolute inset-0 flex items-center justify-center gap-2 p-6 text-center text-sm text-(--bad)"><TriangleAlert className="size-4 shrink-0" />{error ?? "连接已断开"}</p>
         )}
       </div>
+      {(phase === "ready" || phase === "finishing") && (
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          {phase === "finishing" ? <><LoaderCircle aria-hidden className="size-4 animate-spin" />已登录，正在读取卡片…</> : "登录成功后自动完成"}
+        </p>
+      )}
       {typing && (
         <div className="flex gap-2">
           <Input

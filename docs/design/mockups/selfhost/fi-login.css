@@ -1,0 +1,7 @@
+/* Styles for the added elements only; everything else comes from ../extension/. */
+.strip .fi-relogin { margin-left: auto; flex: none; }
+.fi-status { display: flex; align-items: center; gap: var(--s2); min-height: 24px; color: var(--fg-2); font-size: var(--t-sm); }
+#states { position: fixed; inset: auto 0 0 0; z-index: 20; display: flex; gap: var(--s2); overflow-x: auto; padding: var(--s2) var(--s3); background: var(--surface); border-top: 1px solid var(--line); font-size: var(--t-sm); }
+#states a { color: var(--fg-2); white-space: nowrap; padding: 6px 10px; border-radius: 8px; text-decoration: none; }
+#states a[aria-current] { background: var(--surface-2); color: var(--fg); }
+#app { padding-bottom: 56px; }

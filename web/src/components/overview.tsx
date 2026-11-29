@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import { useEffect, useId, useState } from "react"
 import { Gauge, Plus, RefreshCw, Smartphone, TriangleAlert, User, Wrench } from "lucide-react"
 
@@ -88,7 +89,7 @@ function IconTh({ icon: Icon, tip, className, lead }: { icon: typeof Gauge; tip:
   )
 }
 
-export function Overview({ state, goTo, focus, collect, collecting, refresh, addAccount, toolbar, scanAccount }: {
+export function Overview({ state, goTo, focus, collect, collecting, refresh, addAccount, toolbar, scanAccount, signIn }: {
   toolbar?: React.ReactNode
   scanAccount?: (accountId: string) => void
   state: AppState
@@ -98,6 +99,8 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
   collecting: boolean
   refresh: () => void
   addAccount: () => void
+  /** Set on the self-hosted page: offers Google sign-in where it is missing or expired. */
+  signIn?: () => void
 }) {
   const [edit, setEdit] = useState<CardView | null>(null)
   const [chartAccount, setChartAccount] = useState<string | null>(null)
@@ -126,6 +129,7 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
         <div key={i.key} role="alert" className="flex items-center gap-2 rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem]">
           <span aria-hidden className="text-(--bad)">!</span>
           <span className="grow"><b>{i.title}</b> · {i.detail}</span>
+          {signIn && i.type === "login" && <Button size="sm" className="shrink-0" onClick={signIn}>重新登录</Button>}
         </div>
       ))}
       {(worst || allClear || noContact.length > 0) && (
@@ -144,6 +148,7 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
       {accounts.length === 0 && (
         <section className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-4 py-12 text-center">
           <h2 className="text-lg font-semibold">还没有用量数据</h2>
+          {signIn && <Button onClick={signIn}>登录 Google Fi</Button>}
         </section>
       )}
 
