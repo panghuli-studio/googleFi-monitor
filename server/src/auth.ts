@@ -3,9 +3,9 @@ import { betterAuth } from "better-auth";
 import { getSessionCookie } from "better-auth/cookies";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { isIPv4 } from "node:net";
 import { join } from "node:path";
 import { PLATFORM_AUTH_MIGRATIONS } from "./platform-auth-schema.ts";
+import { privateHost } from "./private-host.ts";
 
 export interface AuthOptions {
   dataDir: string;
@@ -37,14 +37,6 @@ const DAY = 86400;
 const IDLE_DAYS = 7;
 const MAX_DAYS = 30;
 const IP_HEADER = "x-googlefi-client-ip";
-
-/** Hosts where plain HTTP is tolerated: this machine, a LAN or a tailnet. */
-function privateHost(host: string): boolean {
-  if (host === "localhost" || host === "[::1]" || host.endsWith(".local") || host.endsWith(".ts.net")) return true;
-  if (!isIPv4(host)) return !host.includes(".") && !host.includes(":");
-  const [a, b] = host.split(".").map(Number);
-  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 100 && b >= 64 && b <= 127);
-}
 
 function persistedSecret(dataDir: string): string {
   const file = join(dataDir, "auth-secret");

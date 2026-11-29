@@ -2,7 +2,7 @@
 
 Last Updated: 2026-11-29
 
-本文是上架资料草稿，对应托管版：生产包连接官方托管平台 `https://googlefi.panghuli.tech`。需要发布者本人决定的事项集中在“提交前需发布者决定”一节，其余内容均已对照代码核实。
+本文是上架资料草稿。2026-11-29 起不再提供官方托管，用户连接自己部署的服务器；下文关于官方托管平台的描述、隐私声明和上架资料尚未按此重写（#104），提交商店前必须先改完。权限清单与权限理由已按当前代码更新。
 
 ## Store Listing
 
@@ -71,7 +71,7 @@ Notes: the official hosted platform is currently in closed testing and is limite
 
 ## Permissions Justification
 
-生产清单由 `extension/wxt.config.ts` 生成。已用 `npm --workspace extension run zip` 构建生产包并解压核对：`permissions` 为 `alarms`、`notifications`；`host_permissions` 为 `https://fi.google.com/*`、`https://api.telegram.org/*`；`optional_host_permissions` 只有 `https://googlefi.panghuli.tech/*`；`hosting-environment.json` 指向生产域名；名称不带“（测试）”；包内没有 sourcemap、测试文件或密钥。测试包为 `extension/dist/chrome-mv3`，名称带“测试”，不上架。
+生产清单由 `extension/wxt.config.ts` 生成：`permissions` 为 `alarms`、`notifications`；`host_permissions` 为 `https://fi.google.com/*`、`https://api.telegram.org/*`；`optional_host_permissions` 为 `https://*/*`、`http://*/*`；包内不含任何服务器地址（`scripts/check-extension-environments.mjs` 检查）。测试包为 `extension/dist/chrome-mv3`，名称带“测试”，不上架。
 
 | Permission | Type | Justification |
 |---|---|---|
@@ -79,7 +79,7 @@ Notes: the official hosted platform is currently in closed testing and is limite
 | notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. Used in local mode. |
 | https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. Used in local mode only; hosted mode stops all local reads. |
 | https://api.telegram.org/* | host_permissions | In local mode, verify the user-provided bot token, receive private invitation and usage commands, send authorized usage alerts, and maintain that bot's command menus directly with Telegram. The token is stored only on the user's device and is never sent to the hosted platform. |
-| https://googlefi.panghuli.tech/* | optional_host_permissions | Requested only when the user chooses to connect the official hosted platform, to pair this device (the user confirms a 4-digit code on the website) and read the hosted usage snapshot. The origin is fixed in the build; no other website access is granted. |
+| https://*/*, http://*/* | optional_host_permissions | Users run their own server, so its address is not known at build time. Nothing is granted at install. When the user types a server address and clicks Connect, Chrome prompts for that one host only. Plain http is accepted by the extension only for localhost, LAN and tailnet addresses. |
 
 不申请 tabs、cookies 或下载权限。不默认获得所有网站访问权。IndexedDB 不需要 storage 权限。
 

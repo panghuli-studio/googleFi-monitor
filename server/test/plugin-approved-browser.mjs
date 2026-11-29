@@ -83,13 +83,12 @@ try {
         const dialog = page.getByRole("dialog");
         await dialog.waitFor();
         if (width === 1280 && theme === "light") await page.screenshot({path:join(output,`${name}-hosting-dialog.png`),animations:"disabled"});
-        await dialog.getByRole("radio", {name:/官方后台/}).waitFor();
-        assert.equal(await dialog.getByRole("radio", {name:/自建后台/}).count(), 0);
-        assert.equal(await dialog.getByRole("textbox").count(), 0, "托管弹窗不接受手填地址或配对码");
-        assert.equal(await dialog.getByRole("button", {name:"连接",exact:true}).isEnabled(), true);
+        await dialog.getByRole("textbox", {name:"服务器地址"}).waitFor();
+        assert.equal(await dialog.getByRole("radio").count(), 0);
+        assert.equal(await dialog.getByRole("button", {name:"连接",exact:true}).isDisabled(), true, "没填地址不能连接");
         await page.keyboard.press("Escape");
         await page.getByRole("switch", {name:"通知",exact:true}).click();
-        assert.equal(await dialog.getByRole("radio", {name:/官方机器人/}).isDisabled(),true);
+        assert.equal(await dialog.getByRole("radio").count(),0);
         await dialog.getByLabel("机器人 token").waitFor();
         if (width === 1280 && theme === "light") await page.screenshot({path:join(output,`${name}-notification-dialog.png`),animations:"disabled"});
         await dialog.getByLabel("机器人 token").fill("123456:sample-token-only");
@@ -99,7 +98,7 @@ try {
         await page.keyboard.press("Escape");
         assert.deepEqual(errors,[]);
         await page.close();
-        console.log(`${name} ${width}px ${theme}: 导航、真实间隔、官方后台选择、通知、密钥清除通过`);
+        console.log(`${name} ${width}px ${theme}: 导航、真实间隔、服务器地址输入、通知、密钥清除通过`);
       }
       const popup = await browser.newPage();
       await popup.addInitScript(({state}) => { globalThis.browser = { runtime: { id:"approved-ui-test", sendMessage: async () => ({status:200,data:state}) }, tabs:{query:async()=>[]} };globalThis.chrome=globalThis.browser; }, {state});

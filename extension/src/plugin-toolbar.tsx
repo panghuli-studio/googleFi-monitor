@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, LoaderCircle, Plus, Send, Server, TriangleAlert } from "lucide-react";
-import { Radio } from "@/components/ui/hosting-radio";
-import { RadioGroup } from "@/components/ui/hosting-radio";
+import { ArrowLeftRight, ExternalLink, LoaderCircle, Plus, Send, Server } from "lucide-react";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -16,11 +15,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { TelegramStep } from "@/components/telegram-step";
-import { IconTip } from "@/components/icon-tip";
+import { IconButton, IconTip } from "@/components/icon-tip";
 import { api, ApiError, type AppState } from "@/lib/api";
 
-import { hostingEnvironment } from "./environment";
-const officialOrigin = hostingEnvironment.origin;
 interface PairRequest {
   code: string;
   verificationUrl: string;
@@ -30,31 +27,6 @@ interface PairRequest {
 type PairPoll =
   | { status: "pending"; intervalSeconds: number }
   | { status: "approved" | "denied" | "expired" };
-const optionClass =
-  "has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50 flex cursor-pointer items-center gap-3 rounded-2xl border p-4 has-data-checked:border-primary";
-function Choice({
-  value,
-  children,
-  disabled,
-}: {
-  value: string;
-  children: React.ReactNode;
-  disabled?: boolean;
-}) {
-  return (
-    <Label className={optionClass}>
-      <Radio.Root
-        disabled={disabled}
-        value={value}
-        className="flex size-4 shrink-0 items-center justify-center rounded-full border border-input"
-      >
-        <Radio.Indicator className="size-2 rounded-full bg-primary" />
-      </Radio.Root>
-      <span className="flex grow flex-col gap-1">{children}</span>
-    </Label>
-  );
-}
-
 export function PluginToolbar({
   state,
   refresh,
@@ -71,14 +43,13 @@ export function PluginToolbar({
   const [dialog, setDialog] = useState<
     "hosting" | "hostingOff" | "notify" | "settings" | "off" | null
   >(null);
-  const [backend, setBackend] = useState("official");
-  const [bot, setBot] = useState("custom");
+  const [address, setAddress] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [pair, setPair] = useState<PairRequest | null>(null);
   const [pairError, setPairError] = useState<string | null>(null);
   const hosted = Boolean(state.hosting?.enabled);
-  const backendUrl = state.hosting?.backendUrl ?? officialOrigin;
+  const backendUrl = state.hosting?.backendUrl ?? "";
   const backendTone = state.hosting?.error
     ? "bg-(--bad-bg) text-(--bad)"
     : state.hosting?.snapshot?.accounts.some((a) => a.loginOk === false)
@@ -130,12 +101,18 @@ export function PluginToolbar({
     setBusy(true);
     setPairError(null);
     try {
-      setPair(await api<PairRequest>("/api/browser/hosting/pair", { method: "POST" }));
+      setPair(await api<PairRequest>("/api/browser/hosting/pair", { method: "POST", body: { url: address.trim() } }));
     } catch (error) {
       setPairError(error instanceof ApiError || error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
     }
+  };
+  const openHosting = (mode: "hosting" | "hostingOff") => {
+    setPair(null);
+    setPairError(null);
+    setAddress(backendUrl);
+    setDialog(mode);
   };
   const leaveHosting = async () => {
     setBusy(true);
@@ -194,27 +171,26 @@ export function PluginToolbar({
               render={
                 <Switch
                   checked={hosted}
-                  onCheckedChange={() => {
-                    setPair(null);
-                    setPairError(null);
-                    setDialog(hosted ? "hostingOff" : "hosting");
-                  }}
+                  onCheckedChange={() => openHosting(hosted ? "hostingOff" : "hosting")}
                 />
               }
             />
             托管
           </Label>
-          {hosted && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className={backendTone}
-              render={<a href={backendUrl} target="_blank" rel="noreferrer" />}
-            >
-              <Server className="size-4" />
-              {new URL(backendUrl).host}
-              <ExternalLink className="size-3.5" />
-            </Button>
+          {hosted && backendUrl && (
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                className={backendTone}
+                render={<a href={backendUrl} target="_blank" rel="noreferrer" />}
+              >
+                <Server className="size-4" />
+                {new URL(backendUrl).host}
+                <ExternalLink className="size-3.5" />
+              </Button>
+              <IconButton tip="hd_change" size="icon" icon={<ArrowLeftRight />} onClick={() => openHosting("hosting")} />
+            </div>
           )}
           {!hosted && <div className="flex items-center gap-2">
             <Label className="flex items-center gap-2 text-[0.8125rem] font-normal">
@@ -313,7 +289,7 @@ export function PluginToolbar({
           <DialogHeader>
             <DialogTitle>
               {dialog === "hosting"
-                ? "开启托管"
+                ? hosted ? "更换服务器" : "开启托管"
                 : dialog === "hostingOff"
                   ? "关闭托管？"
                   : dialog === "off"
@@ -323,7 +299,7 @@ export function PluginToolbar({
                     : "开启通知"}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              {dialog === "hosting" || dialog === "hostingOff" ? "连接官方托管后台" : "配置 Telegram 通知"}
+              {dialog === "hosting" || dialog === "hostingOff" ? "连接你的服务器" : "配置 Telegram 通知"}
             </DialogDescription>
           </DialogHeader>
           {dialog === "hosting" ? (
@@ -360,46 +336,49 @@ export function PluginToolbar({
                 </DialogFooter>
               </>
             ) : (
-              <>
-                <RadioGroup
-                  value={backend}
-                  onValueChange={(v) => setBackend(String(v))}
-                  aria-label="托管后台"
-                  className="grid gap-2"
-                >
-                  <Choice value="official">
-                    <b>官方后台</b>
-                    <small className="text-muted-foreground">
-                      {new URL(officialOrigin).host}
-                    </small>
-                  </Choice>
-                </RadioGroup>
-                {pairError && (
-                  <p
-                    role="alert"
-                    className="flex items-center gap-1 text-sm text-destructive"
-                  >
-                    <TriangleAlert className="size-4 shrink-0" />
-                    {pairError}
-                  </p>
-                )}
+              <form
+                noValidate
+                className="grid gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void connect();
+                }}
+              >
+                <Field data-invalid={Boolean(pairError) || undefined}>
+                  <FieldLabel htmlFor="server-address">服务器地址</FieldLabel>
+                  <Input
+                    id="server-address"
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://"
+                    spellCheck={false}
+                    value={address}
+                    aria-invalid={Boolean(pairError) || undefined}
+                    aria-describedby={pairError ? "server-address-error" : undefined}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                      setPairError(null);
+                    }}
+                  />
+                  {pairError && <FieldError id="server-address-error">{pairError}</FieldError>}
+                </Field>
                 <p className="text-sm text-muted-foreground">
-                  开启后由后台采集用量，用量与联系人管理在网页版进行。插件只显示后台的数据，后台连不上时显示最近一次同步的内容。
+                  开启后由这台服务器采集，插件只能查看。
                 </p>
                 <DialogFooter>
-                  <Button variant="outline" onClick={closeDialog}>
+                  <Button type="button" variant="outline" onClick={closeDialog}>
                     取消
                   </Button>
-                  <Button disabled={busy} onClick={() => void connect()}>
+                  <Button type="submit" disabled={busy || !address.trim()}>
                     连接
                   </Button>
                 </DialogFooter>
-              </>
+              </form>
             )
           ) : dialog === "hostingOff" ? (
             <>
               <p className="text-sm text-muted-foreground">
-                插件恢复本机采集，后台的数据不会删除。
+                插件恢复本机采集，服务器的数据不会删除。
               </p>
               <DialogFooter>
                 <Button variant="outline" onClick={closeDialog}>
@@ -432,44 +411,26 @@ export function PluginToolbar({
             />
           ) : (
             <>
-              <RadioGroup
-                value={bot}
-                onValueChange={(v) => setBot(String(v))}
-                aria-label="通知机器人"
-                className="grid gap-2"
-              >
-                <Choice value="official" disabled>
-                  <b>官方机器人</b>
-                  <small className="text-muted-foreground">
-                    仅开启托管后可用
-                  </small>
-                </Choice>
-                <Choice value="custom">
-                  <b>我的机器人</b>
-                  {bot === "custom" && (
-                    <span className="flex flex-wrap items-center gap-2">
-                      <Input
-                        className="min-w-0 flex-1"
-                        type="password"
-                        aria-label="机器人 token"
-                        placeholder="123456:ABC…"
-                        spellCheck={false}
-                        autoComplete="off"
-                        value={token}
-                        onChange={(e) => setToken(e.target.value)}
-                      />
-                      <a
-                        className="text-sm text-primary underline"
-                        href="https://t.me/BotFather"
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        在 BotFather 创建 ↗
-                      </a>
-                    </span>
-                  )}
-                </Choice>
-              </RadioGroup>
+              <Field>
+                <FieldLabel htmlFor="bot-token">机器人 token</FieldLabel>
+                <Input
+                  id="bot-token"
+                  type="password"
+                  placeholder="123456:ABC…"
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                />
+                <a
+                  className="text-sm text-primary underline"
+                  href="https://t.me/BotFather"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  在 BotFather 创建 ↗
+                </a>
+              </Field>
               <p className="text-sm text-muted-foreground">
                 开启后，用量达到提醒阈值或限额时，通过这个机器人通知联系人。
               </p>
@@ -480,7 +441,6 @@ export function PluginToolbar({
                 <Button
                   disabled={
                     !direct ||
-                    bot !== "custom" ||
                     busy ||
                     (!token.trim() && !state.telegram.configured)
                   }

@@ -12,7 +12,7 @@ export const FAQ_ENTRIES = [
   { id: "stats", q: "周期用量进度条是什么意思？", a: "本周期该账号已用流量占套餐流量的比例；未设置套餐时按各卡限额之和计算，颜色由绿到黄到红，竖线是提醒阈值。悬停或点按可看已用/限额和周期日期、剩余天数。" },
   { id: "disc", q: "断开副卡会怎样？", a: "断开后这张卡无法在这里恢复，要到 Google Fi 重新连接。这个功能目前待实现。" },
   { id: "tgcolor", q: "Telegram 的颜色是什么意思？", a: "绿：已连接。黄：等你在 Telegram 确认，或等联系人点开始。灰：未连接。红：连不上。" },
-  { id: "hosting", q: "什么是托管？", a: "托管是让你自己部署的服务器定时采集，不开 Chrome 也能持续更新。先在网页版开启托管并登录 Google Fi，再在插件基本设置中连接后台、开启托管。插件仅显示服务器数据，本机停止采集；离线时保留缓存，关闭托管可恢复本机采集。" },
+  { id: "hosting", q: "什么是托管？", a: "托管是让你自己部署的服务器定时采集，Chrome 关着也照常更新。在插件里填服务器地址，并在打开的网页上确认。插件只显示服务器数据，本机停止采集；离线时保留缓存，关闭托管可恢复本机采集。服务器会保存你的 Google 登录态，它能访问整个 Google 账号，请保护好这台服务器和它的数据。" },
   { id: "hostone", q: "为什么同一账号只能一个采集端？", a: "两端各自采集会重复通知、数据口径不一致，还可能互相影响登录。插件托管模式尚未上线，目前不要让插件和服务器同时采集同一账号。" },
   { id: "hostpriv", q: "用别人的服务器要注意什么？", a: "用量摘要和联系人昵称会发到该服务器，托管时它还保管 Google 登录态。建议自建，或只连接信任的服务器。" },
   { id: "delmain", q: "为什么有的联系人不能删？", a: "主卡联系人同时是管理员，管理员必须已接通，否则采集会停。先在概览把主卡的联系人换成别人，再删除原来的联系人。" },
@@ -23,7 +23,7 @@ export type FaqId = (typeof FAQ_ENTRIES)[number]["id"]
 
 export const TIP_ITEMS = {
   notify_on: { icon: "send", tip: "通知已开启，点击关闭", desc: "用量达到阈值时通过 Telegram 通知联系人" },
-  notify_off: { icon: "send", tip: "通知已关闭，点击开启", desc: "开启后选择官方机器人或自己的机器人" },
+  notify_off: { icon: "send", tip: "通知已关闭，点击开启", desc: "开启后填写自己的机器人 token" },
   th_smartphone: { icon: "smartphone", tip: "卡", desc: "每一行是一张 Fi 卡，点卡名可改限额与提醒" },
   th_gauge: { icon: "gauge", tip: "用量", desc: "本账期已用流量，竖线是提醒阈值" },
   th_user: { icon: "user", tip: "联系人", desc: "这张卡的提醒发给谁" },
@@ -123,6 +123,7 @@ export const TIP_ITEMS = {
   hd_ext_sync: { icon: "clock", tip: "最近连接 {n}", desc: "这个插件最近一次连到平台的时间" },
   hd_env: { icon: "server", tip: "测试环境", desc: "这是测试环境，数据与正式环境分开" },
   server_signout: { icon: "logout", tip: "退出登录", desc: "退出这台服务器的管理页" },
+  hd_change: { icon: "swap", tip: "更换服务器", desc: "连接另一台服务器" },
   hd_account: { icon: "user", tip: "我的账号", desc: "当前登录的 Google 账号与退出" },
   hd_ts: { icon: "shieldcheck", tip: "人机验证", desc: "先通过验证才能登录" },
   tag_rm: { icon: "x", tip: "移除标签", desc: "从这位成员身上移除这个标签，可撤销" },

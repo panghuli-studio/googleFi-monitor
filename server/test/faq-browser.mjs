@@ -117,7 +117,7 @@ try {
   await page.goto(`chrome-extension://${id}/options.html#/faq/hosting`);
   await page.getByRole("button", { name: "什么是托管？", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "什么是托管？", exact: true }).getAttribute("aria-expanded"), "true");
-  assert.match(await page.getByText(/先在网页版开启托管/).textContent(), /本机停止采集.*离线时保留缓存/);
+  assert.match(await page.getByText(/在插件里填服务器地址/).textContent(), /本机停止采集.*离线时保留缓存/);
   const navBox = await page.getByRole("tab", { name: "常见问题", exact: true }).boundingBox();
   assert.equal(navBox.width, 208, "常见问题为完整文字导航");
   assert.equal(navBox.height, 44);

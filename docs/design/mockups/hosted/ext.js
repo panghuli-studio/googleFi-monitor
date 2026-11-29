@@ -1,4 +1,4 @@
-// 插件设置页的托管卡片重做：开启后后台地址就是主按钮（点开即托管网站），旁边一个「更换后台」。
+// 插件设置页的托管卡片重做：开启后服务器地址就是主按钮（点开即托管网站），旁边一个「更换服务器」。
 // 关闭时卡片只有标题和开关；说明与隐私后果放进开启时的确认框，不常驻在页面上。
 // 插件本身是单用户后台。开启托管后，插件界面改为直接调托管平台的同一套接口：由平台采集，插件里的改动直接写到平台，和网站上改是同一件事。
 // 平台连不上或连接被解除时只显示最后一次的数据，编辑控件全部置灰（用户 2026-11-27 决定：离线不能改）。
@@ -10,10 +10,15 @@ window.tgHtml = () => baseTgHtml().replace(/<form class="stack" data-tg="relay"[
   const state = tokState === "verifying" ? `<div class="row" role="status"><span class="spin"></span><p>${t("set.s3.verifying")}</p></div>` : "";
   return `<div class="stack" style="gap:var(--s3)"><div class="row" style="flex-wrap:wrap"><button class="btn primary" data-tg="paste" ${tokState === "idle" ? "" : "disabled"}>${ic("clipboard")}${t("set.s3.paste")}</button><a class="btn" href="https://t.me/BotFather" target="_blank" rel="noopener">${t("set.s3.openbf")} ↗</a></div><p class="muted sm">${t("set.s3.howto")}</p>${state}</div>`;
 });
-S.set({ host: "ext", ...hostedState({ hosting: "off", hb: "ok", be: "official" }) });
-const OFFICIAL = "googlefi.panghuli.tech";
-let customUrl = "https://fi.example.net";
-const backendHost = () => (S.get("be") === "official" ? OFFICIAL : customUrl.replace(/^https:\/\//, ""));
+S.set({ host: "ext", bot: "custom", ...hostedState({ hosting: "off", hb: "ok", conn: "ok" }) });
+let serverUrl = S.get("hosting") === "on" ? "https://fi.example.net" : "";
+const serverHost = () => (serverUrl || "https://fi.example.net").replace(/^https?:\/\//, "");
+// 与服务端 PUBLIC_URL 的规则一致：公网必须 https，http 只放行本机、内网和 tailnet
+const serverUrlOk = (v) => {
+  let u; try { u = new URL(v); } catch { return false; }
+  if (u.protocol === "https:") return true;
+  return u.protocol === "http:" && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|[^.]+$|.+\.(local|ts\.net)$)/.test(u.hostname);
+};
 const siteUrl = (hash = "") => `app.html?set=theme:${S.get("theme")}${hash}`;
 const hosted = () => S.get("hosting") === "on";
 const SITE = {
@@ -32,23 +37,22 @@ window.shell = function (body) {
   <div class="layout"><nav class="nav" aria-label="主导航">${nav.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${k !== "faq" && k !== "hosting" && needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}</nav><main class="main" id="main">${body}</main></div>`;
 };
 
-/* 开启 / 更换：选后台 → 打开网站确认 → 自动完成 */
+/* 开启 / 更换：填服务器地址 → Chrome 授权访问该地址 → 打开服务器网页确认 → 自动完成 */
 function connectDialog() {
-  const be = S.get("be");
-  const choice = `<div class="choice" role="radiogroup" aria-label="${t("hd.host.url")}">
-    <label><input type="radio" name="be" value="official" ${be === "official" ? "checked" : ""}><span class="grow"><b>${t("hd.host.official")}</b><small>${OFFICIAL}</small></span></label>
-    <label><input type="radio" name="be" value="custom" ${be === "custom" ? "checked" : ""}><span class="grow"><b>${t("hd.host.custom")}</b><input id="bu" class="inp" type="url" inputmode="url" autocomplete="url" placeholder="https://" value="${esc(customUrl)}" aria-label="${t("hd.host.url")}" style="width:100%;margin-top:var(--s1)" ${be === "custom" ? "" : "hidden"}></span></label></div>`;
-  const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${hosted() ? t("hd.host.change") : t("hd.host.on.t")}</h2>${choice}<p class="err sm row" id="bu-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden>${ic("alert")}${t("hd.host.urlBad")}</p><p class="muted sm">${t("hd.host.cost")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("hd.host.connect")}</button></div></form>`);
-  const url = d.querySelector("#bu");
-  d.addEventListener("change", (e) => { if (e.target.name === "be") { url.hidden = e.target.value !== "custom"; d.querySelector("#bu-e").hidden = true; url.removeAttribute("aria-invalid"); if (!url.hidden) url.focus(); } });
+  const title = hosted() ? t("hd.host.change") : t("hd.host.on.t");
+  const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${title}</h2><div class="field"><label class="sm" for="bu">${t("hd.host.url")}</label><input id="bu" class="inp" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://" value="${esc(serverUrl)}" style="width:100%" aria-describedby="bu-e"></div><p class="err sm row" id="bu-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden>${ic("alert")}<span></span></p><p class="muted sm">${t("hd.host.cost")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("hd.host.connect")}</button></div></form>`);
+  const url = d.querySelector("#bu"), err = d.querySelector("#bu-e");
+  const fail = (key) => { err.querySelector("span").textContent = t(key); err.hidden = false; url.setAttribute("aria-invalid", "true"); url.focus(); };
+  url.addEventListener("input", () => { err.hidden = true; url.removeAttribute("aria-invalid"); });
   d.querySelector("form").addEventListener("submit", (e) => {
     if (e.submitter?.value !== "ok") return;
     e.preventDefault();
-    const pick = d.querySelector("input[name=be]:checked").value;
-    if (pick === "custom" && !/^https:\/\/[^\s/]+/.test(url.value.trim())) { d.querySelector("#bu-e").hidden = false; url.setAttribute("aria-invalid", "true"); url.focus(); return; }
-    if (pick === "custom") customUrl = url.value.trim().replace(/\/+$/, "");
-    d.querySelector("form").innerHTML = `<h2>${hosted() ? t("hd.host.change") : t("hd.host.on.t")}</h2><div class="stack" style="gap:var(--s1)"><span class="sm muted">${t("hd.pair.code")}</span><span class="code">K7M2</span></div><p class="row muted" role="status" style="gap:var(--s2)"><span class="spin"></span>${t("hd.host.waiting")}</p><div class="row between"><a class="link" href="${siteUrl("#/pair")}" target="_blank" rel="noopener">${t("hd.host.reopen")}</a><button class="btn" value="cancel">${t("cancel")}</button></div>`;
-    const timer = setTimeout(() => { d.close(); S.set({ be: pick, hosting: "on", hb: "ok" }); toastMsg(t("hd.host.ok")); }, 2600);
+    const value = url.value.trim().replace(/\/+$/, "");
+    if (!serverUrlOk(value)) return fail("hd.host.urlBad");
+    const conn = S.get("conn");
+    if (conn !== "ok") return fail("hd.host." + conn);
+    d.querySelector("form").innerHTML = `<h2>${title}</h2><div class="stack" style="gap:var(--s1)"><span class="sm muted">${t("hd.pair.code")}</span><span class="code">K7M2</span></div><p class="row muted" role="status" style="gap:var(--s2)"><span class="spin"></span>${t("hd.host.waiting")}</p><div class="row between"><a class="link" href="${siteUrl("#/pair")}" target="_blank" rel="noopener">${t("hd.host.reopen")}</a><button class="btn" value="cancel">${t("cancel")}</button></div>`;
+    const timer = setTimeout(() => { serverUrl = value; d.close(); S.set({ hosting: "on", hb: "ok" }); toastMsg(t("hd.host.ok")); }, 2600);
     d.addEventListener("close", () => clearTimeout(timer), { once: true });
   });
 }
@@ -61,7 +65,7 @@ function offDialog() {
 function overviewHostSwitch() {
   const bar = app.querySelector("#main > .row.between"); if (!bar) return;
   bar.querySelector('.meta[data-tip-id="hosted"]')?.remove();
-  const on = hosted(), s = SITE[S.get("hb")], host = backendHost(), gone = S.get("hb") === "gone";
+  const on = hosted(), s = SITE[S.get("hb")], host = serverHost(), gone = S.get("hb") === "gone";
   const off = S.get("hb") === "offline", when = off ? t("ago.min", { n: 47 }) : t("ago.now");
   const tip = { ok: "hd_site_ok", login: "hd_site_login", offline: "hd_site_off", gone: "hd_site_gone" }[S.get("hb")];
   const site = on ? `<a class="sitebtn sm ${s.cls}" ${gone ? 'href="#" data-act="hd-change"' : `href="${siteUrl()}" target="_blank" rel="noopener"`} aria-label="${TIPS.items[tip].tip.replace("{n}", when)}：${host}" data-tip-id="${tip}" data-tip-v="${when}">${ic(s.icon)}<span class="host">${esc(host)}</span>${gone ? "" : hic("external")}</a><button class="btn icon ghost i32" data-act="hd-change" aria-label="${t("hd.host.change")}" data-tip-id="hd_change">${ic("swap")}</button>` : "";
@@ -75,13 +79,11 @@ function lockEdits() {
   app.querySelectorAll(EDIT).forEach((b) => { b.setAttribute("aria-disabled", "true"); b.dataset.tipId = "hd_locked"; b.classList.add("dis"); });
   app.querySelectorAll('select[data-act="set-contact"], form[data-act="save-iv"] :is(input, select, button)').forEach((c) => { c.disabled = true; c.title = ""; });
 }
-/* 托管时默认用官方机器人，除非在开启通知时选了自己的机器人 */
 const baseRender = render;
 window.render = function () {
   baseRender();
   if (route() === "usage") { overviewHostSwitch(); labelAddAccount(); }
   if (hosted() && ["offline", "gone"].includes(S.get("hb"))) lockEdits();
-  if (hosted() && S.get("bot") !== "custom") app.querySelectorAll(".tgstate span").forEach((n) => { if (n.textContent.startsWith("@")) n.textContent = "@googlefi_monitor_bot"; });
 };
 document.addEventListener("proto:state", () => window.render());
 window.addEventListener("hashchange", () => window.render());
@@ -95,8 +97,8 @@ app.addEventListener("click", (e) => {
 });
 
 addControls([
-  ["hb", "后台状态（托管开启时）", [["ok", "正常"], ["login", "后台 Fi 登录失效"], ["offline", "后台连不上"], ["gone", "连接被网站解除"]]],
-  ["be", "连接的后台", [["official", "官方后台"], ["custom", "自建后台"]]]
+  ["hb", "服务器状态（托管开启时）", [["ok", "正常"], ["login", "服务器的 Fi 登录失效"], ["offline", "服务器连不上"], ["gone", "连接被网站解除"]]],
+  ["conn", "点连接后的结果", [["ok", "成功"], ["unreachable", "连不上"], ["denied", "拒绝授权"], ["notServer", "不是本项目服务器"]]]
 ], ["host"]);
 location.hash ||= "#/usage";
 window.render();

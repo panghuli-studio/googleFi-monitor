@@ -9,7 +9,7 @@
 | 落地页兼登录 | `hosted/site.html` | Turnstile + Google 登录；`?set=login:init\|verifying\|failed\|verified\|redirecting\|denied\|error\|expired\|unconfigured` |
 | 网站 | `hosted/app.html` | 登录后的界面；`role:admin\|member`、`bot:official\|custom`、`exts:2\|0`、`env:prod\|test`、`setup:fresh`（首次进入） |
 | 插件连接确认 | `hosted/app.html#/pair` | 插件开启托管时打开的网页；`pairreq:ok\|expired` |
-| 插件设置页 | `hosted/ext.html` | 重做的托管卡片；`hosting:off\|on`、`hb:ok\|login\|offline\|gone`、`be:official\|custom` |
+| 插件设置页 | `hosted/ext.html` | 重做的托管卡片；`hosting:off\|on`、`hb:ok\|login\|offline\|gone`、`conn:ok\|unreachable\|denied\|notServer` |
 
 左下角「原型控制」可切换以上状态。
 
@@ -18,9 +18,9 @@
 | | 模式 1：插件独立 | 模式 2：托管 |
 |---|---|---|
 | 采集 | 插件用当前浏览器的 Fi 登录态 | 后台用独立登录的 Fi 会话（网站里的远程浏览器） |
-| 告警 | 插件直接用用户自己的机器人 | 后台：官方机器人或用户自己的机器人 |
+| 告警 | 插件直接用用户自己的机器人 | 服务器用用户自己的机器人 |
 | 管理界面 | 插件设置页 | 插件设置页和网站同一套界面，调同一套平台接口，在哪边改都行 |
-| 后台 | 不需要 | 官方后台或自建后台 |
+| 服务器 | 不需要 | 用户自己部署 |
 
 同一个 Fi 账号同一时刻只有一个采集端（沿用 `docs/hosting.md` 的决定）。
 
@@ -94,3 +94,5 @@
 1. 【新增】落地页（`site.html`）、顶栏账号菜单、成员页、插件连接确认页；概览页头左侧「托管中 · 已连接 N 个插件」；「添加 Fi 账号」改带文字的按钮（插件同）。
 2. 【新增】左侧加「托管」导航页（已连接的插件）；基本设置换成机器人二选一；删除「托管」卡片和「连接 Chrome 插件 / 生成配对码」一节；常见问题改文字导航项。
 3. 【新增】首次进入的空状态主按钮。
+
+> 2026-11-29 起不再有官方托管：插件开启托管时填写自己服务器的地址，开启后插件只能查看（取代下文「插件设置页和网站同一套界面、双向修改」的描述）。网站稿（`site.html`、`app.html`）仍是官方平台版本，待 #104 重做。

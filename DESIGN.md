@@ -71,6 +71,6 @@
 
 原型 `docs/design/mockups/selfhost/login.html`（`?state=` 切换状态，`?theme=` 切换深浅）。沿用平台登录的品牌卡片。首次启动设置管理员密码，之后只用密码登录，不提供 Google 登录，也不做人机验证。页头用图标按钮退出登录。2026-11-29 认可，实现为 `web/src/components/server-gate.tsx`。
 
-### 插件连接自建服务器（待评审）
+### 插件连接自建服务器
 
-原型 `docs/design/mockups/hosted/ext.html`。没有官方后台：开启托管时填自己服务器的地址，开启通知时只填自己的机器人 token。
+原型 `docs/design/mockups/hosted/ext.html`。没有官方后台：开启托管时填自己服务器的地址，开启通知时只填自己的机器人 token。开启托管后插件只能查看。2026-11-29 认可。本节取代下文「官方托管平台与环境」中关于固定后台地址和官方机器人的描述。
