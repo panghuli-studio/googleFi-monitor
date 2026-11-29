@@ -1,4 +1,4 @@
-/* global console, document, getComputedStyle, innerWidth, localStorage, location */
+/* global console, document, getComputedStyle, innerWidth, localStorage, location, structuredClone */
 // Web shell checks on the static export: theme follows system and persists, toast follows the theme, a stuck load times out with a retry, 375px, axe, keyboard nav.
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -51,6 +51,32 @@ const brightness = async (page, selector, prop) => {
 };
 
 try {
+  // 「一切正常」不能和故障提示同时出现：它过去只看用量是否接近限额
+  {
+    const { context, page } = await open("light");
+    const original = structuredClone({ cards: state.cards, incidents: state.incidents, accounts: state.accounts });
+    const status = page.getByRole("region", { name: "状态" });
+    const show = async (patch) => {
+      Object.assign(state, structuredClone(original), { cards: original.cards.map((c) => ({ ...c, status: "ok" })) }, patch);
+      await page.goto(origin);
+      await page.getByRole("heading", { level: 1, name: "概览" }).waitFor();
+      await page.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
+    };
+    assert.ok(original.cards.length > 0 && original.accounts.length > 0, "用例需要已配置的账号和卡");
+    await show({});
+    await status.getByText("一切正常").waitFor();
+    for (const [name, patch] of [
+      ["有故障事件", { incidents: [{ key: "login:x", type: "login", scope: "x", openedAt: 0, title: "Google 登录失效", detail: "示例" }] }],
+      ["账号登录失效", { accounts: original.accounts.map((a) => ({ ...a, loginOk: false })) }],
+      ["卡读取失败", { cards: original.cards.map((c) => ({ ...c, status: "unavailable" })) }],
+      ["还没有读数", { cards: original.cards.map((c) => ({ ...c, status: "no_data" })) }],
+    ]) {
+      await show(patch);
+      assert.equal(await page.getByText("一切正常").count(), 0, `${name}时不能显示一切正常`);
+    }
+    Object.assign(state, original);
+    await context.close();
+  }
   {
     const { context, page } = await open("dark");
     await page.goto(origin);

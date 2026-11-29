@@ -6,6 +6,13 @@ export const levelOf = (c: CardView): Level => (c.status === "action" ? "bad" : 
 export const LEVEL_TEXT: Record<Level, string> = { ok: "正常", warn: "接近限额", bad: "已达限额" }
 const SEVERITY: Record<Level, number> = { ok: 0, warn: 1, bad: 2 }
 
+/** Low usage alone is not "all clear": a broken login or an unread card has no usage level at all. */
+export const isAllClear = (state: AppState) =>
+  state.cards.length > 0 &&
+  state.incidents.length === 0 &&
+  state.accounts.every((a) => a.loginOk !== false) &&
+  state.cards.every((c) => c.status === "ok" || c.status === "disconnected")
+
 /** Worst first, then the fullest. */
 export const bySeverity = (cards: CardView[]) =>
   [...cards].sort((a, b) => SEVERITY[levelOf(b)] - SEVERITY[levelOf(a)] || (b.percent ?? 0) - (a.percent ?? 0))
