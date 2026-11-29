@@ -1,5 +1,8 @@
 # 平台登录与内测白名单
 
+> [!WARNING]
+> 已停用：官方托管平台于 2026-11-29 取消。本文描述仓库里尚未删除的 `serve-platform` 代码（#103 删除），不适用于自建部署。
+
 平台使用 Better Auth 1.7.28（MIT）的 SQLite 适配、OpenID Connect（OIDC）发现和 Turnstile 插件。与现有 Node.js 26、Hono 和 better-sqlite3 共用后端底座，没有第二套会话实现。网站只允许 Google 登录，不开放密码注册。
 
 ## 配置

@@ -1,5 +1,8 @@
 # 平台运行配置
 
+> [!WARNING]
+> 已停用：官方托管平台于 2026-11-29 取消。本文描述仓库里尚未删除的 `serve-platform` 代码（#103 删除），不适用于自建部署。
+
 镜像默认使用 `serve-platform`。测试、生产分别参考对应的 `*.env.example`，实际秘密由各环境 Secret 注入，样例不得填真实凭据后提交。`PLATFORM_DATA_ROOT` 还会追加环境子目录，两个部署必须分别使用独立持久卷。
 
 - 测试入口：`https://googlefi.tail1eafd1.ts.net`；Google 回跳：`https://googlefi.tail1eafd1.ts.net/api/auth/callback/google`。
