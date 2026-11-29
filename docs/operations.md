@@ -1,21 +1,17 @@
 # 运行与维护
 
-## 部署形态与环境
+## 部署
 
-镜像默认命令是 `serve-platform`（官方托管平台，多用户）；`serve` 是只应在受控网络内使用的单用户入口。下文「首次配置」「备份与恢复」等章节按 `serve` 写成；平台的数据在 `PLATFORM_DATA_ROOT/<环境>/` 下，每个租户一个 SQLite，备份与恢复步骤见 home-lab 的 `projects/googlefi-monitor/docs/production.md`。平台环境变量见 [deploy/platform/README.md](../deploy/platform/README.md) 和 `deploy/platform/*.env.example`，密钥不进仓库，由各环境的 Secret 注入。
+自建服务器就是 `serve` 进程：网页、接口、定时采集和 Telegram 都在里面，数据是 `DATA_DIR` 下的 SQLite。最简单的方式是仓库根目录的 `compose.yaml`：
 
-| 项 | 测试环境 | 生产环境 |
-|---|---|---|
-| 位置 | test-node（Kubernetes context `home-lab-test`，Tailscale 内网） | prod-node 的 K3s（context `prod-node-prod`，单节点，arm64） |
-| 域名 | `googlefi.tail000000.ts.net` | `googlefi.panghuli.tech` |
-| 清单来源 | home-lab 仓库 `projects/googlefi-monitor/test`，Flux 从 `main` 同步 | home-lab 仓库 `projects/googlefi-monitor/production`，Flux 从 `fluxcd/prod` 同步 |
-| 镜像 | `imagePullPolicy: Never`，人工导入 test-node 的 containerd | `ghcr.io/panghuli-studio/googlefi-monitor`，arm64，默认拉取策略 |
-| 入口 | tailnet，ingress-nginx | Cloudflare Tunnel `home-lab-prod` → Traefik，只路由 8080，不挂 Cloudflare Access |
-| 工作负载 | 待确认：home-lab 的 `production.md` 称测试清单仍是旧单用户部署，应用仓库另有平台版覆盖 `deploy/platform/test` | `serve-platform`，`HOSTING_ENVIRONMENT=production` |
+```bash
+docker compose up -d --build
+docker compose exec googlefi-monitor cat /data/admin-password
+```
 
-生产环境只部署在 prod-node，测试环境才在 test-node，两者互不引用，生产从全新数据库开始。部署步骤、密钥来源、回滚和上线验证清单以 home-lab 的 `projects/googlefi-monitor/docs/production.md` 为准，本文不复制，也不记录任何密钥。截至 2026-11-29 该文档所在的草稿 PR（home-lab #702，分支 `feat/googlefi-production`）尚未合并：清单就绪，Deployment 副本数为 0，未部署；镜像由 `.github/workflows/image.yml` 构建 amd64 与 arm64（arm64 经 QEMU），push 到 main 时发布 `main-<短 SHA>`，打 `v*` 标签时发布对应标签；GHCR 上的包是否已发布、arm64 镜像的采集冒烟是否通过，尚未验证。
+升级：`git pull` 后重新执行 `docker compose up -d --build`。数据库在启动时自动迁移；升级前先备份。
 
-镜像 tag 不在本仓库记录，以 home-lab 清单里的 `kustomization.yaml` 为准。构建与导入镜像的做法见 home-lab 的 `projects/googlefi-monitor/docs/deployment.md`（面向测试环境，amd64，不适用于生产）。
+镜像默认命令目前仍是已停用的 `serve-platform`（#103 改掉），直接用 `docker run` 时要显式传 `serve`。
 
 ## 环境变量（`serve`）
 
@@ -52,8 +48,6 @@ node server/src/cli.ts import-storage-state <文件>     # 导入登录态，见
 
 ## 端点（`serve`）
 
-平台入口另有 `/platform/*`、`/api/auth/*`、`/relay/environment` 等，见 [platform-api.md](platform-api.md)。
-
 | 路径 | 用途 |
 |---|---|
 | `/` | 管理页面 |
@@ -63,7 +57,10 @@ node server/src/cli.ts import-storage-state <文件>     # 导入登录态，见
 | `/api/login/vnc` | 登录时的 WebSocket，反向代理需放行 WebSocket 升级 |
 | `/api/telegram/relay/pairing` | 受控管理页面生成一次性插件配对码；不可跨来源调用 |
 | `/relay/*` | 插件配对及同步；配对后的请求必须携带独立客户端凭据 |
-| `/api/notify` | 通知开关（`PUT {"enabled":false}`），默认开启；关闭后不再生成或发送 Telegram 提醒，联系人和设置保留；状态见 `/api/state` 的 `telegram.notify`，托管平台按用户各自生效 |
+| `/auth/status`、`/auth/login` | 管理员登录 |
+| `/api/login/status` | 远程浏览器里是否已出现登录 Cookie |
+| `/relay/info`、`/relay/pair/start`、`/api/pair/:id` | 插件发起连接，管理员在网页核对 4 位代码后批准 |
+| `/api/notify` | 通知开关（`PUT {"enabled":false}`），默认开启；关闭后不再生成或发送 Telegram 提醒，联系人和设置保留；状态见 `/api/state` 的 `telegram.notify` |
 | `/api/hosting` | 管理页开关托管状态接口（`GET` 读、`PUT {"enabled":true}` 写），默认关闭；设计见 [托管功能设计](hosting.md) |
 | `/relay/hosting` | 托管状态只读接口，需客户端凭据；开关关闭时返回 404 |
 
@@ -82,34 +79,18 @@ docker run -d --name googlefi-monitor --shm-size=1g -p 127.0.0.1:8080:8080 -v go
 
 ## 首次配置
 
-> 本节与下一节描述 `serve` 单用户入口及其网页版。官方平台的配对由网站确认完成（插件发起请求，用户在网页核对 4 位代码），不再生成配对码，见 [platform-api.md](platform-api.md)。
+1. 打开 `PUBLIC_URL`，用管理员密码登录。
+2. 首次打开会弹出“登录 Google Fi”，在服务器内的浏览器里登录；成功后自动保存并读取卡片。
+3. 打开概览上的“通知”开关，填写自己的 Telegram 机器人 token，按链接在 Telegram 里接通自己；副卡联系人用邀请链接接通。同一个 token 不要同时给别的程序做 `getUpdates` 或 webhook。
+4. 点卡名设置限额、提醒阈值和联系人。主卡联系人接通后开始定时采集。
 
-Telegram 连接仅在基本设置的“连接设置”入口中以对话框打开，默认不弹出；弹窗只显示 Telegram 连接内容，不包含 Fi 账号、监控卡片或步骤计数。概览始终显示已有账号和添加入口。各账号的卡表默认展开，可手动折叠。点击卡名编辑限额、提醒阈值和联系人。已删除的卡可在概览底部恢复。Chrome 扩展旧的 `#accounts` 链接会打开概览。网页版设置机器人后，插件用后台配对码连接同一个机器人，再通过 Telegram 链接接通自己；副卡联系人仍通过邀请链接接通。配对成功只表示后台已连接；还需点“前往 Telegram 确认连接”，在完整绑定链接打开的聊天中点“开始”，确认身份后才显示已连接。主卡联系人接通后自动开始定时采集；副卡没有联系人不阻止采集，只是不给它发提醒。曾经成功采集过的后台一旦因配置未就绪而暂停，会开出“采集已暂停”事件并写明原因，恢复后自动关闭。 网页版没有基本设置页，Telegram 连接入口是概览页头的机器人 chip；插件的配对码生成入口随网页版基本设置一起移除，等待插件配对确认页补回。
+### 连接 Chrome 插件
 
-卡片连接状态按钮位于概览。副卡已连接显示绿色，悬停显示红色，点击后需二次确认；当前确认仅提示“断开连接功能待实现”，不发出断开请求，也不改变卡片状态。主卡行该格留空，不显示连接按钮。
-
-邀请链接 7 天有效、只能用一次；过期或换了 Telegram 账号时，在“联系人”页重新生成。同一个 bot token 不要同时给别的程序做 `getUpdates` 或 webhook，否则机器人收不到 `/start`。
-
-### Chrome 扩展共用机器人
-
-机器人 token 只在后台设置一次。插件不再粘贴相同 token，也不自行接收 Telegram 消息。
-
-1. 在受控网络内打开后台管理页面，生成插件配对码。配对码 10 分钟有效，只能兑换一次。
-2. 在插件中填写后台地址和配对码，完成连接。后台地址必须能从当前 Chrome 访问；使用 tailnet 地址时，电脑需要连接对应网络。
-3. 从插件生成新的 Telegram 连接链接，打开机器人并点“开始”。后台确认聊天身份后，插件下一轮同步会显示已连接。之前仅保存在插件本机的邀请需要重新生成。
-4. 副卡联系人仍通过各自的邀请链接接通。网页版已有的联系人保持独立，不会因为名称相同而自动绑定到插件。
-
-`/usage` 把获准访问的网页版与插件用量合成一份回复，不再按来源分标签，相同内容只显示一次。Chrome 退出或网络中断后，后台只保留最后同步摘要，不会继续采集插件所在电脑的 Fi 账号；以摘要里的“数据采集于”时间为准，不要用旧数据判断为刚采集成功。
-
-插件无法连接时先核对后台地址可达、配对码是否过期及中心连接错误。不要反复手动发送裸 `/start`：聊天绑定必须使用插件生成的完整链接。后台只运行一个接收进程，关闭旧网页标签页不等于停止另一个接收程序。
-
-后台管理 API 的 `GET /api/telegram/relay/clients` 列出已配对客户端的名称和最后同步时间；受控管理页面可用 `DELETE /api/telegram/relay/clients/:id` 解除配对。删除后该客户端的旧凭据立即失效，其他客户端不受影响。客户端凭据丢失或电脑不再使用时应解除对应配对。
-
-插件成功重新配对后会自动解除旧来源，防止机器人继续显示旧数据。新配对失败不会破坏现有连接；若出现“旧后台的连接尚未撤销”提示，新连接仍然可用，但需到原后台解除对应旧客户端。不要把这个提示当作旧来源已清理完成。
+在插件概览打开“托管”，填服务器地址并允许访问；在打开的网页上核对 4 位代码并确认。服务器须已设置机器人。网页概览的“托管”开关可查看已连接的插件、逐个断开或整体关闭。
 
 ## 登录维护
 
-- 失效时（页面红色提示“Google 登录失效”，管理员收到 Telegram 通知），在“设置”页点“登录 Google”，在弹出的浏览器里重新登录，点“登录完成”。
+- 失效时（页面红色提示“Google 登录失效”，管理员收到 Telegram 通知），网页概览的提示上点“重新登录”，在弹出的浏览器里登录，成功后自动完成。
 - 每轮采集都会把 Google 刷新后的 Cookie 写回数据库。不要把同一份登录态同时用在别的浏览器或另一个实例上：Google 会轮换会话 Cookie，旧副本可能随之失效。
 - 预置登录态（没有图形界面时）：
 
@@ -151,26 +132,9 @@ sqlite3 "file:./googlefi-monitor-$(date +%F).db?immutable=1" 'PRAGMA integrity_c
 
 ## 数据保留与清除
 
-**自动清理。** 用量历史与提醒记录保留 12 个月（常量 `RETENTION_DAYS`，`server/src/retention.ts`）。清理挂在服务已有的每分钟维护定时器上，启动后第一次触发即执行，之后每 24 小时一次；`serve` 和平台里每个租户都适用。只删超过期限的行：`samples`、`rounds`、`main_device_usage`、`events` 及其已处理的 `outbox` 记录。每张卡最新的一条读数、每个账号最新的采集轮次（含最新成功轮次）、待发送的通知及其事件不会被删，配置、联系人、登录态等其他数据不动。清理失败只记日志（`历史数据清理失败`），不影响过期检查和采集。扩展本机数据库不在此列。
-
-**清除某个平台用户的全部数据**（用户申请删除时，30 天内处理）。这是离线运维命令，会永久删除数据：
-
-1. 先备份，见上一节和 home-lab 的 `production.md`。
-2. 停掉平台（Deployment 副本数设 0），用临时 Pod 或同一数据卷执行命令；服务运行中不要执行。
-3. 先看将删除什么（默认 dry-run，不删除）：
-
-   ```bash
-   HOSTING_ENVIRONMENT=production PLATFORM_DATA_ROOT=/data/platform ADMIN_EMAILS=... \
-     node server/src/cli.ts purge-tenant user@example.com
-   ```
-
-4. 确认无误后加 `--confirm` 真正删除：该用户的租户目录（租户 SQLite 与 Google 登录 profile）、登录会话、登录账号与用户记录、白名单条目、成员资料和标签；`registry.sqlite` 中的租户登记与机器人占用一并删除。
-5. `ADMIN_EMAILS` 里的管理员邮箱会被拒绝；找不到该邮箱会报错。
-6. 恢复服务。移出白名单本身不会删除数据，必须单独执行本命令。
+**自动清理。** 用量历史与提醒记录保留 12 个月（常量 `RETENTION_DAYS`，`server/src/retention.ts`）。清理挂在服务已有的每分钟维护定时器上，启动后第一次触发即执行，之后每 24 小时一次；对服务器数据库适用。只删超过期限的行：`samples`、`rounds`、`main_device_usage`、`events` 及其已处理的 `outbox` 记录。每张卡最新的一条读数、每个账号最新的采集轮次（含最新成功轮次）、待发送的通知及其事件不会被删，配置、联系人、登录态等其他数据不动。清理失败只记日志（`历史数据清理失败`），不影响过期检查和采集。扩展本机数据库不在此列。
 
 ## 监控
-
-每个环境各自对接自己的 Prometheus 和 Grafana：测试环境（Tailscale 内网的 `home-lab-test` 集群）和生产环境（prod-node 上的生产集群，公网域名 `googlefi.panghuli.tech`）互不抓取、互不共用看板。
 
 ### 暴露方式
 
@@ -207,7 +171,7 @@ sqlite3 "file:./googlefi-monitor-$(date +%F).db?immutable=1" 'PRAGMA integrity_c
 | `googlefi_incidents_open{type}` | 未关闭的事件数，按事件类型 |
 | `googlefi_disconnected` / `googlefi_action_state{state}` | 下线功能未上线：前者恒为 0，后者恒为 `none` |
 
-没有登录会话或失败登录计数：服务本身没有账号体系，登录态只有 `googlefi_login_ok`。
+没有管理员登录相关的指标；Google 登录态见 `googlefi_login_ok`。
 
 ### 告警
 
@@ -226,15 +190,9 @@ sqlite3 "file:./googlefi-monitor-$(date +%F).db?immutable=1" 'PRAGMA integrity_c
 
 抓取目标整个消失（Deployment 被删）时 `up` 没有序列，这些规则不会触发；是否加 `absent()` 规则取决于该环境是否一定部署了本服务。
 
-### 各环境怎么套用
+### 套用示例清单
 
-`deploy/` 是示例，不绑定任何集群：`kubectl kustomize deploy` 渲染出 ServiceMonitor、PrometheusRule 和仪表盘 ConfigMap（`grafana_dashboard: "1"`，Grafana sidecar 按这个标签加载）。`deploy/kubernetes/deployment-ops-port.yaml` 是 Deployment / Service 增加 `metrics` 端口的写法。各环境按下表调整后放进自己的 GitOps 仓库：
-
-| 项 | 测试环境 | 生产环境 |
-|---|---|---|
-| Prometheus 发现 | 不要求标签，抓取所有命名空间的 ServiceMonitor、PrometheusRule | 同左 |
-| 告警级别 | `severity` 改成 `info`，Alertmanager 丢弃，只在 Prometheus / Grafana 里看 | 保持 `warning` / `critical`，走既有路由 |
-| 看板 | 放进 `monitoring` 命名空间，sidecar 加载 | 同左，用生产自己的 Grafana |
+`deploy/` 是示例，不绑定任何集群：`kubectl kustomize deploy` 渲染出 ServiceMonitor、PrometheusRule 和仪表盘 ConfigMap（`grafana_dashboard: "1"`，Grafana sidecar 按这个标签加载）。`deploy/kubernetes/deployment-ops-port.yaml` 是 Deployment / Service 增加 `metrics` 端口的写法。按自己环境调整告警级别和命名空间。
 
 Grafana 看板：`deploy/grafana/googlefi-monitor.json`，数据源用变量 `datasource`，导入时选该环境的 Prometheus。面板：服务可用、采集运行、各账号登录态、完整列表核验、各卡用量占比与累计、采集成功率与时延、各卡状态、通知队列与失败、未关闭事件、进程内存 / CPU / 事件循环。
 
@@ -246,17 +204,8 @@ Grafana 看板：`deploy/grafana/googlefi-monitor.json`，数据源用变量 `da
 
 如果列表中出现多张主卡、账号绑定不同或旧设备仍存在，程序不会自动合并，请先核实账号及卡列表。新出现的纯流量副卡仍需扫描后配置，不会继承主卡或其他副卡的联系人和限额。
 
-## 从独立机器人接入迁移
-
-升级后台和扩展后，让后台成为该机器人的唯一消息接收端，并用配对码连接插件。不要把 token 从后台迁移到插件，也不要同时运行仍然直接轮询 Telegram 的旧版扩展。迁移前备份两端数据库；本地采集历史不上传，只有配对完成后的联系人摘要进入中心。
-
-`export-telegram-token` 会导出并移除后台 token，不用于共用机器人配置。已经执行过该命令时，需要重新在后台设置机器人 token，然后再给插件配对。整个过程中不要把 token 粘贴到聊天、Issue 或日志。
-
 ## 升级与回滚
 
-- 部署走 GitOps：改 home-lab 里的镜像 tag 再由 Flux 应用，直接给 Deployment 执行 `set image` 不是持久做法，会被覆盖。
-- 同一个机器人 token 同一时刻只能有一个轮询者，否则 Telegram 返回 409；升级时先让旧进程退出，生产应使用独立于测试的官方机器人。单副本加 `Recreate` 策略即为此。
 - 升级前先取得一致性备份，保存到数据卷之外并校验可打开。备份含 Google 登录态和机器人 token，只放受控位置，不提交仓库，不打印内容。
-- 版本若改过数据库 schema，只退镜像不恢复升级前的备份不构成可靠回滚；回滚会丢失升级后新增的数据，故障版本的数据库副本应保留用于排查。
-
-镜像构建、节点导入、GitOps 推送、生产数据库备份恢复和 Pod 切换按发布授权执行；本文只记录原则，不代表这些生产变更已经执行。
+- 同一个机器人 token 同一时刻只能有一个轮询者，否则 Telegram 返回 409；升级时让旧进程先退出，不要同时运行两个实例。
+- 版本若改过数据库结构，只退程序版本而不恢复升级前的备份不构成可靠回滚；故障版本的数据库副本应保留用于排查。

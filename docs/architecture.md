@@ -1,6 +1,6 @@
 # 架构
 
-> 本文描述采集、解析、规则、联系人与 Telegram 这些共用核心，以及 `serve` 单用户入口和本机扩展。托管平台（Google 登录、白名单、租户隔离、网站确认配对）见 [hosting.md](hosting.md)、[platform-api.md](platform-api.md)、[platform-auth.md](platform-auth.md)；下文「安全」中“网站本身没有登录”只适用于 `serve`。
+> 本文描述采集、解析、规则、联系人与 Telegram 这些共用核心，以及自建服务器 `serve` 和本机扩展。管理员登录与部署见 [operations.md](operations.md)。仓库里的多用户平台代码已停用（#103 删除）。
 
 ## 范围
 
@@ -142,7 +142,7 @@ Telegram 临时错误（网络、429、5xx）按 30 秒起、翻倍、最长 1 �
 - `telegram_offset`、邀请绑定和 `telegram_replies` 中待发回复在同一 SQLite 事务中更新，并在下一次轮询确认进度前落盘。已处理的更新按 `update_id` 去重；回复分段发送并逐段落盘，临时失败保留到下次唤醒，永久失败结束重试。`/usage` 在实际发送前按当前权限重新生成，撤销绑定后不会继续发送旧用量。
 - Telegram 不提供 `sendMessage` 的幂等键。如果进程恰好在 Telegram 已接收消息、而本地尚未确认时退出，重试可能产生一条重复消息；不宣称跨网络与本地数据库恰好一次发送。卡片事件去重和已落盘的已发送记录继续复用原发件箱。
 - 更换 token 会取消旧邀请和待发提醒、清空聊天绑定、已验证用户名、接收进度及回复队列，必须重新邀请。保存相同 token 不清空绑定。配置、收消息和发件箱共用本机互斥锁，避免处理旧机器人更新时切换身份。
-- `PUT /api/telegram/enabled {enabled}` 控制通知，关闭时保留 token 和联系人并停轮询与发送。托管状态 `browser_hosting_enabled=1` 则清除本机采集、维护和 Telegram 闹钟；已排队的本机事件也不发送。托管由平台机器人负责，官方 token 不进入插件。
+- `PUT /api/telegram/enabled {enabled}` 控制通知，关闭时保留 token 和联系人并停轮询与发送。托管状态 `browser_hosting_enabled=1` 则清除本机采集、维护和 Telegram 闹钟；已排队的本机事件也不发送。托管时由服务器上配置的机器人负责通知。
 - 群聊和超级群邀请不会兑换绑定，机器人离开群聊；只有私聊参与邀请与用量查询。真正的权限只来自邀请兑换的 `chat_id`。
 - 管理员就是主卡的联系人。
 - 联系人在页面上创建（名称 + 关联的副卡），`chat_id` 只能由邀请链接写入：页面生成 `https://t.me/<机器人>?start=<令牌>`，对方点开按 Start，机器人收到 `/start <令牌>` 后把该会话绑定到联系人并回复确认。页面在有邀请等待时每 3 秒刷新状态。
