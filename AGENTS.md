@@ -9,6 +9,7 @@
 - 日志和页面不输出 Cookie、bot token、完整 SIM ID、手机号。
 - 提交前：`npm run lint && npm run typecheck && npm test && npm run build`。
 - 注释只写“为什么”和不写就会被改错的约束。
+- 语言：代码和代码注释只用英文（界面给用户看的文字不受此限）；Issue、PR 与 issue 模板用中英双语。
 
 ## Chrome 扩展本地构建与验收
 
