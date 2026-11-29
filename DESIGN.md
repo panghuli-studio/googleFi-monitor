@@ -69,7 +69,7 @@
 
 ## 自建服务器登录
 
-原型 `docs/design/mockups/selfhost/login.html`（`?state=` 切换状态，`?theme=` 切换深浅）。沿用平台登录的品牌卡片。首次启动设置管理员密码，之后只用密码登录，不提供 Google 登录，也不做人机验证。页头用图标按钮退出登录。2026-11-29 认可，实现为 `web/src/components/server-gate.tsx`。
+原型 `docs/design/mockups/selfhost/login.html`（`?state=` 切换状态，`?theme=` 切换深浅）。沿用平台登录的品牌卡片。管理员密码在部署时设定，网页只有登录（2026-11-30 取消首次设置页），不提供 Google 登录，也不做人机验证。页头用图标按钮退出登录。2026-11-29 认可，实现为 `web/src/components/server-gate.tsx`。
 
 ### 插件连接自建服务器
 
