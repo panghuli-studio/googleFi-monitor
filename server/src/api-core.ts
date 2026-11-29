@@ -493,6 +493,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
       return c.json({ error: `无法启动登录浏览器：${errorMessage(err)}` }, 500);
     }
   });
+  app.get("/api/login/status", async (c) => c.json({ signedIn: (await login.current()?.signedIn()) ?? false }));
   app.post("/api/login/finish", async (c) => {
     try {
       await login.finish();

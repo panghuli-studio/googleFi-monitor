@@ -50,6 +50,10 @@ const adminSections = [
 const needsAttention = (id: string, state: AppState) =>
   id === "overview" && (state.accounts.some((a) => a.loginOk === false) || state.cards.some((c) => c.status === "unavailable"))
 
+const OFFERED = "googlefi-login-offered"
+const alreadyOffered = () => { try { return sessionStorage.getItem(OFFERED) === "1" } catch { return false } }
+const rememberOffered = () => { try { sessionStorage.setItem(OFFERED, "1") } catch { /* private mode: the dialog may reappear after a reload */ } }
+
 export default function Page() {
   return <PlatformGate><Dashboard /></PlatformGate>
 }
@@ -68,6 +72,13 @@ function Dashboard() {
     if (opts?.cardId) setFocus({ cardId: opts.cardId, nonce: Date.now() })
   }
   const [loginOpen, setLoginOpen] = useState(false)
+  // First use opens the sign-in by itself, once per tab; closing it must not bring it back.
+  const [offered, setOffered] = useState(false)
+  if (selfHosted && state && state.accounts.length === 0 && !offered && !/^\/pair/.test(tab)) {
+    setOffered(true)
+    if (!alreadyOffered()) setLoginOpen(true)
+  }
+  useEffect(() => { if (offered) rememberOffered() }, [offered])
   const [scanResult, setScanResult] = useState<ScanResult | null>(null)
   const [scanning, setScanning] = useState(false)
   const [collecting, setCollecting] = useState(false)
@@ -188,6 +199,7 @@ function Dashboard() {
                   addAccount={() => setLoginOpen(true)}
                   toolbar={selfHosted ? <WebToolbar state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} /> : undefined}
                   scanAccount={selfHosted ? (accountId) => void scan(accountId) : undefined}
+                  signIn={selfHosted ? () => setLoginOpen(true) : undefined}
                 />
               </TabsContent>
               {state.telegram.enabled && (
