@@ -5,6 +5,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Duplex } from "node:stream";
 import { HostingPlatform, platformDataDirectory } from "./platform.ts";
+import { purgeTenant } from "./purge-tenant.ts";
 import { createPlatformAuth } from "./platform-auth.ts";
 import type { PlatformProfile } from "./platform-contract.ts";
 import { createApp } from "./api.ts";
@@ -198,6 +199,21 @@ function exportTelegramToken() {
   console.error("已从服务器移除这个 token。请重启服务，让它不再使用这个机器人，再把上面的 token 粘贴到扩展里。");
 }
 
+/** Prints what would be deleted for one platform user; deletes only with --confirm. Stop the platform and back up first. */
+function purgeTenantCommand(email: string | undefined, confirm: boolean) {
+  const profiles = JSON.parse(readFileSync(new URL("../../config/hosting-environments.json", import.meta.url), "utf8")) as Record<string, PlatformProfile>;
+  const environment = process.env.HOSTING_ENVIRONMENT;
+  if (environment !== "test" && environment !== "production") throw new Error("HOSTING_ENVIRONMENT 必须显式设为 test 或 production");
+  const root = process.env.PLATFORM_DATA_ROOT;
+  if (!root) throw new Error("请配置 PLATFORM_DATA_ROOT");
+  if (!email) throw new Error("用法：cli.ts purge-tenant <email> [--confirm]");
+  const { plan, deleted } = purgeTenant({ dataDir: platformDataDirectory(root, profiles[environment]), email, adminEmails: process.env.ADMIN_EMAILS ?? "", confirm });
+  console.log(`${deleted ? "已删除" : "将删除（dry-run，加 --confirm 才执行）"}：${plan.email}`);
+  console.log(`租户目录：${plan.tenantDir ?? "无"}（${plan.tenantFiles} 个文件，含租户数据库与 Google 登录 profile）`);
+  console.log(`白名单：${plan.allowlist ? "有" : "无"}；成员资料：${plan.profile ? "有" : "无"}；标签 ${plan.tags} 个`);
+  console.log(`登录用户 ${plan.users} 个；会话 ${plan.sessions} 个；登录账号记录 ${plan.accounts} 个`);
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 const commands: Record<string, () => Promise<void> | void> = {
   serve,
@@ -206,11 +222,12 @@ const commands: Record<string, () => Promise<void> | void> = {
   status,
   backup: () => backup(args[0]),
   "export-telegram-token": exportTelegramToken,
+  "purge-tenant": () => purgeTenantCommand(args.find((a) => !a.startsWith("--")), args.includes("--confirm")),
   "import-storage-state": () => importStorageState(args.find((a) => !a.startsWith("--")), !args.includes("--no-verify")),
 };
 const run = commands[cmd ?? ""];
 if (!run) {
-  console.error("用法：cli.ts serve-platform | serve | collect | status | backup <file> | export-telegram-token | import-storage-state <file> [--no-verify]");
+  console.error("用法：cli.ts serve-platform | serve | collect | status | backup <file> | purge-tenant <email> [--confirm] | export-telegram-token | import-storage-state <file> [--no-verify]");
   process.exit(2);
 }
 Promise.resolve(run()).catch((err) => {
