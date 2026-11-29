@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -148,6 +148,20 @@ export class LoginSession {
   touch() {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => this.onIdle(), IDLE_TIMEOUT_MS);
+  }
+
+  /** Whether the Google login cookie has appeared. The running Firefox locks cookies.sqlite exclusively, so this reads a copy. */
+  async signedIn(): Promise<boolean> {
+    const peek = await mkdtemp(join(this.profileDir, "peek-"));
+    try {
+      for (const suffix of ["", "-wal"]) await copyFile(join(this.profileDir, `cookies.sqlite${suffix}`), join(peek, `cookies.sqlite${suffix}`)).catch(() => {});
+      return storageStateFromFirefoxCookies(join(peek, "cookies.sqlite")).cookies.some((c) => c.name === "SID");
+    } catch {
+      // No database yet, or copied mid-write: the next poll tries again.
+      return false;
+    } finally {
+      await rm(peek, { recursive: true, force: true });
+    }
   }
 
   /** Stops Firefox so it flushes cookies, then reads them from the profile. */

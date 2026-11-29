@@ -64,11 +64,31 @@ function recMark(c, a) {
 }
 
 const needsAttention = (k) => (k === "usage" ? S.get("health") === "login" || (hasData() && S.get("health") === "collect") : k === "settings" ? tgState() !== "ok" : false);
+// The web shares the extension's header and navigation; sign-out is its only addition.
+const LOGOUT_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>';
 function shell(body) {
   const r = route();
-  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong>${isWeb() ? "" : `<span class="muted sm">0.1.0</span>`}</div><div class="row hbtns"><span class="muted sm hide-sm">${t("demo")}</span>${isWeb() ? `<button class="btn icon ghost" data-act="scan-cards" aria-label="${t("tip.scanCards")}" data-tip-id="scan_cards">${ic("scansearch")}</button>` : ""}${themeMenu()}</div></header>
-  <div class="layout"><nav class="nav" aria-label="主导航">${navRoutes.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}<a class="tab faqlink" href="#/faq" ${r === "faq" ? 'aria-current="page"' : ""} aria-label="${t("nav.faq")}" data-tip-id="faq">${ic("circlehelp")}</a></nav><main class="main" id="main">${body}</main></div>`;
+  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row hbtns"><span class="muted sm hide-sm">${t("demo")}</span>${themeMenu()}${isWeb() ? `<button class="btn icon ghost" aria-label="退出登录" title="退出登录">${LOGOUT_ICON}</button>` : ""}</div></header>
+  <div class="layout"><nav class="nav" aria-label="主导航">${[...navRoutes, "faq"].map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${k !== "faq" && needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}</nav><main class="main" id="main">${body}</main></div>`;
 }
+
+// Both surfaces share one overview toolbar. In the extension the switch means "let my server collect";
+// on the web (the server itself) it means "serve connected extensions".
+const webHostSwitch = () => {
+  if (!isWeb()) return "";
+  const on = S.get("hosting") === "on";
+  return `<div class="row hostquick"><button type="button" role="switch" class="sw" id="hq" data-web-host aria-checked="${on}" aria-labelledby="hq-l" data-tip-id="${on ? "host_sw_on" : "host_sw_off"}"><i></i></button><label id="hq-l" for="hq" class="sm">托管</label></div>`;
+};
+function webHostDialog() {
+  if (S.get("hosting") !== "on") {
+    const d = openDialog(`<form method="dialog" class="stack"><h2>开启托管</h2><p class="muted sm">在插件里打开「托管」，填这台服务器的地址，再回到这里确认。</p><div class="field"><label class="sm" for="wa">服务器地址</label><input id="wa" class="inp" readonly value="https://fi.example.net" style="width:100%"></div><button type="button" class="link sm" data-demo-pair style="width:fit-content">（原型：模拟插件连接成功）</button><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel">${t("close")}</button></div></form>`);
+    d.querySelector("[data-demo-pair]").addEventListener("click", () => { d.close(); S.set({ hosting: "on" }); render(); });
+    return;
+  }
+  const d = openDialog(`<form method="dialog" class="stack"><h2>关闭托管？</h2><p class="muted sm">已连接的插件会停在最后一次的数据。</p>${["办公室电脑", "家里电脑"].map((n) => `<div class="row between"><span>${n}</span><button type="button" class="btn sm32">断开</button></div>`).join("")}<div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" autofocus>${t("cancel")}</button><button class="btn primary" value="ok">关闭托管</button></div></form>`);
+  d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") setTimeout(() => { S.set({ hosting: "off" }); render(); }, 0); });
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-web-host]")) webHostDialog(); });
 
 /* ---------- 概览 ---------- */
 const ICON = { ok: "", warn: "▲ ", bad: "▲ " };
@@ -204,17 +224,17 @@ function chartKey(e) {
 }
 function usage() {
   const busy = S.get("busy");
-  const addBtn = `<button class="btn icon" data-act="add-acct" aria-label="${t("acct.add")}" title="${t("acct.add")}" ${busy === "2" || accounts().length >= MAX_ACCOUNTS ? "disabled" : ""}>${ic("plus")}</button>`;
+  const addBtn = `<button class="btn" data-act="add-acct" ${busy === "2" || accounts().length >= MAX_ACCOUNTS ? "disabled" : ""}>${ic("plus")}<span>添加 Fi 账号</span></button>`;
   if (!hasData()) {
     const s = S.get("setup");
     const state = s === "checking" ? `<span class="row" role="status"><span class="spin"></span>${t("set.s1.checking")}</span>` : s === "waiting" ? `<span class="row" role="status"><span class="spin"></span>${t("set.s1.waiting")}</span>` : s === "scanning" ? `<span class="row" role="status"><span class="spin"></span>${t("set.s2.scanning")}</span>` : s === "failed" ? `<div class="banner" role="alert"><span aria-hidden="true">!</span><p class="grow" style="color:var(--fg)">${t("set.s1.failed")}</p></div>` : "";
-    return `<div class="row between" style="justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1><div class="row hleft">${alertChip()}</div>${addBtn}</div><section class="group empty"><h2>${t("usage.empty.t")}</h2>${state}</section>`;
+    return `<div class="row between" style="justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1><div class="row hleft">${webHostSwitch()}${alertChip()}</div>${addBtn}</div><section class="group empty"><h2>${t("usage.empty.t")}</h2>${state}</section>`;
   }
   const worst = sorted().find((c) => level(c) !== "ok");
   const nc = noContact();
   const accts = accounts();
   const ca = accts.find((a) => a.id === chartAcct) ?? accts[0];
-  return `<div class="row between" style="flex-wrap:wrap;justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1><div class="row hleft">${alertChip()}</div>
+  return `<div class="row between" style="flex-wrap:wrap;justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1><div class="row hleft">${webHostSwitch()}${alertChip()}</div>
     <div class="row">${hostedLock() ? `<span class="meta" role="img" data-tip-id="hosted" aria-label="${t("tip.hosted")}">${ic("server")}</span>` : ""}${busy === "2" ? `<span class="row sm muted" role="status"><span class="spin"></span>${t("acct.waiting")}</span>` : ""}${addBtn}</div></div>
   ${healthBanner()}
   ${worst || nc.length || S.get("health") === "ok" ? `<section class="group row" style="flex-wrap:wrap;gap:var(--s3)" aria-label="状态">${worst ? `<span class="badge ${level(worst)}">${ICON[level(worst)]}${t("usage.warn", { name: esc(worst.name), p: pct(worst) })}</span>` : S.get("health") === "ok" ? `<span class="badge ok">✓ ${t("usage.ok")}</span>` : ""}${nc.length ? `<span class="badge warn"><span tabindex="0" data-tip-id="no_contact">${t("usage.nocontact", { n: nc.length })}</span><a class="link badgeplus" href="#/contacts" aria-label="${t("pop.nocontact.cta")}" data-tip-id="go_add">${ic("plus")}</a></span>` : ""}</section>` : ""}

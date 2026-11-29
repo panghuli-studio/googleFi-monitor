@@ -26,7 +26,7 @@ function head() {
   return `<header class="row between"><div class="row" style="min-width:0"><span class="brand-icon pop-brand" aria-hidden="true">◉</span><div style="min-width:0"><h1>${t("app")}</h1><p class="sm muted" role="status" aria-live="polite">${sub}</p></div></div>${S.running() ? headAction() : ""}</header>`;
 }
 function footer() {
-  return `<footer class="popfoot"><a class="footicon" href="${goto("#/usage")}" aria-label="${t("pop.openOverview")}" title="${t("pop.openOverview")}">${ic("settings")}</a><span class="muted">V 0.1.0</span></footer>`;
+  return `<footer class="popfoot"><a class="footicon" href="${goto("#/usage")}" aria-label="${t("pop.openOverview")}" title="${t("pop.openOverview")}">${ic("settings")}</a><span class="muted ver">V 0.1.0</span><a class="feedback" href="https://github.com/panghuli-studio/googleFi-monitor/issues/new/choose" target="_blank" rel="noopener">问题反馈</a></footer>`;
 }
 function setupView() {
   const s = S.get("setup");

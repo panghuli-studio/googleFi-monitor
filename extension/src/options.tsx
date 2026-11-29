@@ -14,6 +14,7 @@ import { ContactsTab } from "@/components/contacts-tab";
 import { EventsTab } from "@/components/events-tab";
 import { ScanDialog } from "@/components/scan-dialog";
 import { PluginToolbar } from "./plugin-toolbar";
+import { APP_VERSION } from "@/lib/links";
 import { isFaqHash } from "@/lib/faq-route";
 import { api, useAppState, type AppState, type ScanResult } from "@/lib/api";
 import type { CardFocus, GoTo } from "@/lib/usage-view";
@@ -136,7 +137,7 @@ export function Options() {
             ◉
           </span>
           <strong className="text-lg">Google Fi Monitor</strong>
-          <span className="text-[0.8125rem] text-muted-foreground">0.1.0{state?.environment ? ` · ${state.environment.label}` : ""}</span>
+          <span className="text-[0.8125rem] text-muted-foreground">{APP_VERSION}{state?.environment ? ` · ${state.environment.label}` : ""}</span>
         </div>
         <AppearanceMenu mode={theme} onChange={setTheme} />
       </header>

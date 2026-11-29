@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, ExternalLink, LoaderCircle, Plus, Send, Server } from "lucide-react";
+import { ArrowLeftRight, ExternalLink, LoaderCircle, Plus, Server } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { TelegramStep } from "@/components/telegram-step";
+import { NotifySwitch } from "@/components/notify-switch";
 import { IconButton, IconTip } from "@/components/icon-tip";
 import { api, ApiError, type AppState } from "@/lib/api";
 
@@ -40,11 +40,8 @@ export function PluginToolbar({
   telegramError?: string | null;
   addAccount: () => void;
 }) {
-  const [dialog, setDialog] = useState<
-    "hosting" | "hostingOff" | "notify" | "settings" | "off" | null
-  >(null);
+  const [dialog, setDialog] = useState<"hosting" | "hostingOff" | null>(null);
   const [address, setAddress] = useState("");
-  const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [pair, setPair] = useState<PairRequest | null>(null);
   const [pairError, setPairError] = useState<string | null>(null);
@@ -55,10 +52,6 @@ export function PluginToolbar({
     : state.hosting?.snapshot?.accounts.some((a) => a.loginOk === false)
       ? "bg-(--warn-bg) text-(--warn)"
       : "bg-(--ok-bg) text-(--ok)";
-  useEffect(() => {
-    if (notificationRequest)
-      setDialog(state.telegram.configured ? "settings" : "notify");
-  }, [notificationRequest, state.telegram.configured]);
   useEffect(() => {
     if (!pair) return;
     let stopped = false;
@@ -95,7 +88,6 @@ export function PluginToolbar({
     setPair(null);
     setPairError(null);
     setDialog(null);
-    setToken("");
   };
   const connect = async () => {
     setBusy(true);
@@ -118,40 +110,6 @@ export function PluginToolbar({
     setBusy(true);
     try {
       await api("/api/browser/hosting", { method: "PUT", body: { enabled: false } });
-      setDialog(null);
-      refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const mainConnected = state.contacts.some(
-    (contact) => contact.isMain && contact.connected,
-  );
-  const direct =
-    (state.telegram as typeof state.telegram & { transport?: string })
-      .transport === "direct";
-  const save = async () => {
-    setBusy(true);
-    try {
-      if (dialog === "off")
-        await api("/api/telegram/enabled", {
-          method: "PUT",
-          body: { enabled: false },
-        });
-      else {
-        if (token.trim())
-          await api("/api/telegram/token", {
-            method: "PUT",
-            body: { token: token.trim() },
-          });
-        await api("/api/telegram/enabled", {
-          method: "PUT",
-          body: { enabled: true },
-        });
-      }
-      setToken("");
       setDialog(null);
       refresh();
     } catch (error) {
@@ -192,77 +150,15 @@ export function PluginToolbar({
               <IconButton tip="hd_change" size="icon" icon={<ArrowLeftRight />} onClick={() => openHosting("hosting")} />
             </div>
           )}
-          {!hosted && <div className="flex items-center gap-2">
-            <Label className="flex items-center gap-2 text-[0.8125rem] font-normal">
-              <IconTip
-                id={
-                  state.telegram.enabled && state.telegram.configured
-                    ? "notify_on"
-                    : "notify_off"
-                }
-                label="通知"
-                render={
-                  <Switch
-                    checked={
-                      state.telegram.enabled && state.telegram.configured
-                    }
-                    onCheckedChange={() =>
-                      setDialog(
-                        state.telegram.enabled && state.telegram.configured
-                          ? "off"
-                          : "notify",
-                      )
-                    }
-                  />
-                }
-              />
-              通知
-            </Label>
-            {state.telegram.enabled && state.telegram.configured && (
-              <IconTip
-                id={telegramError ? "tg_error" : mainConnected ? "tg_ok" : "tg_pending"}
-                label={null}
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={
-                      telegramError
-                        ? "bg-(--bad-bg) text-(--bad)"
-                        : !state.telegram.configured || !mainConnected
-                          ? "bg-(--warn-bg) text-(--warn)"
-                          : "bg-(--ok-bg) text-(--ok)"
-                    }
-                    onClick={() => {
-                      if (mainConnected && !telegramError) {
-                        void api("/api/telegram/test", {
-                          method: "POST",
-                          body: {
-                            contactKey: state.contacts.find(
-                              (contact) => contact.isMain,
-                            )?.key,
-                          },
-                        }).then(
-                          () => toast.success("测试消息已提交发送"),
-                          (error) =>
-                            toast.error(
-                              error instanceof Error
-                                ? error.message
-                                : String(error),
-                            ),
-                        );
-                      } else setDialog("settings");
-                    }}
-                  />
-                }
-              >
-                <Send className="size-4" />
-                {state.telegram.botUsername
-                  ? `@${state.telegram.botUsername}`
-                  : "连接机器人"}
-              </IconTip>
-            )}
-          </div>}
+          {!hosted && <NotifySwitch
+            state={state}
+            refresh={refresh}
+            telegramError={telegramError}
+            openRequest={notificationRequest}
+            on={state.telegram.enabled && state.telegram.configured}
+            canManage={(state.telegram as typeof state.telegram & { transport?: string }).transport === "direct"}
+            setEnabled={(enabled) => api("/api/telegram/enabled", { method: "PUT", body: { enabled } })}
+          />}
         </div>
         {!hosted && (
           <Button
@@ -283,23 +179,15 @@ export function PluginToolbar({
         }}
       >
         <DialogContent
-          showCloseButton={dialog === "settings"}
+          showCloseButton={false}
           className="rounded-[20px] sm:max-w-sm"
         >
           <DialogHeader>
             <DialogTitle>
-              {dialog === "hosting"
-                ? hosted ? "更换服务器" : "开启托管"
-                : dialog === "hostingOff"
-                  ? "关闭托管？"
-                  : dialog === "off"
-                  ? "关闭通知"
-                  : dialog === "settings"
-                    ? "通知设置"
-                    : "开启通知"}
+              {dialog === "hostingOff" ? "关闭托管？" : hosted ? "更换服务器" : "开启托管"}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              {dialog === "hosting" || dialog === "hostingOff" ? "连接你的服务器" : "配置 Telegram 通知"}
+              连接你的服务器
             </DialogDescription>
           </DialogHeader>
           {dialog === "hosting" ? (
@@ -389,68 +277,7 @@ export function PluginToolbar({
                 </Button>
               </DialogFooter>
             </>
-          ) : dialog === "off" ? (
-            <>
-              <p className="text-sm text-muted-foreground">
-                不再发送任何 Telegram 提醒，联系人和设置都保留。
-              </p>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setDialog(null)}>
-                  取消
-                </Button>
-                <Button disabled={!direct || busy} onClick={() => void save()}>
-                  关闭通知
-                </Button>
-              </DialogFooter>
-            </>
-          ) : dialog === "settings" ? (
-            <TelegramStep
-              state={state}
-              refresh={refresh}
-              onReplace={() => setDialog("notify")}
-            />
-          ) : (
-            <>
-              <Field>
-                <FieldLabel htmlFor="bot-token">机器人 token</FieldLabel>
-                <Input
-                  id="bot-token"
-                  type="password"
-                  placeholder="123456:ABC…"
-                  spellCheck={false}
-                  autoComplete="off"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                />
-                <a
-                  className="text-sm text-primary underline"
-                  href="https://t.me/BotFather"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  在 BotFather 创建 ↗
-                </a>
-              </Field>
-              <p className="text-sm text-muted-foreground">
-                开启后，用量达到提醒阈值或限额时，通过这个机器人通知联系人。
-              </p>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setDialog(null)}>
-                  取消
-                </Button>
-                <Button
-                  disabled={
-                    !direct ||
-                    busy ||
-                    (!token.trim() && !state.telegram.configured)
-                  }
-                  onClick={() => void save()}
-                >
-                  开启
-                </Button>
-              </DialogFooter>
-            </>
-          )}
+          ) : null}
         </DialogContent>
       </Dialog>
     </>

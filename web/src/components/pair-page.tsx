@@ -18,7 +18,7 @@ const RESULT: Record<Exclude<Outcome, "gone">, string> = { approved: "插件已�
 const GONE = "连接请求已过期，请在插件里重新开启托管"
 
 /** 插件打开 `#/pair?id=…`，在这里核对代码后确认或拒绝；读取和登录都不会自动批准。 */
-export function PairPage({ id }: { id: string }) {
+export function PairPage({ id, doneHref }: { id: string; doneHref: string }) {
   const { mutate } = useSWRConfig()
   const { data, error } = useSWR(`/api/pair/${id}`, (path: string) => api<PairRequest>(path), { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false })
   const [outcome, setOutcome] = useState<Outcome | null>(null)
@@ -41,7 +41,7 @@ export function PairPage({ id }: { id: string }) {
     return (
       <section className={CARD}>
         <h1 className="text-2xl font-semibold">{RESULT[result]}</h1>
-        <Button variant="outline" className="w-fit rounded-full" nativeButton={false} render={<a href="#hosting" />}>查看已连接的插件</Button>
+        <Button variant="outline" className="w-fit rounded-full" nativeButton={false} render={<a href={doneHref} />}>{doneHref === "#hosting" ? "查看已连接的插件" : "回到概览"}</Button>
       </section>
     )
   }

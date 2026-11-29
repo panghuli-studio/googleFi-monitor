@@ -658,3 +658,8 @@ dialog .remote { aspect-ratio: 16 / 10; border-radius: 11.2px; }
 .choice .tokrow { display: flex; flex-direction: column; gap: var(--s1); margin-top: var(--s1); }
 .choice .tokrow[hidden] { display: none; }
 .choice .tokrow .inp { width: 100%; }
+
+/* Popup footer: equal side columns keep the version centred. */
+.popfoot { display: grid; grid-template-columns: 1fr auto 1fr; }
+.popfoot > :first-child { justify-self: start; }
+.popfoot .feedback { justify-self: end; display: inline-flex; align-items: center; min-height: 28px; }
