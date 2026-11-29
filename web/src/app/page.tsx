@@ -20,7 +20,7 @@ import { IconButton, IconTip } from "@/components/icon-tip"
 import { EventsTab } from "@/components/events-tab"
 import { HostingPage } from "@/components/hosting-page"
 import { PairPage } from "@/components/pair-page"
-import { ServerSignOut } from "@/components/server-gate"
+import { ServerSignOut, useServerAuth } from "@/components/server-gate"
 import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
@@ -54,6 +54,8 @@ export default function Page() {
 
 function Dashboard() {
   const platform = usePlatform()
+  const { data: serverAuth } = useServerAuth()
+  const hostsPlugins = Boolean(platform || serverAuth)
   const { data: state, error, mutate } = useAppState()
   const [tab, selectTab] = useHashTab()
   const [focus, setFocus] = useState<CardFocus | null>(null)
@@ -110,7 +112,7 @@ function Dashboard() {
   }
 
   const inAdmin = Boolean(platform?.user?.admin) && tab.startsWith("admin")
-  const visible = inAdmin ? adminSections : sections.filter((s) => (s.id !== "contacts" || !state || state.telegram.enabled) && (s.id !== "hosting" || platform))
+  const visible = inAdmin ? adminSections : sections.filter((s) => (s.id !== "contacts" || !state || state.telegram.enabled) && (s.id !== "hosting" || hostsPlugins))
   const pairId = /^\/pair\?id=([a-f0-9]{48})$/.exec(tab)?.[1]
   const current = visible.find((s) => s.id === tab) ?? visible[0]
   const navItems = visible.filter((s) => s.id !== "faq")
@@ -178,7 +180,7 @@ function Dashboard() {
                 <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={goTo} /></TabsContent>
               )}
               <TabsContent value="events"><EventsTab state={state} /></TabsContent>
-              {platform && <TabsContent value="hosting"><HostingPage state={state} /></TabsContent>}
+              {hostsPlugins && <TabsContent value="hosting"><HostingPage state={state} /></TabsContent>}
               <TabsContent value="faq"><FaqTab /></TabsContent>
             </>
           )}

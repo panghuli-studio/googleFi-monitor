@@ -1,6 +1,7 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { Auth } from "./auth.ts";
+import { mountDevicePairing } from "./device-pair.ts";
 import { createApi, type ApiService, type Metrics, type LoginController } from "./api-core.ts";
 import { hostingEnabled, setHostingEnabled } from "./hosting.ts";
 import { createRelayApi, issueRelayPairing } from "./relay.ts";
@@ -32,6 +33,7 @@ export function createApp(svc: ApiService, login: LoginController, metrics: Metr
     setHostingEnabled(svc.db, body.enabled);
     return c.json({ enabled: body.enabled });
   });
+  if (opts.auth) mountDevicePairing(app, svc.db, opts.auth, () => svc.bot.syncCommands());
   app.route("/relay", createRelayApi(svc.db, () => svc.bot.syncCommands()));
   app.use("/*", serveWeb(staticRoot));
   return opts.auth ? protect(app, opts.auth) : app;

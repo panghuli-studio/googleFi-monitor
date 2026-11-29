@@ -23,7 +23,7 @@ async function loadAuth(): Promise<ServerAuth | null> {
   return response.json()
 }
 
-const useServerAuth = () => useSWR("/auth/status", loadAuth, { revalidateOnFocus: true, refreshInterval: 30_000 })
+export const useServerAuth = () => useSWR("/auth/status", loadAuth, { revalidateOnFocus: true, refreshInterval: 30_000 })
 
 async function post(path: string, body: unknown) {
   const response = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })

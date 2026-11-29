@@ -109,7 +109,7 @@ db.close();
   await pairingPage.getByRole("switch", { name: "通知", exact: true }).click();
   const telegramDialog = pairingPage.getByRole("dialog");
   await telegramDialog.getByRole("heading", { name: "开启通知", exact: true }).waitFor();
-  assert.equal(await telegramDialog.getByRole("radio", { name: /官方机器人/ }).isDisabled(), true);
+  assert.equal(await telegramDialog.getByRole("radio").count(), 0, "没有官方机器人可选");
   await telegramDialog.getByLabel("机器人 token", { exact: true }).fill("123456:sample-token");
   assert.equal(await telegramDialog.getByLabel("网页版地址", { exact: true }).count(), 0);
   assert.equal(await telegramDialog.getByLabel("配对码", { exact: true }).count(), 0);

@@ -11,7 +11,7 @@ import { DirectTelegram, telegramErrorText } from "./direct-telegram.ts";
 export { telegramErrorText } from "./direct-telegram.ts";
 import { BrowserHosting } from "./hosting.ts";
 import { TelegramRelay } from "./telegram-relay.ts";
-import type { HostingEnvironment } from "../../server/src/environment-protocol.ts";
+import type { BuildEnvironment } from "./environment.ts";
 import type { FetchResult } from "../../server/src/fetcher.ts";
 
 export interface MonitorHost {
@@ -34,14 +34,14 @@ export class BrowserMonitor implements ApiService {
   readonly telegram: DirectTelegram;
   readonly connection: TelegramRelay;
   readonly hosting: BrowserHosting;
-  readonly environment?: HostingEnvironment;
+  readonly environment?: BuildEnvironment;
   readonly fetcher: PageFetcher;
   readonly sender: Sender;
   readonly db: PortableDatabase;
   readonly host: MonitorHost;
   private readonly accountFetcher: (authuser: number, timeout: number) => Promise<FetchResult>;
 
-  constructor(db: PortableDatabase, host: MonitorHost, deps: { environment?: HostingEnvironment; fetcher?: PageFetcher; sender?: Sender; telegramFetch?: typeof fetch; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
+  constructor(db: PortableDatabase, host: MonitorHost, deps: { environment?: BuildEnvironment; fetcher?: PageFetcher; sender?: Sender; telegramFetch?: typeof fetch; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
     this.db = db;
     this.environment = deps.environment;
     this.host = host;
@@ -51,7 +51,7 @@ export class BrowserMonitor implements ApiService {
       return deps.fetcher ? deps.fetcher(state, timeout, authuser) : this.accountFetcher(authuser ?? this.authuser(), timeout);
     };
     this.telegram = new DirectTelegram(db, () => host.persist(), () => this.localActive(), this.lock, deps.telegramFetch);
-    this.connection = new TelegramRelay(db, () => host.persist(), undefined, deps.environment);
+    this.connection = new TelegramRelay(db, () => host.persist());
     this.hosting = new BrowserHosting(db, this.connection, () => host.persist());
     this.sender = deps.sender ?? this.telegram.sender;
   }

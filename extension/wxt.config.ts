@@ -1,10 +1,9 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "wxt";
 import tailwindcss from "@tailwindcss/vite";
-import type { HostingEnvironment } from "../server/src/environment-protocol";
 
-const profiles = JSON.parse(readFileSync(resolve(import.meta.dirname, "../config/hosting-environments.json"), "utf8")) as Record<string, HostingEnvironment>;
+const profiles = { production: { environment: "production", label: "生产环境" }, test: { environment: "test", label: "测试环境" } } as const;
 const profileFor = (mode: string) => {
   if (!["production", "testing", "development"].includes(mode)) throw new Error("扩展构建模式必须为 production、testing 或 development");
   return profiles[mode === "production" ? "production" : "test"];
@@ -21,11 +20,12 @@ export default defineConfig({
   },
   manifest: ({ mode }) => ({
     name: profileFor(mode).environment === "test" ? "Google Fi Monitor（测试）" : "Google Fi Monitor",
-    description: "监控 Google Fi 用量，连接官方托管平台，管理联系人和 Telegram 告警。",
+    description: "监控 Google Fi 用量，可连接你自己的服务器，管理联系人和 Telegram 告警。",
     minimum_chrome_version: "144",
     permissions: ["alarms", "notifications"],
     host_permissions: ["https://fi.google.com/*", "https://api.telegram.org/*"],
-    optional_host_permissions: [`${profileFor(mode).origin}/*`],
+    // The user types their own server address; only that origin is requested at runtime.
+    optional_host_permissions: ["https://*/*", "http://*/*"],
     content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
   }),
   hooks: {
@@ -41,7 +41,7 @@ export default defineConfig({
     },
   },
   vite: ({ mode }) => ({
-    define: { __HOSTING_PROFILE__: JSON.stringify(profileFor(mode)) },
+    define: { __BUILD_ENVIRONMENT__: JSON.stringify(profileFor(mode)) },
     plugins: [tailwindcss()],
     resolve: { dedupe: ["react", "react-dom"] },
   }),

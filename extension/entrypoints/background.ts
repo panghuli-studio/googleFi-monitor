@@ -6,8 +6,9 @@ import { buildState, createApi, type LoginController } from "../../server/src/ap
 import { getSetting, primaryAccount } from "../../server/src/store.ts";
 import { openPortableDb } from "../src/database.ts";
 import { createHostingApi } from "../src/hosting-api.ts";
-import { loadEnvironmentDatabase, environmentDatabaseKey } from "../src/environment-storage.ts";
-import { hostingEnvironment } from "../src/environment.ts";
+import { environmentDatabaseKey } from "../src/environment-storage.ts";
+import { buildEnvironment } from "../src/environment.ts";
+import { BAD_ADDRESS, relayOrigin } from "../src/telegram-relay.ts";
 import { BrowserMonitor } from "../src/service.ts";
 import { LoginFlow } from "../src/login-flow.ts";
 
@@ -27,11 +28,11 @@ async function updateBadge(svc: BrowserMonitor) {
 }
 
 async function initialize() {
-  const bytes = await loadEnvironmentDatabase(hostingEnvironment, (key) => get<Uint8Array>(key), (key, value) => set(key, value), { locateFile: () => `${browser.runtime.getURL("/")}sql-wasm.wasm` });
+  const bytes = await get<Uint8Array>(environmentDatabaseKey(buildEnvironment.environment));
   for (const alarm of await browser.alarms.getAll()) if (alarm.name === "monitor:collect" || alarm.name.startsWith("monitor:collect:")) await browser.alarms.clear(alarm.name);
   const db = await openPortableDb(bytes, { locateFile: () => `${browser.runtime.getURL("/")}sql-wasm.wasm` });
   const svc = new BrowserMonitor(db, {
-    persist: () => set(environmentDatabaseKey(hostingEnvironment.environment), db.export()),
+    persist: () => set(environmentDatabaseKey(buildEnvironment.environment), db.export()),
     async alarm(name, periodInMinutes, delayInMinutes = periodInMinutes) {
       const existing = await browser.alarms.get(name);
       const deadline = Date.now() + delayInMinutes * 60_000;
@@ -42,7 +43,7 @@ async function initialize() {
       await browser.notifications.create(id, { type: "basic", iconUrl: browser.runtime.getURL("/icon/128.png"), title, message });
     },
     async openFi(authuser) { await browser.tabs.create({ url: `https://fi.google.com/account?authuser=${authuser}` }); },
-  }, { environment: hostingEnvironment });
+  }, { environment: buildEnvironment });
   const login: LoginController = {
     current: () => null,
     async start() { throw new Error("请直接在本机浏览器中登录 Google Fi"); },
@@ -70,10 +71,11 @@ async function initialize() {
   });
   app.post("/api/browser/hosting/pair", async (c) => {
     try {
-      const request = await svc.connection.startDevicePair();
+      const { url } = await c.req.json<{ url: string }>();
+      const request = await svc.connection.startDevicePair(url);
       await browser.tabs.create({ url: request.verificationUrl, active: true });
       return c.json(request);
-    } catch (error) { return c.json({ error: error instanceof TypeError ? "无法连接官方后台，请检查浏览器网络" : error instanceof Error ? error.message : "无法发起连接" }, 400); }
+    } catch (error) { return c.json({ error: error instanceof TypeError ? "连不上这个地址" : error instanceof Error ? error.message : "无法发起连接" }, 400); }
   });
   app.get("/api/browser/hosting/pair", async (c) => {
     try {
@@ -83,7 +85,7 @@ async function initialize() {
         await svc.schedule();
       }
       return c.json(result);
-    } catch (error) { return c.json({ error: error instanceof TypeError ? "无法连接官方后台，请检查浏览器网络" : error instanceof Error ? error.message : "无法完成连接" }, 400); }
+    } catch (error) { return c.json({ error: error instanceof TypeError ? "连不上这个地址" : error instanceof Error ? error.message : "无法完成连接" }, 400); }
   });
   app.delete("/api/browser/hosting/pair", async (c) => { await svc.connection.cancelDevicePair(); return c.json({ ok: true }); });
   app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: primaryAccount(db)?.loginOk === true }));
@@ -132,10 +134,17 @@ export default defineBackground(() => {
       return false;
     }
     let permission: Promise<boolean> | undefined;
-    if (message.path === "/api/browser/hosting/pair" && message.method === "POST") permission = browser.permissions.request({ origins: [`${hostingEnvironment.origin}/*`] });
+    if (message.path === "/api/browser/hosting/pair" && message.method === "POST") {
+      // Chrome only grants a permission requested synchronously within the click that sent this message.
+      let server: URL;
+      try { server = new URL(relayOrigin((message.body as { url: string }).url)); }
+      catch { reply({ status: 400, data: { error: BAD_ADDRESS } }); return false; }
+      // Match patterns carry no port.
+      permission = browser.permissions.request({ origins: [`${server.protocol}//${server.hostname}/*`] });
+    }
     void (async () => {
       try {
-        if (permission && !await permission) { reply({ status: 403, data: { error: "需要允许访问官方后台才能开启托管" } }); return; }
+        if (permission && !await permission) { reply({ status: 403, data: { error: "需要允许访问这个地址才能连接" } }); return; }
         const { svc, app } = await ready;
         if (typeof message.path !== "string" || !message.path.startsWith("/api/")) throw new Error("接口路径无效");
         if (message.path === "/api/state") void svc.syncTelegram();

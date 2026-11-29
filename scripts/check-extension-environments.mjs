@@ -5,25 +5,25 @@ import { spawnSync } from "node:child_process";
 import { resolve, join } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const profiles = JSON.parse(readFileSync(join(root, "config/hosting-environments.json"), "utf8"));
+const privateHosts = ["panghuli.tech", "tail000000"];
 for (const [name, path] of [["test", "extension/dist/chrome-mv3"], ["production", "extension/dist/production/chrome-mv3"]]) {
   const dir = join(root, path);
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
   const profile = JSON.parse(readFileSync(join(dir, "hosting-environment.json"), "utf8"));
-  assert.deepEqual(profile, profiles[name]);
-  assert.deepEqual(manifest.optional_host_permissions, [`${profile.origin}/*`]);
+  assert.deepEqual(Object.keys(profile).sort(), ["environment", "label"]);
+  assert.equal(profile.environment, name);
+  assert.deepEqual(manifest.optional_host_permissions, ["https://*/*", "http://*/*"]);
   assert.equal(manifest.name.includes("测试"), name === "test");
-  if (name === "production") {
-    const inspect = (folder) => {
-      for (const item of readdirSync(folder, { withFileTypes: true })) {
-        const path = join(folder, item.name);
-        if (item.isDirectory()) inspect(path);
-        else if (/\.(js|json|html|css)$/.test(item.name)) assert.ok(!readFileSync(path, "utf8").includes(new URL(profiles.test.origin).hostname), `生产包包含测试地址：${path}`);
-      }
-    };
-    inspect(dir);
-  }
-  console.log(`${name} 构建环境、后台权限和产物检查通过`);
+  // 公开发布的扩展包不能带任何个人域名或内网地址
+  const inspect = (folder) => {
+    for (const item of readdirSync(folder, { withFileTypes: true })) {
+      const path = join(folder, item.name);
+      if (item.isDirectory()) inspect(path);
+      else if (/\.(js|json|html|css)$/.test(item.name)) for (const host of privateHosts) assert.ok(!readFileSync(path, "utf8").includes(host), `扩展包含个人地址 ${host}：${path}`);
+    }
+  };
+  inspect(dir);
+  console.log(`${name} 构建环境、权限和产物检查通过`);
 }
 
 const temporary = mkdtempSync(join(tmpdir(), "fi-sync-check-"));
