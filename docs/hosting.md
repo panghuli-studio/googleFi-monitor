@@ -1,5 +1,8 @@
 # 托管功能设计
 
+> [!WARNING]
+> 历史记录：官方托管时期的设计与决策。2026-11-29 起不再有官方托管，现行做法见 [architecture.md](architecture.md) 和 [operations.md](operations.md)。
+
 > 状态：设计与决策记录，写于官方托管平台实现之前；平台的实际接口、登录与多用户隔离以 [platform-api.md](platform-api.md)、[platform-auth.md](platform-auth.md) 为准，插件侧界面见 [extension-ui.md](extension-ui.md)。下文“服务器全局单租户”“网页版暂无开关界面”等描述对应 `serve` 单用户入口，未随平台更新。
 
 对应 Issue #39。目标：不开 Chrome 也能持续采集，由官方托管平台负责采集；生产域名与测试内网后台分别配置，插件按构建环境固定后台地址。

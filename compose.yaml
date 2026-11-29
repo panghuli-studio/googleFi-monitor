@@ -1,0 +1,19 @@
+# Self-hosted server. Reachable only from this machine by default; see README before exposing it.
+services:
+  googlefi-monitor:
+    build: .
+    command: ["serve"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      # The address you open in the browser. Use https:// for anything beyond localhost, LAN or tailnet.
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      # Unset: a password is generated into /data/admin-password.
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - data:/data
+    # Firefox crashes with Docker's 64 MB default.
+    shm_size: 1gb
+volumes:
+  data:
