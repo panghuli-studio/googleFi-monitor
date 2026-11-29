@@ -1,8 +1,8 @@
 const STATES = {
-  setup: "首次设置", "setup-code": "设置码错误", "setup-mismatch": "两次密码不一致", password: "密码登录", wrong: "密码错误", limited: "尝试过多", loading: "检查中", offline: "连不上服务", home: "登录后页头",
+  password: "密码登录", wrong: "密码错误", limited: "尝试过多", loading: "检查中", offline: "连不上服务", home: "登录后页头",
 };
 const query = new URLSearchParams(location.search);
-const state = query.get("state") in STATES ? query.get("state") : "setup";
+const state = query.get("state") in STATES ? query.get("state") : "password";
 if (query.get("theme")) document.documentElement.dataset.theme = query.get("theme");
 
 const msg = (text, kind = "") => `<p class="lmsg ${kind}" role="alert"><span class="ic" aria-hidden="true">⚠</span><span class="grow">${text}</span></p>`;
@@ -12,14 +12,9 @@ const field = (id, label, type, extra = "", error = "") =>
 function body() {
   if (state === "loading") return `<p class="muted" role="status">正在检查登录状态…</p>`;
   if (state === "offline") return `${msg("无法检查登录状态")}<button type="button" class="btn">重试</button>`;
-  if (state.startsWith("setup")) return `<h2>设置管理员密码</h2><form>
-    ${field("code", "设置码（见服务端日志）", "text", 'autocomplete="off" spellcheck="false"', state === "setup-code" ? "设置码不正确" : "")}
-    ${field("new", "密码（至少 10 个字符）", "password", 'autocomplete="new-password"')}
-    ${field("again", "再输一次", "password", 'autocomplete="new-password"', state === "setup-mismatch" ? "两次输入不一致" : "")}
-    <button type="button" class="btn primary">设置并登录</button></form>`;
   const notice = state === "limited" ? msg("尝试次数过多，请 1 分钟后再试", "warn") : "";
   const form = `${notice}<form>${field("pw", "管理员密码", "password", 'autocomplete="current-password"', state === "wrong" ? "密码错误" : "")}
-    <button type="button" class="btn primary" ${state === "limited" ? "disabled" : ""}>登录</button></form>`;
+    <button type="button" class="btn primary" ${state === "limited" ? "disabled" : ""}>登录</button><p class="muted sm">密码在部署时设定，忘记了请到服务器上查看。</p></form>`;
   return form;
 }
 

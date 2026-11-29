@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { IconButton } from "@/components/icon-tip"
 import { LoginCard } from "@/components/login-card"
 
-interface ServerAuth { authenticated: boolean; setupRequired: boolean }
+interface ServerAuth { authenticated: boolean }
 
 const RETRY_SECONDS = 60
 
@@ -38,7 +38,6 @@ export function ServerGate({ children }: { children: React.ReactNode }) {
     <LoginCard>
       {error ? <><Notice>无法检查登录状态</Notice><Button variant="outline" size="lg" className="w-full" onClick={() => void mutate()}>重试</Button></>
         : !data ? <div role="status"><Skeleton className="h-24 w-full" /><span className="sr-only">正在检查登录状态</span></div>
-        : data.setupRequired ? <SetupForm onDone={() => void mutate()} />
         : <SignInForm onDone={() => void mutate()} />}
     </LoginCard>
   </main>
@@ -54,37 +53,6 @@ function TextField({ id, label, error, ...props }: React.ComponentProps<typeof I
     <Input id={id} name={id} className="h-10" required aria-invalid={Boolean(error) || undefined} aria-describedby={error ? `${id}-error` : undefined} {...props} />
     {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
   </Field>
-}
-
-function SetupForm({ onDone }: { onDone: () => void }) {
-  const [busy, setBusy] = useState(false)
-  const [errors, setErrors] = useState<{ code?: string; password?: string; again?: string; form?: string }>({})
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const code = String(form.get("code")).trim()
-    const password = String(form.get("password"))
-    if (password.length < 10) return setErrors({ password: "密码至少 10 个字符" })
-    if (password !== String(form.get("again"))) return setErrors({ again: "两次输入不一致" })
-    setErrors({})
-    setBusy(true)
-    try {
-      const done = await post("/auth/setup", { code, password })
-      if (done.status === 403 && done.error?.startsWith("设置码")) return setErrors({ code: "设置码不正确" })
-      if (!done.ok && done.status !== 409) return setErrors({ form: done.error ?? "设置失败" })
-      if (done.ok) await post("/auth/login", { password })
-      onDone()
-    } catch { setErrors({ form: "无法连接服务" }) }
-    finally { setBusy(false) }
-  }
-  return <form className="grid gap-3" noValidate onSubmit={(e) => void submit(e)}>
-    <h2 className="font-semibold">设置管理员密码</h2>
-    {errors.form && <Notice>{errors.form}</Notice>}
-    <TextField id="code" label="设置码（见服务端日志）" autoComplete="off" spellCheck={false} error={errors.code} />
-    <TextField id="password" label="密码（至少 10 个字符）" type="password" autoComplete="new-password" maxLength={128} error={errors.password} />
-    <TextField id="again" label="再输一次" type="password" autoComplete="new-password" maxLength={128} error={errors.again} />
-    <Button type="submit" size="lg" className="h-10 w-full" disabled={busy}>设置并登录</Button>
-  </form>
 }
 
 function SignInForm({ onDone }: { onDone: () => void }) {
@@ -118,6 +86,7 @@ function SignInForm({ onDone }: { onDone: () => void }) {
     {notice && <Notice>{notice}</Notice>}
     <TextField id="password" label="管理员密码" type="password" autoComplete="current-password" error={wrong ? "密码错误" : undefined} />
     <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || limited}>登录</Button>
+    <p className="text-sm text-muted-foreground">密码在部署时设定，忘记了请到服务器上查看。</p>
   </form>
 }
 

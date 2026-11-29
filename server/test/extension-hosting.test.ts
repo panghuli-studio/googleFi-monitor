@@ -72,27 +72,29 @@ test("hosting switches the data source, stops all local collectors and survives 
   for (const path of ["/api/scan", "/api/browser/login", "/api/config", "/api/accounts/test", "/api/browser/relay"]) {
     assert.equal((await call("POST", path, {})).status, 409);
   }
+  // The successful syncs above refreshed the cache; failed ones must keep exactly this copy.
+  const cached = svc.hosting.state().snapshot;
   incompatible = true;
   await assert.rejects(svc.collectNow(), /格式不兼容/);
-  assert.deepEqual(svc.hosting.state().snapshot, snapshot);
+  assert.deepEqual(svc.hosting.state().snapshot, cached);
   incompatible = false;
   offline = true;
   assert.equal((await call("POST", "/api/collect")).status, 503);
   await svc.maintain();
   assert.ok(svc.hosting.enabled());
-  assert.deepEqual(svc.hosting.state().snapshot, snapshot);
+  assert.deepEqual(svc.hosting.state().snapshot, cached);
   assert.match(svc.hosting.state().error!, /无法连接/);
   const restored = await openPortableDb(db.export());
   const restarted = new BrowserMonitor(restored, host);
   assert.equal(restarted.hosting.enabled(), true);
-  assert.deepEqual(restarted.hosting.state().snapshot, snapshot);
+  assert.deepEqual(restarted.hosting.state().snapshot, cached);
   await restarted.schedule();
   assert.equal(collectAlarm(), false);
   restored.close();
   offline = false; revoked = true;
   await assert.rejects(svc.collectNow(), /撤销/);
   assert.equal(svc.hosting.enabled(), true);
-  assert.deepEqual(svc.hosting.state().snapshot, snapshot);
+  assert.deepEqual(svc.hosting.state().snapshot, cached);
   assert.equal(samples(), initialSamples);
   assert.equal(localReads, 0);
   assert.equal((await call("PUT", "/api/browser/hosting", { enabled: false })).status, 200, "offline or revoked clients can always leave hosting");
