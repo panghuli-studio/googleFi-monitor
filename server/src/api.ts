@@ -48,12 +48,6 @@ function protect(app: Hono, auth: Auth) {
   const sameOrigin = (c: Context) => c.req.header("origin") === auth.origin;
   const crossSite = { error: `跨站请求被拒绝；请用 PUBLIC_URL 配置的地址访问：${auth.origin}` };
   outer.get("/auth/status", async (c) => c.json(await auth.status(c.req.raw.headers)));
-  outer.post("/auth/setup", async (c) => {
-    if (!sameOrigin(c)) return c.json(crossSite, 403);
-    const body = await c.req.json().catch(() => null) as { code?: unknown; password?: unknown } | null;
-    const result = await auth.setup(body?.code, body?.password);
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, result.status);
-  });
   outer.post("/auth/login", async (c) => {
     if (!sameOrigin(c)) return c.json(crossSite, 403);
     const body = await c.req.json().catch(() => null) as { password?: unknown } | null;

@@ -1,9 +1,10 @@
 import Database from "better-sqlite3";
 import { betterAuth } from "better-auth";
 import { getSessionCookie } from "better-auth/cookies";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { adminPassword } from "./admin-password.ts";
 import { PLATFORM_AUTH_MIGRATIONS } from "./platform-auth-schema.ts";
 import { privateHost } from "./private-host.ts";
 
@@ -11,12 +12,13 @@ export interface AuthOptions {
   dataDir: string;
   publicUrl: string;
   secret?: string;
+  /** `ADMIN_PASSWORD`; without it a password is generated into the data directory. */
+  password?: string;
   log?: (message: string) => void;
 }
 
 export interface AuthStatus {
   authenticated: boolean;
-  setupRequired: boolean;
 }
 
 export interface Auth {
@@ -24,10 +26,8 @@ export interface Auth {
   status(headers: Headers): Promise<AuthStatus>;
   /** The signed-in session, and the cookies that must go back to the browser to keep it sliding. */
   session(headers: Headers): Promise<{ id: string; setCookies: string[] } | null>;
-  setup(code: unknown, password: unknown): Promise<{ ok: true } | { ok: false; status: 400 | 403 | 409; error: string }>;
   login(request: Request, password: string, clientIp: string): Promise<Response>;
   signOut(request: Request, clientIp: string): Promise<Response>;
-  resetPassword(): void;
   close(): void;
 }
 
@@ -86,19 +86,23 @@ export function createAuth(options: AuthOptions): Auth {
     logger: { disabled: true },
   });
 
-  const hasPassword = () => Boolean(db.prepare(`SELECT 1 FROM "account" a JOIN "user" u ON u.id = a."userId" WHERE u.email = ? AND a."providerId" = 'credential'`).get(LOCAL_ADMIN));
-
-  // Held in memory and printed to the log: only someone who can read the server's output may claim the admin password.
-  let setupCode: string | null = null;
-  const pendingSetupCode = () => {
-    if (hasPassword()) return (setupCode = null);
-    if (!setupCode) {
-      setupCode = randomBytes(16).toString("hex");
-      log(`尚未设置管理员密码。打开 ${url.origin} 并输入设置码：${setupCode}`);
-    }
-    return setupCode;
-  };
-  pendingSetupCode();
+  mkdirSync(options.dataDir, { recursive: true, mode: 0o700 });
+  const password = adminPassword(options.dataDir, options.password, log);
+  // Makes the stored hash match the deployment's password; a changed password ends every session.
+  const ready = (async () => {
+    const ctx = await auth.$context;
+    const existing = await ctx.internalAdapter.findUserByEmail(LOCAL_ADMIN, { includeAccounts: true });
+    const credential = existing?.accounts.find((a) => a.providerId === "credential");
+    if (credential?.password && (await ctx.password.verify({ hash: credential.password, password }))) return;
+    const hash = await ctx.password.hash(password);
+    // The source argument is only read by a validateUserInfo hook, and none is configured.
+    const user = existing?.user ?? (await ctx.internalAdapter.createUser({ email: LOCAL_ADMIN, name: "管理员", emailVerified: true }, { method: "email-password" }));
+    if (credential) await ctx.internalAdapter.updatePassword(user.id, hash);
+    else await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password: hash });
+    db.prepare('DELETE FROM "session" WHERE "userId" = ?').run(user.id);
+  })();
+  // Requests still see the failure through `await ready`; this only keeps a shutdown mid-write from crashing.
+  ready.catch((e: Error) => { if (db.open) log(`无法写入管理员密码：${e.message}`); });
 
   const forward = (request: Request, clientIp: string) => {
     const headers = new Headers(request.headers);
@@ -107,6 +111,7 @@ export function createAuth(options: AuthOptions): Auth {
   };
 
   const session: Auth["session"] = async (headers) => {
+    await ready;
     if (!getSessionCookie(headers, { cookiePrefix: "googlefi" })) return null;
     const result = await auth.api.getSession({ headers, returnHeaders: true });
     const found = result.response;
@@ -118,44 +123,20 @@ export function createAuth(options: AuthOptions): Auth {
     return { id: found.session.id, setCookies: result.headers.getSetCookie() };
   };
 
-  let settingUp = false;
-
   return {
     origin: url.origin,
     session,
     async status(headers) {
-      return { authenticated: Boolean(await session(headers)), setupRequired: pendingSetupCode() !== null };
-    },
-    async setup(code, password) {
-      const expected = pendingSetupCode();
-      if (!expected || settingUp) return { ok: false, status: 409, error: "管理员密码已经设置过" };
-      const given = Buffer.from(typeof code === "string" ? code.trim() : "");
-      if (given.length !== expected.length || !timingSafeEqual(given, Buffer.from(expected))) return { ok: false, status: 403, error: "设置码不正确，请查看服务端日志" };
-      if (typeof password !== "string" || password.length < 10 || password.length > 128) return { ok: false, status: 400, error: "密码需要 10 到 128 个字符" };
-      settingUp = true;
-      try {
-        const ctx = await auth.$context;
-        const hash = await ctx.password.hash(password);
-        const existing = await ctx.internalAdapter.findUserByEmail(LOCAL_ADMIN);
-        // The source argument is only read by a validateUserInfo hook, and none is configured.
-        const user = existing?.user ?? (await ctx.internalAdapter.createUser({ email: LOCAL_ADMIN, name: "管理员", emailVerified: true }, { method: "email-password" }));
-        await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password: hash });
-        setupCode = null;
-        return { ok: true };
-      } finally {
-        settingUp = false;
-      }
+      return { authenticated: Boolean(await session(headers)) };
     },
     async login(request, password, clientIp) {
+      await ready;
       const headers = new Headers(request.headers);
       headers.set("content-type", "application/json");
       headers.delete("content-length");
       return forward(new Request(`${url.origin}/api/auth/sign-in/email`, { method: "POST", headers, body: JSON.stringify({ email: LOCAL_ADMIN, password }) }), clientIp);
     },
     signOut: forward,
-    resetPassword() {
-      db.prepare('DELETE FROM "user" WHERE email = ?').run(LOCAL_ADMIN);
-    },
     close() {
       db.close();
     },

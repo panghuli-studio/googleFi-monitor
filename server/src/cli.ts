@@ -49,14 +49,8 @@ function serverAuth(port: number) {
     dataDir: DATA_DIR,
     publicUrl: env.PUBLIC_URL || `http://localhost:${port}`,
     secret: env.AUTH_SECRET || undefined,
+    password: env.ADMIN_PASSWORD || undefined,
   });
-}
-
-function resetPassword() {
-  const auth = serverAuth(parseListen(LISTEN_ADDR).port);
-  auth.resetPassword();
-  auth.close();
-  console.log("管理员密码已清除，密码会话已失效；重启服务后在日志里查看新的设置码。");
 }
 
 async function serve() {
@@ -250,13 +244,12 @@ const commands: Record<string, () => Promise<void> | void> = {
   status,
   backup: () => backup(args[0]),
   "export-telegram-token": exportTelegramToken,
-  "reset-password": resetPassword,
   "purge-tenant": () => purgeTenantCommand(args.find((a) => !a.startsWith("--")), args.includes("--confirm")),
   "import-storage-state": () => importStorageState(args.find((a) => !a.startsWith("--")), !args.includes("--no-verify")),
 };
 const run = commands[cmd ?? ""];
 if (!run) {
-  console.error("用法：cli.ts serve-platform | serve | collect | status | backup <file> | purge-tenant <email> [--confirm] | export-telegram-token | reset-password | import-storage-state <file> [--no-verify]");
+  console.error("用法：cli.ts serve-platform | serve | collect | status | backup <file> | purge-tenant <email> [--confirm] | export-telegram-token | import-storage-state <file> [--no-verify]");
   process.exit(2);
 }
 Promise.resolve(run()).catch((err) => {

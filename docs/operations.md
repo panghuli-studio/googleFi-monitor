@@ -25,13 +25,14 @@
 | `LISTEN_ADDR` | `127.0.0.1:8080` | 监听地址；镜像内设为 `0.0.0.0:8080` |
 | `METRICS_ADDR` | 未设置 | 设置后 `/healthz` 与 `/metrics` 只在这个地址提供，`LISTEN_ADDR` 上不再响应；用于让它们只在集群内可达，见「监控」。未设置时 `LISTEN_ADDR` 上的 `/metrics` 需要登录会话 |
 | `PUBLIC_URL` | `http://localhost:<端口>` | 浏览器访问服务用的首页地址。写请求只接受这个来源；公网地址必须是 `https`，`http` 只允许本机、内网和 tailnet 地址 |
+| `ADMIN_PASSWORD` | 自动生成 | 管理员密码，10–128 个字符。不设置时首次启动生成到 `DATA_DIR/admin-password`（权限 600） |
 | `AUTH_SECRET` | 自动生成 | 会话签名密钥，至少 32 个字符；不设置时生成到 `DATA_DIR/auth-secret` |
 
 镜像内部另设 `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`（浏览器安装位置），不用改。
 
 ## 管理员登录（`serve`）
 
-首次启动时日志打印一次性设置码，在页面上输入设置码和密码（10–128 个字符）完成设置。设置码只存在内存里，重启后换新。会话空闲 7 天或满 30 天失效，失效会话已打开的远程登录画面在 5 秒内断开。密码登录每分钟限 5 次，按连接来源计；经反向代理访问时所有人共用一个来源，限速是全局的。认证数据在 `DATA_DIR/auth.sqlite`，`backup` 命令不包含它。`/relay/*` 仍用配对凭据，`/healthz` 不需要登录。
+密码在部署时确定，网页上不能设置或修改。设了 `ADMIN_PASSWORD` 就用它；没设时用 `DATA_DIR/admin-password` 里生成的那个，日志只打印文件路径（容器内查看：`kubectl exec <pod> -- cat /data/admin-password` 或 `docker exec <容器> cat /data/admin-password`）。要改密码，改环境变量或该文件后重启，旧会话全部失效。会话空闲 7 天或满 30 天失效，失效会话已打开的远程登录画面在 5 秒内断开。密码登录每分钟限 5 次，按连接来源计；经反向代理访问时所有人共用一个来源，限速是全局的。认证数据在 `DATA_DIR/auth.sqlite`，`backup` 命令不包含它。`/relay/*` 仍用配对凭据，`/healthz` 不需要登录。
 
 ## 流量更新间隔
 
@@ -44,7 +45,6 @@ node server/src/cli.ts serve                          # 管理页面 + API + /me
 node server/src/cli.ts collect                        # 手动采集一轮（与 serve 用文件锁互斥）
 node server/src/cli.ts status                         # 配置是否完整、登录态、最近一轮结果
 node server/src/cli.ts backup <目标文件>               # 在线备份数据库
-node server/src/cli.ts reset-password                 # 忘记管理员密码时清除它，重启后用日志里的新设置码重设
 node server/src/cli.ts import-storage-state <文件>     # 导入登录态，见下文
 ```
 
