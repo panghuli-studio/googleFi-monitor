@@ -243,7 +243,7 @@ function events() {
 }
 
 /* ---------- 基本设置 ---------- */
-// 通知开关放在概览页头、托管开关右边，开启后跟着机器人按钮；开启时弹窗选机器人，样式和开启托管一致（用户 2026-11-27）
+// 通知开关放在概览页头、托管开关右边，开启后跟着机器人按钮；开启时弹窗填机器人 token，样式和开启托管一致（用户 2026-11-27）
 const notifyOn = () => S.get("notify") !== "off" && tgState() !== "none";
 function alertChip() {
   const on = notifyOn();
@@ -253,19 +253,12 @@ function alertChip() {
   return `<span class="row notifyq" style="gap:var(--s2)">${sw}${chip}</span>`;
 }
 function notifyDialog() {
-  const hosted = S.get("hosting") === "on" && !isWeb() || isWeb();
-  const pick0 = hosted ? "official" : "custom";
-  const choice = `<div class="choice" role="radiogroup" aria-label="${t("notify.title")}">
-    <label ${hosted ? "" : 'class="off"'}><input type="radio" name="bot" value="official" ${pick0 === "official" ? "checked" : ""} ${hosted ? "" : "disabled"}><span class="grow"><b>${t("notify.official")}</b><small>${hosted ? "@googlefi_monitor_bot" : t("notify.officialNeed")}</small></span></label>
-    <label><input type="radio" name="bot" value="custom" ${pick0 === "custom" ? "checked" : ""}><span class="grow"><b>${t("notify.custom")}</b><span class="tokrow" ${pick0 === "custom" ? "" : "hidden"}><input id="tok" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="123456:ABC…" aria-label="${t("notify.token")}"><a class="link sm" href="https://t.me/BotFather" target="_blank" rel="noopener">${t("notify.openbf")} ↗</a></span></span></label></div>`;
-  const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${t("notify.on.t")}</h2>${choice}<p class="err sm row" id="tok-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden>${ic("alert")}${t("notify.tokenBad")}</p><p class="muted sm">${t("notify.cost")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("notify.go")}</button></div></form>`);
-  const row = d.querySelector(".tokrow"), tok = d.querySelector("#tok"), err = d.querySelector("#tok-e");
-  d.addEventListener("change", (e) => { if (e.target.name !== "bot") return; row.hidden = e.target.value !== "custom"; err.hidden = true; tok.removeAttribute("aria-invalid"); if (!row.hidden) tok.focus(); });
+  const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${t("notify.on.t")}</h2><div class="field"><label class="sm" for="tok">${t("notify.token")}</label><input id="tok" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="123456:ABC…" style="width:100%"><a class="link sm" href="https://t.me/BotFather" target="_blank" rel="noopener">${t("notify.openbf")} ↗</a></div><p class="err sm row" id="tok-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden>${ic("alert")}${t("notify.tokenBad")}</p><p class="muted sm">${t("notify.cost")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("notify.go")}</button></div></form>`);
+  const tok = d.querySelector("#tok"), err = d.querySelector("#tok-e");
   d.querySelector("form").addEventListener("submit", (e) => {
     if (e.submitter?.value !== "ok") return;
-    const pick = d.querySelector("input[name=bot]:checked").value;
-    if (pick === "custom" && !/^\d{5,}:[\w-]{20,}$/.test(tok.value.trim())) { e.preventDefault(); err.hidden = false; tok.setAttribute("aria-invalid", "true"); tok.focus(); return; }
-    setTimeout(() => { S.set({ notify: "on", setup: "tg", bot: pick }); toastMsg(t("notify.ok")); }, 0);
+    if (!/^\d{5,}:[\w-]{20,}$/.test(tok.value.trim())) { e.preventDefault(); err.hidden = false; tok.setAttribute("aria-invalid", "true"); tok.focus(); return; }
+    setTimeout(() => { S.set({ notify: "on", setup: "tg", bot: "custom" }); toastMsg(t("notify.ok")); }, 0);
   });
 }
 function notifyOffDialog() {

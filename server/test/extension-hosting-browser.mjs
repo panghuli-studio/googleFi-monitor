@@ -68,17 +68,17 @@ try {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return original(input, init);
       if (url.origin === "https://fi.google.com") { globalThis.fiReads++; throw new Error("must not collect locally"); }
-      if (url.origin === "https://googlefi.tail1eafd1.ts.net") {
+      if (url.origin === "https://fi.example.net") {
+        if (url.pathname === "/relay/info") return Response.json({ app: "googlefi-monitor", devicePairing: 1 });
         if (url.pathname === "/relay/pair/start") {
           globalThis.pairStarts++;
-          const environment = { environment: "test", label: "测试环境", origin: url.origin };
-          return Response.json({ id: "a".repeat(48), code: "4821", deviceSecret: "device-secret", expiresAt: Math.floor(Date.now() / 1000) + 600, intervalSeconds: 1, verificationUrl: `${url.origin}/#/pair?id=${"a".repeat(48)}`, environment });
+          return Response.json({ id: "a".repeat(48), code: "4821", deviceSecret: "device-secret", expiresAt: Math.floor(Date.now() / 1000) + 600, intervalSeconds: 1, verificationUrl: `${url.origin}/#/pair?id=${"a".repeat(48)}` });
         }
         if (url.pathname === `/relay/pair/${"a".repeat(48)}`) {
           if (new Headers(init?.headers).get("authorization") !== "Device device-secret") return Response.json({ error: "bad device secret" }, { status: 404 });
           const outcome = globalThis.pairOutcome;
           if (outcome === "pending") return Response.json({ status: "pending", intervalSeconds: 1 }, { status: 202 });
-          if (outcome === "approved") return Response.json({ status: "approved", token: "hosted-token", clientId: "hosted-client", botUsername: "sample_bot", environment: { environment: "test", label: "测试环境", origin: url.origin } });
+          if (outcome === "approved") return Response.json({ status: "approved", token: "hosted-token", clientId: "hosted-client", botUsername: "sample_bot" });
           return Response.json({ status: outcome });
         }
         if (url.pathname === "/relay/hosting") {
@@ -101,10 +101,15 @@ try {
   const setOutcome = (outcome) => worker.evaluate((value) => { globalThis.pairOutcome = value; }, outcome);
   await toggle.click();
   await dialog.getByRole("heading", { name: "开启托管", exact: true }).waitFor();
-  assert.equal(await dialog.getByRole("textbox").count(), 0, "托管弹窗没有手填地址或配对码");
+  const address = dialog.getByRole("textbox", { name: "服务器地址" });
+  await address.fill("http://fi.example.net");
+  await dialog.getByRole("button", { name: "连接", exact: true }).click();
+  await dialog.getByText("请填 https:// 开头的地址，内网地址可以用 http://").waitFor();
+  assert.equal(await worker.evaluate(() => globalThis.pairStarts), 0, "公网明文地址不发请求");
+  await address.fill("https://fi.example.net");
   await dialog.getByRole("button", { name: "连接", exact: true }).click();
   await dialog.getByLabel("核对码 4821").waitFor();
-  assert.deepEqual(await worker.evaluate(() => globalThis.openedTabs), [`https://googlefi.tail1eafd1.ts.net/#/pair?id=${"a".repeat(48)}`]);
+  assert.deepEqual(await worker.evaluate(() => globalThis.openedTabs), [`https://fi.example.net/#/pair?id=${"a".repeat(48)}`]);
   await page.screenshot({ path: join(output, "pair-waiting.png") });
   await runAxe(page, "托管连接等待弹窗");
   await setOutcome("denied");
@@ -120,6 +125,7 @@ try {
   await dialog.waitFor({ state: "detached" });
   assert.equal((await request("/api/state")).data.hosting.paired, false, "取消后没有保存凭据");
   await toggle.click();
+  await address.fill("https://fi.example.net");
   await dialog.getByRole("button", { name: "连接", exact: true }).click();
   await dialog.getByLabel("核对码 4821").waitFor();
   await setOutcome("approved");

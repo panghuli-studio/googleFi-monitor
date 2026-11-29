@@ -1,3 +1,7 @@
-import type { HostingEnvironment } from "../../server/src/environment-protocol";
-declare const __HOSTING_PROFILE__: HostingEnvironment;
-export const hostingEnvironment = __HOSTING_PROFILE__;
+/** Test and production builds keep separate local databases; neither knows any server address. */
+export interface BuildEnvironment {
+  environment: "test" | "production";
+  label: string;
+}
+declare const __BUILD_ENVIRONMENT__: BuildEnvironment;
+export const buildEnvironment = __BUILD_ENVIRONMENT__;

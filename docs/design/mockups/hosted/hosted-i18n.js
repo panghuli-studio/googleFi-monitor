@@ -63,19 +63,20 @@ Object.assign(window.I, {
 
   "hd.host.title": "托管",
   "hd.host.on.t": "开启托管",
-  "hd.host.official": "官方后台",
-  "hd.host.custom": "自建后台",
-  "hd.host.url": "后台地址",
-  "hd.host.urlBad": "请填 https:// 开头的地址",
-  "hd.host.cost": "开启后由后台采集用量，用量与联系人管理和这个后台双向同步：插件里的改动直接保存到后台，网站上的改动插件也能看到。后台连不上时不能修改。",
+  "hd.host.url": "服务器地址",
+  "hd.host.urlBad": "请填 https:// 开头的地址，内网地址可以用 http://",
+  "hd.host.unreachable": "连不上这个地址",
+  "hd.host.denied": "需要允许访问这个地址才能连接",
+  "hd.host.notServer": "这个地址不是 Google Fi Monitor 服务器，或版本过旧",
+  "hd.host.cost": "开启后由这台服务器采集，插件只能查看。",
   "hd.sync.at": "同步于 {t}",
-  "hd.offline.t": "后台连不上，暂时不能修改",
+  "hd.offline.t": "服务器连不上，暂时不能修改",
   "hd.host.connect": "连接",
   "hd.host.waiting": "在打开的网页里点「连接」，代码一致即可",
   "hd.host.reopen": "重新打开网页",
-  "hd.host.change": "更换后台",
+  "hd.host.change": "更换服务器",
   "hd.host.off.t": "关闭托管？",
-  "hd.host.off.b": "插件恢复本机采集，后台的数据不会删除。",
+  "hd.host.off.b": "插件恢复本机采集，服务器的数据不会删除。",
   "hd.host.off.go": "关闭托管",
   "hd.host.ok": "托管已开启"
 });
@@ -95,21 +96,20 @@ Object.assign(window.TIPS.items, {
   hd_m_admin: { icon: "key", tip: "管理员", desc: "可以管理成员" },
   hd_m_cards: { icon: "sim", tip: "{n} 张卡", desc: "该成员监控的卡数" },
   hd_m_bot: { icon: "send", tip: "{n}", desc: "该成员用的机器人" },
-  hd_site_ok: { icon: "server", tip: "后台正常 · 同步于 {n}，点击打开网站", desc: "后台在线，数据来自后台" },
-  hd_site_off: { icon: "server", tip: "后台连不上 · 同步于 {n}，暂时不能修改", desc: "后台连不上时显示最后一次的数据，不能修改" },
-  hd_site_login: { icon: "server", tip: "后台的 Fi 登录失效，点击去登录", desc: "需要在网站上重新登录 Google Fi" },
-  hd_site_gone: { icon: "server", tip: "连接已被解除，点击重新连接", desc: "后台解除了这个插件" },
-  hd_change: { icon: "swap", tip: "更换后台", desc: "连接另一个托管后台" },
-  hd_synced: { icon: "clock", tip: "同步于 {n}", desc: "插件与后台最近一次同步的时间" },
+  hd_site_ok: { icon: "server", tip: "服务器正常 · 同步于 {n}，点击打开网站", desc: "服务器在线，数据来自服务器" },
+  hd_site_off: { icon: "server", tip: "服务器连不上 · 同步于 {n}，暂时不能修改", desc: "服务器连不上时显示最后一次的数据，不能修改" },
+  hd_site_login: { icon: "server", tip: "服务器的 Fi 登录失效，点击去登录", desc: "需要在网站上重新登录 Google Fi" },
+  hd_site_gone: { icon: "server", tip: "连接已被解除，点击重新连接", desc: "服务器解除了这个插件" },
+  hd_change: { icon: "swap", tip: "更换服务器", desc: "连接另一台服务器" },
+  hd_synced: { icon: "clock", tip: "同步于 {n}", desc: "插件与服务器最近一次同步的时间" },
   hd_web_hosting: { icon: "server", tip: "由这个网站采集，点击查看已连接的插件", desc: "网站本身就是托管平台，用量由这里采集" },
-  hd_locked: { icon: "server", tip: "后台连不上，暂时不能修改", desc: "后台连不上时只显示最后一次的数据，连上后才能修改" },
+  hd_locked: { icon: "server", tip: "服务器连不上，暂时不能修改", desc: "服务器连不上时只显示最后一次的数据，连上后才能修改" },
   hd_gh: { icon: "server", tip: "源码与自建", desc: "开源仓库，可以自己部署后台" },
   hd_chrome: { icon: "plug", tip: "安装 Chrome 插件", desc: "不用托管时，插件也能单独工作" },
   hd_ts: { icon: "shieldcheck", tip: "人机验证", desc: "先通过验证才能登录" }
 });
 window.TIPS.faq.push(
-  { id: "official", q: "官方后台和自建后台有什么区别？", a: "开启托管后由后台采集用量，用量与联系人管理在插件和网站之间双向同步，在哪边改都一样；后台连不上时插件只能看、不能改。官方后台由开发者运营，开通后才能登录。自建后台用开源代码部署在你自己的服务器上，数据只在你那里。" },
-  { id: "botchoice", q: "官方机器人和我的机器人怎么选？", a: "官方机器人不用设置，直接邀请联系人。想用自己名字的机器人时，在 BotFather 建一个，把 token 填进来。" }
+  { id: "server", q: "开启托管需要什么？", a: "需要一台你自己部署的服务器。在插件里填它的地址并在网页上确认后，由它采集用量，Chrome 关着也照常采集。服务器会保存你的 Google 登录态，它能访问整个 Google 账号，请保护好这台服务器和它的数据。" }
 );
 
 // 原型的 ic() 只认自己的图标表，新增图标按同样的格式写在这里
