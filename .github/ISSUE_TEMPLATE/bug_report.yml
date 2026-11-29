@@ -1,68 +1,68 @@
-name: 缺陷反馈
-description: 某个功能的表现和预期不一致
+name: 缺陷反馈 / Bug report
+description: 某个功能的表现和预期不一致 / Something does not behave as expected
 labels: ["bug"]
 body:
   - type: checkboxes
     id: checks
     attributes:
-      label: 提交前确认
+      label: 提交前确认 / Before submitting
       options:
-        - label: 我搜索过已有的 issue，没有找到相同的问题
+        - label: 我搜索过已有的 issue，没有找到相同的问题 / I searched existing issues
           required: true
-        - label: 我已去掉内容和截图里的 Cookie、密码、机器人 token、手机号、SIM ID、邮箱和账号标识
+        - label: 我已去掉内容和截图里的 Cookie、密码、机器人 token、手机号、SIM ID、邮箱和账号标识 / I removed cookies, passwords, bot tokens, phone numbers, SIM IDs, emails and account IDs
           required: true
   - type: dropdown
     id: component
     attributes:
-      label: 出问题的部分
+      label: 出问题的部分 / Affected part
       options:
-        - Chrome 插件（本机模式）
-        - Chrome 插件（连接自建服务器）
-        - 自建服务器的网页
-        - Telegram 通知
-        - 部署与升级
+        - Chrome 插件（本机模式） / Chrome extension (local mode)
+        - Chrome 插件（连接自建服务器） / Chrome extension (connected to your server)
+        - 自建服务器的网页 / Self-hosted web page
+        - Telegram 通知 / Telegram notifications
+        - 部署与升级 / Deployment and upgrades
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: 版本
-      description: 插件版本见弹窗底部；服务器写镜像标签或提交号
-      placeholder: 例如插件 0.1.0，服务器 main-c62611c
+      label: 版本 / Version
+      description: 插件版本见弹窗底部；服务器写镜像标签或提交号 / Extension version is at the bottom of the popup; for the server give the image tag or commit
+      placeholder: extension 0.1.0, server main-c62611c
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: 运行环境
-      placeholder: 例如 Chrome 144 / macOS；服务器用 Docker，Linux amd64
+      label: 运行环境 / Environment
+      placeholder: Chrome 144 / macOS; server in Docker on Linux amd64
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 复现步骤
+      label: 复现步骤 / Steps to reproduce
       placeholder: |
-        1. 打开……
-        2. 点击……
+        1. …
+        2. …
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: 预期结果
+      label: 预期结果 / Expected result
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: 实际结果
-      description: 可以附截图
+      label: 实际结果 / Actual result
+      description: 可以附截图 / Screenshots welcome
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: 日志
-      description: 服务端日志或插件后台控制台报错，同样先去掉个人信息
+      label: 日志 / Logs
+      description: 服务端日志或插件后台控制台报错，同样先去掉个人信息 / Server or extension console logs, with personal data removed
       render: shell
