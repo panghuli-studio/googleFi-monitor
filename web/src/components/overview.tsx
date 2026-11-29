@@ -20,7 +20,7 @@ import { cn } from "cn"
 import { fmtAgo, isExtensionRuntime, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 import { usePlatform } from "@/lib/platform"
-import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo } from "@/lib/usage-view"
+import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo, isAllClear } from "@/lib/usage-view"
 
 const CHIP: Record<string, string> = {
   ok: "bg-(--ok-bg) text-(--ok)",
@@ -104,6 +104,7 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
   const accounts = state.accounts
   const worst = bySeverity(state.cards).find((c) => levelOf(c) !== "ok")
   const noContact = state.telegram.enabled ? cardsWithoutContact(state) : []
+  const allClear = isAllClear(state)
   const chosen = accounts.find((a) => a.id === chartAccount) ?? accounts.find((a) => a.daily.length) ?? accounts[0]
   const canCollect = state.account.loginStored
   const platform = usePlatform()
@@ -127,19 +128,18 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
           <span className="grow"><b>{i.title}</b> · {i.detail}</span>
         </div>
       ))}
-      <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-6" aria-label="状态">
-        {worst ? (
-          <Chip tone={levelOf(worst)}>▲ {worst.displayName} 已用 {Math.round(worst.percent ?? 0)}%，{LEVEL_TEXT[levelOf(worst)]}</Chip>
-        ) : (
-          <Chip tone="ok">✓ 一切正常</Chip>
-        )}
-        {noContact.length > 0 && (
-          <Chip tone="warn">
-            <IconTip id="no_contact" label={null} render={<span tabIndex={0} />}>{noContact.length} 张卡联系人未知</IconTip>
-            <IconButton tip="go_add" label="去添加" size="icon-xs" className="size-5 text-(--brand-text)" icon={<Plus />} onClick={() => goTo("contacts")} />
-          </Chip>
-        )}
-      </section>
+      {(worst || allClear || noContact.length > 0) && (
+        <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-6" aria-label="状态">
+          {worst && <Chip tone={levelOf(worst)}>▲ {worst.displayName} 已用 {Math.round(worst.percent ?? 0)}%，{LEVEL_TEXT[levelOf(worst)]}</Chip>}
+          {!worst && allClear && <Chip tone="ok">✓ 一切正常</Chip>}
+          {noContact.length > 0 && (
+            <Chip tone="warn">
+              <IconTip id="no_contact" label={null} render={<span tabIndex={0} />}>{noContact.length} 张卡联系人未知</IconTip>
+              <IconButton tip="go_add" label="去添加" size="icon-xs" className="size-5 text-(--brand-text)" icon={<Plus />} onClick={() => goTo("contacts")} />
+            </Chip>
+          )}
+        </section>
+      )}
 
       {accounts.length === 0 && (
         <section className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-4 py-12 text-center">
