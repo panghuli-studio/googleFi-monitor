@@ -20,6 +20,8 @@ import { IconButton, IconTip } from "@/components/icon-tip"
 import { EventsTab } from "@/components/events-tab"
 import { HostingPage } from "@/components/hosting-page"
 import { PairPage } from "@/components/pair-page"
+import { WebToolbar } from "@/components/web-toolbar"
+import { APP_VERSION } from "@/lib/links"
 import { ServerSignOut, useServerAuth } from "@/components/server-gate"
 import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
@@ -55,7 +57,8 @@ export default function Page() {
 function Dashboard() {
   const platform = usePlatform()
   const { data: serverAuth } = useServerAuth()
-  const hostsPlugins = Boolean(platform || serverAuth)
+  // The self-hosted page mirrors the extension; the old platform entry keeps its own layout.
+  const selfHosted = Boolean(serverAuth && !platform)
   const { data: state, error, mutate } = useAppState()
   const [tab, selectTab] = useHashTab()
   const [focus, setFocus] = useState<CardFocus | null>(null)
@@ -85,10 +88,10 @@ function Dashboard() {
     refresh()
   }
 
-  const scan = async () => {
+  const scan = async (accountId?: string) => {
     setScanning(true)
     try {
-      setScanResult(await api<ScanResult>("/api/scan", { method: "POST" }))
+      setScanResult(await api<ScanResult>("/api/scan", { method: "POST", body: accountId ? { accountId } : undefined }))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
@@ -112,10 +115,10 @@ function Dashboard() {
   }
 
   const inAdmin = Boolean(platform?.user?.admin) && tab.startsWith("admin")
-  const visible = inAdmin ? adminSections : sections.filter((s) => (s.id !== "contacts" || !state || state.telegram.enabled) && (s.id !== "hosting" || hostsPlugins))
+  const visible = inAdmin ? adminSections : sections.filter((s) => (s.id !== "contacts" || !state || state.telegram.enabled) && (s.id !== "hosting" || platform))
   const pairId = /^\/pair\?id=([a-f0-9]{48})$/.exec(tab)?.[1]
   const current = visible.find((s) => s.id === tab) ?? visible[0]
-  const navItems = visible.filter((s) => s.id !== "faq")
+  const navItems = selfHosted ? visible : visible.filter((s) => s.id !== "faq")
   const failure = error ? error.message : stalled ? "加载超时" : null
 
   return (
@@ -125,12 +128,13 @@ function Dashboard() {
         <div className="flex min-w-0 items-center gap-3">
           <span aria-hidden className="brand-icon">◉</span>
           <strong className="brandname whitespace-nowrap text-lg">Google Fi Monitor</strong>
+          {selfHosted && <span className="text-[0.8125rem] text-muted-foreground">{APP_VERSION}</span>}
           {platform?.environment.environment === "test" && <IconTip id="hd_env" label={null} render={<span tabIndex={0} className="envtag" />}>{platform.environment.label}</IconTip>}
           {inAdmin && <span className="adminbadge"><ShieldCheck aria-hidden />平台管理</span>}
         </div>
         <div className="flex items-center gap-1">
-          {state && !inAdmin && (
-            <IconButton tip="scan_cards" label="扫描卡片" size="icon" icon={<ScanSearch />} disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={scan} />
+          {state && !inAdmin && !selfHosted && (
+            <IconButton tip="scan_cards" label="扫描卡片" size="icon" icon={<ScanSearch />} disabled={scanning || !state.account.loginStored} aria-busy={scanning} onClick={() => void scan()} />
           )}
           <Appearance />
           <PlatformAccount inAdmin={inAdmin} onNavigate={selectTab} />
@@ -141,7 +145,7 @@ function Dashboard() {
         <aside className="options-aside">
           <TabsList aria-label="监控设置导航" className="options-nav">
             {navItems.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
-            {!inAdmin && <FaqNavTrigger />}
+            {!inAdmin && !selfHosted && <FaqNavTrigger />}
           </TabsList>
         </aside>
         <main className="options-content">
@@ -153,7 +157,7 @@ function Dashboard() {
           )}
           {!pairId && <h1 className="sr-only">{current.title}</h1>}
           {pairId ? (
-            <PairPage key={pairId} id={pairId} />
+            <PairPage key={pairId} id={pairId} doneHref={selfHosted ? "#overview" : "#hosting"} />
           ) : inAdmin ? (
             <>
               <TabsContent value="admin"><AdminAllowlist /></TabsContent>
@@ -174,13 +178,23 @@ function Dashboard() {
             <>
               <TabsContent value="overview">
                 <PlatformOnboarding state={state} connectFi={() => setLoginOpen(true)} />
-                <Overview state={state} refresh={refresh} goTo={goTo} focus={focus} collect={() => void collect()} collecting={collecting} addAccount={() => setLoginOpen(true)} />
+                <Overview
+                  state={state}
+                  refresh={refresh}
+                  goTo={goTo}
+                  focus={focus}
+                  collect={() => void collect()}
+                  collecting={collecting}
+                  addAccount={() => setLoginOpen(true)}
+                  toolbar={selfHosted ? <WebToolbar state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} /> : undefined}
+                  scanAccount={selfHosted ? (accountId) => void scan(accountId) : undefined}
+                />
               </TabsContent>
               {state.telegram.enabled && (
                 <TabsContent value="contacts"><ContactsTab state={state} refresh={refresh} goTo={goTo} /></TabsContent>
               )}
               <TabsContent value="events"><EventsTab state={state} /></TabsContent>
-              {hostsPlugins && <TabsContent value="hosting"><HostingPage state={state} /></TabsContent>}
+              {platform && <TabsContent value="hosting"><HostingPage state={state} /></TabsContent>}
               <TabsContent value="faq"><FaqTab /></TabsContent>
             </>
           )}
