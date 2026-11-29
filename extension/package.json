@@ -28,5 +28,6 @@
     "typescript": "^6.0.3",
     "vite": "8.3.8",
     "wxt": "0.21.5"
-  }
+  },
+  "license": "PolyForm-Noncommercial-1.0.0"
 }
