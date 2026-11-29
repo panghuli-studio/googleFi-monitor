@@ -20,6 +20,7 @@ import { IconButton, IconTip } from "@/components/icon-tip"
 import { EventsTab } from "@/components/events-tab"
 import { HostingPage } from "@/components/hosting-page"
 import { PairPage } from "@/components/pair-page"
+import { ServerSignOut } from "@/components/server-gate"
 import { LoginDialog } from "@/components/login-dialog"
 import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
@@ -131,6 +132,7 @@ function Dashboard() {
           )}
           <Appearance />
           <PlatformAccount inAdmin={inAdmin} onNavigate={selectTab} />
+          <ServerSignOut />
         </div>
       </header>
       <Tabs orientation="vertical" value={pairId ? "" : current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">

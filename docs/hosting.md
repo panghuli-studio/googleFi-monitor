@@ -113,4 +113,4 @@
 
 - 不采用方案 B（传递用户 Chrome 登录态）：Google 登录凭据对应整个 Google 账号，传出设备的风险和商店审查风险高，且存在会话轮换互相踢下线的不确定性（未验证）。决定日期 2026-11-26，决定人：项目负责人。
 - 托管开启后，插件不得对同一 Google 账号做本机采集兜底（决定日期 2026-11-26）：同一账号同一时刻只有一个采集端，避免两边互相踢登录态和重复数据；服务器采集失败或离线时，插件只展示最后一次同步的数据并标明时间，不自行去读 Fi。实现含义：托管模式下插件停止 `monitor:collect` 闹钟、扫描、登录检查等本机采集动作；关闭托管即恢复本机采集。
-- 托管服务器的管理页（网页版）必须登录才能访问（决定日期 2026-11-26）：入口是落地页，先通过 Cloudflare Turnstile 人机验证，再只允许通过 Google OAuth 登录，不提供口令登录。具体设计见 [platform-auth.md](platform-auth.md)。实际实现：插件对 `/relay/*` 仍用配对凭据，不经 Google 登录，但用户被移出白名单后立即被拒绝，见 [platform-api.md](platform-api.md)。
+- 托管服务器的管理页（网页版）必须登录才能访问（决定日期 2026-11-26）：入口是落地页，先通过 Cloudflare Turnstile 人机验证，再只允许通过 Google OAuth 登录，不提供口令登录（只适用于已停止的官方平台；2026-11-29 起自建的 `serve` 只用管理员密码，不用 Google 登录和 Turnstile，见 [运维文档](operations.md)）。具体设计见 [platform-auth.md](platform-auth.md)。实际实现：插件对 `/relay/*` 仍用配对凭据，不经 Google 登录，但用户被移出白名单后立即被拒绝，见 [platform-api.md](platform-api.md)。

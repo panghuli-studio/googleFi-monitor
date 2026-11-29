@@ -89,3 +89,5 @@ body { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
 @media (max-width: 480px) { .page-head:has(.envtag, .adminbadge) .brandname { display: none; } }
 .lmsg { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; font-size: 0.875rem; background: var(--bad-bg); color: var(--foreground); text-align: left; }
 .lmsg > svg { color: var(--bad); flex: none; }
+.lmsg.warn { background: var(--warn-bg); }
+.lmsg.warn > svg { color: var(--warn); }

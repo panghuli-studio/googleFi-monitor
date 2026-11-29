@@ -170,7 +170,7 @@ Telegram 临时错误（网络、429、5xx）按 30 秒起、翻倍、最长 1 �
 ## 安全
 
 - 写接口校验 `Origin` 与本站一致；WebSocket 同样校验。
-- 网站本身没有登录，只应在 tailnet 等受控网络内访问；页面不显示 `chat_id`。
+- `serve` 的 `/api/*`、远程登录画面和主端口上的 `/metrics` 需要管理员密码会话（见 [运维文档](operations.md)）；页面不显示 `chat_id`。
 - 数据库含登录态和 token，属于凭据。
 - 日志不打印 Cookie、token、SIM ID、手机号。
 

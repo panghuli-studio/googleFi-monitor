@@ -1,0 +1,14 @@
+.lbody form { display: grid; gap: var(--s3); }
+.lbody .field { max-width: none; }
+.lbody .field input { width: 100%; min-width: 0; }
+.lbody .field input[aria-invalid="true"] { border-color: var(--bad); }
+.lbody .btn { min-height: 40px; }
+.lbody h2 { font-size: var(--t-base); margin: 0; }
+.homehead { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--line); }
+#states { position: fixed; inset: auto 0 0 0; display: flex; gap: var(--s2); overflow-x: auto; padding: var(--s2) var(--s3); background: var(--surface); border-top: 1px solid var(--line); font-size: var(--t-sm); }
+#states a { color: var(--fg-2); white-space: nowrap; padding: 6px 10px; border-radius: 8px; text-decoration: none; }
+#states a[aria-current] { background: var(--surface-2); color: var(--fg); }
+#app .landing { padding-bottom: calc(var(--s7) + var(--s5)); }
+.iconbtn { width: 40px; min-height: 40px; padding: 0; flex: none; }
+.homehead strong { white-space: nowrap; }
+@media (max-width: 480px) { .homehead { padding: var(--s3) var(--s4); } }
