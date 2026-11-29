@@ -9,6 +9,7 @@ import { purgeTenant } from "./purge-tenant.ts";
 import { createPlatformAuth } from "./platform-auth.ts";
 import type { PlatformProfile } from "./platform-contract.ts";
 import { createApp } from "./api.ts";
+import { createAuth } from "./auth.ts";
 import { createOpsApp } from "./api-core.ts";
 import { storageStateFromFirefoxCookies } from "./cookies.ts";
 import { openDataDb } from "./db.ts";
@@ -42,30 +43,55 @@ function parseListen(addr: string): { host: string; port: number } {
   return { host, port };
 }
 
+function serverAuth(port: number) {
+  const env = process.env;
+  return createAuth({
+    dataDir: DATA_DIR,
+    publicUrl: env.PUBLIC_URL || `http://localhost:${port}`,
+    secret: env.AUTH_SECRET || undefined,
+  });
+}
+
+function resetPassword() {
+  const auth = serverAuth(parseListen(LISTEN_ADDR).port);
+  auth.resetPassword();
+  auth.close();
+  console.log("管理员密码已清除，密码会话已失效；重启服务后在日志里查看新的设置码。");
+}
+
 async function serve() {
   const db = openDataDb(DATA_DIR);
   const svc = new Service({ db, dataDir: DATA_DIR });
   svc.firefoxBin = onPath("firefox-esr") ? "firefox-esr" : "firefox";
   const metrics = createMetrics(db);
-  const app = createApp(svc, svc.login, metrics, STATIC_ROOT, { ops: !METRICS_ADDR });
+  const { host, port } = parseListen(LISTEN_ADDR);
+  const auth = serverAuth(port);
+  const app = createApp(svc, svc.login, metrics, STATIC_ROOT, { ops: !METRICS_ADDR, auth });
   const server = createAdaptorServer({ fetch: app.fetch });
   const opsServer = METRICS_ADDR ? createAdaptorServer({ fetch: createOpsApp(metrics).fetch }) : null;
 
   const proxy = createProxyServer({ ws: true });
   proxy.on("error", (err) => console.error("VNC 代理错误", err.message));
+  // A signed-out or expired session must lose an already open remote browser, not only new requests.
+  const viewers = new Map<Duplex, Headers>();
+  const recheck = setInterval(() => {
+    for (const [socket, headers] of viewers) void auth.session(headers).then((found) => { if (!found) socket.destroy(); }, () => socket.destroy());
+  }, 5_000);
   server.on("upgrade", (req, socket: Duplex, head) => {
-    const session = svc.loginSession;
-    const origin = req.headers.origin;
-    const sameSite = !origin || new URL(origin).host === req.headers.host;
-    if (req.url !== "/api/login/vnc" || !session || !sameSite) {
-      socket.destroy();
-      return;
-    }
-    socket.on("data", () => session.touch());
-    proxy.ws(req, socket, head, { target: `ws://127.0.0.1:${session.websockifyPort}` });
+    const headers = new Headers(req.headers.cookie ? { cookie: req.headers.cookie } : {});
+    void auth.session(headers).then((found) => {
+      const session = svc.loginSession;
+      if (!found || req.url !== "/api/login/vnc" || !session || req.headers.origin !== auth.origin) {
+        socket.destroy();
+        return;
+      }
+      viewers.set(socket, headers);
+      socket.once("close", () => viewers.delete(socket));
+      socket.on("data", () => session.touch());
+      proxy.ws(req, socket, head, { target: `ws://127.0.0.1:${session.websockifyPort}` });
+    }, () => socket.destroy());
   });
 
-  const { host, port } = parseListen(LISTEN_ADDR);
   server.listen(port, host, () => console.log(`googlefi-monitor 监听 ${LISTEN_ADDR}，数据目录 ${DATA_DIR}`));
   if (opsServer && METRICS_ADDR) {
     const ops = parseListen(METRICS_ADDR);
@@ -75,8 +101,10 @@ async function serve() {
 
   const shutdown = () => {
     svc.stop();
+    clearInterval(recheck);
     server.close();
     opsServer?.close();
+    auth.close();
     db.close();
     process.exit(0);
   };
@@ -222,12 +250,13 @@ const commands: Record<string, () => Promise<void> | void> = {
   status,
   backup: () => backup(args[0]),
   "export-telegram-token": exportTelegramToken,
+  "reset-password": resetPassword,
   "purge-tenant": () => purgeTenantCommand(args.find((a) => !a.startsWith("--")), args.includes("--confirm")),
   "import-storage-state": () => importStorageState(args.find((a) => !a.startsWith("--")), !args.includes("--no-verify")),
 };
 const run = commands[cmd ?? ""];
 if (!run) {
-  console.error("用法：cli.ts serve-platform | serve | collect | status | backup <file> | purge-tenant <email> [--confirm] | export-telegram-token | import-storage-state <file> [--no-verify]");
+  console.error("用法：cli.ts serve-platform | serve | collect | status | backup <file> | purge-tenant <email> [--confirm] | export-telegram-token | reset-password | import-storage-state <file> [--no-verify]");
   process.exit(2);
 }
 Promise.resolve(run()).catch((err) => {

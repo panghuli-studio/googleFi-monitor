@@ -122,6 +122,7 @@ export const TIP_ITEMS = {
   hd_ext_unpair: { icon: "unplug", tip: "断开连接", desc: "断开这个插件，它回到本机模式" },
   hd_ext_sync: { icon: "clock", tip: "最近连接 {n}", desc: "这个插件最近一次连到平台的时间" },
   hd_env: { icon: "server", tip: "测试环境", desc: "这是测试环境，数据与正式环境分开" },
+  server_signout: { icon: "logout", tip: "退出登录", desc: "退出这台服务器的管理页" },
   hd_account: { icon: "user", tip: "我的账号", desc: "当前登录的 Google 账号与退出" },
   hd_ts: { icon: "shieldcheck", tip: "人机验证", desc: "先通过验证才能登录" },
   tag_rm: { icon: "x", tip: "移除标签", desc: "从这位成员身上移除这个标签，可撤销" },
