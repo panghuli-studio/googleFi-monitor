@@ -9,3 +9,4 @@ extension/dist/
 extension/.wxt/
 extension-spike/parser.js
 .claude/frontend-check/
+.worktrees/

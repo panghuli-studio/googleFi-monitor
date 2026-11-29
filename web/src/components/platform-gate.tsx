@@ -7,6 +7,8 @@ import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile"
 import { AlertTriangle, LogOut, RefreshCw, ShieldAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { LoginCard } from "@/components/login-card"
+import { ServerGate } from "@/components/server-gate"
 import { IconButton, IconTip } from "@/components/icon-tip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -26,29 +28,16 @@ function EnvTag({ status }: { status: PlatformStatus }) {
 
 export function PlatformGate({ children }: { children: React.ReactNode }) {
   const { data, error, mutate } = useSWR("/platform/status", loadStatus, { revalidateOnFocus: true, refreshInterval: 30_000 })
-  if (data === null) return children
+  if (data === null) return <ServerGate>{children}</ServerGate>
   if (data?.authenticated) return <PlatformContext.Provider value={data}>{children}</PlatformContext.Provider>
   return <main className="flex min-h-dvh flex-col items-center justify-center gap-5 p-4">
     <div className="absolute top-4 right-4"><Appearance /></div>
     {error ? <LoginCard><p role="alert" className="lmsg">{error.message}</p><Button variant="outline" onClick={() => void mutate()}>重试</Button></LoginCard>
       : !data ? <LoginCard><div role="status"><Skeleton className="h-24 w-full" /><span className="sr-only">正在检查登录状态</span></div></LoginCard>
-      : !data.configured ? <LoginCard status={data}><p role="status" className="lmsg warn"><ShieldAlert aria-hidden className="size-4" />托管平台尚未配置</p></LoginCard>
+      : !data.configured ? <LoginCard tag={<EnvTag status={data} />}><p role="status" className="lmsg warn"><ShieldAlert aria-hidden className="size-4" />托管平台尚未配置</p></LoginCard>
       : <PlatformSignIn status={data} />}
     <a className="inline-flex min-h-9 items-center text-sm text-muted-foreground hover:text-foreground [main:has([data-gate])_&]:hidden" href="/privacy">隐私政策</a>
   </main>
-}
-
-function LoginCard({ status, children }: { status?: PlatformStatus; children: React.ReactNode }) {
-  return <Card className="w-full max-w-[420px] gap-0 py-8">
-    <CardContent className="flex flex-col gap-5 px-6">
-      <div className="flex flex-wrap items-center gap-4">
-        <span aria-hidden className="brand-icon size-12 rounded-[14px] text-2xl">◉</span>
-        <div className="grid min-w-0 flex-1 gap-0.5"><h1 className="text-lg font-semibold">Google Fi Monitor</h1><p className="text-sm text-muted-foreground">Google Fi 用量提醒</p></div>
-        {status && <EnvTag status={status} />}
-      </div>
-      <div className="grid gap-3">{children}</div>
-    </CardContent>
-  </Card>
 }
 
 type LoginNotice = "denied" | "failed" | ""
@@ -102,7 +91,7 @@ function PlatformSignIn({ status }: { status: PlatformStatus }) {
   </Card>
   const message = notice && NOTICE_TEXT[notice]
   const start = () => { setNotice(""); setError(""); setVerifying(true) }
-  return <LoginCard status={status}>
+  return <LoginCard tag={<EnvTag status={status} />}>
     {message && <p role="alert" className="lmsg"><AlertTriangle aria-hidden className="size-4" />{message}</p>}
     {notice === "denied" ? <Button variant="outline" size="lg" className="h-10 w-full rounded-full" onClick={start}>换个账号</Button>
       : notice === "failed" ? <Button variant="outline" size="lg" className="h-10 w-full rounded-full" onClick={start}><RefreshCw data-icon="inline-start" />重试</Button>
