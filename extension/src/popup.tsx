@@ -1,3 +1,4 @@
+import { APP_VERSION, FEEDBACK_URL } from "@/lib/links";
 import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { BellOff, Info, Plus, RefreshCw, Send, Settings, ShieldAlert, TriangleAlert } from "lucide-react";
@@ -167,9 +168,10 @@ export function Popup() {
         </section>;
       })}
     </>}
-    <footer className="-mx-4 -mb-4 mt-2 flex items-center justify-between rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
-      <IconButton tip="open_overview" label="打开概览" size="icon-sm" icon={<Settings />} onClick={() => void openOverview()} />
-      <span className="text-muted-foreground">V 0.1.0{state?.environment ? ` · ${state.environment.label}` : ""}</span>
+    <footer className="-mx-4 -mb-4 mt-2 grid grid-cols-[1fr_auto_1fr] items-center rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
+      <IconButton tip="open_overview" label="打开概览" size="icon-sm" className="justify-self-start" icon={<Settings />} onClick={() => void openOverview()} />
+      <span className="text-muted-foreground">V {APP_VERSION}{state?.environment ? ` · ${state.environment.label}` : ""}</span>
+      <a className="justify-self-end inline-flex min-h-7 items-center hover:underline" href={FEEDBACK_URL} target="_blank" rel="noreferrer">问题反馈</a>
     </footer>
   </main></FaqLinkContext.Provider>;
 }
