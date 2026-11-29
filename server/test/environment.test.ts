@@ -32,12 +32,10 @@ async function server({ bot = true } = {}) {
   if (bot) { setSetting(db, "telegram_token", "123456:test-token"); setSetting(db, "telegram_bot_username", "sample_bot"); }
   const svc = new Service({ db, dataDir: dir });
   svc.bot.syncCommands = async () => {};
-  let code = "";
-  const auth = createAuth({ dataDir: dir, publicUrl: ORIGIN, log: (m) => { code = m.slice(-32); } });
+  const auth = createAuth({ dataDir: dir, publicUrl: ORIGIN, password: "correct horse battery" });
   const app = createApp(svc, svc.login, createMetrics(db), "/nonexistent", { auth });
   const send = (path: string, body?: unknown, cookie = "") => app.request(`${ORIGIN}${path}`, body === undefined ? { headers: { cookie } } : { method: "POST", headers: { origin: ORIGIN, host: new URL(ORIGIN).host, cookie, "content-type": "application/json" }, body: JSON.stringify(body) });
   const admin = async () => {
-    await send("/auth/setup", { code, password: "correct horse battery" });
     return (await send("/auth/login", { password: "correct horse battery" })).headers.getSetCookie().map((c) => c.split(";", 1)[0]).join("; ");
   };
   const request = (async (input: string, init?: RequestInit) => app.request(input, init)) as typeof fetch;
