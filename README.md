@@ -53,7 +53,7 @@ Requires Docker with Compose.
 ```bash
 git clone https://github.com/panghuli-studio/googleFi-monitor.git
 cd googleFi-monitor
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose exec googlefi-monitor cat /data/admin-password
 ```
 

@@ -15,7 +15,7 @@ finish() {
     docker compose logs --no-color --timestamps || true
   fi
   docker compose down -v || true
-  rm -f "$jar" "$jar.err"
+  rm -f "$jar"
   exit "$status"
 }
 trap finish EXIT
@@ -24,29 +24,15 @@ trap finish EXIT
 docker compose down -v
 
 started=$SECONDS
-docker compose up -d --build
-echo "compose up took $((SECONDS - started))s"
+# --wait-timeout is not in README: it makes a container that never turns healthy fail the run instead of hanging it.
+docker compose up -d --build --wait --wait-timeout 300
+echo "compose up --wait took $((SECONDS - started))s"
 
+# No retry: README runs this right after the previous command, so a failure here is a failure for readers too.
 # -T: README is typed in a terminal; here stdin is not one.
-password=""
-attempts=1
-started=$SECONDS
-until password=$(docker compose exec -T googlefi-monitor cat /data/admin-password 2>"$jar.err"); do
-  if [ "$attempts" -eq 1 ]; then echo "first attempt failed: $(cat "$jar.err")"; fi
-  if [ $((SECONDS - started)) -ge 60 ]; then echo "admin-password did not appear within 60s" >&2; exit 1; fi
-  attempts=$((attempts + 1))
-  sleep 1
-done
+password=$(docker compose exec -T googlefi-monitor cat /data/admin-password)
 password=${password%$'\n'}
-echo "admin-password read on attempt $attempts after $((SECONDS - started))s"
 if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::add-mask::$password"; fi
-
-started=$SECONDS
-until curl -fsS -o /dev/null "$base/healthz"; do
-  if [ $((SECONDS - started)) -ge 120 ]; then echo "$base/healthz did not answer within 120s" >&2; exit 1; fi
-  sleep 1
-done
-echo "server answered after $((SECONDS - started))s"
 
 expect() {
   local want=$1 label=$2 got
@@ -56,6 +42,7 @@ expect() {
   echo "$label: HTTP $got"
 }
 
+expect 200 "GET /healthz" "$base/healthz"
 expect 200 "GET /" "$base/"
 expect 401 "GET /api/state before sign-in" "$base/api/state"
 

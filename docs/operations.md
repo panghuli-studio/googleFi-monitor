@@ -5,7 +5,7 @@
 自建服务器就是 `serve` 进程：网页、接口、定时采集和 Telegram 都在里面，数据是 `DATA_DIR` 下的 SQLite。最简单的方式是仓库根目录的 `compose.yaml`：
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose exec googlefi-monitor cat /data/admin-password
 ```
 

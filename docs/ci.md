@@ -4,6 +4,6 @@
 
 第一组验证 lint、类型、单测和网页/扩展构建；第二组安装 Chromium 并执行脱敏浏览器回归，不访问真实 Fi，也不发送外部消息。每组最长 30 分钟。浏览器组失败会使工作流失败，不允许通过 `continue-on-error` 忽略。
 
-`selfhost.yml` 按 README「Quick start: self-hosted server」从零部署一次，验证干净机器能照文档跑起来。它在全新检出上执行 `scripts/selfhost-smoke.sh`：`docker compose up -d --build`，用 `docker compose exec` 读出 `/data/admin-password`，等 `/healthz` 响应，用该密码调用 `POST /auth/login` 完成真实登录，确认首页 200、登录前 `/api/state` 401、登录后 200，最后 `docker compose down -v`；失败时输出 `docker compose logs`。全新安装没有 Fi 账号和 Telegram 机器人，不访问 Fi，也不发消息。push 到 main、手动触发（`workflow_dispatch`），以及改到 `Dockerfile`、`compose.yaml`、README、`server/**`、`web/**`、`package*.json`、该脚本或该工作流的 PR 才运行，纯文档 PR 不跑。最长 45 分钟。README 的部署步骤改了，脚本要一起改。本地需要 Docker 和空闲的 8080 端口，执行 `scripts/selfhost-smoke.sh` 即可复用。
+`selfhost.yml` 按 README「Quick start: self-hosted server」从零部署一次，验证干净机器能照文档跑起来。它在全新检出上执行 `scripts/selfhost-smoke.sh`：`docker compose up -d --build --wait`（等健康检查通过），紧接着用 `docker compose exec` 读出 `/data/admin-password`，不重试，与读者照抄 README 的效果一致；然后确认 `/healthz` 200，用该密码调用 `POST /auth/login` 完成真实登录，确认首页 200、登录前 `/api/state` 401、登录后 200，最后 `docker compose down -v`；失败时输出 `docker compose logs`。全新安装没有 Fi 账号和 Telegram 机器人，不访问 Fi，也不发消息。push 到 main、手动触发（`workflow_dispatch`），以及改到 `Dockerfile`、`compose.yaml`、README、`server/**`、`web/**`、`package*.json`、该脚本或该工作流的 PR 才运行，纯文档 PR 不跑。最长 45 分钟。README 的部署步骤改了，脚本要一起改。本地需要 Docker 和空闲的 8080 端口，执行 `scripts/selfhost-smoke.sh` 即可复用。
 
 排查排队时，先检查标签、运行器在线状态及任务占用。若任务没有启动且提示 Actions 预算，应核对 `runs-on`，不要把未运行认作代码测试失败。
