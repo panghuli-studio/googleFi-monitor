@@ -1,6 +1,6 @@
 # 持续集成
 
-`.github/workflows/ci.yml` 在 PR 和 main 推送时运行。两组任务都使用组织的 Linux x64 自有运行器，标签为 `self-hosted`、`Linux`、`X64`、`panghuli-lxd`，不使用 GitHub 托管运行器。当前仓库为私有仓库，可使用组织 Default 运行器组。
+`.github/workflows/ci.yml` 在 PR 和 main 推送时运行，`image.yml` 构建镜像。运行器按仓库可见性选择：私有时用组织的 Linux x64 自有运行器（标签 `self-hosted`、`Linux`、`X64`、`panghuli-lxd`），公开后用 GitHub 托管的 `ubuntu-latest`。公开仓库不能用自有运行器：任何人提交的 fork PR 都会在运行器上执行代码，组织设置也不允许公开仓库使用 Default 运行器组。
 
 第一组验证 lint、类型、单测和网页/扩展构建；第二组安装 Chromium 并执行脱敏浏览器回归，不访问真实 Fi，也不发送外部消息。每组最长 30 分钟。浏览器组失败会使工作流失败，不允许通过 `continue-on-error` 忽略。
 
