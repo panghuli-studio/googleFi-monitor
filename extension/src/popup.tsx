@@ -12,7 +12,7 @@ import { CardName } from "@/components/card-name";
 import { UsageBar } from "@/components/usage-bar";
 import { api, fmtAgo, useAppState } from "@/lib/api";
 import { formatGb } from "@/lib/format-gb";
-import { accountCards, accountName, bySeverity, cardsWithoutContact, cycleRange, levelOf, totalGb } from "@/lib/usage-view";
+import { accountCards, accountName, bySeverity, cardsWithoutContact, cycleRange, levelOf, listedCards, totalGb } from "@/lib/usage-view";
 import { CHECKING_TEXT, confirmedState, isRechecking, needsLogin, useFiCheck, type FiPhase } from "./fi-check";
 import { useTheme } from "./theme";
 
@@ -124,13 +124,12 @@ export function Popup() {
         </div>
       )}
       {state.accounts.map((account, ai) => {
-        const cards = accountCards(state, account);
         return <section key={account.id} aria-label={accountName(state, account)} className="overflow-hidden rounded-[14px] bg-card pb-1">
           <div className="mb-1 flex items-center justify-between gap-3 bg-secondary px-4 py-2" style={{ borderLeft: `4px solid var(--acct-${(ai % 5) + 1})` }}>
             <span><b>{accountName(state, account)}</b> {account.cycle && <span className="text-[0.8125rem] text-muted-foreground">{cycleRange(account)}</span>}</span>
-            <span className="tabular-nums"><b>{formatGb(totalGb(cards))}</b> <span className="text-[0.8125rem] text-muted-foreground">GB</span></span>
+            <span className="tabular-nums"><b>{formatGb(totalGb(accountCards(state, account)))}</b> <span className="text-[0.8125rem] text-muted-foreground">GB</span></span>
           </div>
-          {bySeverity(cards).map((c) => {
+          {bySeverity(listedCards(state, account)).map((c) => {
             const level = levelOf(c);
             return <div key={c.id} className={`mx-2 grid min-h-9 grid-cols-[minmax(0,1fr)_48px_74px] items-center gap-2 rounded-[10px] px-2 ${SEV[level] ?? ""}`} title={`${c.displayName}：限额 ${c.limitGb} GB，${c.warningPercent}% 提醒${c.status === "unavailable" && c.statusReason ? `；${c.statusReason}` : ""}`}>
               <span className="flex min-w-0 items-center gap-1 font-medium">{level !== "ok" && <IconTip id={level === "bad" ? "sev_bad" : "sev_warn"} label={`${level === "bad" ? "已达限额" : "接近限额"} ${Math.round(c.percent ?? 0)}%`} className="shrink-0"><TriangleAlert className="size-3.5" style={{ color: `var(--${level})` }} /></IconTip>}<CardName card={c} index={state.cards.indexOf(c)} keySlot={false} />{!c.alertsEnabled && <IconTip id="alert_off_ro" label="告警已关闭" className="shrink-0 text-muted-foreground"><BellOff className="size-3.5" /></IconTip>}{level === "ok" && c.status === "unavailable" && <span className="sr-only">，无法更新</span>}</span>
