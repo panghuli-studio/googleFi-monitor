@@ -49,10 +49,11 @@ flowchart LR
 
 需要带 Compose 的 Docker。
 
+<!-- CI 通过 scripts/selfhost-smoke.sh 执行这些步骤；改这一节时同步改脚本。 -->
 ```bash
 git clone https://github.com/panghuli-studio/googleFi-monitor.git
 cd googleFi-monitor
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose exec googlefi-monitor cat /data/admin-password
 ```
 
