@@ -6,8 +6,8 @@ import { test } from "node:test";
 import { createApp } from "../src/api.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
-import { listContacts } from "../src/store.ts";
-import { configuredDb, fakeFetcher, FIXTURE } from "./helpers.ts";
+import { listCards, listContacts } from "../src/store.ts";
+import { ACCOUNT, configuredDb, fakeFetcher, FIXTURE } from "./helpers.ts";
 
 test("a contact can be added before any Telegram bot exists; only the invite needs one", async () => {
   const db = configuredDb();
@@ -21,5 +21,20 @@ test("a contact can be added before any Telegram bot exists; only the invite nee
     assert.equal(link, null);
     assert.ok(listContacts(db).some((c) => c.key === contactKey && c.name === "No bot yet"));
     assert.equal((await post(`/api/contacts/${contactKey}/invite`, {})).status, 400);
+  } finally { svc.stop(); db.close(); }
+});
+
+test("adding the contact for one card leaves the other cards alone", async () => {
+  const db = configuredDb();
+  db.prepare("UPDATE cards SET contact = NULL, display_name = 'tg-sample_a' WHERE id = 'data_a'").run();
+  db.prepare("UPDATE cards SET contact = NULL, display_name = 'tg-sample_b' WHERE id = 'data_b'").run();
+  const svc = new Service({ db, dataDir: mkdtempSync(join(tmpdir(), "fi-one-contact-")), fetcher: fakeFetcher([FIXTURE]), sender: { async send() {} }, telegram: false });
+  try {
+    const app = createApp(svc, svc.login, createMetrics(db), "/nonexistent");
+    const response = await app.request(`/api/accounts/${ACCOUNT}/link-contacts`, { method: "POST", headers: { "content-type": "application/json", host: "gf.local" }, body: JSON.stringify({ cardId: "data_a" }) });
+    assert.equal(response.status, 200);
+    const cards = new Map(listCards(db).map((c) => [c.id, c.contact]));
+    assert.ok(cards.get("data_a"));
+    assert.equal(cards.get("data_b"), null);
   } finally { svc.stop(); db.close(); }
 });

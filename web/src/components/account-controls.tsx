@@ -128,7 +128,7 @@ export function RecMark({ state, card, account, refresh }: { state: AppState; ca
   const label = `识别到 tg-${tg}，不在联系人列表，点击添加`
   const add = async () => {
     try {
-      await api(`/api/accounts/${account.id}/link-contacts`, { method: "POST" })
+      await api(`/api/accounts/${account.id}/link-contacts`, { method: "POST", body: { cardId: card.id } })
       refresh()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
