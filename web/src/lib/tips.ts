@@ -111,6 +111,7 @@ export const TIP_ITEMS = {
   go_add: { icon: "plus", tip: "去添加联系人", desc: "去联系人页添加" },
   go_connect: { icon: "link", tip: "去连接", desc: "去基本设置连接 Telegram" },
   copied: { icon: "check", tip: "已复制", desc: "已复制到剪贴板" },
+  send_invite: { icon: "send", tip: "在 Telegram 里发给对方", desc: "打开和对方的聊天并填好邀请链接，由你按发送" },
   verify: { icon: "check", tip: "保存并验证", desc: "保存机器人 token 并验证" },
   swap_bot: { icon: "swap", tip: "更换机器人", desc: "换一个 Telegram 机器人" },
   no_contact: { icon: "alert", tip: "提醒发不出去", desc: "有卡没指定联系人，提醒发不出去", faq: "unknown" },
