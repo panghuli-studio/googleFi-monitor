@@ -119,8 +119,7 @@ export function Popup() {
       : <Button type="button" size="sm" className="shrink-0" disabled={busy || checking} onClick={() => void collect()}><RefreshCw />重试</Button>) : null;
   const hosted = state?.hosting?.enabled;
   const sub = !state ? "" : running ? note || `上次更新 ${fmtAgo(state.lastSuccessAt, state.now)}` : state.accounts.some((a) => a.loginOk === true) ? "设置还没有完成" : "还没有连接 Google Fi";
-  return <FaqLinkContext.Provider value={(faq) => openOptions(`#/faq/${faq}`)}><main className="popup-shell flex flex-col gap-2">
-    <Toaster theme={theme} />
+  return <FaqLinkContext.Provider value={(faq) => openOptions(`#/faq/${faq}`)}><Toaster theme={theme} /><main className="popup-shell flex flex-col gap-2">
     <header className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
         <span className="brand-icon flex size-8 shrink-0 items-center justify-center rounded-[10px] text-base" aria-hidden>◉</span>
@@ -168,7 +167,7 @@ export function Popup() {
         </section>;
       })}
     </>}
-    <footer className="-mx-4 -mb-4 mt-2 grid grid-cols-[1fr_auto_1fr] items-center rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
+    <footer className="-mx-4 -mb-3.5 mt-2 grid grid-cols-[1fr_auto_1fr] items-center rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
       <IconButton tip="open_overview" label="打开概览" size="icon-sm" className="justify-self-start" icon={<Settings />} onClick={() => void openOverview()} />
       <span className="text-muted-foreground">V {APP_VERSION}{state?.environment ? ` · ${state.environment.label}` : ""}</span>
       <a className="justify-self-end inline-flex min-h-7 items-center hover:underline" href={FEEDBACK_URL} target="_blank" rel="noreferrer">问题反馈</a>
