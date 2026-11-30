@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { toast } from "sonner"
-import { Check, Keyboard, LoaderCircle, SendHorizontal, TriangleAlert, X } from "lucide-react"
+import { Check, LoaderCircle, TriangleAlert, X } from "lucide-react"
 
 import { IconButton } from "@/components/icon-tip"
 import { Input } from "@/components/ui/input"
@@ -11,6 +11,9 @@ import { api } from "@/lib/api"
 import type RFBType from "@novnc/novnc"
 
 type Phase = "starting" | "ready" | "finishing" | "error"
+
+// Both sides of Control, Meta, Super and Alt: noVNC sends the Mac ⌘ key as Alt.
+const MODIFIERS = [[0xffe3, "ControlLeft"], [0xffe4, "ControlRight"], [0xffe7, "MetaLeft"], [0xffe8, "MetaRight"], [0xffe9, "MetaLeft"], [0xffea, "MetaRight"], [0xffeb, "MetaLeft"], [0xffec, "MetaRight"]] as const
 
 export function LoginDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
   // Closing (×, Esc, outside click) only detaches this viewer: other tabs may share the same
@@ -23,8 +26,6 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   const rfb = useRef<RFBType | null>(null)
   const [phase, setPhase] = useState<Phase>("starting")
   const [error, setError] = useState<string | null>(null)
-  const [text, setText] = useState("")
-  const [typing, setTyping] = useState(false)
   const [remoteCopy, setRemoteCopy] = useState("")
   const completing = useRef(false)
 
@@ -56,18 +57,30 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
     }
   }, [])
 
-  // The page cannot read the local clipboard into the VNC canvas, and x11vnc's clipboard
-  // sync is unreliable for Firefox's CLIPBOARD selection, so text is typed as keystrokes.
-  const sendText = () => {
+  // x11vnc's clipboard sync is unreliable for Firefox's CLIPBOARD selection, so pasted text is typed as keystrokes.
+  const typeText = (value: string) => {
     const r = rfb.current
-    if (!r || !text) return
-    r.clipboardPasteFrom(text)
-    for (const ch of text) {
+    if (!r || !value) return
+    r.clipboardPasteFrom(value)
+    for (const ch of value) {
       const cp = ch.codePointAt(0)!
-      r.sendKey(cp < 0x100 ? cp : 0x01000000 + cp, null)
+      // Control characters are not their own keysyms.
+      r.sendKey(ch === "\n" ? 0xff0d : ch === "\t" ? 0xff09 : cp < 0x100 ? cp : 0x01000000 + cp, null)
     }
-    setText("")
     r.focus()
+  }
+  // noVNC cancels every key it forwards. Keeping ⌘V / Ctrl+V from it lets the browser raise `paste` with the local clipboard.
+  const keepPasteShortcut = (e: React.KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") e.stopPropagation()
+  }
+  const paste = (e: React.ClipboardEvent) => {
+    e.preventDefault()
+    const r = rfb.current
+    if (!r || phase !== "ready") return
+    // The modifier already reached the remote browser; typing while it is held would trigger shortcuts.
+    for (const [keysym, code] of MODIFIERS) r.sendKey(keysym, code, false)
+    // A trailing newline from copying a whole line would submit the form.
+    typeText(e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\n+$/, ""))
   }
 
   const cancel = async () => {
@@ -107,38 +120,21 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
         <DialogTitle>登录 Google</DialogTitle>
       </DialogHeader>
       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border bg-muted">
-        <div ref={screen} className="absolute inset-0" />
+        <div ref={screen} className="absolute inset-0" onKeyDownCapture={keepPasteShortcut} onPaste={paste} />
         {phase === "starting" && <p role="status" className="absolute inset-0 flex items-center justify-center text-muted-foreground"><LoaderCircle className="size-6 animate-spin" /><span className="sr-only">正在启动浏览器</span></p>}
         {phase === "error" && (
           <p role="alert" className="absolute inset-0 flex items-center justify-center gap-2 p-6 text-center text-sm text-(--bad)"><TriangleAlert className="size-4 shrink-0" />{error ?? "连接已断开"}</p>
         )}
       </div>
-      {(phase === "ready" || phase === "finishing") && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          {phase === "finishing" ? <><LoaderCircle aria-hidden className="size-4 animate-spin" />已登录，正在读取卡片…</> : "登录成功后自动完成"}
-        </p>
-      )}
-      {typing && (
-        <div className="flex gap-2">
-          <Input
-            aria-label="要输入到远程浏览器的文字"
-            value={text}
-            disabled={phase !== "ready"}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && sendText()}
-          />
-          <IconButton tip="send_text" label="发送" variant="secondary" disabled={phase !== "ready" || !text} icon={<SendHorizontal />} onClick={sendText} />
-        </div>
+      {phase === "finishing" && (
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle aria-hidden className="size-4 animate-spin" />已登录，正在读取卡片…</p>
       )}
       {remoteCopy && (
         <Input aria-label="远程浏览器里复制的文字" readOnly value={remoteCopy} onFocus={(e) => e.target.select()} />
       )}
-      <div className="flex items-center justify-between gap-2">
-        <IconButton tip="type_text" label="输入文字" aria-pressed={typing} icon={<Keyboard />} onClick={() => setTyping((v) => !v)} />
-        <div className="flex gap-2">
-          <IconButton tip="close" label="取消" variant="outline" icon={<X />} onClick={cancel} />
-          <IconButton tip="login_done" label="登录完成" variant="default" disabled={phase !== "ready"} aria-busy={phase === "finishing"} icon={phase === "finishing" ? <LoaderCircle className="animate-spin" /> : <Check />} onClick={finish} />
-        </div>
+      <div className="flex justify-end gap-2">
+        <IconButton tip="close" label="取消" variant="outline" icon={<X />} onClick={cancel} />
+        <IconButton tip="login_done" label="登录完成" variant="default" disabled={phase !== "ready"} aria-busy={phase === "finishing"} icon={phase === "finishing" ? <LoaderCircle className="animate-spin" /> : <Check />} onClick={finish} />
       </div>
     </DialogContent>
   )
