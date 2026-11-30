@@ -25,7 +25,7 @@ const CHROME: LucideIconNode[] = [
   ["path", { d: "M10.88 21.94 15.46 14" }],
 ]
 
-/** 插件打开 `#/pair?id=…`，在这里核对代码后确认或拒绝；读取和登录都不会自动批准。 */
+/** The extension opens `#/pair?id=…`; the code is compared and approved or denied here. Reading or signing in never approves. */
 export function PairPage({ id }: { id: string }) {
   const { mutate } = useSWRConfig()
   const { data, error } = useSWR(`/api/pair/${id}`, (path: string) => api<PairRequest>(path), { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false })

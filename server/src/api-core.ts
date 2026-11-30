@@ -339,7 +339,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     }
   });
 
-  /** Per-account settings: name, plan size (planGb), and switches for auto-adding scanned cards, reading `tg-<id 或用户名>` from card names, opening the login page on expiry. */
+  /** Per-account settings: name, plan size (planGb), and switches for auto-adding scanned cards, reading `tg-<id or username>` from card names, opening the login page on expiry. */
   app.put("/api/accounts/:id", async (c) => {
     const id = c.req.param("id");
     if (!hasAccount(db, id)) return c.json({ error: "账号不存在" }, 404);

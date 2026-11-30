@@ -40,12 +40,12 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
   const [saving, setSaving] = useState(false)
   const [chosen, setChosen] = useState<{ value: string; from: string | null } | null>(null)
   const isMain = card.role === "main"
-  // 主卡联系人即管理员，必须已接通 Telegram，且不能清空；当前值即使未接通也保持可见
+  // A main card's contact is the administrator and cannot be cleared; the current value stays visible even when unconnected.
   const items = [...state.contacts]
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
     .map((c) => ({ value: c.key, label: c.name, disabled: isMain && !c.connected && c.key !== card.contact }))
   if (!isMain) items.push({ value: "", label: "未知", disabled: false })
-  // 保存成功后保留所选值，直到刷新带回新的 card.contact，避免闪回旧值
+  // Keep the chosen value after saving until a refresh brings the new card.contact, so the old one does not flash back.
   const value = chosen && chosen.from === card.contact ? chosen.value : card.contact ?? ""
   const change = async (v: string | null) => {
     const next = v ?? ""

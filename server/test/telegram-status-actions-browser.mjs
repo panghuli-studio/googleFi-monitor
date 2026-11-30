@@ -29,7 +29,7 @@ mainContact.telegramUsername = null;
 state.cards.find((c) => c.role === "main").displayName = "主卡 tg-Card_Handle";
 const dataCards = state.cards.filter((c) => c.role === "data_only");
 assert.ok(dataCards.length >= 2, "夹具需要至少两张副卡");
-dataCards[0].displayName = "tg-phenix3443";
+dataCards[0].displayName = "tg-sample_owner";
 dataCards[1].displayName = "spare-phone";
 mainContact.cardIds = [dataCards[0].id, dataCards[1].id];
 const requests = [];

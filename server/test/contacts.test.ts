@@ -152,7 +152,7 @@ test("a contact with a known Telegram username can only be redeemed by that acco
     assert.match(handleMessage(db, "555", `/start ${inv.token}`, T + 10, username), /另一个 Telegram 账号/);
   }
   assert.equal(listContacts(db).find((c) => c.key === key)!.chatId, null);
-  assert.match(handleMessage(db, "777", `/start ${inv.token}`, T + 20, "sample_friend"), /已接通/);
+  assert.match(handleMessage(db, "777", `/start ${inv.token}`, T + 20, "Sample_Friend"), /已接通/);
   assert.equal(listContacts(db).find((c) => c.key === key)!.chatId, "777");
 });
 
