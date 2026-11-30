@@ -353,16 +353,13 @@ function editCardDialog(c) {
     <div class="field"><label for="lim">${t("set.cards.limit")}</label><input id="lim" class="num" type="number" min="0" step="0.1" value="${c.limit}"><span class="err" id="lim-e" role="alert" hidden>${t("card.limitBad")}</span></div>
     <div class="field"><label for="wn">${t("set.cards.warn")}</label><input id="wn" class="num" type="number" min="1" max="100" value="${c.warn}"></div>
     <div class="field"><label for="ct">${t("set.cards.contact")}</label><select id="ct">${opts.map((x) => `<option value="${x.key}" ${x.key === c.contact ? "selected" : ""}>${esc(x.name)}</option>`).join("")}${c.role === "main" ? "" : `<option value="" ${c.contact ? "" : "selected"}>${t("card.nocontact")}</option>`}</select></div>
-    <div class="row"><button type="button" role="switch" class="sw" id="ad" aria-checked="${c.autoDisc}" aria-labelledby="ad-l"><i></i></button><label id="ad-l" for="ad">${t("card.autodisc")}</label></div>
     <div class="row dfoot">${c.role === "data" ? `<button type="button" class="btn icon ghost i32" data-del aria-label="${t("card.remove")} ${esc(c.name)}" title="${t("card.remove")}" style="margin-right:auto">${ic("trash")}</button>` : ""}<button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("set.save")}</button></div></form>`, null, { x: true });
-  const sw = d.querySelector("#ad");
-  sw.onclick = () => sw.setAttribute("aria-checked", String(sw.getAttribute("aria-checked") !== "true"));
   d.querySelector("[data-del]")?.addEventListener("click", () => delCardDialog(c));
   d.querySelector("form").addEventListener("submit", (e) => {
     if (e.submitter?.value !== "ok") return;
     const lim = Number(d.querySelector("#lim").value);
     if (!(lim > 0) || d.querySelector("#lim").value.trim() === "") { e.preventDefault(); const er = d.querySelector("#lim-e"); er.hidden = false; d.querySelector("#lim").setAttribute("aria-invalid", "true"); d.querySelector("#lim").focus(); return; }
-    c.limit = lim; c.warn = Number(d.querySelector("#wn").value); c.contact = d.querySelector("#ct").value || null; c.autoDisc = sw.getAttribute("aria-checked") === "true";
+    c.limit = lim; c.warn = Number(d.querySelector("#wn").value); c.contact = d.querySelector("#ct").value || null;
     setTimeout(render, 0); toastMsg(t("card.saved"));
   });
 }

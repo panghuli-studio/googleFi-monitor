@@ -536,6 +536,10 @@ try {
     await options.getByRole("tab", { name: "概览", exact: true }).click();
     await options.getByRole("button", { name: "编辑 Data SIM A", exact: true }).click();
     const dialog = options.getByRole("dialog");
+    const autoDisconnectBefore = (await readCard()).autoDisconnect;
+    await dialog.getByLabel("限额（GB）", { exact: true }).waitFor();
+    assert.equal(await dialog.getByRole("switch").count(), 0, "edit dialog has no auto-disconnect switch");
+    assert.equal(await dialog.getByText("自动断开").count(), 0);
     await dialog.getByLabel("限额（GB）", { exact: true }).fill("12.5");
     await dialog.getByLabel("提醒 %", { exact: true }).fill("85.5");
     await dialog.getByRole("combobox", { name: "联系人", exact: true }).click();
@@ -547,6 +551,7 @@ try {
     assert.equal(saved.contact, "admin", "副卡联系人可设为主卡联系人");
     assert.equal(saved.limitGb, 12.5, "限额在卡弹窗里保存生效");
     assert.equal(saved.warningPercent, 85.5, "提醒在卡弹窗里保存生效");
+    assert.equal(saved.autoDisconnect, autoDisconnectBefore, "saving keeps the stored auto-disconnect value");
     await dialog.waitFor({ state: "hidden" });
     await options.getByRole("tabpanel", { name: "概览", exact: true }).getByRole("combobox", { name: "联系人 Data SIM A", exact: true }).filter({ hasText: "管理员" }).waitFor();
   }

@@ -10,7 +10,6 @@ import { IconButton } from "@/components/icon-tip"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ApiError, saveConfig, type AppState, type CardView } from "@/lib/api"
@@ -28,7 +27,6 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
   const [draft, setDraft] = useState({
     limitGb: String(card.limitGb),
     warningPercent: String(card.warningPercent),
-    autoDisconnect: card.autoDisconnect,
     contact: card.contact,
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -47,7 +45,6 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
         const c = cfg.cards[idx]
         c.limitGb = draft.limitGb.trim() === "" ? Number.NaN : Number(draft.limitGb)
         c.warningPercent = Number(draft.warningPercent)
-        c.autoDisconnect = draft.autoDisconnect
         c.contact = draft.contact
       })
       toast.success("已保存，已用最近一次采样重新判断")
@@ -102,10 +99,6 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
           <FieldError>{err("contact")}</FieldError>
         </Field>
         )}
-        <Field orientation="horizontal">
-          <Switch id="ad" checked={draft.autoDisconnect} onCheckedChange={(v) => setDraft({ ...draft, autoDisconnect: v })} />
-          <FieldLabel htmlFor="ad">达到限额后自动断开</FieldLabel>
-        </Field>
       </FieldGroup>
       <DialogFooter>
         {card.role === "data_only" && (

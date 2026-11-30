@@ -124,7 +124,6 @@ window.I = {
   "login.bad": "登录已失效，需要重新登录",
   "login.auto": "登录失效时自动打开登录页",
   "login.on": "开启",
-  "card.autodisc": "达到限额后自动断开",
   "rec.in": "已识别，在联系人列表里",
   "rec.new": "识别到 {tg}，不在联系人列表，点击添加",
   "acct.add": "添加另一个 Fi 账号",
