@@ -126,7 +126,7 @@ function acctGroup(a, i) {
   const fold = `<button class="btn icon ghost" data-act="fold" data-k="${a.id}" aria-expanded="${open}" aria-controls="${tid}" aria-label="${open ? t("fold") : t("unfold")} ${esc(a.name)}" title="${open ? t("fold") : t("unfold")}"><span class="chev ${open ? "" : "shut"}">${ic("chevron")}</span></button>`;
   // 卡数可点：点一下重新扫描这个账号的卡（用户 2026-11-27）
   const cnt = `<button class="btn ghost meta cntbtn" data-act="rescan" data-k="${a.id}" aria-label="${t("pop.cards", { n: cs.length })}，${t("scan.now")}" data-tip-id="cards_n" data-tip-v="${cs.length}">${ic("sim")}${cs.length}</button>`;
-  const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${updBtn(a, i)}</div>`;
+  const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${updBtn(a, i)}${ibtn("trash", `${t("acct.del")} ${esc(a.name)}`, "acct-del", `data-k="${a.id}"`, "ghost")}</div>`;
   const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot dotc" role="img" data-tip-id="acct" aria-label="${esc(a.name)}" style="--acct:var(--acct-${i + 1})"></span>${nameBlock}${cnt}</div><div class="hc">${periodBar(a, cs)}</div>${icons}</div>`;
   const rows = cs.map((c) => `<tr data-card="${c.id}"><td class="nm"><button class="cardlink" data-act="edit-card" data-k="${c.id}" aria-label="${t("edit")} ${esc(c.name)}"><b>${cname(c)}</b></button>${unavailable(c) ? `<span class="warnic" role="img" aria-label="${t("card.unavail")}" data-tip-id="unavail">${ic("alert")}</span>` : ""}${recMark(c, a)}</td>
     <td><div class="row between sm num"><span>${c.used.toFixed(2)} / ${c.limit} GB</span><span class="muted">${pct(c)}%</span></div>${cardBar(c)}${unavailable(c) ? `<p class="sm muted">${t("card.unavail.why")}</p>` : ""}</td>
@@ -514,6 +514,7 @@ app.addEventListener("click", (e) => {
   else if (a === "toggle-alert") { const c = cardOf(el); c.alerts = c.alerts === false; render(); }
   else if (a === "fold") { collapsed.has(el.dataset.k) ? collapsed.delete(el.dataset.k) : collapsed.add(el.dataset.k); render(); }
   else if (a === "rename-start") renameDialog(acctOf(el));
+  else if (a === "acct-del") openDialog(`<form method="dialog" class="stack"><h2>${t("acct.del.title", { name: esc(acctOf(el).name) })}</h2><p class="muted">${t("acct.del.body")}</p>${footer(t("cancel"), t("acct.del"))}</form>`);
   else if (a === "relogin") { closeMenus(); relogin(); }
   else if (a === "rescan") { closeMenus(); const acct = acctOf(el); const b = app.querySelector(".scanbtn"); b?.classList.add("spin"); setTimeout(() => { b?.classList.remove("spin"); scanDialog(acct); }, 900); }
   else if (a === "autologin-set") { acctOf(el).autologin = el.dataset.v === "1"; render(); }

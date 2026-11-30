@@ -2,7 +2,7 @@
 
 import { CardSim, ChevronDown } from "lucide-react"
 
-import { AccountName, DetectContactsToggle, LoginMenu } from "@/components/account-controls"
+import { AccountDelete, AccountName, DetectContactsToggle, LoginMenu } from "@/components/account-controls"
 import { Button } from "@/components/ui/button"
 import { AccountRefresh } from "@/components/account-refresh"
 import { AccountPeriodBar } from "@/components/account-period-bar"
@@ -39,6 +39,7 @@ export function AccountHeader({ state, account, index, expanded, tableId, onTogg
         <LoginMenu account={account} refresh={refresh} relogin={relogin} />
         <DetectContactsToggle account={account} refresh={refresh} />
         <AccountRefresh account={account} refresh={refresh} now={state.now} />
+        <AccountDelete account={account} name={name} refresh={refresh} />
       </div>
     </div>
   )
