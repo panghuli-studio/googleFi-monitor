@@ -37,7 +37,7 @@ window.DATA = {
     { key: "c2", name: "我妈", tg: null, connected: false, pending: true },
     { key: "c3", name: "小王", tg: "xiaowang_88", tgSrc: "manual", connected: false, pending: false }
   ],
-  // 记异常（达到提醒阈值/限额、登录失效、采集失败或过期、通知发送失败、提醒发不出去）及其「已恢复」，外加用户明确保留的例外：账期切换；其余正常的用量记录不记
+  // 记异常（达到提醒阈值/限额、登录失效、采集失败或过期、通知发送失败、提醒发不出去）及其「已恢复」，外加用户明确保留的例外：账期切换、卡在 Google Fi 中被移除（信息行，断开图标）；其余正常的用量记录不记
   events: [
     { t: "今天 08:00", level: "warn", title: "iPad 达到提醒阈值", detail: "9.10 / 10 GB（91%）" },
     { t: "今天 08:00", level: "warn", title: "提醒发不出去", detail: "Moto G 联系人未知" },
@@ -45,6 +45,7 @@ window.DATA = {
     { t: "11月23日 02:00", level: "bad", title: "Google 登录失效", detail: "已通知你" },
     { t: "11月22日 14:00", level: "bad", title: "采集过期", detail: "超过 6 小时没有读数" },
     { t: "11月21日 20:30", level: "bad", title: "通知永久失败", detail: "我妈：Telegram 未接通" },
+    { t: "11月21日 08:00", level: "ok", tipk: "cycle", icon: "unplug", tip: "conn_off", title: "Moto G 已在 Google Fi 中移除", detail: "标记为已断开，不再采集" },
     { t: "11月20日 00:05", level: "ok", tipk: "cycle", title: "新账期开始（我的 Fi）", detail: "所有卡用量归零" }
   ]
 };

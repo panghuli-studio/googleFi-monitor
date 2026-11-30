@@ -259,7 +259,7 @@ function contacts() {
 
 /* ---------- 提醒记录 ---------- */
 function events() {
-  return `<h1 class="vh">${t("events.title")}</h1><section class="group">${D.events.length ? `<ul style="list-style:none;margin:0;padding:0">${D.events.map((e) => `<li class="row" style="padding:var(--s3) 0;border-bottom:1px solid var(--line)"><span class="badge evb ${e.tipk === "cycle" ? "cyc" : e.level}" role="img" data-tip-id="ev_${e.tipk ?? e.level}">${ic(e.level === "ok" ? "check" : "alert")}</span><div class="grow"><b>${esc(e.title)}</b>${e.detail ? `<div class="sm muted">${esc(e.detail)}</div>` : ""}</div><span class="sm muted">${esc(e.t)}</span></li>`).join("")}</ul>` : `<p class="empty muted">${t("events.empty")}</p>`}</section>`;
+  return `<h1 class="vh">${t("events.title")}</h1><section class="group">${D.events.length ? `<ul style="list-style:none;margin:0;padding:0">${D.events.map((e) => `<li class="row" style="padding:var(--s3) 0;border-bottom:1px solid var(--line)"><span class="badge evb ${e.tipk === "cycle" ? "cyc" : e.level}" role="img" data-tip-id="${e.tip ?? `ev_${e.tipk ?? e.level}`}">${ic(e.icon ?? (e.level === "ok" ? "check" : "alert"))}</span><div class="grow"><b>${esc(e.title)}</b>${e.detail ? `<div class="sm muted">${esc(e.detail)}</div>` : ""}</div><span class="sm muted">${esc(e.t)}</span></li>`).join("")}</ul>` : `<p class="empty muted">${t("events.empty")}</p>`}</section>`;
 }
 
 /* ---------- 基本设置 ---------- */

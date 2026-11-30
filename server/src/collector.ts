@@ -1,9 +1,9 @@
 import type { DB } from "./db.ts";
 import { addNewCards, linkContactsFromNames, listIgnored } from "./cards.ts";
-import { closeIncident, evaluateCard, isIncidentOpen, latestSample, openIncident, recordCycleStart } from "./events.ts";
+import { closeIncident, evaluateCard, insertEvent, isIncidentOpen, latestSample, openIncident, recordCycleStart } from "./events.ts";
 import type { FetchResult } from "./fetcher.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
-import { LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
+import { DISCONNECTED_STATUS_TEXTS, LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
 import { bindAccount, currentVersion, ensureAccount, hasAccount, getSetting, listAccounts, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting, UNBOUND_ACCOUNT, type AccountRow } from "./store.ts";
 
 /** `authuser` selects one of the Google accounts signed in to the same browser. */
@@ -172,7 +172,27 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
     const previous = db.prepare("SELECT MAX(s.cycle_start) AS cycle FROM samples s JOIN cards c ON c.id = s.card_id WHERE c.account_id = ?").get(accountId) as { cycle: number | null };
     if (previous.cycle !== null && parsed.cycleStart > previous.cycle) recordCycleStart(db, accountId, parsed.cycleStart);
     const parsedById = new Map(parsed.cards.map((c) => [c.fiDeviceId, c]));
+    // Fi drops a removed device's ID and leaves an anonymous "(Removed device)" entry, so absence is only taken as
+    // removal when every configured card that is gone (already removed ones included) can be matched to such an entry.
+    // Main lines are excluded: a handset change also leaves such an entry, and the replacement above handles it.
+    const missing = cards.filter((c) => !parsedById.has(c.fiDeviceId));
+    const removedNow = new Set(missing.length <= parsed.removedDevices ? missing.filter((c) => c.role !== "main").map((c) => c.id) : []);
+    const setDisconnected = db.prepare("UPDATE cards SET disconnected = ? WHERE id = ?");
     for (const card of cards) {
+      const listed = parsedById.get(card.fiDeviceId);
+      const listedOff = listed?.role === "data_only" && listed.statusText !== null && DISCONNECTED_STATUS_TEXTS.has(listed.statusText);
+      if (card.disconnected && listed && !listedOff) {
+        setDisconnected.run(0, card.id);
+        card.disconnected = false;
+      }
+      if (!card.disconnected && (removedNow.has(card.id) || listedOff)) {
+        const what = listedOff ? `在 Google Fi 中已断开（${listed?.statusText}）` : "已在 Google Fi 中移除";
+        setDisconnected.run(1, card.id);
+        db.prepare("UPDATE card_state SET consecutive_failures = 0 WHERE card_id = ?").run(card.id);
+        closeIncident(db, "card_failure", card.id, `${card.displayName} ${what}，标记为已断开，不再采集。`);
+        insertEvent(db, { kind: "card_removed", title: `${card.displayName} ${what}`, detail: "标记为已断开，不再采集", cardId: card.id });
+        continue;
+      }
       if (card.disconnected) continue;
       const pc = parsedById.get(card.fiDeviceId);
       if (!pc || pc.role !== card.role) {

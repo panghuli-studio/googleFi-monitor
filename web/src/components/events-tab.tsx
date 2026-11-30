@@ -15,6 +15,7 @@ const KIND = {
   incident_open: { icon: TriangleAlert, tone: "bg-(--bad-bg) text-(--bad)", tip: "ev_bad" },
   incident_recover: { icon: Check, tone: "bg-(--ok-bg) text-(--ok)", tip: "ev_ok" },
   cycle_start: { icon: Check, tone: "bg-secondary text-(--ok)", tip: "ev_cycle" },
+  card_removed: { icon: Unplug, tone: "bg-secondary text-muted-foreground", tip: "conn_off" },
 } as const
 
 /** "今天 08:00", "昨天 14:00", "11月23日 02:00" in Beijing time. */
