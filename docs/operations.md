@@ -169,7 +169,7 @@ sqlite3 "file:./googlefi-monitor-$(date +%F).db?immutable=1" 'PRAGMA integrity_c
 | `googlefi_outbox_oldest_due_age_seconds` | 已到发送时间仍未发出的最早一条已等待的秒数；没有积压为 0 |
 | `googlefi_outbox_messages_total{status}` / `googlefi_relay_messages_total{status}` | 通知发件箱、插件中继消息按状态统计 |
 | `googlefi_incidents_open{type}` | 未关闭的事件数，按事件类型 |
-| `googlefi_disconnected` / `googlefi_action_state{state}` | 下线功能未上线：前者恒为 0，后者恒为 `none` |
+| `googlefi_disconnected` / `googlefi_action_state{state}` | 前者为 1 表示卡已在 Google Fi 中移除（采集识别，不是本程序下线）；下线功能未上线，后者恒为 `none` |
 
 没有管理员登录相关的指标；Google 登录态见 `googlefi_login_ok`。
 

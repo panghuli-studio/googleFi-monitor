@@ -42,6 +42,8 @@ export interface ParsedAccount {
   cycleEnd: number;
   cards: ParsedCard[];
   accountDaily: ParsedAccountDaily | null;
+  /** List entries Fi keeps for devices removed from the account; they carry no device ID. */
+  removedDevices: number;
 }
 
 type Node = unknown;
@@ -107,12 +109,16 @@ interface ListEntry {
 }
 
 // Entry shape: [null, [null, [[null, [loc, [null, name]]], [[null, [loc, [null, subtitle]]]]], [… 26: [id]], null, null, [null, typeCode, _, accountId]]]
-function parseListEntries(root: Node): ListEntry[] {
+// A removed device stays in the list as "(Removed device)" / "Inactive" without an ID; only its label is matched,
+// since its exact position has been seen in a single real page.
+function parseListEntries(root: Node): { entries: ListEntry[]; removed: number } {
   for (const arr of walk(root)) {
     const entries: ListEntry[] = [];
+    let removed = 0;
     for (const e of arr) {
       const id = str(at(e, 1, 2, 26, 0));
       const name = str(at(e, 1, 1, 0, 1, 1, 1));
+      if (!id && containsText(e, "(Removed device)")) removed++;
       if (!id || name === undefined) continue;
       entries.push({
         fiDeviceId: id,
@@ -121,7 +127,7 @@ function parseListEntries(root: Node): ListEntry[] {
         accountId: str(at(e, 1, 5, 3)) ?? null,
       });
     }
-    if (entries.some((x) => x.fiDeviceId.startsWith("device-"))) return entries;
+    if (entries.some((x) => x.fiDeviceId.startsWith("device-"))) return { entries, removed };
   }
   throw new StructureError("找不到设备与订阅列表");
 }
@@ -305,7 +311,7 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
   if (looksLikeLoginPage(finalUrl, html)) throw new LoginRequiredError();
   const data = extractPageData(html);
 
-  const entries = parseListEntries(data);
+  const { entries, removed: removedDevices } = parseListEntries(data);
   const deviceEntries = entries.filter((e) => e.fiDeviceId.startsWith("device-"));
   const accountIds = new Set(deviceEntries.map((e) => e.accountId));
   if (accountIds.size !== 1 || accountIds.has(null)) throw new StructureError("设备列表中的账号标识缺失或不一致");
@@ -367,5 +373,5 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
     break;
   }
 
-  return { accountId, cycleStart, cycleEnd, cards, accountDaily };
+  return { accountId, cycleStart, cycleEnd, cards, accountDaily, removedDevices };
 }

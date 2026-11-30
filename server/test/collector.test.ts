@@ -6,7 +6,7 @@ import { openIncident, reevaluateAll } from "../src/events.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { checkStaleness } from "../src/service.ts";
 import { boundAccountId, configReadiness, loadConfig, currentVersion, setSetting, type BusinessConfig } from "../src/store.ts";
-import { ACCOUNT, configuredDb, manualScan, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
+import { ACCOUNT, configuredDb, manualScan, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withRemoved, withUsage } from "./helpers.ts";
 
 const DAY = 86400;
 let clock = (CYCLE_START + 2 * DAY) * 1000;
@@ -180,6 +180,58 @@ test("a card missing from the list alerts only after two consecutive rounds", as
   await collectRound(db, f);
   await collectRound(db, f);
   assert.deepEqual(outbox(db).map((x) => `${x.incident_key}:${x.kind}`), ["card_failure:data_c:incident_open", "card_failure:data_c:incident_recover"]);
+});
+
+const cardRow = (db: ReturnType<typeof configuredDb>, id: string) =>
+  db.prepare("SELECT c.disconnected, s.consecutive_failures FROM cards c LEFT JOIN card_state s ON s.card_id = c.id WHERE c.id = ?").get(id) as { disconnected: number; consecutive_failures: number | null };
+const openIncidentKeys = (db: ReturnType<typeof configuredDb>) => (db.prepare("SELECT key FROM incidents WHERE open = 1").all() as { key: string }[]).map((r) => r.key);
+
+test("a card removed in Google Fi is marked disconnected instead of failing", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  // An install that already counted the card as missing before it could recognise removals.
+  openIncident(db, "card_failure", "data_c", "副卡 C 连续 2 轮无法读取：完整卡列表中没有这张卡。", { accountId: ACCOUNT });
+  const removed = withRemoved([DATA_C], 2);
+  const r1 = await collectRound(db, fakeFetcher([removed]));
+  const r2 = await collectRound(db, fakeFetcher([removed]));
+  assert.equal(r1.ok && r2.ok, true);
+  assert.equal(cardRow(db, "data_c").disconnected, 1);
+  assert.equal(cardRow(db, "data_c").consecutive_failures, 0);
+  assert.deepEqual(openIncidentKeys(db), []);
+  const events = db.prepare("SELECT kind, card_id, title, detail FROM events WHERE kind IN ('card_removed', 'incident_recover') ORDER BY id").all() as { kind: string; card_id: string | null; title: string; detail: string }[];
+  assert.deepEqual(events.map((e) => [e.kind, e.card_id]), [["incident_recover", null], ["card_removed", "data_c"]]);
+  assert.match(events[0].detail, /已在 Google Fi 中移除/);
+  assert.match(events[1].title, /已在 Google Fi 中移除/);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM samples WHERE card_id = 'data_c'").get() as { n: number }).n, 1);
+});
+
+test("more missing cards than removed entries are still collection failures", async () => {
+  const db = configuredDb();
+  const page = withRemoved([DATA_B, DATA_C], 1);
+  await collectRound(db, fakeFetcher([page]));
+  await collectRound(db, fakeFetcher([page]));
+  for (const id of ["data_b", "data_c"]) assert.deepEqual(cardRow(db, id), { disconnected: 0, consecutive_failures: 2 });
+  assert.deepEqual(openIncidentKeys(db).sort(), ["card_failure:data_b", "card_failure:data_c"]);
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM events WHERE kind = 'card_removed'").get() as { n: number }).n, 0);
+});
+
+test("a missing main card is never taken as removed", async () => {
+  const db = configuredDb();
+  const page = withRemoved([MAIN], 1);
+  await collectRound(db, fakeFetcher([page]));
+  await collectRound(db, fakeFetcher([page]));
+  assert.deepEqual(cardRow(db, "main"), { disconnected: 0, consecutive_failures: 2 });
+  assert.deepEqual(openIncidentKeys(db), ["card_failure:main"]);
+});
+
+test("a removed card that reappears in the list is collected again", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([withRemoved([DATA_C], 1)]));
+  assert.equal(cardRow(db, "data_c").disconnected, 1);
+  await collectRound(db, fakeFetcher([withUsage({ [DATA_C]: 1 * GiB })]));
+  assert.deepEqual(cardRow(db, "data_c"), { disconnected: 0, consecutive_failures: 0 });
+  assert.equal((db.prepare("SELECT usage_bytes FROM samples WHERE card_id = 'data_c'").get() as { usage_bytes: number }).usage_bytes, GiB);
+  assert.deepEqual(openIncidentKeys(db), []);
 });
 
 test("an unconfigured card notifies the admin once, across rounds, and closes when configured", async () => {

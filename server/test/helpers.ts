@@ -50,6 +50,21 @@ export function withUsage(usage: Record<string, number>, html = FIXTURE, spread 
   }, html);
 }
 
+/** A sanitized "(Removed device)" list entry: Fi keeps one per device removed from the account, without a device ID. */
+export const REMOVED_ENTRY = [null, [null, [[null, ["en_US", [null, "(Removed device)"]]], [[null, ["en_US", [null, "Inactive"]]]]], null, null, null, [null, 3, 0, "100000000009"]]];
+
+/** Drops cards from the page as Fi does when they are removed, and appends `removedEntries` placeholder entries to the list. */
+export function withRemoved(ids: string[], removedEntries = ids.length, html = FIXTURE): string {
+  return variant((text) => {
+    const d = JSON.parse(text);
+    const page = d["3"][27];
+    const list = page[4][0][1][5][1] as unknown[];
+    page[4][0][1][5][1] = [...list.filter((e) => !ids.some((id) => JSON.stringify(e).includes(id))), ...Array.from({ length: removedEntries }, () => REMOVED_ENTRY)];
+    page[10] = (page[10] as [string, unknown][]).filter(([id]) => !ids.includes(id));
+    return JSON.stringify(d);
+  }, html);
+}
+
 /** Moves the billing cycle (day starts and cycle end) by whole seconds. */
 export function shiftCycle(offset: number, html = FIXTURE): string {
   const known = new Set<number>([CYCLE_END]);
