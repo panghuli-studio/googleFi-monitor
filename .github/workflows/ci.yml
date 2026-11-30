@@ -56,6 +56,12 @@ jobs:
       - run: npm run build:extension
       - run: npm run build:extension:production
       - run: node scripts/check-extension-environments.mjs
+      - name: DIAG fonts
+        run: |
+          mkdir -p .scratch
+          fc-list : family | sort -u
+          for q in system-ui sans-serif "sans-serif:lang=zh-cn" "PingFang SC" "Noto Sans SC" "Microsoft YaHei"; do echo "$q => $(fc-match "$q")"; done
+          npx playwright --version; nproc; echo "TZ=$TZ LANG=$LANG"; env | grep -i proxy || true
       - name: 浏览器脚本
         run: |
           status=0
@@ -65,3 +71,9 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: DIAG upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-screenshots
+          path: .scratch/
