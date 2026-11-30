@@ -73,15 +73,16 @@ test("a denied request leaves no credential", async () => {
   assert.equal(getSetting(s.pluginDb, "telegram_relay_token"), null);
 });
 
-test("approval explains that the server still needs a Telegram bot", async () => {
+test("a plugin can be approved on a server that has no Telegram bot", async () => {
   const s = await server({ bot: false });
   const started = await s.relay.startDevicePair(ORIGIN);
   const id = idOf(started.verificationUrl), cookie = await s.admin();
   await s.send(`/api/pair/${id}`, undefined, cookie);
   const response = await s.send(`/api/pair/${id}/approve`, { code: started.code, confirmed: true }, cookie);
-  assert.equal(response.status, 409);
-  assert.match((await response.json() as { error: string }).error, /Telegram/);
-  assert.equal(hostingEnabled(s.db), false);
+  assert.deepEqual(await response.json(), { ok: true, status: "approved" });
+  assert.equal(hostingEnabled(s.db), true);
+  assert.equal((await s.relay.pollDevicePair()).status, "approved");
+  assert.equal((await s.relay.call<{ enabled: boolean }>("/relay/hosting")).enabled, true);
 });
 
 test("an address that is unreachable, not this app, or advertising another origin is refused", async () => {
