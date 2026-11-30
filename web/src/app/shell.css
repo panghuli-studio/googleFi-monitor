@@ -62,7 +62,6 @@ body { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
 .options-aside { position: sticky; top: 24px; align-self: start; min-width: 0; }
 .options-nav { width: 100%; background: transparent; gap: 8px; padding: 0; }
 .options-nav [data-slot="tabs-trigger"] { min-height: 44px; padding: 0 16px; gap: 12px; font-size: inherit; border-radius: 14px; border: 0; justify-content: start; flex: initial; color: var(--muted-foreground); }
-.options-nav [data-slot="tabs-trigger"].faq-trigger { width: 44px; min-height: 44px; padding: 0; margin-top: 8px; justify-content: center; border-radius: 9999px; flex: none; }
 .options-nav [data-active] { color: var(--brand-text); background: var(--secondary); box-shadow: none; }
 .options-content { min-width: 0; }
 .options-content :is(h1, h2, h3) { line-height: 1.6; }
@@ -83,10 +82,6 @@ body { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
 
 :root.light { --ok: #17703f; --warn: #8a5a00; --bad: #b3261e; --ok-bg: #e6f4ec; --warn-bg: #fbf0d9; --bad-bg: #fbe6e4; --bar-g: #1f8f4e; --bar-y: #d29a00; --bar-r: #d32f2f; --acct-1: #2563a8; --acct-2: #7a46b0; --acct-3: #0e7c86; --acct-4: #c2410c; --acct-5: #475569; --sim-1: #0e7c86; --sim-2: #c2410c; --sim-3: #4f46e5; --sim-4: #7c5e10; --sim-5: #be185d; --sim-6: #0369a1; --background: #f8f9fb; --foreground: #202833; --card: #ffffff; --secondary: #edf0f5; --muted-foreground: #596575; --border: #dce1e8; --ring: #b91c60; }
 
-.envtag { font-size: 0.875rem; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); white-space: nowrap; }
-.adminbadge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
-.adminbadge svg { width: 14px; height: 14px; }
-@media (max-width: 480px) { .page-head:has(.envtag, .adminbadge) .brandname { display: none; } }
 .lmsg { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; font-size: 0.875rem; background: var(--bad-bg); color: var(--foreground); text-align: left; }
 .lmsg > svg { color: var(--bad); flex: none; }
 .lmsg.warn { background: var(--warn-bg); }

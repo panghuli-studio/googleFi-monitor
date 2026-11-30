@@ -3,9 +3,8 @@
 import { useState } from "react"
 import useSWR, { useSWRConfig } from "swr"
 import { toast } from "sonner"
-import { Icon, TriangleAlert } from "lucide-react"
+import { Icon, TriangleAlert, type LucideIconNode } from "lucide-react"
 
-import { CHROME } from "@/components/hosting-page"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/lib/api"
@@ -17,8 +16,17 @@ const CARD = "mx-auto mt-8 flex w-fit max-w-[440px] flex-col gap-4 rounded-[20px
 const RESULT: Record<Exclude<Outcome, "gone">, string> = { approved: "插件已连接", denied: "已拒绝这次连接" }
 const GONE = "连接请求已过期，请在插件里重新开启托管"
 
+/** lucide-react no longer ships brand icons; this is the older Chrome glyph the mockup uses. */
+const CHROME: LucideIconNode[] = [
+  ["path", { d: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0" }],
+  ["path", { d: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0" }],
+  ["path", { d: "M21.17 8H12" }],
+  ["path", { d: "M3.95 6.06 8.54 14" }],
+  ["path", { d: "M10.88 21.94 15.46 14" }],
+]
+
 /** 插件打开 `#/pair?id=…`，在这里核对代码后确认或拒绝；读取和登录都不会自动批准。 */
-export function PairPage({ id, doneHref }: { id: string; doneHref: string }) {
+export function PairPage({ id }: { id: string }) {
   const { mutate } = useSWRConfig()
   const { data, error } = useSWR(`/api/pair/${id}`, (path: string) => api<PairRequest>(path), { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false })
   const [outcome, setOutcome] = useState<Outcome | null>(null)
@@ -41,7 +49,7 @@ export function PairPage({ id, doneHref }: { id: string; doneHref: string }) {
     return (
       <section className={CARD}>
         <h1 className="text-2xl font-semibold">{RESULT[result]}</h1>
-        <Button variant="outline" className="w-fit rounded-full" nativeButton={false} render={<a href={doneHref} />}>{doneHref === "#hosting" ? "查看已连接的插件" : "回到概览"}</Button>
+        <Button variant="outline" className="w-fit rounded-full" nativeButton={false} render={<a href="#overview" />}>回到概览</Button>
       </section>
     )
   }

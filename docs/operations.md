@@ -9,9 +9,9 @@ docker compose up -d --build
 docker compose exec googlefi-monitor cat /data/admin-password
 ```
 
-升级：`git pull` 后重新执行 `docker compose up -d --build`。数据库在启动时自动迁移；升级前先备份。
+镜像默认运行 `serve`。
 
-镜像默认命令目前仍是已停用的 `serve-platform`（#103 改掉），直接用 `docker run` 时要显式传 `serve`。
+升级：`git pull` 后重新执行 `docker compose up -d --build`。数据库在启动时自动迁移；升级前先备份。
 
 ## 环境变量（`serve`）
 

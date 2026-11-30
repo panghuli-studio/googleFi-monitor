@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import type { Auth } from "./auth.ts";
 import type { DB } from "./db.ts";
 import { setHostingEnabled } from "./hosting.ts";
-import { PairError, PairRequests } from "./platform-pair.ts";
+import { PairError, PairRequests } from "./pair-requests.ts";
 import { createRelayClient } from "./relay.ts";
 
 /**
