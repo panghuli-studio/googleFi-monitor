@@ -32,4 +32,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      # Self-hosted runners keep the default builder's layer cache between runs; a clean machine has none.
+      - if: github.event.repository.private
+        run: docker builder prune -af
       - run: scripts/selfhost-smoke.sh
