@@ -224,10 +224,12 @@ function historicalUsageMatches(rows: Node[][], display: string | null, cycleSta
   return Number((total / divisor).toFixed(decimals)) === Number(shown[1]);
 }
 
-function parseUsageRecords(root: Node, accountId: string, deviceIds: string[], details: Map<string, Node>): Map<string, DeviceUsageRecord> | null {
+function parseUsageRecords(root: Record<string, Node>, accountId: string, deviceIds: string[], details: Map<string, Node>): Map<string, DeviceUsageRecord> | null {
   const records = new Map<string, DeviceUsageRecord>();
   const candidates: Node[][] = [];
-  for (const arr of walk(root)) {
+  // Block 4 carries per-device totals; billing components elsewhere are not duplicate totals.
+  const hasDeviceSummaries = Object.hasOwn(root, "4");
+  for (const arr of walk(hasDeviceSummaries ? root["4"] : root)) {
     if (arr[0] !== 1 || typeof arr[6] !== "string" || !deviceIds.includes(`device-${arr[6]}`)) continue;
     if (arr[5] !== accountId) throw new StructureError("原始用量记录的账号与设备列表不一致");
     const start = arr[10];
@@ -238,7 +240,10 @@ function parseUsageRecords(root: Node, accountId: string, deviceIds: string[], d
     }
     candidates.push(arr);
   }
-  if (!candidates.length) return null;
+  if (!candidates.length) {
+    if (hasDeviceSummaries) throw new StructureError("设备合计用量来源没有可核对记录");
+    return null;
+  }
   // The page keeps historical records alongside this cycle; never combine their usage.
   const latestStart = Math.max(...candidates.map((arr) => arr[10] as number));
   for (const arr of candidates.filter((arr) => arr[10] === latestStart)) {
