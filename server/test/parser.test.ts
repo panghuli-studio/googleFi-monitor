@@ -23,6 +23,48 @@ function setRawRecord(record: unknown[], start: number, end: number, values: num
   record[2] = [null, values.reduce((a, b) => a + b, 0)];
 }
 
+function summaryAndComponents(change?: (summaries: unknown[][], copy: unknown[][]) => void): string {
+  return variant((text) => {
+    const data = JSON.parse(text);
+    const summaries = structuredClone(data.records);
+    setRawRecord(summaries[0], NEW_START, NEW_END, [10, 20, 30]);
+    setRawRecord(summaries[1], NEW_START, NEW_END, [40, 50, 60]);
+    const copy = structuredClone(summaries);
+    const component = structuredClone(summaries[0]);
+    setRawRecord(component, NEW_START, NEW_END, [5, 10, 15]);
+    data.records = [component, structuredClone(component), ...structuredClone(summaries)];
+    change?.(summaries, copy);
+    const block = Array(32).fill(null);
+    block[31] = [null, null, null, summaries];
+    const repeated = Array(32).fill(null);
+    repeated[31] = [null, null, null, copy];
+    data["4"] = [null, [[block, [[null, repeated]]]]];
+    return JSON.stringify(data);
+  }, FAMILY);
+}
+
+test("device summaries are not confused with their different component records elsewhere on the page", () => {
+  const parsed = parseAccountHtml(summaryAndComponents());
+  assert.equal(parsed.cycleStart, NEW_START);
+  assert.deepEqual(parsed.cards.map((card) => card.deviceDaily), [[40, 50, 60], [10, 20, 30]]);
+  assert.deepEqual(parsed.cards.map((card) => card.usageBytes), [150, 60]);
+});
+
+test("conflicting copies of the device-summary source still reject the page", () => {
+  const html = summaryAndComponents((_summaries, copy) => setRawRecord(copy[0], NEW_START, NEW_END, [11, 20, 30]));
+  assert.throws(() => parseAccountHtml(html), /冲突/);
+});
+
+test("an incomplete device-summary source cannot borrow records from components", () => {
+  const html = summaryAndComponents((summaries, copy) => { summaries.pop(); copy.pop(); });
+  assert.throws(() => parseAccountHtml(html), /缺少原始用量记录/);
+});
+
+test("an empty device-summary source cannot fall back to a billing component or chart template", () => {
+  const html = summaryAndComponents((summaries, copy) => { summaries.length = 0; copy.length = 0; });
+  assert.throws(() => parseAccountHtml(html), /设备合计用量来源没有可核对记录/);
+});
+
 test("parses the sanitized account page", () => {
   const r = parseAccountHtml(FIXTURE);
   assert.equal(r.accountId, "100000000001");
