@@ -139,7 +139,8 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
       config.cards = config.cards.map((c) => c.id === replacement.card.id ? { ...c, fiDeviceId: replacement.device.fiDeviceId } : c);
       saveConfig(db, config, currentVersion(db), { allowIncomplete: true });
     }
-    const leftover = bound ? addNewCards(db, account, parsed.cards) : parsed.cards;
+    // `account` still carries the placeholder id when this read has just bound it.
+    const leftover = bound ? addNewCards(db, { ...account, id: bound }, parsed.cards) : parsed.cards;
     if (bound && account.detectContacts) linkContactsFromNames(db, accountId);
     const cards = listCards(db).filter((c) => c.accountId === accountId);
     const configured = new Map(cards.map((c) => [c.fiDeviceId, c]));
