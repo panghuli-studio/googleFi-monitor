@@ -334,6 +334,25 @@ export function parseAccountIdentity(html: string, finalUrl = "https://fi.google
   };
 }
 
+// Fi can keep a device's list ID while filing its usage under another device record (seen on the live page,
+// 2026-12-01, for a data-only SIM whose own ID had no record). The device's details then name that record at
+// [1][1][0][2][3][1]; it is used only when the device has no record of its own and no listed device owns it.
+function withReferencedRecords(root: Record<string, Node>, accountId: string, ownIds: string[], details: Map<string, Node>, records: Map<string, DeviceUsageRecord> | null) {
+  if (!records) return records;
+  const refs = new Map<string, string>();
+  for (const id of ownIds) {
+    const ref = str(at(details.get(id), 1, 1, 0, 2, 3, 1));
+    if (!records.has(id) && ref && !ownIds.includes(`device-${ref}`)) refs.set(id, `device-${ref}`);
+  }
+  if (!refs.size) return records;
+  const referenced = parseUsageRecords(root, accountId, [...ownIds, ...refs.values()], details);
+  for (const [id, ref] of refs) {
+    const record = referenced?.get(ref);
+    if (record) records.set(id, record);
+  }
+  return records;
+}
+
 export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com/account"): ParsedAccount {
   if (looksLikeLoginPage(finalUrl, html)) throw new LoginRequiredError();
   const data = extractPageData(html);
@@ -346,7 +365,8 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
   const accountId = [...accountIds][0] as string;
 
   const details = parseDetails(data);
-  const usageRecords = parseUsageRecords(data, accountId, deviceEntries.map((e) => e.fiDeviceId), details);
+  const ownIds = deviceEntries.map((e) => e.fiDeviceId);
+  const usageRecords = withReferencedRecords(data, accountId, ownIds, details, parseUsageRecords(data, accountId, ownIds, details));
   const firstRecord = usageRecords?.values().next().value;
   const cycleEnd = firstRecord ? firstRecord.cycleEnd : findCycleEnd(data);
 
