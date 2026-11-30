@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { useEffect, useId, useState } from "react"
-import { Gauge, Plus, RefreshCw, Smartphone, TriangleAlert, User, Wrench } from "lucide-react"
+import { Plus, RefreshCw, TriangleAlert } from "lucide-react"
 
 import { AccountHeader } from "@/components/account-header"
 import { IgnoredList, RecMark } from "@/components/account-controls"
@@ -18,7 +18,7 @@ import { IconButton, IconTip, tipText } from "@/components/icon-tip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
-import { fmtAgo, isExtensionRuntime, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
+import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 import { usePlatform } from "@/lib/platform"
 import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo, isAllClear } from "@/lib/usage-view"
@@ -78,13 +78,10 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
   )
 }
 
-function IconTh({ icon: Icon, tip, className, lead }: { icon: typeof Gauge; tip: "th_smartphone" | "th_gauge" | "th_user" | "th_wrench"; className?: string; lead?: boolean }) {
+function IconTh({ tip, className }: { tip: "th_smartphone" | "th_gauge" | "th_user" | "th_wrench"; className?: string }) {
   return (
-    <th className={cn("border-b px-3 py-2 text-left text-[0.8125rem] font-medium text-muted-foreground", className, isExtensionRuntime() && "h-0 border-0 py-0")}>
-      {isExtensionRuntime() ? <span className="sr-only">{tipText(tip)}</span> : <IconTip id={tip} className="items-center gap-1">
-        {lead && <span aria-hidden className="invisible inline-flex size-4" />}
-        <Icon className="size-4" />
-      </IconTip>}
+    <th className={cn("h-0 p-0", className)}>
+      <span className="sr-only">{tipText(tip)}</span>
     </th>
   )
 }
@@ -205,10 +202,10 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
         <table className="w-full border-collapse md:table-fixed">
           <thead className="max-md:hidden">
             <tr>
-              <IconTh icon={Smartphone} tip="th_smartphone" className="w-[30%] min-w-[190px]" lead />
-              <IconTh icon={Gauge} tip="th_gauge" className="w-[34%]" />
-              {state.telegram.enabled && <IconTh icon={User} tip="th_user" className="hidden w-[24%] md:table-cell" />}
-              <IconTh icon={Wrench} tip="th_wrench" className="w-28 text-center" />
+              <IconTh tip="th_smartphone" className="w-[30%] min-w-[190px]" />
+              <IconTh tip="th_gauge" className="w-[34%]" />
+              {state.telegram.enabled && <IconTh tip="th_user" className="hidden w-[24%] md:table-cell" />}
+              <IconTh tip="th_wrench" className="w-28 text-center" />
             </tr>
           </thead>
           <tbody>

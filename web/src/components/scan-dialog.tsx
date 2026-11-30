@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { api, isExtensionRuntime, type AppState, type ScanResult } from "@/lib/api"
+import { api, type AppState, type ScanResult } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 
 /** Shows a scan result; new cards are added only after the user confirms. */
@@ -85,7 +85,7 @@ export function ScanDialog({ state, result, onClose, onApplied }: { state: AppSt
         </Table>
         {missing.length > 0 && <p className="text-sm text-muted-foreground">本次未出现：{missing.map((c) => c.displayName).join("、")}（保留在配置中）。</p>}
         {conflicts.length > 0 && <p className="text-sm text-destructive">有卡的类型与配置不一致，请核对后再保存。</p>}
-        {isExtensionRuntime() && result && <Label className="flex items-center gap-2"><Checkbox checked={checked} disabled={autoSaving} onCheckedChange={(value) => void changeAutoScan(Boolean(value))} />自动加入新卡</Label>}
+        {result && <Label className="flex items-center gap-2"><Checkbox checked={checked} disabled={autoSaving} onCheckedChange={(value) => void changeAutoScan(Boolean(value))} />自动加入新卡</Label>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             关闭

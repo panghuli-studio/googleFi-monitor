@@ -29,7 +29,6 @@ export const TIP_ITEMS = {
   th_user: { icon: "user", tip: "联系人", desc: "这张卡的提醒发给谁" },
   th_wrench: { icon: "wrench", tip: "操作", desc: "这一列放告警开关和连接开关" },
   th_sim: { icon: "sim", tip: "负责的卡", desc: "联系人负责的卡，点击跳到概览" },
-  cards_n: { icon: "sim", tip: "{n} 张卡", desc: "这个账号下的卡数" },
   pend: { icon: "hourglass", tip: "等待对方点开始", desc: "邀请已发出，等对方在 Telegram 点开始", faq: "tgcolor" },
   main: { icon: "key", tip: "主卡", desc: "账号的主卡，不能断开" },
   rec_ok: { icon: "usercheck", tip: "已识别", desc: "卡名含 tg-用户名，已匹配到联系人", faq: "rec" },
@@ -38,8 +37,6 @@ export const TIP_ITEMS = {
   login_bad: { icon: "shieldalert", tip: "登录失效", desc: "需要重新登录 Google Fi" },
   rec_on: { icon: "scanface", tip: "识别：已开启", desc: "从卡名识别联系人，点击开关", faq: "rec" },
   rec_off: { icon: "scanface", tip: "识别：已关闭", desc: "从卡名识别联系人，点击开关", faq: "rec" },
-  scan_on: { icon: "refresh", tip: "自动扫描：开", desc: "扫描新卡；点开可立即扫描" },
-  scan_off: { icon: "refresh", tip: "自动扫描：关", desc: "扫描新卡；点开可立即扫描" },
   update: { icon: "refresh", tip: "立即更新", desc: "马上读取一次最新用量", faq: "delay" },
   add_acct: { icon: "plus", tip: "添加账号", desc: "添加另一个 Fi 账号（最多 5 个）" },
   theme_system: { icon: "monitor", tip: "外观：跟随系统", desc: "浅色、深色或跟随系统" },
@@ -141,4 +138,4 @@ export const TIP_ITEMS = {
 export type TipId = keyof typeof TIP_ITEMS
 
 /** 图标说明表按此顺序列出。 */
-export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "cards_n", "login_ok", "login_bad", "rec_on", "scan_on", "update", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]
+export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]
