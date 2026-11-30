@@ -220,7 +220,7 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
                 <td className="p-3 text-center max-md:col-start-2 max-md:row-start-1 max-md:p-0">
                   <span className="inline-flex items-center justify-end">
                     <CardAlertToggle state={state} card={c} refresh={refresh} />
-                    <CardConnectionStatus card={c} />
+                    <CardConnectionStatus card={c} control={state.cardControl} refresh={refresh} />
                   </span>
                 </td>
               </tr>

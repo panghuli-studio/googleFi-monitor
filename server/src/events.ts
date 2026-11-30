@@ -24,8 +24,8 @@ const INCIDENT_TITLES: Record<IncidentType, string> = {
   notify_failed: "通知永久失败",
 };
 
-/** What the reminder log shows: anomalies and their recovery, plus the informational new-cycle row. */
-export const EVENT_KINDS = ["card_warning", "card_action", "incident_open", "incident_recover", "cycle_start", "notify_blocked"];
+/** What the reminder log shows: anomalies and recovery, new cycles, and manual disconnect outcomes. */
+export const EVENT_KINDS = ["card_warning", "card_action", "incident_open", "incident_recover", "cycle_start", "notify_blocked", "card_disconnect"];
 
 interface NewEvent {
   kind: string;

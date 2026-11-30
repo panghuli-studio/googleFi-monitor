@@ -1,4 +1,5 @@
 import { cardIsStale } from "./account-schedule.ts";
+import { cardActionState } from "./card-actions.ts";
 import { collectDefaultMetrics, Counter, Gauge, Registry } from "prom-client";
 import type { DB } from "./db.ts";
 import { latestSample } from "./events.ts";
@@ -104,7 +105,9 @@ export function createMetrics(db: DB) {
         limit.set(labels, limitBytes(card));
         warning.set(labels, card.warningPercent / 100);
         disconnected.set(labels, card.disconnected ? 1 : 0);
-        for (const s of ACTION_STATES) actionState.set({ ...labels, state: s }, s === "none" ? 1 : 0);
+        const action = cardActionState(db, card.id, t)?.state;
+        const state = card.disconnected ? "confirmed" : action === "disconnecting" ? "submitted" : action ?? "none";
+        for (const s of ACTION_STATES) actionState.set({ ...labels, state: s }, s === state ? 1 : 0);
         const st = db.prepare("SELECT last_success_at, last_ok, consecutive_failures FROM card_state WHERE card_id = ?").get(card.id) as
           | { last_success_at: number | null; last_ok: number | null; consecutive_failures: number }
           | undefined;
