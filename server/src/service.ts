@@ -1,3 +1,5 @@
+import type { FiCardActionClient } from "./card-actions.ts";
+import { createServerFiClient } from "./fi-disconnect-fetcher.ts";
 import { Mutex } from "async-mutex";
 import lockfile from "proper-lockfile";
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
@@ -51,6 +53,7 @@ export interface ServiceOptions {
   dataDir: string;
   fetcher?: PageFetcher;
   sender?: Sender;
+  cardActions?: FiCardActionClient;
   /** Tests and one-shot maintenance can explicitly disable the server bot. */
   telegram?: boolean;
 }
@@ -61,6 +64,7 @@ export class Service {
   readonly dataDir: string;
   readonly fetcher: PageFetcher;
   readonly sender: Sender;
+  readonly cardActions: FiCardActionClient;
   readonly lock = new Mutex();
   private timers: NodeJS.Timeout[] = [];
   private nextRun: NodeJS.Timeout | null = null;
@@ -77,6 +81,7 @@ export class Service {
     this.fetcher = opts.fetcher ?? fetchAccountPage;
     this.sender = opts.sender ?? telegramSender;
     this.bot = new BotRunner(this.db);
+    this.cardActions = opts.cardActions ?? createServerFiClient(() => this.loginStorageState());
     setSetting(this.db, "telegram_enabled", opts.telegram === false ? "0" : "1");
   }
 

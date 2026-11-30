@@ -1,5 +1,6 @@
 import { deleteAccount } from "./account-delete.ts";
 import { ACCOUNT_COLLECTION_INTERVALS, accountIntervalMinutes, cardIsStale, accountCollectionAt } from "./account-schedule.ts";
+import { cardActionState, disconnectCard, type FiCardActionClient } from "./card-actions.ts";
 import { Hono } from "hono";
 import type { DB } from "./db.ts";
 import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
@@ -54,7 +55,7 @@ export interface TelegramBridge {
   invite(key: string): Promise<{ contactKey: string; link: string; expiresAt: number }>;
 }
 
-export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { bot: Pick<Service["bot"], "syncCommands">; telegram?: TelegramBridge };
+export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { cardActions?: FiCardActionClient; bot: Pick<Service["bot"], "syncCommands">; telegram?: TelegramBridge };
 
 /** One account's current billing cycle and its per-day usage, one column per card. Accounts have different cycles, so never mix them. */
 export function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
@@ -119,6 +120,7 @@ export function buildState(svc: ApiService) {
       usageBytes: current?.usage_bytes ?? null,
       usageGb: current ? Number(formatGb(current.usage_bytes)) : null,
       percent: current ? percentOf(current.usage_bytes, card.limitGb) : null,
+      action: cardActionState(db, card.id),
       displayText: s?.display_text ?? null,
       sampleFromPreviousCycle: Boolean(s && !current),
       status,
@@ -163,6 +165,7 @@ export function buildState(svc: ApiService) {
     account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
     telegram: { enabled: telegramEnabled(db), notify: notifyEnabled(db), error: getSetting(db, "telegram_error"), ...(svc.telegram?.state() ?? { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") }) },
     autoDisconnect: { available: false, enabled: false },
+    cardControl: { available: Boolean(svc.cardActions?.available) },
     intervalHours: cfg.intervalHours,
     timeoutMinutes: cfg.timeoutMinutes,
     adminContacts: cfg.adminContacts,
@@ -496,7 +499,11 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   });
 
   app.put("/api/auto-disconnect", (c) => c.json({ error: "自动下线功能尚未上线" }, 409));
-  app.post("/api/cards/:id/disconnect", (c) => c.json({ error: "手动下线功能尚未上线" }, 409));
+  app.post("/api/cards/:id/disconnect", async (c) => {
+    const b = await body<{ confirm?: unknown }>(c);
+    const reply = await disconnectCard(svc, c.req.param("id"), b.confirm);
+    return c.json(reply.body, reply.status);
+  });
 
   app.post("/api/login/start", async (c) => {
     try {

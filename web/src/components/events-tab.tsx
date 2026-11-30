@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, TriangleAlert } from "lucide-react"
+import { Check, TriangleAlert, Unplug } from "lucide-react"
 
 import { IconTip } from "@/components/icon-tip"
 import { useEvents, type AppState, type EventRow } from "@/lib/api"
@@ -8,6 +8,7 @@ import { cn } from "cn"
 
 /** Same kinds as the server's EVENT_KINDS; each maps to the icon and the one-line meaning shown on hover. */
 const KIND = {
+  card_disconnect: { icon: Unplug, tone: "bg-secondary text-muted-foreground", tip: "conn_off" },
   card_warning: { icon: TriangleAlert, tone: "bg-(--warn-bg) text-(--warn)", tip: "ev_warn" },
   notify_blocked: { icon: TriangleAlert, tone: "bg-(--warn-bg) text-(--warn)", tip: "ev_warn" },
   card_action: { icon: TriangleAlert, tone: "bg-(--bad-bg) text-(--bad)", tip: "ev_bad" },
