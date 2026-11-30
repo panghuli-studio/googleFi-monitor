@@ -21,11 +21,10 @@ const service = new Service({ db, dataDir, sender: { async send() { assert.fail(
 const state = buildState(service);
 let hangState = false;
 const app = new Hono();
-// Self-hosted mode is what /auth/status announces; the login endpoints stand in for the remote browser.
-let selfHosted = false;
+// The login endpoints stand in for the remote browser.
 let signedIn = false;
 let finished = 0;
-app.get("/auth/status", (c) => selfHosted ? c.json({ authenticated: true }) : c.notFound());
+app.get("/auth/status", (c) => c.json({ authenticated: true }));
 app.post("/api/login/start", (c) => c.json({ id: "x", wsPath: "/api/login/vnc" }));
 app.post("/api/login/cancel", (c) => c.json({ ok: true }));
 app.post("/api/login/finish", (c) => { finished++; return c.json({ ok: true }); });
@@ -69,6 +68,8 @@ const brightness = async (page, selector, prop) => {
   return value;
 };
 
+const scanNow = (page) => page.getByRole("button", { name: /^扫描 .* 张卡$/ }).first().click();
+
 try {
   // 「一切正常」不能和故障提示同时出现：它过去只看用量是否接近限额
   {
@@ -79,7 +80,7 @@ try {
       Object.assign(state, structuredClone(original), { cards: original.cards.map((c) => ({ ...c, status: "ok" })) }, patch);
       await page.goto(origin);
       await page.getByRole("heading", { level: 1, name: "概览" }).waitFor();
-      await page.getByRole("button", { name: "添加另一个 Fi 账号" }).waitFor();
+      await page.getByRole("button", { name: "添加 Fi 账号" }).waitFor();
     };
     assert.ok(original.cards.length > 0 && original.accounts.length > 0, "用例需要已配置的账号和卡");
     await show({});
@@ -96,11 +97,10 @@ try {
     Object.assign(state, original);
     await context.close();
   }
-  // Self-hosted: first use offers the Google sign-in once, an expired login offers it again, and it finishes by itself
+  // First use offers the Google sign-in once, an expired login offers it again, and it finishes by itself
   {
     const { context, page } = await open("light");
     const original = structuredClone({ cards: state.cards, incidents: state.incidents, accounts: state.accounts });
-    selfHosted = true;
     Object.assign(state, { accounts: [], cards: [], incidents: [] });
     await page.goto(origin);
     const dialog = page.getByRole("dialog");
@@ -122,7 +122,6 @@ try {
     signedIn = true;
     await dialog.waitFor({ state: "detached" });
     assert.equal(finished, 1, "检测到登录后只完成一次");
-    selfHosted = false;
     signedIn = false;
     Object.assign(state, original);
     await context.close();
@@ -135,7 +134,7 @@ try {
     assert.ok(await brightness(page, "body", "backgroundColor") < 60, "深色页面背景");
     await axe(page, "深色概览页无障碍检查");
 
-    await page.getByRole("button", { name: "扫描卡片", exact: true }).click();
+    await scanNow(page);
     const toast = page.locator("[data-sonner-toast]").first();
     await toast.getByText("扫描失败").waitFor();
     assert.ok(await brightness(page, "[data-sonner-toast]", "backgroundColor") < 100, "深色主题下 toast 不能是白底");
@@ -149,7 +148,7 @@ try {
     await page.getByRole("heading", { level: 1, name: "概览" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), false, "选择保存在本地，刷新后仍为浅色");
     assert.ok(await brightness(page, "body", "backgroundColor") > 200, "浅色页面背景");
-    await page.getByRole("button", { name: "扫描卡片", exact: true }).click();
+    await scanNow(page);
     await page.locator("[data-sonner-toast]").first().getByText("扫描失败").waitFor();
     assert.ok(await brightness(page, "[data-sonner-toast]", "backgroundColor") > 200, "浅色主题下 toast 为浅色");
     await axe(page, "浅色概览页无障碍检查");

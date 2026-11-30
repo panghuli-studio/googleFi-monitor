@@ -46,23 +46,14 @@ export interface CardRow extends CardConfig {
 
 export const now = () => Math.floor(Date.now() / 1000);
 
-interface SecretSettingsCodec { seal(value: string, key: string): string; open(value: string, key: string): string }
-const secretSettings = new WeakMap<DB, SecretSettingsCodec>();
-const encryptedKeys = new Set(["storage_state", "telegram_token"]);
-export function configureSecretSettings(db: DB, codec: SecretSettingsCodec) { secretSettings.set(db, codec); }
-
 export function getSetting(db: DB, key: string): string | null {
   const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
-  const codec = secretSettings.get(db);
-  return row && codec && encryptedKeys.has(key) ? codec.open(row.value, key) : row?.value ?? null;
+  return row?.value ?? null;
 }
 
 export function setSetting(db: DB, key: string, value: string | null) {
   if (value === null) db.prepare("DELETE FROM settings WHERE key = ?").run(key);
-  else {
-    const codec = secretSettings.get(db);
-    db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, codec && encryptedKeys.has(key) ? codec.seal(value, key) : value);
-  }
+  else db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
 }
 
 /** Placeholder id while a login or cards exist but no Fi account has been identified yet. */

@@ -124,8 +124,6 @@ npm run lint && npm run typecheck && npm test && npm run build   # before commit
 | `docs/` | Documentation, see [docs/README.md](docs/README.md) |
 | `deploy/` | Grafana dashboard and Kubernetes examples |
 
-The repository still contains the retired multi-user platform entry (`serve-platform`); it is scheduled for removal and is not supported.
-
 ## Contributing
 
 Bug reports and ideas are welcome through the [issue forms](https://github.com/panghuli-studio/googleFi-monitor/issues/new/choose). Never include cookies, passwords, bot tokens, phone numbers or SIM identifiers. Code and comments are written in English; see [AGENTS.md](AGENTS.md) for conventions.

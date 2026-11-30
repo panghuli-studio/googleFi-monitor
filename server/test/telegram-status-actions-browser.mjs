@@ -35,8 +35,6 @@ mainContact.cardIds = [dataCards[0].id, dataCards[1].id];
 const requests = [];
 let queued = false;
 const app = new Hono();
-app.get("/platform/status", (c) => c.json({ configured: true, authenticated: true, environment: { environment: "test", label: "测试环境", origin }, turnstileSiteKey: null, user: { id: "operator", email: "operator@example.test", admin: false } }));
-app.get("/api/platform/bot", (c) => c.json({ mode: "official", configured: true, officialAvailable: true, officialBotUsername: "fixture_bot", botUsername: "fixture_bot" }));
 app.get("/api/state", (c) => c.json(state));
 app.post("/api/contacts/:key/invite", (c) => {
   requests.push({ path: c.req.path });
@@ -135,17 +133,16 @@ try {
   await page.getByText("测试消息已提交发送", { exact: true }).waitFor();
   queued = false;
   await page.getByRole("tab", { name: /^概览/ }).click();
-  const testButton = page.getByRole("button", { name: /已连接，发送测试消息$/ });
-  await testButton.waitFor();
-  assert.equal(await page.getByRole("button", { name: /，发送测试消息$/ }).count(), 1);
-  await testButton.focus();
+  const botChip = page.getByRole("button", { name: "@fixture_bot", exact: true });
+  await botChip.waitFor();
+  await botChip.focus();
   const testResponse = page.waitForResponse((r) => r.url().endsWith("/api/telegram/test"));
   await page.keyboard.press("Enter");
   await testResponse;
   assert.equal(requests.filter((r) => r.path === "/api/telegram/test").at(-1).body.contactKey, "admin");
   await page.screenshot({ path: join(output, "settings-1280.png"), fullPage: true });
   await axe("设置中连接状态与测试动作无障碍检查");
-  for (const [configured, invitePending, text] of [[true, true, "待 Telegram 确认"], [true, false, "待 Telegram 确认"]]) {
+  for (const [configured, invitePending] of [[true, true], [true, false]]) {
     state = structuredClone(state);
     state.telegram.configured = configured;
     const main = state.contacts.find((c) => c.isMain);
@@ -153,13 +150,11 @@ try {
     main.invitePending = invitePending;
     await page.reload();
     await page.getByRole("tab", { name: /^概览/ }).click();
-    const connectButton = page.getByRole("button", { name: new RegExp(`${text}，连接设置$`) });
-    await connectButton.waitFor();
-    assert.equal(await page.getByRole("button", { name: /，发送测试消息$/ }).count(), 0);
+    await botChip.waitFor();
     const before = requests.length;
-    await connectButton.focus();
+    await botChip.focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("dialog").getByRole("heading", { name: "连接 Telegram", exact: true }).waitFor();
+    await page.getByRole("dialog").getByRole("heading", { name: "通知设置", exact: true }).waitFor();
     const dialog = page.getByRole("dialog");
     assert.equal(await dialog.getByRole("table").count(), 0);
     assert.equal(await dialog.getByRole("button", { name: /^删除 / }).count(), 0);

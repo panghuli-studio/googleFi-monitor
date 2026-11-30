@@ -52,7 +52,7 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 ## Graphics & Assets
 
-素材位于 `docs/store/assets/`。**现有的 `pairing.png`、`contacts.png`、`events.png`、`hosting.png` 拍自已停用的官方平台，提交前必须重拍**；脚本 `server/test/store-assets.mjs` 也按旧平台编写，需要一并改。图标与宣传图可沿用。
+素材位于 `docs/store/assets/`。**现有的 `pairing.png`、`contacts.png`、`events.png`、`hosting.png` 拍自已停用的官方平台，提交前必须重拍**；按旧平台编写的截图脚本已删除，重拍前需另写（#104）。图标与宣传图可沿用。
 
 ## Permissions Justification
 
@@ -60,10 +60,10 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 | Permission | Type | Justification |
 |---|---|---|
-| alarms | permissions | Schedule each account independently at its selected 15/30/60/360-minute interval (or disable automatic reads), poll the user's own Telegram bot for private invitation bindings and usage commands in local mode, and refresh the read-only usage snapshot from the official hosted platform in hosted mode, while Chrome is running. |
+| alarms | permissions | Schedule each account independently at its selected 15/30/60/360-minute interval (or disable automatic reads), poll the user's own Telegram bot for private invitation bindings and usage commands in local mode, and refresh the read-only usage snapshot from the user's own server in hosted mode, while Chrome is running. |
 | notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. Used in local mode. |
 | https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. Used in local mode only; hosted mode stops all local reads. |
-| https://api.telegram.org/* | host_permissions | In local mode, verify the user-provided bot token, receive private invitation and usage commands, send authorized usage alerts, and maintain that bot's command menus directly with Telegram. The token is stored only on the user's device and is never sent to the hosted platform. |
+| https://api.telegram.org/* | host_permissions | In local mode, verify the user-provided bot token, receive private invitation and usage commands, send authorized usage alerts, and maintain that bot's command menus directly with Telegram. The token is stored only on the user's device and is never sent to the developer. |
 | https://*/*, http://*/* | optional_host_permissions | Users run their own server, so its address is not known at build time. Nothing is granted at install. When the user types a server address and clicks Connect, Chrome prompts for that one host only. Plain http is accepted by the extension only for localhost, LAN and tailnet addresses. |
 
 不申请 tabs、cookies 或下载权限。不默认获得所有网站访问权。IndexedDB 不需要 storage 权限。

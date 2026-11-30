@@ -26,8 +26,5 @@
 | 文档 | 内容 |
 |---|---|
 | [hosting.md](hosting.md) | 官方托管时期的设计与决策 |
-| [platform-api.md](platform-api.md)、[platform-auth.md](platform-auth.md)、[../deploy/platform/README.md](../deploy/platform/README.md) | 已停用的多用户平台，代码待删除（#103） |
-| [design/pages/platform.md](design/pages/platform.md)、[design/mockups/web/](design/mockups/web/README.md) | 官方托管网站设计 |
-| [store/internal-testing.md](store/internal-testing.md) | 官方平台内测说明 |
 | [extension-spike-findings.md](extension-spike-findings.md)、[../extension-spike/README.md](../extension-spike/README.md) | 早期实测与采样工具 |
 | [records/](records/) | 故障排查证据 |

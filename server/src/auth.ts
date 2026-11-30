@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { adminPassword } from "./admin-password.ts";
-import { PLATFORM_AUTH_MIGRATIONS } from "./platform-auth-schema.ts";
+import { AUTH_SCHEMA } from "./auth-schema.ts";
 import { privateHost } from "./private-host.ts";
 
 export interface AuthOptions {
@@ -63,7 +63,7 @@ export function createAuth(options: AuthOptions): Auth {
   db.pragma("busy_timeout = 5000");
   db.transaction(() => {
     if (db.pragma("user_version", { simple: true }) === 0) {
-      db.exec(PLATFORM_AUTH_MIGRATIONS[0]);
+      db.exec(AUTH_SCHEMA);
       db.pragma("user_version = 1");
     }
   })();

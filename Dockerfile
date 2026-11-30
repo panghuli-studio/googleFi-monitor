@@ -29,7 +29,6 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 RUN npx playwright install --with-deps firefox && rm -rf /var/lib/apt/lists/* /root/.npm
 COPY server/src ./server/src
-COPY config/ ./config/
 COPY --from=web /app/web/out ./web/out
 RUN mkdir -p /data && chown node:node /data
 USER 1000:1000
@@ -38,4 +37,4 @@ VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:'+(process.env.METRICS_ADDR||process.env.LISTEN_ADDR).split(':').pop()+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 ENTRYPOINT ["tini", "--", "node", "server/src/cli.ts"]
-CMD ["serve-platform"]
+CMD ["serve"]

@@ -1,6 +1,6 @@
 # 架构
 
-> 本文描述采集、解析、规则、联系人与 Telegram 这些共用核心，以及自建服务器 `serve` 和本机扩展。管理员登录与部署见 [operations.md](operations.md)。仓库里的多用户平台代码已停用（#103 删除）。
+> 本文描述采集、解析、规则、联系人与 Telegram 这些共用核心，以及自建服务器 `serve` 和本机扩展。管理员登录与部署见 [operations.md](operations.md)。
 
 ## 范围
 
