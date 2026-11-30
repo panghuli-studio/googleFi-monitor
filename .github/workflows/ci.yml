@@ -52,6 +52,21 @@ jobs:
       - run: npm ci
         working-directory: web
       - run: npx playwright install --with-deps chromium firefox
+      # The page font stack starts with system-ui, which hosted images resolve to the much wider
+      # DejaVu Sans; the 375px layout checks only mean something with a phone's fonts (Android).
+      - name: 浏览器字体
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-roboto-unhinted fonts-noto-cjk
+          sudo tee /etc/fonts/local.conf > /dev/null <<'EOF'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias><family>sans-serif</family><prefer><family>Roboto</family><family>Noto Sans CJK SC</family></prefer></alias>
+            <alias><family>system-ui</family><prefer><family>Roboto</family><family>Noto Sans CJK SC</family></prefer></alias>
+          </fontconfig>
+          EOF
+          fc-cache -f
+          fc-match system-ui | grep -q Roboto
       - run: npm --prefix web run build
       - run: npm run build:extension
       - run: npm run build:extension:production
