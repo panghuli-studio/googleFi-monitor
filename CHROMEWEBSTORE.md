@@ -92,7 +92,9 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 ## Privacy Policy
 
-隐私政策位于 `docs/store/privacy.md`，是唯一文案来源。公开网址：`https://googlefi.panghuli.tech/privacy`，由 `deploy/store-public` 发布成静态页。
+隐私政策位于 `docs/store/privacy.md`，是唯一文案来源。公开网址：`https://googlefi.panghuli.tech/privacy`，由 Worker `googlefi-monitor-policy` 以静态资源提供（配置见 `deploy/store-public/wrangler.jsonc`）。
+
+更新步骤：`npm --prefix web run build`，再 `node scripts/prepare-store-public.mjs`，生成自包含的单文件 `.scratch/store-public/privacy.html`（内联裁剪后的 CSS，只保留主题脚本，约 30 KB），然后通过 Cloudflare API 的 Workers 静态资源直传（assets-upload-session → assets/upload → 更新脚本）发布 `privacy.html` 与同内容的 `index.html`。发布后核对 `/privacy` 返回 200、标题为当前产品名。
 
 ## Distribution
 
