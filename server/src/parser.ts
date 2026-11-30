@@ -42,7 +42,7 @@ export interface ParsedAccount {
   cycleEnd: number;
   cards: ParsedCard[];
   accountDaily: ParsedAccountDaily | null;
-  /** List entries Fi keeps for devices removed from the account; they carry no device ID. */
+  /** Entries the "Devices" section keeps for devices removed from the account; they carry no device ID. */
   removedDevices: number;
 }
 
@@ -112,16 +112,12 @@ interface ListEntry {
 }
 
 // Entry shape: [null, [null, [[null, [loc, [null, name]]], [[null, [loc, [null, subtitle]]]]], [… 26: [id]], null, null, [null, typeCode, _, accountId]]]
-// A removed device stays in the list as "(Removed device)" / "Inactive" without an ID; only its label is matched,
-// since its exact position has been seen in a single real page.
-function parseListEntries(root: Node): { entries: ListEntry[]; removed: number } {
+function parseListEntries(root: Node): ListEntry[] {
   for (const arr of walk(root)) {
     const entries: ListEntry[] = [];
-    let removed = 0;
     for (const e of arr) {
       const id = str(at(e, 1, 2, 26, 0));
       const name = str(at(e, 1, 1, 0, 1, 1, 1));
-      if (!id && containsText(e, "(Removed device)")) removed++;
       if (!id || name === undefined) continue;
       entries.push({
         fiDeviceId: id,
@@ -130,9 +126,19 @@ function parseListEntries(root: Node): { entries: ListEntry[]; removed: number }
         accountId: str(at(e, 1, 5, 3)) ?? null,
       });
     }
-    if (entries.some((x) => x.fiDeviceId.startsWith("device-"))) return { entries, removed };
+    if (entries.some((x) => x.fiDeviceId.startsWith("device-"))) return entries;
   }
   throw new StructureError("找不到设备与订阅列表");
+}
+
+// The list above omits devices removed from the account. The page's "Devices" section wraps the same entry shape as
+// [_, _, _, entry] and keeps one per removed device, labelled "(Removed device)" and without an ID (live page, 2026-12-01).
+function countRemovedDevices(root: Node): number {
+  for (const arr of walk(root)) {
+    if (!arr.some((e) => str(at(e, 3, 2, 26, 0))?.startsWith("device-"))) continue;
+    return arr.filter((e) => str(at(e, 3, 1, 0, 1, 1, 1)) === "(Removed device)" && at(e, 3, 2, 26, 0) === undefined).length;
+  }
+  return 0;
 }
 
 // Detail map entry: ["device-…", [["en_US", "Device details"], …]]
@@ -313,7 +319,7 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export function parseAccountIdentity(html: string, finalUrl = "https://fi.google.com/account"): { accountId: string; cards: Pick<ParsedCard, "fiDeviceId" | "name" | "role" | "statusText">[] } {
   if (looksLikeLoginPage(finalUrl, html)) throw new LoginRequiredError();
   const data = extractPageData(html);
-  const entries = parseListEntries(data).entries.filter((e) => e.fiDeviceId.startsWith("device-"));
+  const entries = parseListEntries(data).filter((e) => e.fiDeviceId.startsWith("device-"));
   const ids = new Set(entries.map((e) => e.accountId));
   if (ids.size !== 1 || ids.has(null)) throw new StructureError("设备列表中的账号标识缺失或不一致");
   const details = parseDetails(data);
@@ -332,7 +338,8 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
   if (looksLikeLoginPage(finalUrl, html)) throw new LoginRequiredError();
   const data = extractPageData(html);
 
-  const { entries, removed: removedDevices } = parseListEntries(data);
+  const entries = parseListEntries(data);
+  const removedDevices = countRemovedDevices(data);
   const deviceEntries = entries.filter((e) => e.fiDeviceId.startsWith("device-"));
   const accountIds = new Set(deviceEntries.map((e) => e.accountId));
   if (accountIds.size !== 1 || accountIds.has(null)) throw new StructureError("设备列表中的账号标识缺失或不一致");
