@@ -46,6 +46,9 @@ export interface ParsedAccount {
   removedDevices: number;
 }
 
+/** Status texts under a data-only SIM that mean Fi no longer serves it. */
+export const DISCONNECTED_STATUS_TEXTS: ReadonlySet<string> = new Set(["Inactive", "Disconnected"]);
+
 type Node = unknown;
 
 const DAY = 86400;
@@ -68,7 +71,7 @@ export function looksLikeLoginPage(finalUrl: string, html: string): boolean {
   return !html.includes('data-d="') && /<form[^>]+(signin|ServiceLogin)/i.test(html);
 }
 
-function extractPageData(html: string): Record<string, Node> {
+export function extractPageData(html: string): Record<string, Node> {
   const m = html.match(/<span class="YW2M1e" data-d="([^"]*)"/);
   if (!m) throw new StructureError("找不到页面数据节点（YW2M1e data-d）");
   try {
@@ -306,6 +309,24 @@ function checkDayStarts(dayStarts: number[]) {
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+export function parseAccountIdentity(html: string, finalUrl = "https://fi.google.com/account"): { accountId: string; cards: Pick<ParsedCard, "fiDeviceId" | "name" | "role" | "statusText">[] } {
+  if (looksLikeLoginPage(finalUrl, html)) throw new LoginRequiredError();
+  const data = extractPageData(html);
+  const entries = parseListEntries(data).entries.filter((e) => e.fiDeviceId.startsWith("device-"));
+  const ids = new Set(entries.map((e) => e.accountId));
+  if (ids.size !== 1 || ids.has(null)) throw new StructureError("设备列表中的账号标识缺失或不一致");
+  const details = parseDetails(data);
+  return {
+    accountId: [...ids][0] as string,
+    cards: entries.map((entry) => {
+      const detail = details.get(entry.fiDeviceId);
+      if (!detail) throw new StructureError("设备详情缺失");
+      const role: Role = containsText(detail, "Data-only SIM") ? "data_only" : "main";
+      return { fiDeviceId: entry.fiDeviceId, name: entry.name, role, statusText: role === "data_only" ? entry.subText : null };
+    }),
+  };
+}
 
 export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com/account"): ParsedAccount {
   if (looksLikeLoginPage(finalUrl, html)) throw new LoginRequiredError();

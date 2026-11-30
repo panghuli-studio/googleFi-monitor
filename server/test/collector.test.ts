@@ -6,7 +6,7 @@ import { openIncident, reevaluateAll } from "../src/events.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { checkStaleness } from "../src/service.ts";
 import { boundAccountId, configReadiness, loadConfig, currentVersion, setSetting, type BusinessConfig } from "../src/store.ts";
-import { ACCOUNT, configuredDb, manualScan, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withRemoved, withUsage } from "./helpers.ts";
+import { ACCOUNT, configuredDb, manualScan, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, GiB, fakeFetcher, freshDb, outbox, setBoundAccount, shiftCycle, updateConfig, variant, withRemoved, withStatus, withUsage } from "./helpers.ts";
 
 const DAY = 86400;
 let clock = (CYCLE_START + 2 * DAY) * 1000;
@@ -232,6 +232,21 @@ test("a removed card that reappears in the list is collected again", async () =>
   assert.deepEqual(cardRow(db, "data_c"), { disconnected: 0, consecutive_failures: 0 });
   assert.equal((db.prepare("SELECT usage_bytes FROM samples WHERE card_id = 'data_c'").get() as { usage_bytes: number }).usage_bytes, GiB);
   assert.deepEqual(openIncidentKeys(db), []);
+});
+
+test("a listed card whose Fi status is disconnected is marked disconnected and stays so", async () => {
+  const db = configuredDb();
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  const inactive = withStatus(DATA_C, "Inactive");
+  await collectRound(db, fakeFetcher([inactive]));
+  await collectRound(db, fakeFetcher([inactive]));
+  assert.deepEqual(cardRow(db, "data_c"), { disconnected: 1, consecutive_failures: 0 });
+  assert.deepEqual(openIncidentKeys(db), []);
+  const titles = (db.prepare("SELECT title FROM events WHERE kind = 'card_removed'").all() as { title: string }[]).map((e) => e.title);
+  assert.equal(titles.length, 1);
+  assert.match(titles[0], /在 Google Fi 中已断开（Inactive）/);
+  await collectRound(db, fakeFetcher([FIXTURE]));
+  assert.equal(cardRow(db, "data_c").disconnected, 0);
 });
 
 test("an unconfigured card notifies the admin once, across rounds, and closes when configured", async () => {

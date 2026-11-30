@@ -22,7 +22,8 @@
     "test:extension": "npm run build:extension && node server/test/extension-browser.mjs",
     "serve": "node server/src/cli.ts serve",
     "build:extension:local": "npm run build:extension && node scripts/sync-local-extension.mjs",
-    "build:extension:production:local": "npm run build:extension:production && node scripts/sync-local-extension.mjs --environment production"
+    "build:extension:production:local": "npm run build:extension:production && node scripts/sync-local-extension.mjs --environment production",
+    "store:screenshots": "npm run build:extension:production && node scripts/store-screenshots.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -44,6 +45,7 @@
     "@types/node": "^26.6.6",
     "@types/proper-lockfile": "^4.1.4",
     "eslint": "^10.15.0",
+    "purgecss": "^9.1.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0"
   },

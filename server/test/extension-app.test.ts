@@ -5,7 +5,7 @@ import { BrowserMonitor } from "../../extension/src/service.ts";
 import { LoginFlow } from "../../extension/src/login-flow.ts";
 import { createApi } from "../src/api-core.ts";
 import { boundAccountId, getSetting, primaryAccount, setSetting } from "../src/store.ts";
-import { fakeFetcher, FIXTURE } from "./helpers.ts";
+import { fakeFetcher, FIXTURE, variant } from "./helpers.ts";
 
 test("the standalone extension reuses scan, direct Telegram binding, thresholds and durable history", async () => {
   const db = await openPortableDb();
@@ -56,7 +56,7 @@ test("the standalone extension reuses scan, direct Telegram binding, thresholds 
   assert.equal((restored.prepare("SELECT COUNT(*) AS n FROM contacts").get() as { n: number }).n, 2);
   assert.equal((restored.prepare("SELECT COUNT(*) AS n FROM config_versions").get() as { n: number }).n >= 3, true);
   assert.equal((restored.prepare("SELECT COUNT(*) AS n FROM samples").get() as { n: number }).n, 4);
-  assert.equal((await call("POST", "/api/cards/main_01/disconnect")).status, 409);
+  assert.equal((await call("POST", "/api/cards/main_01/disconnect")).status, 403);
   db.close(); restored.close();
 });
 
@@ -110,5 +110,30 @@ test("an incomplete Fi login stays on the Google page and reports the next step"
   assert.notEqual(flow.pending(), null);
   assert.match(getSetting(db, "browser_login_error")!, /完成登录/);
   assert.equal(primaryAccount(db)?.loginOk ?? null, null);
+  db.close();
+});
+
+test("account identity can be verified even when usage cannot be collected", async () => {
+  const brokenUsage = variant((text) => {
+    const data = JSON.parse(text);
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        if (Array.isArray(value[0]) && value[0][1] === "Daily") value[2][0][1] = [];
+        value.forEach(visit);
+      } else if (value && typeof value === "object") Object.values(value).forEach(visit);
+    };
+    visit(data);
+    return JSON.stringify(data);
+  });
+  const db = await openPortableDb();
+  const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
+    accountFetcher: async () => ({ html: brokenUsage, finalUrl: "https://fi.google.com/account?authuser=1", status: 200, storageState: { cookies: [], origins: [] } }),
+  });
+  const result = await svc.useAccount(1);
+  assert.equal(result.ok, true);
+  assert.equal(result.collectionOk, false);
+  assert.equal(svc.authuser(), 1);
+  assert.equal(primaryAccount(db)?.loginOk, true);
+  await svc.syncTelegram();
   db.close();
 });

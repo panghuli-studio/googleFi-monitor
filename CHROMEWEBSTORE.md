@@ -31,7 +31,7 @@ Detailed Description:
 - 可选连接你自己部署的服务器，Chrome 关着也持续监控
 - 支持深色和浅色主题
 
-开发者不运营任何服务器，不接收你的数据。自动或手动断开 SIM 尚未实现，目前只发送通知。本扩展与 Google 无关联；Google Fi 是 Google LLC 的商标。界面目前只有中文。
+开发者不运营任何服务器，不接收你的数据。支持二次确认后手动断开指定副卡；主卡不可断开，自动断开尚未上线。本扩展与 Google 无关联；Google Fi 是 Google LLC 的商标。界面目前只有中文。
 
 ### English
 
@@ -48,11 +48,21 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 - Optionally connect a server you run yourself to keep monitoring while Chrome is closed
 - Light and dark themes
 
-The developer runs no server and receives no data. Disconnecting a SIM is not available; the extension only notifies. Not affiliated with Google; Google Fi is a trademark of Google LLC. The interface is Chinese only for now.
+The developer runs no server and receives no data. Manual data-only SIM disconnection requires explicit confirmation. Main lines cannot be disconnected, and automatic disconnection is unavailable. Not affiliated with Google; Google Fi is a trademark of Google LLC. The interface is Chinese only for now.
 
 ## Graphics & Assets
 
-素材位于 `docs/store/assets/`。**现有的 `pairing.png`、`contacts.png`、`events.png`、`hosting.png` 拍自已停用的官方平台，提交前必须重拍**；按旧平台编写的截图脚本已删除，重拍前需另写（#104）。图标与宣传图可沿用。
+素材位于 `docs/store/assets/`。截图均为 1280×800，拍自生产构建的扩展设置页，数据全部是虚构示例（不含真实账号、号码、设备、Telegram 用户或域名）。`npm run store:screenshots` 先构建生产包，再运行 `scripts/store-screenshots.mjs` 重新生成，界面改动后重跑即可。
+
+| 文件 | 内容 |
+|---|---|
+| `overview.png` | 概览：逐卡用量、限额与提醒阈值、联系人、Telegram 通知已开启 |
+| `overview-dark.png` | 概览的深色主题 |
+| `contacts.png` | 联系人：Telegram 用户名与各自负责的卡 |
+| `events.png` | 提醒记录：阈值、限额、登录失效与恢复、新账期 |
+| `hosting.png` | 连接自建服务器：在服务器网页上核对 4 位代码 |
+
+图标可沿用。宣传图 `marquee-1400x560.png`、`promo-small-440x280.png` 上的文字仍是旧名「Google Fi Monitor」，提交前需按新名称重做。
 
 ## Permissions Justification
 
@@ -62,7 +72,7 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 |---|---|---|
 | alarms | permissions | Schedule each account independently at its selected 15/30/60/360-minute interval (or disable automatic reads), poll the user's own Telegram bot for private invitation bindings and usage commands in local mode, and refresh the read-only usage snapshot from the user's own server in hosted mode, while Chrome is running. |
 | notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. Used in local mode. |
-| https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Requests do not change the Fi account. Used in local mode only; hosted mode stops all local reads. |
+| https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Read-only collection does not change the account. An explicitly confirmed manual data-only SIM disconnect also sends the selected device's authenticated action to Google Fi and verifies the resulting account page. Main lines are refused and automatic disconnect remains unavailable. Hosted mode stops local reads and actions. |
 | https://api.telegram.org/* | host_permissions | In local mode, verify the user-provided bot token, receive private invitation and usage commands, send authorized usage alerts, and maintain that bot's command menus directly with Telegram. The token is stored only on the user's device and is never sent to the developer. |
 | https://*/*, http://*/* | optional_host_permissions | Users run their own server, so its address is not known at build time. Nothing is granted at install. When the user types a server address and clicks Connect, Chrome prompts for that one host only. Plain http is accepted by the extension only for localhost, LAN and tailnet addresses. |
 
@@ -82,7 +92,9 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 ## Privacy Policy
 
-隐私政策位于 `docs/store/privacy.md`，是唯一文案来源。公开网址：`https://googlefi.panghuli.tech/privacy`，由 `deploy/store-public` 发布成静态页。
+隐私政策位于 `docs/store/privacy.md`，是唯一文案来源。公开网址：`https://googlefi.panghuli.tech/privacy`，由 Worker `googlefi-monitor-policy` 以静态资源提供（配置见 `deploy/store-public/wrangler.jsonc`）。
+
+更新步骤：`npm --prefix web run build`，再 `node scripts/prepare-store-public.mjs`，生成自包含的单文件 `.scratch/store-public/privacy.html`（内联裁剪后的 CSS，只保留主题脚本，约 30 KB），然后通过 Cloudflare API 的 Workers 静态资源直传（assets-upload-session → assets/upload → 更新脚本）发布 `privacy.html` 与同内容的 `index.html`。发布后核对 `/privacy` 返回 200、标题为当前产品名。
 
 ## Distribution
 
@@ -129,7 +141,7 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 ## 提交前剩余工作
 
-- 重拍商店截图。
+- 按新名称重做宣传图（`marquee-1400x560.png`、`promo-small-440x280.png`）。
 - 在实际安装的 Chrome 中验收，含服务器地址授权弹窗。
 - 用最终合并提交重新构建并打包：`npm --workspace extension run zip`。
 - 登录开发者后台上传、填写权限理由与数据披露、提交审核；上传和提交由发布者本人操作。

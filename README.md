@@ -18,7 +18,7 @@ It runs entirely on hardware you control: as a Chrome extension, optionally pair
 - Chrome extension: toolbar popup, settings page, desktop notifications, light and dark themes
 - Self-hosted server (optional): web page with the same layout as the extension, scheduled collection, `/healthz` and Prometheus `/metrics`
 
-It only notifies. Disconnecting a SIM is **not implemented**; the code never sends a disconnect request. The user interface is currently Chinese only.
+Reaching a limit only sends alerts; automatic disconnection is not implemented. You can manually disconnect a data-only SIM after explicit confirmation. Main lines cannot be disconnected. The user interface is currently Chinese only.
 
 ## How it works
 

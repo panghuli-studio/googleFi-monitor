@@ -373,8 +373,10 @@ try {
   const verifyConnection = async (table, view) => {
     const beforeRequests = await page.evaluate(() => globalThis.inlineSaves.disconnects);
     await table.getByRole("img", { name: "副卡 B 已断开", exact: true }).waitFor();
-    assert.equal(await table.getByRole("button", { name: /^断开 / }).count(), 0, "断开未上线，任何卡行都没有断开按钮");
-    assert.equal(await table.locator("svg.lucide-plug").count(), 0, "已连接的卡不显示插头");
+    assert.equal(await table.getByRole("button", { name: /^断开 / }).count(), 2, "Only connected data-only SIMs offer manual disconnection");
+    assert.equal(await table.locator("svg.lucide-plug").count(), 2, "Connected data-only SIMs display a plug");
+    await table.getByRole("button", { name: "断开 副卡 A", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "取消" }).click();
     assert.equal(await table.locator("tbody tr", { hasText: "副卡 A" }).first().locator("svg.lucide-unplug").count(), 0, "已连接副卡不显示断开图标");
     await page.screenshot({ path: join(output, `${view}-connection.png`), fullPage: true });
     assert.equal(await page.evaluate(() => globalThis.inlineSaves.disconnects), beforeRequests, "不发出断开请求");
@@ -496,7 +498,7 @@ try {
   assert.equal(await mainRow().getByRole("img", { name: "已识别，在联系人列表里", exact: true }).count(), 0, "卡名 handle 与联系人不一致不显示已识别");
   assert.equal(await mainRow().getByRole("button", { name: /识别到 tg-/ }).count(), 0, "主卡不显示添加联系人按钮");
   assert.deepEqual(errors, []);
-  console.log("概览合并账号管理回归通过：无账号管理标签、#accounts 落到概览、卡弹窗改限额与提醒、校验失败保留弹窗、保存中不重复提交、账号分组改名与账号级操作、删除列移除且卡数不变、各卡行都没有断开按钮、已断开副卡只读图标且无断开请求。");
+  console.log("概览合并账号管理回归通过：无账号管理标签、#accounts 落到概览、卡弹窗改限额与提醒、校验失败保留弹窗、保存中不重复提交、账号分组改名与账号级操作、删除列移除且卡数不变、主卡没有断开按钮、已连接副卡需确认、已断开副卡只读图标、取消无断开请求。");
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

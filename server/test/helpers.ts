@@ -65,6 +65,19 @@ export function withRemoved(ids: string[], removedEntries = ids.length, html = F
   }, html);
 }
 
+/** Replaces the status text Fi shows under a card in the device list (for example "Inactive"). */
+export function withStatus(id: string, status: string, html = FIXTURE): string {
+  return variant((text) => {
+    const d = JSON.parse(text);
+    const entry = (d["3"][27][4][0][1][5][1] as unknown[]).find((e) => JSON.stringify(e).includes(id));
+    if (!entry) throw new Error(`no list entry for ${id}`);
+    let node = entry as unknown[];
+    for (const i of [1, 1, 1, 0, 1, 1]) node = node[i] as unknown[];
+    node[1] = status;
+    return JSON.stringify(d);
+  }, html);
+}
+
 /** Moves the billing cycle (day starts and cycle end) by whole seconds. */
 export function shiftCycle(offset: number, html = FIXTURE): string {
   const known = new Set<number>([CYCLE_END]);

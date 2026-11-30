@@ -88,6 +88,11 @@ docker run -d --name googlefi-monitor --shm-size=1g -p 127.0.0.1:8080:8080 -v go
 
 在插件概览打开“托管”，填服务器地址并允许访问；在打开的网页上核对 4 位代码并确认。服务器不需要设置机器人；没设置时托管照常工作，只是服务器不发通知。网页概览的“托管”开关可查看已连接的插件、逐个断开或整体关闭。
 
+### 手动断开副卡
+
+在概览点副卡的连接图标并二次确认后，会执行一次真实断开，再重新核对官方账户页；结果未知时不重复发送。主卡不能断开。实现与验证范围见 [disconnect-testing.md](disconnect-testing.md)。
+
+
 ## 登录维护
 
 - 失效时（页面红色提示“Google 登录失效”，管理员收到 Telegram 通知），网页概览的提示上点“重新登录”，在弹出的浏览器里登录，成功后自动完成。
@@ -169,7 +174,7 @@ sqlite3 "file:./googlefi-monitor-$(date +%F).db?immutable=1" 'PRAGMA integrity_c
 | `googlefi_outbox_oldest_due_age_seconds` | 已到发送时间仍未发出的最早一条已等待的秒数；没有积压为 0 |
 | `googlefi_outbox_messages_total{status}` / `googlefi_relay_messages_total{status}` | 通知发件箱、插件中继消息按状态统计 |
 | `googlefi_incidents_open{type}` | 未关闭的事件数，按事件类型 |
-| `googlefi_disconnected` / `googlefi_action_state{state}` | 前者为 1 表示卡已在 Google Fi 中移除（采集识别，不是本程序下线）；下线功能未上线，后者恒为 `none` |
+| `googlefi_disconnected` / `googlefi_action_state{state}` | 前者表示已断开的卡：手动断开后由官网状态确认，或采集时发现卡在 Google Fi 中已断开或移除；手动动作结果见 `card_disconnect` 事件，自动断开仍未上线 |
 
 没有管理员登录相关的指标；Google 登录态见 `googlefi_login_ok`。
 
