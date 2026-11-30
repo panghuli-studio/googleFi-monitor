@@ -21,7 +21,7 @@ function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
 }
 
 function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-  // 渲染已有控件时保留其 data-slot，否则会覆盖 TabsTrigger 的布局选择器。
+  // Keep the data-slot of a rendered control, or the TabsTrigger layout selectors stop matching.
   return <TooltipPrimitive.Trigger {...(!props.render ? { "data-slot": "tooltip-trigger" } : {})} {...props} />
 }
 

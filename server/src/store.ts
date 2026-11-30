@@ -68,7 +68,7 @@ export interface AccountRow {
   inventory: { lastSuccessAt: number; unconfigured: number } | null;
   /** New cards found by a scan are added automatically. */
   autoScan: boolean;
-  /** A `tg-<id 或用户名>` in a card name links the card to a contact. */
+  /** A `tg-<id or username>` in a card name links the card to a contact. */
   detectContacts: boolean;
   /** Open the Google sign-in page when the login expires. */
   openLogin: boolean;

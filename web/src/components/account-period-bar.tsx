@@ -34,7 +34,7 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
       contentRef={content}
       open={open}
       onOpenChange={(next, details) => {
-        // 触屏点开后，之前鼠标悬停的延迟关闭不能覆盖这次点按。
+        // After a tap opens it, the delayed close from an earlier hover must not override the tap.
         if (touch.current && !next && details.reason === "trigger-hover") return
         setOpen(next)
       }}

@@ -114,12 +114,12 @@ export function LoginMenu({ account, refresh, relogin }: { account: AccountView;
   )
 }
 
-/** Shows whether a card's `tg-<id 或用户名>` name is already a contact (check) or still waits to be added (plus button). */
+/** Shows whether a card's `tg-<id or username>` name is already a contact (check) or still waits to be added (plus button). */
 export function RecMark({ state, card, account, refresh }: { state: AppState; card: CardView; account: AccountView; refresh: () => void }) {
   const tg = telegramIdOf(card.displayName)
   if (!account.detectContacts || !tg) return null
   const recognized = <IconTip id="rec_ok" label="已识别，在联系人列表里" className="ml-2 text-(--ok)"><UserCheck className="size-[18px]" /></IconTip>
-  // 主卡联系人即管理员：手填的用户名不算数，只在来源为 verified 或 name 且与卡名一致时显示已识别
+  // A main card's contact is the administrator. A typed username does not count: recognised only when verified or read from the card name.
   if (card.role === "main" && card.contact) {
     const owner = state.contacts.find((c) => c.key === card.contact)
     return owner?.telegramUsername === tg && owner.telegramSource !== "manual" ? recognized : null

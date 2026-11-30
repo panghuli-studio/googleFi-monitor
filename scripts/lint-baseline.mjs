@@ -1,7 +1,7 @@
-// 手写原生控件 / <svg> 的存量基线：`eslint.ui-baseline.json` 记每个文件的违规数，只许变少。
-//   node scripts/lint-baseline.mjs           检查：新文件有违规、或某文件违规数比基线多 → 失败
-//   node scripts/lint-baseline.mjs --update  把清理后的数量写回基线（只许变少，清零的文件移除）
-//   node scripts/lint-baseline.mjs --init    首次生成
+// Baseline of hand-written native controls and <svg>: `eslint.ui-baseline.json` records violations per file and may only shrink.
+//   node scripts/lint-baseline.mjs           check: fail on violations in a new file or more than the baseline
+//   node scripts/lint-baseline.mjs --update  write the lower counts back (only shrinking; cleared files are removed)
+//   node scripts/lint-baseline.mjs --init    create it the first time
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";

@@ -13,7 +13,7 @@ import { TabsTrigger } from "@/components/ui/tabs"
 import { faqEntryFromHash } from "@/lib/faq-route"
 import { FAQ_ENTRIES, TIP_DOC, TIP_ITEMS, type TipItem } from "@/lib/tips"
 
-/** tips.ts 里的 icon 键对应的图标；说明表据此显示图标，新增图标键时必须在这里补，测试会核对。 */
+/** Icons for the icon keys in tips.ts, shown in the legend; add new keys here (a test checks). */
 export const TIP_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   smartphone: Smartphone, gauge: Gauge, user: User, wrench: Wrench, sim: CardSim, key: Key, usercheck: UserCheck, userplus: UserPlus,
   shieldcheck: ShieldCheck, shieldalert: ShieldAlert, scanface: ScanFace, scansearch: ScanSearch, refresh: RefreshCw, plus: Plus,
@@ -64,7 +64,7 @@ export function FaqTab() {
   const entry = useSyncExternalStore(subscribe, () => faqEntryFromHash(location.hash), () => null)
   const [open, setOpen] = useState<string[]>(() => (entry ? [entry] : []))
   const [seen, setSeen] = useState(entry)
-  // 链接带条目时展开并滚到它；用户自己折叠后，同一个条目不再被强行展开
+  // A link naming an entry opens it and scrolls there; once the user collapses it, the same entry is not forced open again.
   if (entry !== seen) {
     setSeen(entry)
     if (entry) setOpen((cur) => (cur.includes(entry) ? cur : [...cur, entry]))

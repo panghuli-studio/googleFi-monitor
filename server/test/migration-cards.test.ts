@@ -84,13 +84,13 @@ test("contact-name migration strips tg- only from names that equal tg-<tg_id>", 
   const db = openDb(":memory:", MIGRATIONS.findIndex((m) => m.includes("substr(name, 4)")));
   db.prepare(
     `INSERT INTO contacts (key, name, chat_id, tg_id) VALUES
-      ('c1', 'tg-zhx60403', '', 'zhx60403'),
-      ('c2', 'TG-BotByte', '', 'botbyte'),
+      ('c1', 'tg-sample_tg01', '', 'sample_tg01'),
+      ('c2', 'TG-SampleUser', '', 'sampleuser'),
       ('c3', '老王', '', 'wang12345'),
       ('c4', 'tg-other', '', 'wang12345'),
       ('c5', 'tg-nobody', '', NULL)`,
   ).run();
   migrate(db);
   const names = Object.fromEntries((db.prepare("SELECT key, name FROM contacts").all() as { key: string; name: string }[]).map((r) => [r.key, r.name]));
-  assert.deepEqual(names, { c1: "zhx60403", c2: "BotByte", c3: "老王", c4: "tg-other", c5: "tg-nobody" });
+  assert.deepEqual(names, { c1: "sample_tg01", c2: "SampleUser", c3: "老王", c4: "tg-other", c5: "tg-nobody" });
 });

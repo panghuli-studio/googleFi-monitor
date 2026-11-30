@@ -1,5 +1,5 @@
-// 图标提示与「常见问题」页的唯一文案来源：tooltip、图标说明表、aria-label 共用。
-// 与 docs/design/mockups/extension/i18n.js 的 TIPS 保持一致；tip 尽量不超过 8 个汉字，带状态的图标写当前状态。
+// The single source of icon tips and FAQ text, shared by tooltips, the legend and aria-labels.
+// Keep in step with TIPS in docs/design/mockups/extension/i18n.js; keep tips within about 8 Chinese characters, and let stateful icons name the current state.
 
 export type TipItem = { icon: string; tip: string; desc: string; faq?: FaqId }
 
@@ -98,7 +98,7 @@ export const TIP_ITEMS = {
   host_login_bad: { icon: "shieldalert", tip: "登录失效，点击登录", desc: "需要在服务器上重新登录 Google" },
   host_last: { icon: "clock", tip: "最近采集 {n}", desc: "服务器最近一次成功采集的时间" },
   host_clients: { icon: "plug", tip: "已配对插件 {n} 个", desc: "已和这台服务器配对的插件数量" },
-  // 以下键设计稿的 i18n.js 没有，实现时按实际界面补充，登记在 docs/design/deviations.md
+  // The keys below are not in the mockup's i18n.js; they were added for the real UI and are listed in docs/design/deviations.md.
   scan_cards: { icon: "scansearch", tip: "扫描卡片", desc: "扫描账号下的新卡" },
   login_done: { icon: "check", tip: "登录完成", desc: "在远程浏览器里登录后点这里" },
   empty_contacts: { icon: "user", tip: "还没有联系人", desc: "联系人列表是空的" },
@@ -121,5 +121,5 @@ export const TIP_ITEMS = {
 
 export type TipId = keyof typeof TIP_ITEMS
 
-/** 图标说明表按此顺序列出。 */
+/** The legend lists icons in this order. */
 export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "acct_del", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]

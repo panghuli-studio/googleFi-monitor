@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { resolve, join } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const privateHosts = ["panghuli.tech", "tail1eafd1"];
+const privateHosts = [/panghuli\.tech/, /tail[0-9a-f]{6}\.ts\.net/];
 for (const [name, path] of [["test", "extension/dist/chrome-mv3"], ["production", "extension/dist/production/chrome-mv3"]]) {
   const dir = join(root, path);
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
@@ -14,12 +14,12 @@ for (const [name, path] of [["test", "extension/dist/chrome-mv3"], ["production"
   assert.equal(profile.environment, name);
   assert.deepEqual(manifest.optional_host_permissions, ["https://*/*", "http://*/*"]);
   assert.equal(manifest.name.includes("测试"), name === "test");
-  // 公开发布的扩展包不能带任何个人域名或内网地址
+  // A published extension package must not carry personal domains or private addresses.
   const inspect = (folder) => {
     for (const item of readdirSync(folder, { withFileTypes: true })) {
       const path = join(folder, item.name);
       if (item.isDirectory()) inspect(path);
-      else if (/\.(js|json|html|css)$/.test(item.name)) for (const host of privateHosts) assert.ok(!readFileSync(path, "utf8").includes(host), `扩展包含个人地址 ${host}：${path}`);
+      else if (/\.(js|json|html|css)$/.test(item.name)) for (const host of privateHosts) assert.ok(!host.test(readFileSync(path, "utf8")), `扩展包含个人地址 ${host}：${path}`);
     }
   };
   inspect(dir);

@@ -28,7 +28,7 @@ test("turning contact detection on links tg-named cards at once, and the add but
   const call = (method: string, path: string, body?: unknown) => app.request(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const cfg = loadConfig(configuredDb());
   const card = cfg.cards.find((c) => c.id === "data_a")!;
-  card.displayName = "tg-zhx60403"; card.contact = null;
+  card.displayName = "tg-sample_tg01"; card.contact = null;
   saveConfig(db, cfg, currentVersion(db), { allowIncomplete: true });
   bindAccount(db, ACCOUNT);
   const contactOf = () => loadConfig(db).cards.find((c) => c.id === "data_a")!.contact;

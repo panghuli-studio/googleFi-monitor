@@ -1,4 +1,4 @@
-/** `#/faq` 是常见问题页，`#/faq/<条目>` 同时展开该条目；其他哈希返回 null。 */
+/** `#/faq` is the FAQ page and `#/faq/<entry>` also opens that entry; other hashes return null. */
 export function faqEntryFromHash(hash: string): string | null {
   const m = /^#?\/faq(?:\/([\w-]+))?\/?$/.exec(hash)
   return m ? (m[1] ?? "") : null
