@@ -1,12 +1,12 @@
-# Chrome Web Store — Google Fi Monitor
+# Chrome Web Store — Usage Monitor for Google Fi™
 
-Last Updated: 2026-11-29
+Last Updated: 2026-11-30
 
 本文是上架资料草稿，对应自建版：扩展单独使用，或连接用户自己部署的服务器。没有官方托管。需要发布者决定的事项见“提交前需发布者决定”。
 
 ## Store Listing
 
-Extension Name: Google Fi Monitor（待定：Google 品牌规定不允许用其商标作扩展名，建议 `Usage Monitor for Google Fi™`）
+Extension Name: Usage Monitor for Google Fi™（Google 品牌规定不允许直接用其商标作扩展名）
 
 Category: Productivity
 
@@ -74,7 +74,7 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 ## Privacy & Data Use
 
-本机模式：账户页仅在后台解析，不保存原始 HTML。配置、用量历史、联系人、接收进度和待发消息保存在本扩展的本机数据库中。用户提供自己的机器人 token，本机验证和保存后直接与 Telegram 通信，token 不发送到托管平台，不在界面、日志或配置导出中回显。Google 登录由 Chrome 管理，扩展不导出或保存 Cookie。
+本机模式：账户页仅在后台解析，不保存原始 HTML。配置、用量历史、联系人、接收进度和待发消息保存在本扩展的本机数据库中。用户提供自己的机器人 token，本机验证和保存后直接与 Telegram 通信，token 只保存在本机，不发送给开发者，不在界面、日志或配置导出中回显。Google 登录由 Chrome 管理，扩展不导出或保存 Cookie。
 
 连接自建服务器：用户开启托管并在服务器网页确认后，扩展停止本机采集，只读取并缓存服务器的用量快照；数据在用户自己的服务器上，见隐私政策。
 
@@ -82,7 +82,7 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 ## Privacy Policy
 
-隐私政策位于 `docs/store/privacy.md`，是唯一文案来源。提交时需要它的公开网址（待定）。`deploy/store-public` 可把它发布成静态页。
+隐私政策位于 `docs/store/privacy.md`，是唯一文案来源。公开网址：`https://googlefi.panghuli.tech/privacy`，由 `deploy/store-public` 发布成静态页。
 
 ## Distribution
 
@@ -123,8 +123,6 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 | 事项 | 说明 |
 |---|---|
-| 扩展名称 | 是否改为 `Usage Monitor for Google Fi™` |
-| 隐私政策发布地址 | `docs/store/privacy.md` 需要一个公开网址 |
 | 可见性 | 建议首次提交选“不公开”（Unlisted），并关闭审核通过后自动发布 |
 | 审核测试账号 | 需要有效 Google Fi 订阅；不要提供个人账号 |
 | 源码公开时间 | 仓库公开前，用户拿不到自建服务器（#105） |

@@ -1,4 +1,4 @@
-# Google Fi Monitor
+# Usage Monitor for Google Fi™
 
 English | [简体中文](README.zh-CN.md)
 

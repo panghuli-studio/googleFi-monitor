@@ -19,7 +19,7 @@ export default defineConfig({
     "@/lib": resolve(import.meta.dirname, "../web/src/lib"),
   },
   manifest: ({ mode }) => ({
-    name: profileFor(mode).environment === "test" ? "Google Fi Monitor（测试）" : "Google Fi Monitor",
+    name: profileFor(mode).environment === "test" ? "Usage Monitor for Google Fi™（测试）" : "Usage Monitor for Google Fi™",
     description: "监控 Google Fi 用量，可连接你自己的服务器，管理联系人和 Telegram 告警。",
     minimum_chrome_version: "144",
     permissions: ["alarms", "notifications"],

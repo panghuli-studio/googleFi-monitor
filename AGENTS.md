@@ -15,7 +15,7 @@
 
 每次交付扩展改动，按顺序完成：
 
-1. 在 Chrome 的 `chrome://extensions` → Google Fi Monitor → 详情中读取“加载来源”，确认实际加载目录的绝对路径；工作树的 `extension/dist/chrome-mv3` 只是构建输出，不能据此推定 Chrome 正在使用它。
+1. 在 Chrome 的 `chrome://extensions` → Usage Monitor for Google Fi™（改名前装的版本显示为旧名 Google Fi Monitor）→ 详情中读取“加载来源”，确认实际加载目录的绝对路径；工作树的 `extension/dist/chrome-mv3` 只是构建输出，不能据此推定 Chrome 正在使用它。
 2. 从本次改动所在的工作树构建，命令以该工作树的 `package.json` 为准。构建输出与 Chrome 加载目录不同时，用构建同步脚本备份旧运行包、同步到已核对的加载目录，并逐文件校验一致；保留原安装 ID 和浏览器数据，不靠卸载重装更新。
 3. 在扩展管理页重新加载原扩展，再打开或刷新设置页；在用户实际使用的 Chrome 中确认本次新增入口或行为已出现，并核对现有配置仍在。
 4. 完成上述验证后才告知用户可以验收。独立浏览器测试通过、构建成功或版本号相同，均不能代替实际安装的验证。无法访问用户 Chrome 时，明确说明尚未验证及具体阻塞，不宣称用户已加载新版。
