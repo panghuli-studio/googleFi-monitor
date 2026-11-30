@@ -53,8 +53,10 @@
     box.innerHTML = `${el.dataset.tipHtml ? el.dataset.tipHtml : `<span>${esc(el.dataset.tip)}</span>`}${faq ? `<a class="tiplink" href="${href}" data-faq="${faq}" aria-label="${t("faq.more")}">${ic("info")}</a>` : ""}`;
     box.hidden = false; box.style.left = "0px"; box.style.top = "0px";
     const r = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
-    let top = r.bottom + 8;
-    if (top + bh > innerHeight - 8) top = Math.max(8, r.top - 8 - bh);
+    // The account period bar opens upwards so it does not cover the first card's usage.
+    const above = el.dataset.tipId === "period_bar" && r.top - 8 - bh >= 8;
+    let top = above ? r.top - 8 - bh : r.bottom + 8;
+    if (!above && top + bh > innerHeight - 8) top = Math.max(8, r.top - 8 - bh);
     const left = Math.min(Math.max(8, r.left + r.width / 2 - bw / 2), innerWidth - 8 - bw);
     box.style.top = `${top}px`; box.style.left = `${left}px`;
   }
