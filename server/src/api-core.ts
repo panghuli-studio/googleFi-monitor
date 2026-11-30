@@ -1,8 +1,8 @@
-import { ACCOUNT_COLLECTION_INTERVALS, accountIntervalMinutes, cardIsStale } from "./account-schedule.ts";
+import { ACCOUNT_COLLECTION_INTERVALS, accountIntervalMinutes, cardIsStale, accountCollectionAt } from "./account-schedule.ts";
 import { Hono } from "hono";
 import type { DB } from "./db.ts";
 import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
-import { mainDeviceReplacement, readAccount, saveStorageState } from "./collector.ts";
+import { mainDeviceReplacement, readAccount, saveStorageState, isCollecting } from "./collector.ts";
 import { closeIncident, EVENT_KINDS, latestSample, openIncidents, reevaluateAll } from "./events.ts";
 import type { LoginSession } from "./login.ts";
 import { ContactError, TELEGRAM_USERNAME_HINT, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
@@ -138,6 +138,8 @@ export function buildState(svc: ApiService) {
     openLogin: account.openLogin,
     planGb: account.planGb,
     collectIntervalMinutes: accountIntervalMinutes(db, account),
+    collecting: isCollecting(db, account.id),
+    nextCollectAt: accountCollectionAt(db, account, t),
     cardIds: cards.filter((c) => c.accountId === account.id).map((c) => c.id),
     ...cycleAndDaily(db, listCards(db).filter((c) => c.accountId === account.id), t),
     lastSuccessAt: (db.prepare("SELECT MAX(finished_at) AS t FROM rounds WHERE ok = 1 AND account_id = ?").get(account.id) as { t: number | null }).t,

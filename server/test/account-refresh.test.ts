@@ -172,3 +172,25 @@ test("opening the popup never bypasses a known account's deadline or disabled co
   await svc.collectNow(ACCOUNT); assert.equal(calls, 2);
   db.close();
 });
+
+test("state marks an account as collecting while its page is being read, and says when the next read is due", async () => {
+  const source = configuredDb();
+  const db = await openPortableDb((source as ReturnType<typeof openDb>).serialize()); source.close();
+  let during: boolean | undefined;
+  const svc: BrowserMonitor = new BrowserMonitor(db, { async persist() {}, async openFi() {}, async alarm() {}, async clearAlarm() {} }, {
+    sender: { requiresToken: false, async send() {} }, async fetcher(state) {
+      during = buildState(svc).accounts[0].collecting;
+      return { html: FIXTURE, finalUrl: "https://fi.google.com/account", status: 200, storageState: state };
+    },
+  });
+  setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
+  interval(db, ACCOUNT, 15);
+  await svc.collectNow(ACCOUNT);
+  assert.equal(during, true);
+  const account = buildState(svc).accounts[0];
+  assert.equal(account.collecting, false);
+  assert.equal(account.nextCollectAt, accountCollectionAt(db, listAccounts(db)[0], now()));
+  interval(db, ACCOUNT, 0);
+  assert.equal(buildState(svc).accounts[0].nextCollectAt, null);
+  db.close();
+});

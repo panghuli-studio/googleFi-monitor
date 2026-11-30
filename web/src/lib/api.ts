@@ -71,6 +71,8 @@ export interface BusinessConfig {
 }
 
 export interface AccountView {
+  collecting?: boolean
+  nextCollectAt?: number | null
   id: string
   authuser: number | null
   name: string | null
@@ -183,9 +185,17 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
 
 const fetcher = <T,>(path: string) => api<T>(path)
 
+// A scheduled read lasts seconds, so polling speeds up around the due time (alarms can fire late) to show it.
+function statePollMs(s?: AppState) {
+  const near = (at?: number | null) => at != null && at - Date.now() / 1000 < 35 && Date.now() / 1000 - at < 60
+  if (s?.accounts.some((a) => a.collecting || near(a.nextCollectAt))) return 1_000
+  return s?.contacts.some((c) => c.invitePending) ? 3_000 : 30_000
+}
+
 export function useAppState() {
   // Poll fast while an invite is waiting so "已接通" shows up right after the contact taps Start.
-  return useSWR<AppState>("/api/state", fetcher, { refreshInterval: (s) => (s?.contacts.some((c) => c.invitePending) ? 3_000 : 30_000) })
+  // Must be a new function each render: SWR only re-reads the interval from fresh data when this reference changes.
+  return useSWR<AppState>("/api/state", fetcher, { refreshInterval: (s) => statePollMs(s) })
 }
 
 export function useEvents() {
