@@ -51,12 +51,12 @@ export function telegramIdFromName(name: string): string | null {
 
 /**
  * Links cards without a contact to the contact named by a `tg-<id 或用户名>` in the card's name (creating that contact
- * unconnected when none has the id yet). Only data-only cards; the id never gives the contact a chat — that still
- * needs the invite link.
+ * unconnected when none has the id yet). On a main card that contact is the administrator. The id never gives the
+ * contact a chat — that still needs the invite link, which only the named account can redeem.
  */
 export function linkContactsFromNames(db: DB, accountId: string, cardId?: string) {
   const cfg = loadConfig(db);
-  const pending = cfg.cards.filter((c) => c.accountId === accountId && (cardId === undefined || c.id === cardId) && c.role === "data_only" && !c.contact && telegramIdFromName(c.displayName));
+  const pending = cfg.cards.filter((c) => c.accountId === accountId && (cardId === undefined || c.id === cardId) && !c.contact && telegramIdFromName(c.displayName));
   if (!pending.length) return;
   const created = new Map<string, string>();
   for (const card of pending) {
