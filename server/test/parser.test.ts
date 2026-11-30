@@ -50,6 +50,38 @@ test("device summaries are not confused with their different component records e
   assert.deepEqual(parsed.cards.map((card) => card.usageBytes), [150, 60]);
 });
 
+// Live page, 2026-12-01: a data-only SIM kept its list ID while its usage was filed under another device record,
+// which only its details referenced.
+function usageFiledElsewhere(referenced: boolean): string {
+  const moved = "1999999999999999999";
+  let own = "";
+  const html = summaryAndComponents((summaries, copy) => {
+    own = summaries[0][6] as string;
+    for (const record of [summaries[0], copy[0]]) record[6] = moved;
+  });
+  return variant((text) => {
+    if (!referenced) return text;
+    const data = JSON.parse(text);
+    const walk = (n: unknown): void => {
+      if (!Array.isArray(n)) { if (n && typeof n === "object") Object.values(n).forEach(walk); return; }
+      if (n.length === 2 && n[0] === `device-${own}` && JSON.stringify(n[1]).includes("Device details")) {
+        let node = n[1] as unknown[];
+        for (const i of [1, 1, 0, 2, 3]) node = node[i] as unknown[];
+        node[1] = moved;
+      }
+      n.forEach(walk);
+    };
+    walk(data);
+    return JSON.stringify(data);
+  }, html);
+}
+
+test("a device whose usage is filed under a record its details reference uses that record", () => {
+  const parsed = parseAccountHtml(usageFiledElsewhere(true));
+  assert.deepEqual(parsed.cards.map((card) => card.deviceDaily), [[40, 50, 60], [10, 20, 30]]);
+  assert.throws(() => parseAccountHtml(usageFiledElsewhere(false)), /缺少原始用量记录/);
+});
+
 test("conflicting copies of the device-summary source still reject the page", () => {
   const html = summaryAndComponents((_summaries, copy) => setRawRecord(copy[0], NEW_START, NEW_END, [11, 20, 30]));
   assert.throws(() => parseAccountHtml(html), /冲突/);
