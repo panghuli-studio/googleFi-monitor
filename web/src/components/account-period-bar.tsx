@@ -30,6 +30,7 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
   return (
     <IconTip
       id="period_bar"
+      side="top"
       contentRef={content}
       open={open}
       onOpenChange={(next, details) => {
