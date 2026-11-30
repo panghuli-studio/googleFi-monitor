@@ -628,6 +628,7 @@ dialog .remote { aspect-ratio: 16 / 10; border-radius: 11.2px; }
 .updgroup .menuwrap { display: inline-flex; border-left: 1px solid var(--line); }
 .updsel { padding: 0 var(--s2); gap: 2px; font-size: var(--t-sm); font-variant-numeric: tabular-nums; color: var(--fg-2); }
 .updsel.on { color: var(--ok); }
+.updgroup:has(.updsel.on) > .btn.icon { color: var(--ok); }
 .updsel svg { width: 14px; height: 14px; }
 /* 卡数是按钮（点了重新扫描卡片），要一眼看出能点：和旁边的刷新按钮组同样的描边，悬停加底色 */
 .btn.cntbtn { min-height: 28px; padding: 0 var(--s2); gap: 4px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg-2); font-size: var(--t-sm); }
