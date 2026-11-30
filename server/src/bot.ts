@@ -77,10 +77,11 @@ export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: strin
   return { set, reset: before.filter((c) => !set.has(c)) };
 }
 
-const START_REPLY: Record<"invalid" | "expired" | "used", string> = {
+const START_REPLY: Record<"invalid" | "expired" | "used" | "wrong_account", string> = {
   invalid: "邀请链接无效，请向管理员索取新的链接。",
   expired: "邀请链接已过期，请向管理员索取新的链接。",
   used: "邀请链接已被使用，请向管理员索取新的链接。",
+  wrong_account: "这个邀请链接是发给另一个 Telegram 账号的，没有接通。请由本人打开；账号有变化请联系管理员。",
 };
 
 /** Replies to one incoming text message. Pure apart from the database so it can be tested without Telegram. */
