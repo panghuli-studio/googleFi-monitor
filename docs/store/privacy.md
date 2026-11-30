@@ -1,8 +1,8 @@
-# Google Fi Monitor 隐私政策
+# Usage Monitor for Google Fi™ 隐私政策
 
 最后更新：2026-11-30
 
-Google Fi Monitor 是一个用于监控 Google Fi 各张卡流量用量的 Chrome 扩展，可以单独使用，也可以连接你自己部署的服务器。
+Usage Monitor for Google Fi™ 是一个用于监控 Google Fi 各张卡流量用量的 Chrome 扩展，可以单独使用，也可以连接你自己部署的服务器。
 
 **开发者不运营任何服务器，不接收、存储或查看你的任何数据。**
 

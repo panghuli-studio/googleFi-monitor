@@ -154,7 +154,7 @@ export function Options() {
           <span aria-hidden className="brand-icon">
             ◉
           </span>
-          <strong className="text-lg">Google Fi Monitor</strong>
+          <strong className="text-lg">Usage Monitor for Google Fi™</strong>
           <span className="text-[0.8125rem] text-muted-foreground">{APP_VERSION}{state?.environment ? ` · ${state.environment.label}` : ""}</span>
         </div>
         <AppearanceMenu mode={theme} onChange={setTheme} />

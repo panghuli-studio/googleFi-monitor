@@ -89,7 +89,7 @@ test("an address that is unreachable, not this app, or advertising another origi
   const db = await openPortableDb();
   const relay = (request: () => Promise<Response>) => new TelegramRelay(db, async () => {}, request as typeof fetch);
   await assert.rejects(relay(async () => { throw new TypeError("offline"); }).startDevicePair(ORIGIN), /连不上/);
-  await assert.rejects(relay(async () => new Response("<html>")).startDevicePair(ORIGIN), /不是 Google Fi Monitor/);
+  await assert.rejects(relay(async () => new Response("<html>")).startDevicePair(ORIGIN), /不是 Usage Monitor for Google Fi™/);
   const s = await server();
   await assert.rejects(s.relay.startDevicePair("https://other.example.com"), /PUBLIC_URL/);
   assert.equal(getSetting(s.pluginDb, "hosting_pair_request"), null);

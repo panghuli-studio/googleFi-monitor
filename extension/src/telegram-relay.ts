@@ -15,7 +15,7 @@ class RelayHttpError extends Error {
 }
 
 export const BAD_ADDRESS = "请填 https:// 开头的地址，内网地址可以用 http://";
-const NOT_A_SERVER = "这个地址不是 Google Fi Monitor 服务器，或版本过旧";
+const NOT_A_SERVER = "这个地址不是 Usage Monitor for Google Fi™ 服务器，或版本过旧";
 
 export function relayOrigin(value: string): string {
   const url = new URL(value);

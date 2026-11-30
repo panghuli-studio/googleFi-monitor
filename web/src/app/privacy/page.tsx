@@ -4,7 +4,7 @@ import Markdown from "react-markdown"
 
 import { Card, CardContent } from "@/components/ui/card"
 
-export const metadata = { title: "Google Fi Monitor 隐私政策" }
+export const metadata = { title: "Usage Monitor for Google Fi™ 隐私政策" }
 
 export default function PrivacyPage() {
   const policy = readFileSync(resolve(process.cwd(), "../docs/store/privacy.md"), "utf8")

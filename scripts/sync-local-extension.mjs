@@ -12,7 +12,10 @@ if (!target || positionals.length !== 1 || !target.startsWith("/")) throw new Er
 const readManifest = (dir) => JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
 const current = readManifest(target);
 const built = readManifest(source);
-if (!["Google Fi Monitor", "Google Fi Monitor（测试）"].includes(current.name) || !["Google Fi Monitor", "Google Fi Monitor（测试）"].includes(built.name) || built.manifest_version !== 3) throw new Error("目标或构建不是 Google Fi Monitor 扩展，已停止");
+const NAMES = ["Usage Monitor for Google Fi™", "Usage Monitor for Google Fi™（测试）"];
+// Installs made before the rename still carry the old name; accept it so the update lands in place and keeps the install ID and data.
+const LEGACY_NAMES = ["Google Fi Monitor", "Google Fi Monitor（测试）"];
+if (![...NAMES, ...LEGACY_NAMES].includes(current.name) || !NAMES.includes(built.name) || built.manifest_version !== 3) throw new Error("目标或构建不是 Usage Monitor for Google Fi™ 扩展，已停止");
 const profile = JSON.parse(readFileSync(join(source, "hosting-environment.json"), "utf8"));
 const targetMetadata = join(target, "hosting-environment.json");
 const targetEnvironment = existsSync(targetMetadata) ? JSON.parse(readFileSync(targetMetadata, "utf8")).environment : "test";

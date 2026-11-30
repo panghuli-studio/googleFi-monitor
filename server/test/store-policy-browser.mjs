@@ -19,7 +19,7 @@ try {
         const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme });
         const page = await context.newPage();
         await page.goto(`http://127.0.0.1:${server.address().port}/privacy.html`);
-        await page.getByRole("heading", { level: 1, name: "Google Fi Monitor 隐私政策" }).waitFor();
+        await page.getByRole("heading", { level: 1, name: "Usage Monitor for Google Fi™ 隐私政策" }).waitFor();
         assert.equal(await page.getByRole("link", { name: "googlefi@panghuli.tech" }).getAttribute("href"), "mailto:googlefi@panghuli.tech");
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await runAxe(page, `隐私政策 ${engine.name()} ${width} ${colorScheme}`);
