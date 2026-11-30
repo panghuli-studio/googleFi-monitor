@@ -151,6 +151,7 @@ window.I = {
   "tg.regen": "重新生成链接",
   "tg.linkfail": "无法生成链接",
   "tg.linkCopied": "链接已复制",
+  "inv.send": "在 Telegram 里发给对方",
   "tg.regenDone": "已重新生成确认链接",
   "tg.testSent": "测试消息已发送（原型：未真实发送）",
   "contact.needTg": "需先接通 Telegram",

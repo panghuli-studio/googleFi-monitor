@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Check, CardSim, Copy, Hourglass, Link2, Pencil, Plus, Trash2, User, Wrench, X } from "lucide-react"
+import { Check, CardSim, Copy, Hourglass, Link2, Pencil, Plus, Send, Trash2, User, Wrench, X } from "lucide-react"
 
 import { CardName } from "@/components/card-name"
 import { ContactEditDialog } from "@/components/contact-edit-dialog"
@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "cn"
 import { api, type AppState, type ContactView, type Invite } from "@/lib/api"
-import { accountName, connectedHandle, type GoTo } from "@/lib/usage-view"
+import { accountName, connectedHandle, telegramIdOf, type GoTo } from "@/lib/usage-view"
 
 async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> {
   try {
@@ -46,7 +46,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
   const [adding, setAdding] = useState(false)
   const [inviting, setInviting] = useState<string | null>(null)
   const [editing, setEditing] = useState<ContactView | null>(null)
-  const [invite, setInvite] = useState<{ name: string; link: string } | null>(null)
+  const [invite, setInvite] = useState<PendingInvite | null>(null)
   const listed = state.contacts
   const meOk = state.contacts.some((c) => c.isMain && c.connected)
   const manyAccounts = state.accounts.length > 1
@@ -55,7 +55,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
     setInviting(c.key)
     try {
       const r = await run(() => api<Invite>(`/api/contacts/${c.key}/invite`, { method: "POST" }))
-      if (r) { setInvite({ name: c.name, link: r.link }); refresh() }
+      if (r) { setInvite({ name: c.name, link: r.link, username: connectedHandle(state, c) }); refresh() }
     } finally { setInviting(null) }
   }
   const test = async (c: ContactView) => {
@@ -145,7 +145,7 @@ function AddContactDialog({ open, onOpenChange, state, onSaved }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   state: AppState
-  onSaved: (invite: { name: string; link: string }) => void
+  onSaved: (invite: PendingInvite) => void
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -154,7 +154,7 @@ function AddContactDialog({ open, onOpenChange, state, onSaved }: {
   )
 }
 
-function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => void; onSaved: (invite: { name: string; link: string }) => void }) {
+function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => void; onSaved: (invite: PendingInvite) => void }) {
   const [name, setName] = useState("")
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -166,7 +166,8 @@ function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => 
     setBusy(true)
     const body = { name: name.trim(), cardIds: [...picked] }
     const inv = await run(() => api<Invite>("/api/contacts", { method: "POST", body }))
-    if (inv) { onSaved({ name: body.name, link: inv.link }); onClose() }
+    const username = state.cards.filter((c) => picked.has(c.id)).map((c) => telegramIdOf(c.displayName)).find((id) => id && !/^\d+$/.test(id))
+    if (inv) { onSaved({ name: body.name, link: inv.link, username: username ?? null }); onClose() }
     setBusy(false)
   }
 
@@ -200,7 +201,12 @@ function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => 
   )
 }
 
-function InviteDialog({ invite, onClose }: { invite: { name: string; link: string } | null; onClose: () => void }) {
+type PendingInvite = { name: string; link: string; username: string | null }
+
+// Bots cannot message someone who never started them, so the admin's own Telegram sends the link: t.me/<user>?text= opens that chat with a draft.
+const chatDraftUrl = (username: string, text: string) => `https://t.me/${username}?text=${encodeURIComponent(text)}`
+
+function InviteDialog({ invite, onClose }: { invite: PendingInvite | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     if (!invite) return
@@ -220,7 +226,9 @@ function InviteDialog({ invite, onClose }: { invite: { name: string; link: strin
             <p className="text-muted-foreground">把链接发给对方，对方点「开始」后自动接通。24 小时内有效，仅限一次。</p>
             <div className="flex items-center gap-3">
               <Input readOnly value={invite.link} aria-label="邀请链接" className="grow" onFocus={(e) => e.currentTarget.select()} />
-              <IconButton outline label="复制" tip={copied ? "copied" : "copy"} icon={copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />} onClick={() => void copy()} />
+              {invite.username
+                ? <IconButton outline label={`在 Telegram 里发给 @${invite.username}`} tip="send_invite" icon={<Send className="size-[18px]" />} onClick={() => window.open(chatDraftUrl(invite.username!, invite.link), "_blank", "noopener,noreferrer")} />
+                : <IconButton outline label="复制" tip={copied ? "copied" : "copy"} icon={copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />} onClick={() => void copy()} />}
             </div>
             <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p className="text-[0.8125rem] text-muted-foreground">等待对方点「开始」…</p></div>
             <div className="flex justify-end"><IconButton outline tip="close" label="关闭" icon={<X className="size-[18px]" />} onClick={onClose} /></div>
