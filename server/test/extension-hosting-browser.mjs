@@ -11,6 +11,7 @@ import { hostingStatus } from "../src/hosting.ts";
 import { configuredDb } from "./helpers.ts";
 import { setSetting } from "../src/store.ts";
 import { runAxe } from "./axe.mjs";
+import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 
 const source = configuredDb();
 const t = Math.floor(Date.now() / 1000);
@@ -37,6 +38,7 @@ try {
   let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
   const warm = await context.newPage();
+  await cutOffFi(worker);
   await warm.goto(`chrome-extension://${id}/options.html`);
   await warm.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   await worker.evaluate(async (bytes) => {
@@ -51,6 +53,7 @@ try {
       };
     });
   }, bytes);
+  await settleFiCheck(warm);
   await context.close();
   context = await launch();
   context.setDefaultTimeout(8000);
@@ -130,6 +133,8 @@ try {
   await dialog.getByLabel("核对码 4821").waitFor();
   await setOutcome("approved");
   await dialog.waitFor({ state: "detached" });
+  // Before pairing this fresh profile checks the browser's own Fi session; from here on it must not read Fi.
+  await worker.evaluate(() => { globalThis.fiReads = 0; });
   renderedState = (await request("/api/state")).data;
   assert.equal((await request("/api/scan", "POST")).status, 409);
   assert.equal((await request("/api/browser/detect", "POST")).status, 200);

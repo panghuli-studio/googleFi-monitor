@@ -87,20 +87,21 @@
   // 弹窗只显示标题和警示图标；设置页显示「!」、标题与详情（同 popup.tsx 与 overview.tsx）
   const healthBanner = (pop = false) => {
     const h = health();
-    if (!S.running() || h === "ok") return "";
+    if (!S.running() || h === "ok" || rechecking()) return "";
     if (pop) return `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">${ic("alert")}</span><span class="grow">${t(`inc.${h}`)}</span></div>`;
-    return `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t(`inc.${h}`)}</b> · ${t(`inc.${h}.d`)}</span></div>`;
+    return `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t(`inc.${h}`)}</b> · ${t(`inc.${h}.d`)}</span>${h === "login" ? `<button class="btn primary compact" data-act="ext-login">${t("pop.relogin")}</button>` : ""}</div>`;
   };
   const stepsLeft = () => ({ checking: 3, fresh: 3, waiting: 3, failed: 3, scanning: 2, token: 1, tg: 1 })[S.get("setup")] ?? 0;
 
-  const setups = ["checking", "fresh", "waiting", "failed", "scanning", "token", "tg", "done"];
-  const setupLabels = { checking: "0 正在检测登录", scanning: "2 正在扫描并加入卡", fresh: "1 未连接 Google Fi", waiting: "1 等待登录", failed: "1 登录没读到用量", token: "3 未连接后台", tg: "3 待 Telegram 确认", done: "全部完成" };
+  const setups = ["checking", "unreadable", "fresh", "waiting", "failed", "scanning", "token", "tg", "done"];
+  const setupLabels = { unreadable: "1 已登录但没读到用量", checking: "0 正在检测登录", scanning: "2 正在扫描并加入卡", fresh: "1 未连接 Google Fi", waiting: "1 等待登录", failed: "1 登录没读到用量", token: "3 未连接后台", tg: "3 待 Telegram 确认", done: "全部完成" };
   function control() {
     const el = document.createElement("details");
     el.id = "ctl"; el.open = false;
     const sel = (key, opts) => `<label>${key[1]}<select data-k="${key[0]}">${opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>`;
     el.innerHTML = `<summary>原型控制</summary>` +
       sel(["setup", "设置进度"], setups.map((s) => [s, setupLabels[s]])) +
+      sel(["fi", "浏览器里的 Google Fi"], [["in", "已登录"], ["out", "未登录"], ["error", "已登录但读取失败"]]) +
       sel(["health", "运行异常"], [["ok", "无异常"], ["login", "Google 登录失效"], ["collect", "更新失败"], ["telegram", "Telegram 连不上"]]) +
       sel(["edit", "联系人编辑入口"], [["col", "操作列（默认）"], ["hover", "昵称铅笔 + 悬停显示"]]) +
       sel(["tglink", "确认链接"], [["ok", "可用"], ["fail", "生成失败"]]) +
@@ -125,5 +126,21 @@
     saveToken(v) { if (!v.trim() || /bad/i.test(v)) return false; S.set({ setup: "tg", busy: "0" }); return true; },
     connectTg() { S.set({ busy: "1" }); later(2500, () => S.set({ setup: "done", busy: "0" })); },
   };
-  window.P = { hasData, contactOf, meOk, isConn, cname, cchips, cardByName, th, ic, ibtn, ilink, pct, level, levelText, total, esc, cardBar, sorted, noContact, badge, cards, accounts, healthBanner, stepsLeft, control, flow, D };
+  let probe = null;
+  const rechecking = () => S.running() && S.get("health") === "login" && S.get("checked") !== "1";
+  const detect = () => {
+    if (probe) return;
+    const setup = S.get("setup"), fi = S.get("fi");
+    const recheck = rechecking();
+    if (setup !== "checking" && !recheck) return;
+    probe = setTimeout(() => {
+      probe = null;
+      if (recheck) return S.set(fi === "in" ? { health: "ok" } : { checked: "1" });
+      if (fi === "out") return S.set({ setup: "fresh" });
+      if (fi === "error") return S.set({ setup: "unreadable" });
+      S.set({ setup: "scanning" });
+      probe = setTimeout(() => { probe = null; S.set({ setup: "token" }); }, 1800);
+    }, 1600);
+  };
+  window.P = { rechecking, detect, hasData, contactOf, meOk, isConn, cname, cchips, cardByName, th, ic, ibtn, ilink, pct, level, levelText, total, esc, cardBar, sorted, noContact, badge, cards, accounts, healthBanner, stepsLeft, control, flow, D };
 })();

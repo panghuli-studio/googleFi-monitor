@@ -89,7 +89,7 @@ function IconTh({ icon: Icon, tip, className, lead }: { icon: typeof Gauge; tip:
   )
 }
 
-export function Overview({ state, goTo, focus, collect, collecting, refresh, addAccount, toolbar, scanAccount, signIn }: {
+export function Overview({ state, goTo, focus, collect, collecting, refresh, addAccount, toolbar, scanAccount, signIn, empty }: {
   toolbar?: React.ReactNode
   scanAccount?: (accountId: string) => void
   state: AppState
@@ -101,6 +101,8 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
   addAccount: () => void
   /** Set on the self-hosted page: offers Google sign-in where it is missing or expired. */
   signIn?: () => void
+  /** Replaces the sign-in button of the empty page. */
+  empty?: React.ReactNode
 }) {
   const [edit, setEdit] = useState<CardView | null>(null)
   const [chartAccount, setChartAccount] = useState<string | null>(null)
@@ -148,7 +150,7 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
       {accounts.length === 0 && (
         <section className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-4 py-12 text-center">
           <h2 className="text-lg font-semibold">还没有用量数据</h2>
-          {signIn && <Button onClick={signIn}>登录 Google Fi</Button>}
+          {empty !== undefined ? empty : signIn && <Button onClick={signIn}>登录 Google Fi</Button>}
         </section>
       )}
 

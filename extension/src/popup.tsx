@@ -1,7 +1,7 @@
 import { APP_VERSION, FEEDBACK_URL } from "@/lib/links";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { browser } from "wxt/browser";
-import { BellOff, Info, Plus, RefreshCw, Send, Settings, ShieldAlert, TriangleAlert } from "lucide-react";
+import { BellOff, Info, LoaderCircle, Plus, RefreshCw, Send, Settings, ShieldAlert, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { HostedOverview } from "@/components/extension-hosting";
 import { Button } from "@/components/ui/button";
@@ -10,18 +10,19 @@ import { Toaster } from "@/components/ui/sonner";
 import { FaqLinkContext, IconButton, IconTip } from "@/components/icon-tip";
 import { CardName } from "@/components/card-name";
 import { UsageBar } from "@/components/usage-bar";
-import { api, fmtAgo, useAppState, type AppState } from "@/lib/api";
+import { api, fmtAgo, useAppState } from "@/lib/api";
 import { formatGb } from "@/lib/format-gb";
 import { accountCards, accountName, bySeverity, cardsWithoutContact, cycleRange, levelOf, totalGb } from "@/lib/usage-view";
+import { CHECKING_TEXT, confirmedState, isRechecking, needsLogin, useFiCheck, type FiPhase } from "./fi-check";
 import { useTheme } from "./theme";
 
 const openOptions = (hash = "") => void browser.tabs.create({ url: `${browser.runtime.getURL("/options.html")}${hash}` });
 
-const openOverview = async () => {
+const openOverview = async (hash = "#overview") => {
   const page = browser.runtime.getURL("/options.html");
   const [existing] = await browser.tabs.query({ url: `${page}*` });
-  if (!existing?.id) return openOptions("#overview");
-  await browser.tabs.update(existing.id, { url: `${page}#overview`, active: true });
+  if (!existing?.id) return openOptions(hash);
+  await browser.tabs.update(existing.id, { url: `${page}${hash}`, active: true });
   await browser.windows.update(existing.windowId, { focused: true });
 };
 
@@ -37,34 +38,23 @@ function Strip({ tone, children, action }: { tone: "warn" | "bad"; children: Rea
   );
 }
 
-function SetupView({ state }: { state: AppState }) {
-  const hasLogin = state.accounts.some((a) => a.loginOk === true);
-  const steps = [
-    ["连接 Google Fi", hasLogin],
-    ["监控的卡", state.cards.length > 0],
-    ["连接我的 Telegram", state.telegram.configured && state.contacts.some((c) => c.isMain && c.connected)],
-  ] as const;
-  const left = steps.filter(([, done]) => !done).length;
-  return (
-    <>
-      <section className="rounded-[14px] bg-card px-4 py-3">
-        <h2 className="mb-2 font-semibold">{hasLogin ? `还差 ${left} 步，监控就开始了` : "连接 Google Fi，开始监控"}</h2>
-        {hasLogin && (
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {steps.map(([name, done], i) => (
-              <li key={name} className="flex items-center gap-3">
-                <span aria-hidden className={`inline-flex size-6 items-center justify-center rounded-full text-[0.8125rem] ${done ? "bg-(--ok-bg) text-(--ok)" : "bg-secondary text-muted-foreground"}`}>{done ? "✓" : i + 1}</span>
-                <span className={done ? "text-muted-foreground" : ""}>{name}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <Button type="button" size="lg" className="h-12 w-full text-base" onClick={() => openOptions("#settings")}>
-        {hasLogin ? "继续设置" : "开始设置"}
-      </Button>
-    </>
-  );
+function EmptyView({ phase, error, retry }: { phase: FiPhase; error: string | null; retry: () => void }) {
+  if (phase === "checking") return <section role="status" className="rounded-[14px] bg-card px-4 py-3">
+    <p className="flex items-center gap-2 text-sm"><LoaderCircle aria-hidden className="size-4 shrink-0 motion-safe:animate-spin" />{CHECKING_TEXT}</p>
+    <Skeleton className="mt-2 h-3.5 w-[70%]" />
+  </section>;
+  const [title, label, icon, action] = phase === "signedOut"
+    ? ["连接 Google Fi，开始监控", "登录 Google Fi", <ShieldAlert key="i" />, () => void openOverview("#login")] as const
+    : phase === "error"
+      ? ["没读到 Google Fi 用量", "重试", <RefreshCw key="i" />, retry] as const
+      : ["还没有要监控的卡", "打开概览", <Settings key="i" />, () => void openOverview()] as const;
+  return <>
+    <section className="rounded-[14px] bg-card px-4 py-3">
+      <h2 className="mb-2 font-semibold" title={error ?? undefined}>{title}</h2>
+      {error && <span className="sr-only">{error}</span>}
+    </section>
+    <Button type="button" size="lg" className="h-12 w-full text-base" onClick={action}>{icon}{label}</Button>
+  </>;
 }
 
 export function Popup() {
@@ -72,35 +62,14 @@ export function Popup() {
   const [theme] = useTheme();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const [checking, setChecking] = useState(true);
-  const [checkError, setCheckError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    // Local state is readable immediately; a slow Fi request must not hide cached cards.
-    void (async () => {
-      try {
-        await api("/api/browser/detect", { method: "POST" });
-        if (active) await mutate();
-      } catch (err) {
-        if (active) setCheckError(err instanceof Error ? err.message : "无法更新 Google Fi 用量");
-      } finally {
-        if (active) setChecking(false);
-      }
-    })();
-    return () => { active = false; };
-  }, [attempt, mutate]);
-  const retry = () => {
-    setChecking(true);
-    setCheckError(null);
-    setAttempt((value) => value + 1);
-  };
+  const refresh = useCallback(() => mutate(), [mutate]);
+  const fi = useFiCheck(refresh);
+  const checking = fi.phase === "checking";
   const collect = async () => {
     setBusy(true);
     try {
       const result = await api<{ ok: boolean; error?: string }>("/api/collect", { method: "POST" });
       if (result.ok) {
-        setCheckError(null);
         setNote("用量已更新");
         setTimeout(() => setNote(""), 2500);
       } else toast.error(result.error ?? "采集失败");
@@ -108,29 +77,34 @@ export function Popup() {
     } catch (err) { toast.error(err instanceof Error ? err.message : String(err)); }
     finally { setBusy(false); }
   };
-  const running = Boolean(state && state.accounts.some((a) => a.loginOk === true) && state.cards.length > 0);
+  const running = Boolean(state?.cards.length);
+  const shown = state ? confirmedState(state, fi.phase) : undefined;
   const worst = state ? bySeverity(state.cards).find((c) => levelOf(c) !== "ok") : undefined;
   const noContact = state ? cardsWithoutContact(state) : [];
-  const incident = state?.incidents[0];
-  const fix = incident ? (incident.type === "login" || incident.type === "account_mismatch"
-    ? <Button type="button" size="sm" className="shrink-0" onClick={() => void openOverview()}><ShieldAlert />重新登录 Google Fi</Button>
+  const incident = shown?.incidents[0];
+  const rechecking = state ? isRechecking(state, fi.phase) : false;
+  const relogin = state ? needsLogin(state, fi.phase) : false;
+  const fix = relogin || incident?.type === "account_mismatch"
+    ? <Button type="button" size="sm" className="shrink-0" onClick={() => void openOverview("#login")}><ShieldAlert />重新登录 Google Fi</Button>
+    : !incident || incident.type === "login" ? null
     : incident.type === "notify_failed" || state?.telegram.error
       ? <Button type="button" size="sm" className="shrink-0" onClick={() => openOptions("#settings")}><Send />检查 Telegram</Button>
-      : <Button type="button" size="sm" className="shrink-0" disabled={busy || checking} onClick={() => void collect()}><RefreshCw />重试</Button>) : null;
+      : <Button type="button" size="sm" className="shrink-0" disabled={busy || checking} onClick={() => void collect()}><RefreshCw />重试</Button>;
   const hosted = state?.hosting?.enabled;
-  const sub = !state ? "" : running ? note || `上次更新 ${fmtAgo(state.lastSuccessAt, state.now)}` : state.accounts.some((a) => a.loginOk === true) ? "设置还没有完成" : "还没有连接 Google Fi";
+  const sub = !state ? "" : !running ? fi.phase === "signedOut" ? "还没有连接 Google Fi" : "" : rechecking ? CHECKING_TEXT : note || `上次更新 ${fmtAgo(state.lastSuccessAt, state.now)}`;
+  const updating = !hosted && running && !rechecking && (checking || busy);
   return <FaqLinkContext.Provider value={(faq) => openOptions(`#/faq/${faq}`)}><Toaster theme={theme} /><main className="popup-shell flex flex-col gap-2">
     <header className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
         <span className="brand-icon flex size-8 shrink-0 items-center justify-center rounded-[10px] text-base" aria-hidden>◉</span>
-        <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Google Fi Monitor</h1><p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{hosted ? "服务器托管中" : sub}{!hosted && (checking || busy) && <>{sub && " · "}<span>正在更新…</span></>}</p></div>
+        <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Google Fi Monitor</h1><p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{hosted ? "服务器托管中" : sub}{updating && <> · <span>正在更新…</span></>}</p></div>
       </div>
-      {!hosted && running && (fix ? fix : <IconButton tip="update" variant="default" disabled={busy || checking} icon={<RefreshCw className={busy || checking ? "motion-safe:animate-spin" : ""} />} onClick={() => void collect()} />)}
+      {!hosted && running && (fix && !rechecking ? fix : <IconButton tip="update" variant="default" disabled={busy || checking} icon={<RefreshCw className={busy || checking ? "motion-safe:animate-spin" : ""} />} onClick={() => void collect()} />)}
     </header>
-    {!hosted && checkError && <Strip tone="warn" action={<Button type="button" variant="ghost" size="sm" className="shrink-0 text-(--brand-text)" onClick={retry}>重试</Button>}><span title={checkError}>刷新失败，{running ? "仍显示上次用量。" : "请重试或前往设置。"}</span><span className="sr-only">{checkError}</span></Strip>}
-    {hosted && state ? <HostedOverview state={state} refresh={() => void mutate()} compact /> : !state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><Button type="button" variant="outline" className="mt-3" onClick={() => void mutate()}>重试</Button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? checking ? <p role="status" className="rounded-[14px] bg-card px-4 py-3 text-sm text-muted-foreground">正在检查已有的 Google Fi 登录状态…</p> : checkError ? null : <SetupView state={state} /> : <>
-      {!state.readiness.ready && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><Info aria-hidden className="size-4 shrink-0 text-(--warn)" /><span className="grow">设置还没有完成：{state.readiness.missing[0]}</span><Button type="button" variant="ghost" size="sm" className="text-(--brand-text)" onClick={() => openOptions("#settings")}>继续设置</Button></div>}
-      {incident && <Strip tone="bad">{incident.title}{state.incidents.length > 1 ? `等 ${state.incidents.length} 项` : ""}</Strip>}
+    {!hosted && running && fi.error && <Strip tone="warn" action={<Button type="button" variant="ghost" size="sm" className="shrink-0 text-(--brand-text)" onClick={fi.retry}>重试</Button>}><span title={fi.error}>刷新失败，仍显示上次用量。</span><span className="sr-only">{fi.error}</span></Strip>}
+    {hosted && state ? <HostedOverview state={state} refresh={() => void mutate()} compact /> : !state ? <div role="status">{error ? <><p className="text-sm text-destructive">{error.message}</p><Button type="button" variant="outline" className="mt-3" onClick={() => void mutate()}>重试</Button></> : <><p className="mb-2 text-sm text-muted-foreground">正在读取本机数据…</p><Skeleton className="h-12 w-full" /></>}</div> : !running ? <EmptyView phase={fi.phase} error={fi.error} retry={fi.retry} /> : <>
+      {!state.readiness.ready && !relogin && !checking && <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]"><Info aria-hidden className="size-4 shrink-0 text-(--warn)" /><span className="grow">设置还没有完成：{state.readiness.missing[0]}</span><Button type="button" variant="ghost" size="sm" className="text-(--brand-text)" onClick={() => void openOverview()}>继续设置</Button></div>}
+      {incident && <Strip tone="bad">{incident.title}{shown && shown.incidents.length > 1 ? `等 ${shown.incidents.length} 项` : ""}</Strip>}
       {((worst && !incident) || noContact.length > 0) && (
         <div className={`flex items-center gap-2 rounded-[10px] px-3 py-2 text-[0.8125rem] ${worst && !incident && levelOf(worst) === "bad" ? "bg-(--bad-bg)" : "bg-(--warn-bg)"}`}>
           {worst && !incident && (

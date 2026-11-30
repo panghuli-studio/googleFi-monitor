@@ -124,3 +124,44 @@ test("the reason a signed-in account cannot be read is shown instead of a generi
   await assert.rejects(flow.detect([]), /登录状态：账户页返回 HTTP 403/);
   db.close();
 });
+
+test("a remembered sign-out is re-checked at once, even though the account is not due", async () => {
+  let expired = false;
+  const { db, svc, flow, calls } = await setup(() => { if (expired) throw new LoginRequiredError(); });
+  await svc.useAccount(1);
+  expired = true;
+  await svc.collectNow();
+  expired = false;
+  calls.length = 0;
+  assert.deepEqual(await flow.detect([]), { connected: true });
+  assert.deepEqual(calls, [1]);
+  assert.equal(buildState(svc).account.loginOk, true);
+  db.close();
+});
+
+test("first use finds a Fi account that is not the browser's first Google account", async () => {
+  const { db, flow, calls } = await setup((authuser) => { if (authuser < 2) throw new Error("not a Fi account"); });
+  assert.deepEqual(await flow.detect([]), { connected: true });
+  assert.deepEqual(calls, [0, 1, 2]);
+  db.close();
+});
+
+test("first use stops probing as soon as the browser is signed out or offline", async () => {
+  for (const failure of [new LoginRequiredError(), new TypeError("Failed to fetch")]) {
+    const { db, flow, calls } = await setup(() => { throw failure; });
+    await flow.detect([]).catch(() => undefined);
+    assert.deepEqual(calls, [0]);
+    db.close();
+  }
+});
+
+test("usage is collected on schedule without any Telegram setup", async () => {
+  const { db, svc, flow, calls } = await setup();
+  await flow.detect([]);
+  db.prepare("UPDATE rounds SET started_at=started_at-99999").run();
+  calls.length = 0;
+  assert.equal((await svc.collectAutomatic()).cards, 4);
+  assert.deepEqual(calls, [0]);
+  assert.deepEqual(buildState(svc).readiness.missing, []);
+  db.close();
+});

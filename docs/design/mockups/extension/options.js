@@ -4,6 +4,7 @@ const app = document.getElementById("app");
 const navRoutes = ["usage", "contacts", "events"];
 const routes = [...navRoutes, "faq"];
 const route = () => { const r = location.hash.replace("#/", ""); return routes.includes(r) ? r : "usage"; };
+const wantsLogin = () => location.hash === "#/login";
 const BOT = "my_fi_monitor_bot";
 const MAX_ACCOUNTS = 5;
 const isWeb = () => S.get("host") === "web";
@@ -228,7 +229,7 @@ function usage() {
   if (!hasData()) {
     const s = S.get("setup");
     const state = s === "checking" ? `<span class="row" role="status"><span class="spin"></span>${t("set.s1.checking")}</span>` : s === "waiting" ? `<span class="row" role="status"><span class="spin"></span>${t("set.s1.waiting")}</span>` : s === "scanning" ? `<span class="row" role="status"><span class="spin"></span>${t("set.s2.scanning")}</span>` : s === "failed" ? `<div class="banner" role="alert"><span aria-hidden="true">!</span><p class="grow" style="color:var(--fg)">${t("set.s1.failed")}</p></div>` : "";
-    return `<div class="row between" style="justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1><div class="row hleft">${webHostSwitch()}${alertChip()}</div>${addBtn}</div><section class="group empty"><h2>${t("usage.empty.t")}</h2>${state}</section>`;
+    return `<div class="row between" style="justify-content:flex-end"><h1 class="vh">${t("usage.title")}</h1><div class="row hleft">${webHostSwitch()}${alertChip()}</div>${addBtn}</div><section class="group empty"><h2>${t("usage.empty.t")}</h2>${state}${["fresh", "failed"].includes(s) ? `<button class="btn primary" data-act="ext-login">${t("pop.fresh.cta")}</button>` : ""}${s === "unreadable" ? `<p>${t("pop.unreadable")}</p><button class="btn primary" data-act="redetect">${t("pop.retry")}</button>` : ""}</section>`;
   }
   const worst = sorted().find((c) => level(c) !== "ok");
   const nc = noContact();
@@ -386,6 +387,10 @@ function loginDialog() {
   const d = openDialog(`<form method="dialog" class="stack"><h2>${t("login.dlg.t")}</h2><div class="remote" role="img" aria-label="${t("login.dlg.screen")}">${t("login.dlg.screen")}</div><div class="row" style="justify-content:flex-end"><button class="btn icon" value="cancel" aria-label="${t("cancel")}">${ic("x")}</button><button class="btn icon primary" value="ok" aria-label="${t("login.dlg.done")}">${ic("check")}</button></div></form>`, null, { cls: "w896" });
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") { setTimeout(() => { S.set({ accts: "2" }); toastMsg(t("login.dlg.ok")); }, 0); } });
 }
+function extLoginDialog() {
+  const d = openDialog(`<form method="dialog" class="stack"><h2>连接 Google Fi</h2><p class="muted sm">我们会打开 Google Fi 官网。登录完成后，自动带你回到这里读取卡片。</p><ol class="stack"><li>打开 Google Fi 官网</li><li>选择你的 Fi 账号并完成登录</li><li>自动返回插件，确认要监控的卡片</li></ol><div class="row dfoot" style="justify-content:flex-end"><button class="btn" value="cancel">${t("cancel")}</button><button class="btn primary" value="ok">前往 Google Fi 登录</button></div></form>`, null, { x: true });
+  d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") setTimeout(() => { if (hasData()) S.set({ health: "ok" }); else flow.startLogin(); toastMsg(t("login.opened")); }, 0); });
+}
 function relogin() { if (isWeb()) loginDialog(); else toastMsg(t("login.opened")); }
 function addAccount() {
   if (!hasData()) { flow.startLogin(); return; }
@@ -529,6 +534,8 @@ app.addEventListener("click", (e) => {
   else if (a === "edit-contact-full") editContactFullDialog(ctOf(el));
   else if (a === "edit-tg") editTgDialog(ctOf(el));
   else if (a === "edit-contact") editContactDialog(ctOf(el));
+  else if (a === "ext-login") extLoginDialog();
+  else if (a === "redetect") S.set({ setup: "checking" });
   else if (a === "invite") { if (meOk()) inviteDialog(ctOf(el)); else location.hash = "#/settings"; }
   else if (a === "goto-card") { focusCard = el.dataset.k; location.hash = "#/usage"; }
   else if (a === "confirm-me") location.hash = "#/settings";
@@ -567,4 +574,7 @@ app.addEventListener("focusout", (e) => { const w = e.target.closest?.(".chartwr
 app.addEventListener("pointerleave", (e) => { const w = e.target.closest?.(".chartwrap"); if (w && document.activeElement !== w) hideTip(w); }, true);
 window.addEventListener("hashchange", render);
 document.addEventListener("proto:state", render);
-control(); render();
+document.addEventListener("proto:state", () => P.detect());
+control(); render(); P.detect();
+
+if (wantsLogin() && S.get("fi") === "out") extLoginDialog();

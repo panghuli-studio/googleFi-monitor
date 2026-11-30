@@ -182,7 +182,7 @@ test("a disabled direct bot can validate a replacement token without enabling no
 });
 
 
-test("a newly accepted owner invitation schedules collection without opening a settings page", async (t) => {
+test("collection is scheduled before and after the owner accepts the invitation", async (t) => {
   const s = await setup(); t.after(() => s.db.close()); await s.configure();
   const fixture = configuredDb(); t.after(() => fixture.close());
   const cfg = loadConfig(fixture); saveConfig(s.db, cfg, 0); bindChats(s.db, cfg.contacts);
@@ -190,7 +190,7 @@ test("a newly accepted owner invitation schedules collection without opening a s
   s.db.prepare("UPDATE contacts SET chat_id = NULL WHERE key = 'admin'").run();
   await s.svc.schedule();
   const collectAlarm = `monitor:collect:${encodeURIComponent(ACCOUNT)}`;
-  assert.equal(s.alarms.has(collectAlarm), false);
+  assert.equal(s.alarms.get(collectAlarm), cfg.intervalHours * 60);
   const invite = issueInvite(s.db, "admin");
   s.updates.push(message(1, 1001, `/start ${invite.token}`));
   await s.svc.pollNow();
