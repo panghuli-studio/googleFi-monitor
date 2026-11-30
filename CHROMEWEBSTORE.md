@@ -62,7 +62,7 @@ The developer runs no server and receives no data. Manual data-only SIM disconne
 | `events.png` | 提醒记录：阈值、限额、登录失效与恢复、新账期 |
 | `hosting.png` | 连接自建服务器：在服务器网页上核对 4 位代码 |
 
-图标可沿用。宣传图 `marquee-1400x560.png`、`promo-small-440x280.png` 上的文字仍是旧名「Google Fi Monitor」，提交前需按新名称重做。
+图标可沿用。宣传图 `marquee-1400x560.png`（1400×560）、`promo-small-440x280.png`（440×280）沿用原有构图和配色，名称为 Usage Monitor for Google Fi™，不含 Google 的 logo；由 `npm run store:promo`（`scripts/store-promo.mjs`，Playwright 渲染 HTML）生成。
 
 ## Permissions Justification
 
@@ -141,7 +141,6 @@ The developer runs no server and receives no data. Manual data-only SIM disconne
 
 ## 提交前剩余工作
 
-- 按新名称重做宣传图（`marquee-1400x560.png`、`promo-small-440x280.png`）。
 - 在实际安装的 Chrome 中验收，含服务器地址授权弹窗。
 - 用最终合并提交重新构建并打包：`npm --workspace extension run zip`。
 - 登录开发者后台上传、填写权限理由与数据披露、提交审核；上传和提交由发布者本人操作。
