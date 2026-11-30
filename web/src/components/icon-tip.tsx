@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { TIP_ITEMS, type FaqId, type TipId } from "@/lib/tips"
 import { cn } from "cn"
 
-/** 弹窗（popup）里没有 FAQ 页，「了解更多」要交给调用方去打开选项页；缺省时是普通的哈希链接。 */
+/** The popup has no FAQ page, so the caller opens the options page for "learn more"; the default is a hash link. */
 export const FaqLinkContext = createContext<((faq: FaqId) => void) | null>(null)
 
 export const faqHref = (faq: FaqId) => `#/faq/${faq}`
@@ -32,19 +32,19 @@ function FaqMore({ faq }: { faq: FaqId }) {
   )
 }
 
-/** `label` 缺省取提示文案；传 null 表示触发元素自带文字名称，不再加 aria-label。 */
+/** `label` defaults to the tip text; null means the trigger already has a text name and gets no aria-label. */
 type Common = { id: TipId; v?: string | number; label?: string | null }
 
 /**
- * 全站统一的图标悬浮提示：悬停约 300ms 或键盘聚焦出现，Esc 关闭，贴近视口边缘时自动换边。
- * 文案只来自 `lib/tips.ts`；有 `faq` 的提示末尾带「了解更多」链接，鼠标移进提示框也不会消失。
- * `render` 传触发元素（按钮、徽标等）；不传时渲染一个带 `role="img"` 的只读图标容器。
+ * The one icon tooltip: opens after about 300 ms of hover or on keyboard focus, closes on Esc, flips near the viewport edge.
+ * Text comes only from `lib/tips.ts`; tips with `faq` end in a "learn more" link and stay open when the pointer moves onto them.
+ * `render` is the trigger element (button, badge, ...); without it a read-only `role="img"` icon container is rendered.
  */
 export function IconTip({ id, v, label, render, className, children, content, contentRef, side = "bottom", open, onOpenChange, closeOnClick }: Common & {
   render?: ReactElement
   className?: string
   children?: ReactNode
-  /** 替换提示正文（如周期用量的多行读数）；「了解更多」链接仍按 tips 里的 faq 追加。 */
+  /** Replaces the tip body (such as the multi-line period reading); the `faq` link from tips is still appended. */
   content?: ReactNode
   contentRef?: Ref<HTMLDivElement>
   side?: "top" | "bottom"
@@ -68,7 +68,7 @@ export function IconTip({ id, v, label, render, className, children, content, co
   )
 }
 
-/** 圆形图标按钮 + 统一提示。`disabled` 用 aria-disabled，置灰后提示仍能悬停和聚焦出现。 */
+/** Round icon button with the shared tooltip. `disabled` uses aria-disabled so the tip still opens on hover and focus. */
 export function IconButton({ tip, v, label, icon, disabled, outline, danger, closeOnClick, className, content, onClick, variant = "ghost", size = "icon-lg", type = "button", ...props }: Omit<ComponentProps<typeof Button>, "children" | "disabled" | "aria-label"> & {
   tip: TipId
   content?: ReactNode

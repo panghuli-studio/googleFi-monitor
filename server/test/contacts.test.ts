@@ -146,13 +146,13 @@ test("redeeming without a usable username leaves tg_id untouched", () => {
 test("a contact with a known Telegram username can only be redeemed by that account, and the link stays usable", () => {
   const db = scannedDb();
   const key = createContact(db, "Bo", ["data_01"]);
-  db.prepare("UPDATE cards SET display_name = 'tg-hkballondor' WHERE id = 'data_01'").run();
+  db.prepare("UPDATE cards SET display_name = 'tg-sample_friend' WHERE id = 'data_01'").run();
   const inv = issueInvite(db, key, T);
   for (const username of ["someone_else", null]) {
     assert.match(handleMessage(db, "555", `/start ${inv.token}`, T + 10, username), /另一个 Telegram 账号/);
   }
   assert.equal(listContacts(db).find((c) => c.key === key)!.chatId, null);
-  assert.match(handleMessage(db, "777", `/start ${inv.token}`, T + 20, "HKBallonDor"), /已接通/);
+  assert.match(handleMessage(db, "777", `/start ${inv.token}`, T + 20, "Sample_Friend"), /已接通/);
   assert.equal(listContacts(db).find((c) => c.key === key)!.chatId, "777");
 });
 

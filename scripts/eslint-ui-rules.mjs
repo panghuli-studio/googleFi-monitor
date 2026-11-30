@@ -19,14 +19,14 @@ const rule = [
 
 const BASELINE = new URL("../eslint.ui-baseline.json", import.meta.url);
 
-/** prefix 是该 eslint 配置所在目录相对仓库根的路径，如 "web/"，仓库根传 ""。 */
+/** `prefix` is the directory of the eslint config relative to the repository root, such as "web/"; pass "" for the root. */
 export function uiRules(prefix, uiDir) {
   const baseline = existsSync(BASELINE) ? Object.keys(JSON.parse(readFileSync(BASELINE, "utf8"))) : [];
   const legacy = baseline.filter((f) => f.startsWith(prefix)).map((f) => f.slice(prefix.length));
   return [
     { files: ["**/*.{tsx,jsx}"], rules: { "no-restricted-syntax": rule } },
     ...(uiDir ? [{ files: [`${uiDir}/**`], rules: { "no-restricted-syntax": "off" } }] : []),
-    // 基线里的文件降为警告；数量由 scripts/lint-baseline.mjs 卡住，只许变少
+    // Files in the baseline are only warned about; scripts/lint-baseline.mjs keeps their counts from growing.
     ...(legacy.length ? [{ files: legacy, rules: { "no-restricted-syntax": ["warn", ...rule.slice(1)] } }] : []),
   ];
 }

@@ -50,7 +50,7 @@ export function telegramIdFromName(name: string): string | null {
 }
 
 /**
- * Links cards without a contact to the contact named by a `tg-<id 或用户名>` in the card's name (creating that contact
+ * Links cards without a contact to the contact named by a `tg-<id or username>` in the card's name (creating that contact
  * unconnected when none has the id yet). On a main card that contact is the administrator. The id never gives the
  * contact a chat — that still needs the invite link, which only the named account can redeem.
  */
