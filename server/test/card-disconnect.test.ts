@@ -18,12 +18,11 @@ beforeEach(() => {
 /** Data SIM A reads "Inactive" instead of "Active". */
 const DISCONNECTED = variant((t) => t.replace('"Active"', '"Inactive"'));
 
-function setup(client: FiCardActionClient | undefined, pages: (string | Error)[], enabled = true) {
+function setup(client: FiCardActionClient | undefined, pages: (string | Error)[]) {
   const db = configuredDb();
   const fetcher = fakeFetcher(pages);
   const svc = new Service({ db, dataDir: mkdtempSync(join(tmpdir(), "gf-disc-")), fetcher, sender: { send: async () => {} }, telegram: true, cardActions: client });
   after(() => svc.stop());
-  if (enabled) setSetting(db, "card_disconnect_enabled", "1");
   const app = createApp(svc, svc.login, createMetrics(db), "/nonexistent");
   const call = (method: string, path: string, body?: unknown) =>
     app.request(path, { method, headers: { "content-type": "application/json", host: "gf.local" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -41,8 +40,7 @@ test("without an executor the API answers 409 and sends nothing", async () => {
   assert.equal(fetcher.calls.length, 0);
   assert.equal(events().length, 0);
   const state = (await (await call("GET", "/api/state")).json()) as { cardControl: unknown };
-  assert.deepEqual(state.cardControl, { available: false, enabled: false });
-  assert.equal((await call("PUT", "/api/card-control", { enabled: true })).status, 409);
+  assert.deepEqual(state.cardControl, { available: false });
 });
 
 test("the default real client refuses missing page credentials without a successful action", async () => {
@@ -51,7 +49,7 @@ test("the default real client refuses missing page credentials without a success
   assert.equal((await card("data_a")).disconnected, false);
 });
 
-test("the main line is refused even with everything else enabled", async () => {
+test("the main line is refused even with an executor and a confirmation", async () => {
   const mockClient = new MockClient();
   const { post, fetcher, events } = setup(mockClient, [FIXTURE, DISCONNECTED]);
   const r = await post("main");
@@ -62,17 +60,13 @@ test("the main line is refused even with everything else enabled", async () => {
   assert.equal((await post("nope")).status, 404);
 });
 
-test("refused while the global switch is off, and without confirm", async () => {
+test("refused without confirm", async () => {
   const mockClient = new MockClient();
-  const { post, fetcher, call, db } = setup(mockClient, [FIXTURE, DISCONNECTED], false);
-  assert.equal((await post("data_a")).status, 409);
-  assert.equal(((await (await call("GET", "/api/state")).json()) as { cardControl: { available: boolean; enabled: boolean } }).cardControl.enabled, false);
-  assert.equal((await call("PUT", "/api/card-control", { enabled: true })).status, 200);
+  const { post, fetcher, db } = setup(mockClient, [FIXTURE, DISCONNECTED]);
   for (const body of [{}, { confirm: false }, { confirm: "true" }]) assert.equal((await post("data_a", body)).status, 400);
   assert.equal(mockClient.calls.length, 0);
   assert.equal(fetcher.calls.length, 0);
   assert.equal((db.prepare("SELECT disconnected FROM cards WHERE id = 'data_a'").get() as { disconnected: number }).disconnected, 0);
-  assert.equal((await call("PUT", "/api/card-control", { enabled: "yes" })).status, 400);
 });
 
 test("success is reported only after the second page read shows the change; the action is recorded and idempotent", async () => {

@@ -110,7 +110,7 @@ export interface AppState {
   account: { id: string | null; loginStored: boolean; loginOk: boolean | null }
   telegram: { transport?: "direct"; enabled: boolean; notify: boolean; configured: boolean; last4: string | null; botUsername: string | null; relayUrl?: string | null; cleanupWarning?: string | null; error: string | null }
   autoDisconnect: { available: boolean; enabled: boolean }
-  cardControl: { available: boolean; enabled: boolean }
+  cardControl: { available: boolean }
   intervalHours: number
   timeoutMinutes: number
   adminContacts: string[]

@@ -25,7 +25,7 @@ export function CardConnectionStatus({ card, control, refresh }: { card: CardVie
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<IconButton tip="conn_on" label={`断开 ${card.displayName}`} disabled={busy || card.action?.state === "disconnecting" || card.action?.state === "unknown"} aria-busy={busy || card.action?.state === "disconnecting"} icon={busy || card.action?.state === "disconnecting" ? <LoaderCircle className="size-[18px] animate-spin" /> : card.action ? <TriangleAlert className="size-[18px]" /> : <Plug className="size-[18px]" />} className="text-(--ok) hover:bg-(--bad-bg) hover:text-(--bad)" onClick={(event) => {
-        if (!control?.available || !control.enabled) { event.preventDefault(); toast.info("请先在基本设置开启手动断开副卡") }
+        if (!control?.available) { event.preventBaseUIHandler(); toast.info("功能未接入") }
       }} />} />
       <AlertDialogContent initialFocus={cancel}>
         <AlertDialogHeader>

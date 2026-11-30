@@ -86,10 +86,6 @@ export interface CardActionState {
 }
 
 const stateKey = (cardId: string) => `card_action:${cardId}`;
-const enabledKey = "card_disconnect_enabled";
-
-export const cardDisconnectEnabled = (db: DB) => getSetting(db, enabledKey) === "1";
-export const setCardDisconnectEnabled = (db: DB, enabled: boolean) => setSetting(db, enabledKey, enabled ? "1" : "0");
 
 export function cardActionState(db: DB, cardId: string, t = now()): CardActionState | null {
   const raw = getSetting(db, stateKey(cardId));
@@ -148,7 +144,7 @@ export interface DisconnectReply {
 
 /**
  * Disconnects one data-only card. Gates in order: card exists, not the main line, an executor is wired in,
- * the global switch is on, the caller confirmed. Then, serialized with collection: read the account page,
+ * the caller confirmed. Then, serialized with collection: read the account page,
  * send the request, read the page again. Success is only reported when the second read shows the card changed.
  */
 export async function disconnectCard(deps: CardActionDeps, cardId: string, confirm: unknown, timeoutMs = ACTION_TIMEOUT_MS): Promise<DisconnectReply> {
@@ -159,7 +155,6 @@ export async function disconnectCard(deps: CardActionDeps, cardId: string, confi
   if (first.role !== "data_only") return { status: 403, body: { error: "主卡不可断开" } };
   const client = deps.cardActions;
   if (!client?.available) return { status: 409, body: { error: "功能未接入" } };
-  if (!cardDisconnectEnabled(db)) return { status: 409, body: { error: "断开功能未开启" } };
   if (confirm !== true) return { status: 400, body: { error: "需要确认" } };
 
   return deps.exclusive(async (): Promise<DisconnectReply> => {

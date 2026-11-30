@@ -13,7 +13,6 @@ import { createApp } from "../src/api.ts";
 import { MockClient, UnavailableClient } from "../src/card-actions.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
-import { setSetting } from "../src/store.ts";
 import { configuredDb, CYCLE_START, fakeFetcher, FIXTURE, variant } from "./helpers.ts";
 
 mock.timers.enable({ apis: ["Date"], now: (CYCLE_START + 86400) * 1000 });
@@ -21,10 +20,9 @@ const DISCONNECTED = variant((t) => t.replace('"Active"', '"Inactive"'));
 const output = resolve(".scratch/card-disconnect");
 await mkdir(output, { recursive: true });
 
-async function start(client, { enabled, pages }) {
+async function start(client, { pages }) {
   const db = configuredDb();
   const svc = new Service({ db, dataDir: await mkdtemp(join(tmpdir(), "fi-card-disconnect-")), fetcher: fakeFetcher(pages), sender: { async send() { assert.fail("测试不应真实发送 Telegram"); } }, telegram: false, cardActions: client });
-  if (enabled) setSetting(db, "card_disconnect_enabled", "1");
   await svc.collectNow();
   const app = createApp(svc, svc.login, createMetrics(db), resolve("web/out"));
   const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
@@ -59,7 +57,7 @@ const axe = async (page, label) => {
 
 try {
   {
-    const env = await start(new UnavailableClient(), { enabled: false, pages: [FIXTURE] });
+    const env = await start(new UnavailableClient(), { pages: [FIXTURE] });
     const { context, page, calls } = await open(env);
     assert.equal(await page.getByRole("button", { name: /^断开 / }).count(), 3, "三张副卡各有一个插头，主卡没有");
     assert.equal(await page.getByRole("button", { name: "断开 Main Phone" }).count(), 0, "主卡行没有插头");
@@ -67,28 +65,12 @@ try {
     await toast(page).getByText("功能未接入").waitFor();
     assert.equal(await page.getByRole("alertdialog").count(), 0, "未接入时不弹确认框");
     assert.equal(calls.length, 0, "未接入时不发请求");
-    await page.getByRole("tab", { name: /^基本设置/ }).click();
-    assert.equal(await page.getByText("副卡断开", { exact: true }).count(), 0, "未接入时设置里没有总开关");
-    await context.close();
-    env.server.close(); env.svc.stop();
-  }
-  {
-    const env = await start(new MockClient("success"), { enabled: false, pages: [FIXTURE] });
-    const { context, page, calls } = await open(env);
-    await page.getByRole("button", { name: "断开 Data SIM A" }).click();
-    await toast(page).getByText("断开功能未开启").waitFor();
-    assert.equal(calls.length, 0);
-    await page.getByRole("tab", { name: /^基本设置/ }).click();
-    const sw = page.getByRole("switch", { name: "副卡断开" });
-    assert.equal(await sw.getAttribute("aria-checked"), "false", "总开关默认关");
-    await sw.click();
-    await page.getByRole("switch", { name: "副卡断开", checked: true }).waitFor();
     await context.close();
     env.server.close(); env.svc.stop();
   }
   {
     const client = new MockClient("success", 600);
-    const env = await start(client, { enabled: true, pages: [FIXTURE, FIXTURE, DISCONNECTED] });
+    const env = await start(client, { pages: [FIXTURE, FIXTURE, DISCONNECTED] });
     const { context, page, calls, errors } = await open(env);
     await axe(page, "概览无障碍检查");
     await page.getByRole("button", { name: "断开 Data SIM A" }).click();
@@ -136,7 +118,7 @@ try {
     env.server.close(); env.svc.stop();
   }
   for (const [outcome, label, shown] of [["failed", "断开失败", "断开失败"], ["unknown", "结果未知", "结果未知"]]) {
-    const env = await start(new MockClient(outcome), { enabled: true, pages: [FIXTURE, FIXTURE, FIXTURE] });
+    const env = await start(new MockClient(outcome), { pages: [FIXTURE, FIXTURE, FIXTURE] });
     const { context, page, calls } = await open(env, { viewport: { width: 375, height: 800 }, colorScheme: outcome === "failed" ? "dark" : "light" });
     await page.getByRole("button", { name: "断开 Data SIM A" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "确认断开" }).click();

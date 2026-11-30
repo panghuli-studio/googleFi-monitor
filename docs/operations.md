@@ -90,7 +90,7 @@ docker run -d --name googlefi-monitor --shm-size=1g -p 127.0.0.1:8080:8080 -v go
 
 ### 手动断开副卡
 
-手动断开默认关闭。开启后，在概览点副卡的连接图标并二次确认，会执行一次真实断开，再重新核对官方账户页；结果未知时不重复发送。主卡不能断开。实现与验证范围见 [disconnect-testing.md](disconnect-testing.md)。
+在概览点副卡的连接图标并二次确认后，会执行一次真实断开，再重新核对官方账户页；结果未知时不重复发送。主卡不能断开。实现与验证范围见 [disconnect-testing.md](disconnect-testing.md)。
 
 
 ## 登录维护

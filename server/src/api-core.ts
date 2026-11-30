@@ -1,6 +1,6 @@
 import { deleteAccount } from "./account-delete.ts";
 import { ACCOUNT_COLLECTION_INTERVALS, accountIntervalMinutes, cardIsStale, accountCollectionAt } from "./account-schedule.ts";
-import { cardActionState, cardDisconnectEnabled, disconnectCard, setCardDisconnectEnabled, type FiCardActionClient } from "./card-actions.ts";
+import { cardActionState, disconnectCard, type FiCardActionClient } from "./card-actions.ts";
 import { Hono } from "hono";
 import type { DB } from "./db.ts";
 import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
@@ -165,7 +165,7 @@ export function buildState(svc: ApiService) {
     account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
     telegram: { enabled: telegramEnabled(db), notify: notifyEnabled(db), error: getSetting(db, "telegram_error"), ...(svc.telegram?.state() ?? { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") }) },
     autoDisconnect: { available: false, enabled: false },
-    cardControl: { available: Boolean(svc.cardActions?.available), enabled: Boolean(svc.cardActions?.available) && cardDisconnectEnabled(db) },
+    cardControl: { available: Boolean(svc.cardActions?.available) },
     intervalHours: cfg.intervalHours,
     timeoutMinutes: cfg.timeoutMinutes,
     adminContacts: cfg.adminContacts,
@@ -499,13 +499,6 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   });
 
   app.put("/api/auto-disconnect", (c) => c.json({ error: "自动下线功能尚未上线" }, 409));
-  app.put("/api/card-control", async (c) => {
-    if (!svc.cardActions?.available) return c.json({ error: "功能未接入" }, 409);
-    const b = await body<{ enabled?: unknown }>(c);
-    if (typeof b.enabled !== "boolean") return c.json({ error: "enabled 必须是布尔值" }, 400);
-    setCardDisconnectEnabled(db, b.enabled);
-    return c.json({ enabled: b.enabled });
-  });
   app.post("/api/cards/:id/disconnect", async (c) => {
     const b = await body<{ confirm?: unknown }>(c);
     const reply = await disconnectCard(svc, c.req.param("id"), b.confirm);
