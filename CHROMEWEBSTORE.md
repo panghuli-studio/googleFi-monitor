@@ -31,7 +31,7 @@ Detailed Description:
 - 可选连接你自己部署的服务器，Chrome 关着也持续监控
 - 支持深色和浅色主题
 
-开发者不运营任何服务器，不接收你的数据。自动或手动断开 SIM 尚未实现，目前只发送通知。本扩展与 Google 无关联；Google Fi 是 Google LLC 的商标。界面目前只有中文。
+开发者不运营任何服务器，不接收你的数据。支持二次确认后手动断开指定副卡；主卡不可断开，自动断开尚未上线。本扩展与 Google 无关联；Google Fi 是 Google LLC 的商标。界面目前只有中文。
 
 ### English
 
@@ -48,7 +48,7 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 - Optionally connect a server you run yourself to keep monitoring while Chrome is closed
 - Light and dark themes
 
-The developer runs no server and receives no data. Disconnecting a SIM is not available; the extension only notifies. Not affiliated with Google; Google Fi is a trademark of Google LLC. The interface is Chinese only for now.
+The developer runs no server and receives no data. Manual data-only SIM disconnection requires explicit confirmation. Main lines cannot be disconnected, and automatic disconnection is unavailable. Not affiliated with Google; Google Fi is a trademark of Google LLC. The interface is Chinese only for now.
 
 ## Graphics & Assets
 
@@ -72,7 +72,7 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 |---|---|---|
 | alarms | permissions | Schedule each account independently at its selected 15/30/60/360-minute interval (or disable automatic reads), poll the user's own Telegram bot for private invitation bindings and usage commands in local mode, and refresh the read-only usage snapshot from the user's own server in hosted mode, while Chrome is running. |
 | notifications | permissions | Show a desktop notification when a card reaches its warning threshold or limit, or when monitoring needs attention (for example the Google sign-in expired). Each card, billing cycle and level notifies once. Used in local mode. |
-| https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Read-only collection does not change the account. An explicitly enabled, confirmed manual data-only SIM disconnect also sends the selected device's authenticated action to Google Fi and verifies the resulting account page. Main lines are refused and automatic disconnect remains unavailable. Hosted mode stops local reads and actions. |
+| https://fi.google.com/* | host_permissions | Read the signed-in Google Fi account page to obtain the user's device list, billing cycle and usage. Read-only collection does not change the account. An explicitly confirmed manual data-only SIM disconnect also sends the selected device's authenticated action to Google Fi and verifies the resulting account page. Main lines are refused and automatic disconnect remains unavailable. Hosted mode stops local reads and actions. |
 | https://api.telegram.org/* | host_permissions | In local mode, verify the user-provided bot token, receive private invitation and usage commands, send authorized usage alerts, and maintain that bot's command menus directly with Telegram. The token is stored only on the user's device and is never sent to the developer. |
 | https://*/*, http://*/* | optional_host_permissions | Users run their own server, so its address is not known at build time. Nothing is granted at install. When the user types a server address and clicks Connect, Chrome prompts for that one host only. Plain http is accepted by the extension only for localhost, LAN and tailnet addresses. |
 

@@ -18,7 +18,7 @@ const page = () => variant((text) => {
   };
   visit(data);
   return JSON.stringify(data);
-}) + '<script>window.WIZ_global_data = {"NF1pM":"fixture-page-token"};</script>';
+}) + '<script>window.WIZ_global_data = {"NF1pM":"fixture-page-token","SNlM0e":"fixture-xsrf-token"};</script>';
 
 function target(html = page()) {
   const parsed = parseAccountHtml(html, "https://fi.google.com/account?authuser=1");
@@ -34,6 +34,8 @@ test("the captured Fi protocol uses the requested device's action and the curren
   assert.equal(url.pathname, "/xhr/c5eExd");
   assert.equal(url.searchParams.get("authuser"), "1");
   assert.equal(url.searchParams.get("id"), "fixture-rpc-selector");
+  assert.equal(url.searchParams.get("rt"), "r");
+  assert.equal(url.searchParams.get("xtdc2"), "fixture-xsrf-token");
   assert.equal(request.pageToken, "fixture-page-token");
   const body = JSON.parse(request.body);
   assert.deepEqual(body.slice(0, 2), [null, null]);
@@ -47,6 +49,8 @@ test("wrong account, main line, missing device and missing token fail before sen
   assert.throws(() => prepareFiDisconnect(html, { ...t, fiDeviceId: main.fiDeviceId }));
   assert.throws(() => prepareFiDisconnect(html, { ...t, fiDeviceId: "absent" }));
   assert.throws(() => prepareFiDisconnect(FIXTURE, t));
+  assert.throws(() => prepareFiDisconnect(html.replace('"SNlM0e":"fixture-xsrf-token"', '"SNlM0e":""'), t));
+  assert.throws(() => prepareFiDisconnect(html.replace('"SNlM0e"', '"missingXsrf"'), t));
 });
 
 test("HTTP success alone is not proof of disconnection; transport exceptions never expose credentials", async () => {

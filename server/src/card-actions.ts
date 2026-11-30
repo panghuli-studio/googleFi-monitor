@@ -161,7 +161,9 @@ export async function disconnectCard(deps: CardActionDeps, cardId: string, confi
     const card = find();
     if (!card) return { status: 404, body: { error: "卡不存在" } };
     if (card.disconnected) return { status: 200, body: { ok: true, state: "disconnected", already: true } };
-    if (cardActionState(db, card.id)?.state === "unknown") return { status: 502, body: { error: "前次结果未知，请先核对 Google Fi 状态；未重复发送请求", state: "unknown" } };
+    const previous = cardActionState(db, card.id);
+    // Persisted in-flight actions may have been sent by a worker that has since restarted.
+    if (previous?.state === "unknown" || previous?.state === "disconnecting") return { status: 502, body: { error: "前次结果未知，请先核对 Google Fi 状态；未重复发送请求", state: "unknown" } };
     const account = listAccounts(db).find((a) => a.id === card.accountId);
     const authuser = account?.authuser ?? null;
     const record = (result: "success" | "failed" | "unknown", message: string): DisconnectReply => {

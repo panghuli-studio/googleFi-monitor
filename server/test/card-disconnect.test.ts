@@ -7,7 +7,7 @@ import { createApp } from "../src/api.ts";
 import { disconnectCard, MockClient, UnavailableClient, type FiCardActionClient } from "../src/card-actions.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
-import { setSetting } from "../src/store.ts";
+import { now, setSetting } from "../src/store.ts";
 import { configuredDb, CYCLE_START, fakeFetcher, FIXTURE, variant } from "./helpers.ts";
 
 beforeEach(() => {
@@ -71,7 +71,7 @@ test("refused without confirm", async () => {
 
 test("success is reported only after the second page read shows the change; the action is recorded and idempotent", async () => {
   const mockClient = new MockClient("success");
-  const { post, fetcher, events, card } = setup(mockClient, [FIXTURE, DISCONNECTED]);
+  const { db, post, fetcher, events, card } = setup(mockClient, [FIXTURE, DISCONNECTED]);
   const r = await post("data_a");
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { ok: true, state: "disconnected" });
@@ -91,6 +91,8 @@ test("success is reported only after the second page read shows the change; the 
   assert.equal(mockClient.calls.length, 1, "no second request");
   assert.equal(fetcher.calls.length, 2);
   assert.equal(events().length, 1);
+  const metricText = await createMetrics(db).render();
+  assert.match(metricText, /googlefi_action_state\{card_id="data_a",role="data_only",state="confirmed"\} 1/);
 });
 
 test("a failed executor leaves the card connected and records the failure", async () => {
@@ -171,4 +173,13 @@ test("an unknown result cannot send a second disconnect request", async () => {
   assert.equal((await post("data_a")).status, 502);
   assert.equal((await post("data_a")).status, 502);
   assert.equal(client.calls.length, 1);
+});
+
+test("a recently interrupted action cannot be resent after a worker restart", async () => {
+  const client = new MockClient("success");
+  const { db, post, fetcher } = setup(client, [FIXTURE, DISCONNECTED]);
+  setSetting(db, "card_action:data_a", JSON.stringify({ state: "disconnecting", message: null, at: now() }));
+  assert.equal((await post("data_a")).status, 502);
+  assert.equal(client.calls.length, 0);
+  assert.equal(fetcher.calls.length, 0);
 });

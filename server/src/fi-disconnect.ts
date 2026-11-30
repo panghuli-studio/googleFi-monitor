@@ -39,14 +39,17 @@ export function prepareFiDisconnect(html: string, target: DisconnectTarget): FiD
   const action = confirmations.length === 1 ? at(confirmations[0], 10, 4, 0) : undefined;
   const encodedToken = html.match(/"NF1pM"\s*:\s*("(?:\\.|[^"\\])*")/)?.[1];
   const pageToken: unknown = encodedToken ? JSON.parse(encodedToken) : null;
-  if (typeof action !== "string" || !action || typeof pageToken !== "string" || !pageToken) throw new Error("账户页没有可验证的断开凭据");
+  const encodedXsrf = html.match(/"SNlM0e"\s*:\s*("(?:\\.|[^"\\])*")/)?.[1];
+  const xsrf: unknown = encodedXsrf ? JSON.parse(encodedXsrf) : null;
+  if (typeof action !== "string" || !action || typeof pageToken !== "string" || !pageToken || typeof xsrf !== "string" || !xsrf) throw new Error("账户页没有可验证的断开凭据");
   if (target.authuser !== null && (!Number.isInteger(target.authuser) || target.authuser < 0 || target.authuser > 99)) throw new Error("Google 账号序号无效");
   const url = new URL("https://fi.google.com/xhr/c5eExd");
   // Fi's RPC selector differs from the account identity stored against the devices.
   url.searchParams.set("id", rpcAccount);
   url.searchParams.set("pli", "1");
   if (target.authuser !== null) url.searchParams.set("authuser", String(target.authuser));
-  url.searchParams.set("rt", "j");
+  url.searchParams.set("xtdc2", xsrf);
+  url.searchParams.set("rt", "r");
   return { url: url.href, body: JSON.stringify([null, null, action]), pageToken };
 }
 

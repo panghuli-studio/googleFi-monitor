@@ -1,5 +1,5 @@
-/* global document, console */
-// 副卡断开的网页界面：确认框、取消不发请求、确认后调用、断开中、已断开、失败与结果未知；全程不得访问 fi.google.com。
+/* global document, console, process */
+// All Fi actions in this UI regression use fixtures; external requests are forbidden.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { mock } from "node:test";
 import { URL } from "node:url";
 import { serve } from "@hono/node-server";
-import { chromium } from "playwright";
+import { chromium, firefox } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { createApp } from "../src/api.ts";
 import { MockClient, UnavailableClient } from "../src/card-actions.ts";
@@ -30,7 +30,7 @@ async function start(client, { pages }) {
   return { svc, db, server, origin: `http://127.0.0.1:${server.address().port}` };
 }
 
-const browser = await chromium.launch({ channel: "chromium", headless: true });
+const browser = await (process.env.DISCONNECT_BROWSER === "firefox" ? firefox.launch({ headless: true }) : chromium.launch({ channel: "chromium", headless: true }));
 const external = [];
 async function open(env, { colorScheme = "light", viewport = { width: 1280, height: 900 } } = {}) {
   const context = await browser.newContext({ viewport, colorScheme, reducedMotion: "reduce" });
@@ -124,7 +124,7 @@ try {
     await page.getByRole("alertdialog").getByRole("button", { name: "确认断开" }).click();
     await toast(page).waitFor();
     await page.getByRole("img", { name: label }).waitFor();
-    assert.equal(await page.getByRole("button", { name: "断开 Data SIM A" }).isEnabled(), true, `${shown}后卡仍按已连接处理`);
+    assert.equal(await page.getByRole("button", { name: "断开 Data SIM A" }).isEnabled(), outcome === "failed", `${shown} must not allow an unknown action to be resent`);
     assert.equal(await page.getByRole("img", { name: "Data SIM A 已断开" }).count(), 0, `${shown}不得显示为已断开`);
     assert.equal(calls.length, 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, "375 宽无横向滚动");

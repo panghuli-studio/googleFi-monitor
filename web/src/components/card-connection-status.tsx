@@ -24,7 +24,7 @@ export function CardConnectionStatus({ card, control, refresh }: { card: CardVie
   if (card.disconnected) return <IconTip id="conn_off" label={`${card.displayName} 已断开`} className="size-9 items-center justify-center text-muted-foreground"><Unplug className="size-[18px]" /></IconTip>
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<IconButton tip="conn_on" label={`断开 ${card.displayName}`} disabled={busy || card.action?.state === "disconnecting" || card.action?.state === "unknown"} aria-busy={busy || card.action?.state === "disconnecting"} icon={busy || card.action?.state === "disconnecting" ? <LoaderCircle className="size-[18px] animate-spin" /> : card.action ? <TriangleAlert className="size-[18px]" /> : <Plug className="size-[18px]" />} className="text-(--ok) hover:bg-(--bad-bg) hover:text-(--bad)" onClick={(event) => {
+      <AlertDialogTrigger render={<IconButton tip="conn_on" label={`断开 ${card.displayName}`} content={card.action?.message ?? undefined} disabled={busy || card.action?.state === "disconnecting" || card.action?.state === "unknown"} aria-busy={busy || card.action?.state === "disconnecting"} icon={busy || card.action?.state === "disconnecting" ? <LoaderCircle className="size-[18px] animate-spin" /> : card.action ? <TriangleAlert role="img" aria-hidden={false} aria-label={card.action.state === "unknown" ? "结果未知" : "断开失败"} className="size-[18px] text-(--warn)" /> : <Plug className="size-[18px]" />} className="text-(--ok) hover:bg-(--bad-bg) hover:text-(--bad)" onClick={(event) => {
         if (!control?.available) { event.preventBaseUIHandler(); toast.info("功能未接入") }
       }} />} />
       <AlertDialogContent initialFocus={cancel}>
