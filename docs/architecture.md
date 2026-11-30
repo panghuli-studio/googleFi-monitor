@@ -92,7 +92,7 @@
 
 首次识别：还没有识别出账号的安装，第一次成功读到账户页时就用页面里的账号 ID 命名账号（不再需要单独的扫描步骤）；登录完成后界面直接发起一次采集，卡随即自动加入。
 
-新卡与忽略：账号的「自动扫描」开启（默认）时，采集读到未配置的卡就按默认值（限额 10 GB、提醒 90%，副卡默认达到限额自动断开、主卡默认不）加入，不再发「未配置」告警；关闭后只发告警，由用户扫描添加。用户删除的卡记入 `ignored_cards`，之后的扫描不再加回，恢复忽略（`POST /api/ignored/:fiDeviceId/restore`）后下次采集重新加入。账号的「识别联系人」开启（默认）时，副卡名里的 `tg-<Telegram 用户名或数字 ID>`（不分大小写，5–32 位字母、数字、下划线）会把卡关联到已有该用户名或 ID 的联系人，没有就新建一个未接通的联系人；用户名或 ID 本身不产生 chat，联系人仍需邀请链接接通。账号开关用 `PUT /api/accounts/:id` 修改（`autoScan`、`detectContacts`、`openLogin`；后者给扩展在登录失效时打开登录页用），同一个接口还改 `name` 和 `planGb`。`planGb` 是用户填的 Google 套餐流量（整数 1–10000 GB，`accounts.plan_gb` 可空，`null` 或空串清空，非法值返回 400），`GET /api/state` 的每个账号带它；概览账号头部的周期用量进度条以它为分母，没填时回退为该账号各卡限额之和。服务端与插件共用同一份迁移（`server/src/schema.ts`），升级后旧账号的 `plan_gb` 为空。
+新卡与忽略：账号的「自动扫描」开启（默认）时，采集读到未配置的卡就按默认值（限额 10 GB、提醒 90%，副卡默认达到限额自动断开、主卡默认不）加入，不再发「未配置」告警；关闭后只发告警，由用户扫描添加。用户删除的卡记入 `ignored_cards`，之后的扫描不再加回，恢复忽略（`POST /api/ignored/:fiDeviceId/restore`）后下次采集重新加入。账号的「识别联系人」开启（默认）时，卡名（含主卡，主卡的联系人即管理员）里的 `tg-<Telegram 用户名或数字 ID>`（不分大小写，5–32 位字母、数字、下划线）会把卡关联到已有该用户名或 ID 的联系人，没有就新建一个未接通的联系人；用户名或 ID 本身不产生 chat，联系人仍需邀请链接接通。账号开关用 `PUT /api/accounts/:id` 修改（`autoScan`、`detectContacts`、`openLogin`；后者给扩展在登录失效时打开登录页用），同一个接口还改 `name` 和 `planGb`。`planGb` 是用户填的 Google 套餐流量（整数 1–10000 GB，`accounts.plan_gb` 可空，`null` 或空串清空，非法值返回 400），`GET /api/state` 的每个账号带它；概览账号头部的周期用量进度条以它为分母，没填时回退为该账号各卡限额之和。服务端与插件共用同一份迁移（`server/src/schema.ts`），升级后旧账号的 `plan_gb` 为空。
 
 刷新间隔按账号保存：`PUT /api/accounts/:id` 接受 `collectIntervalMinutes: null | 15 | 30 | 60 | 360`，`null` 表示关闭自动更新，`GET /api/state` 的账号返回相同字段。`accounts.collect_interval_minutes` 内部以 `0` 保存关闭，以 SQL `NULL` 继承旧全局 `interval_hours`，升级不改既有 6 小时或自定义分钟数。旧全局配置和 `/api/collect` 仍可供旧客户端使用，修改旧全局间隔只影响仍继承的账号。显式设置过账号间隔后，不再受全局修改影响。
 

@@ -119,8 +119,8 @@ export function RecMark({ state, card, account, refresh }: { state: AppState; ca
   const tg = telegramIdOf(card.displayName)
   if (!account.detectContacts || !tg) return null
   const recognized = <IconTip id="rec_ok" label="已识别，在联系人列表里" className="ml-2 text-(--ok)"><UserCheck className="size-[18px]" /></IconTip>
-  // 主卡联系人即管理员，不自动创建；手填的用户名不算数，只在来源为 verified 或 name 且与卡名一致时显示已识别
-  if (card.role === "main") {
+  // 主卡联系人即管理员：手填的用户名不算数，只在来源为 verified 或 name 且与卡名一致时显示已识别
+  if (card.role === "main" && card.contact) {
     const owner = state.contacts.find((c) => c.key === card.contact)
     return owner?.telegramUsername === tg && owner.telegramSource !== "manual" ? recognized : null
   }
