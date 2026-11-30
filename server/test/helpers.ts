@@ -50,17 +50,30 @@ export function withUsage(usage: Record<string, number>, html = FIXTURE, spread 
   }, html);
 }
 
-/** A sanitized "(Removed device)" list entry: Fi keeps one per device removed from the account, without a device ID. */
-export const REMOVED_ENTRY = [null, [null, [[null, ["en_US", [null, "(Removed device)"]]], [[null, ["en_US", [null, "Inactive"]]]]], null, null, null, [null, 3, 0, "100000000009"]]];
+/** One entry of the page's "Devices" section, shaped as on the live page (2026-12-01); a removed device has no ID. */
+export function devicesSectionEntry(name: string, status: string, id?: string): unknown[] {
+  const text = (t: string) => [null, ["en_US", [null, t]]];
+  return [null, null, null, [null, [text(name), [text(status)]], id ? [...Array(26).fill(null), [id]] : null, null, null, [null, id ? 6 : 3, 0, "100000000009"]]];
+}
 
-/** Drops cards from the page as Fi does when they are removed, and appends `removedEntries` placeholder entries to the list. */
+/**
+ * Drops cards as Fi does when they are removed from the account, and adds the "Devices" section the live page shows
+ * then: the remaining devices plus `removedEntries` anonymous "(Removed device)" entries. The sanitized fixtures
+ * predate any removal and have no such section.
+ */
 export function withRemoved(ids: string[], removedEntries = ids.length, html = FIXTURE): string {
   return variant((text) => {
     const d = JSON.parse(text);
     const page = d["3"][27];
-    const list = page[4][0][1][5][1] as unknown[];
-    page[4][0][1][5][1] = [...list.filter((e) => !ids.some((id) => JSON.stringify(e).includes(id))), ...Array.from({ length: removedEntries }, () => REMOVED_ENTRY)];
+    const list = (page[4][0][1][5][1] as unknown[]).filter((e) => !ids.some((id) => JSON.stringify(e).includes(id)));
+    page[4][0][1][5][1] = list;
     page[10] = (page[10] as [string, unknown][]).filter(([id]) => !ids.includes(id));
+    const remaining = list.flatMap((e) => {
+      const [, entry] = e as [unknown, [unknown, [[unknown, [unknown, [unknown, string]]]], unknown[]]];
+      const id = entry?.[2]?.[26] as [string] | undefined;
+      return id ? [devicesSectionEntry(entry[1][0][1][1][1], "Active", id[0])] : [];
+    });
+    page.push([[null, null, null, null, null, null, null, ["en_US", "Devices"]], ...remaining, ...Array.from({ length: removedEntries }, () => devicesSectionEntry("(Removed device)", "Inactive"))]);
     return JSON.stringify(d);
   }, html);
 }
