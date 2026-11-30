@@ -1,4 +1,4 @@
-/* global chrome, indexedDB, Response, console, setTimeout, document */
+/* global chrome, indexedDB, Response, console, setTimeout, document, getComputedStyle */
 import assert from "node:assert/strict";
 import { readFile, mkdtemp, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -111,6 +111,17 @@ async function snapshot(page, name) {
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     assert.equal(await page.locator("main.popup-shell").count(), 1);
+    const layout = await page.evaluate(() => {
+      const shell = document.querySelector("main.popup-shell");
+      return {
+        headerTop: shell.querySelector(":scope > header").getBoundingClientRect().top - shell.getBoundingClientRect().top,
+        padding: parseFloat(getComputedStyle(shell).paddingTop),
+        // Only meaningful while the content is shorter than Chrome's 600px popup limit.
+        overflow: shell.scrollHeight < 600 ? shell.scrollHeight - shell.clientHeight : 0,
+      };
+    });
+    assert.equal(layout.headerTop, layout.padding, `${name}: nothing may push the header down`);
+    assert.equal(layout.overflow, 0, `${name}: a short popup must not scroll`);
     await page.locator("main.popup-shell").screenshot({ path: `.scratch/popup-refresh/${name}-${colorScheme}.png` });
   }
 }
