@@ -181,9 +181,7 @@ try {
     assert.equal(await dialog.locator("[data-slot=dialog-description]").count(), 0, "没有说明文字");
     assert.equal(await dialog.getByText(/像平时一样登录/).count(), 0);
     for (const name of ["取消", "登录完成"]) assert.equal((await dialog.getByRole("button", { name, exact: true }).textContent()).trim(), "", "按钮只有图标");
-    assert.equal(await dialog.getByRole("textbox").count(), 0, "默认没有输入框");
-    await dialog.getByRole("button", { name: "输入文字", exact: true }).click();
-    await dialog.getByRole("textbox", { name: "要输入到远程浏览器的文字" }).waitFor();
+    assert.equal(await dialog.getByRole("textbox").count(), 0, "没有单独的输入框，直接在画面里粘贴");
     await page.screenshot({ path: join(output, "login-dialog.png") });
     await runAxe(page, "登录弹窗无障碍检查");
     await context.close();

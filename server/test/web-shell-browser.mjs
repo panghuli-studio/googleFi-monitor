@@ -104,7 +104,7 @@ try {
     Object.assign(state, { accounts: [], cards: [], incidents: [] });
     await page.goto(origin);
     const dialog = page.getByRole("dialog");
-    await dialog.getByText("登录成功后自动完成").waitFor();
+    await dialog.getByRole("heading", { name: "登录 Google" }).waitFor();
     // The remote screen holds keyboard focus, so Escape goes to it; the cancel button is how the dialog is closed.
     await dialog.getByRole("button", { name: "取消" }).click();
     await dialog.waitFor({ state: "detached" });
@@ -117,7 +117,7 @@ try {
     await page.getByRole("button", { name: "重新登录", exact: true }).waitFor();
     assert.equal(await dialog.count(), 0, "登录失效不自动弹窗");
     await page.getByRole("button", { name: "重新登录", exact: true }).click();
-    await dialog.getByText("登录成功后自动完成").waitFor();
+    await dialog.getByRole("heading", { name: "登录 Google" }).waitFor();
     assert.equal(finished, 0);
     signedIn = true;
     await dialog.waitFor({ state: "detached" });
