@@ -73,8 +73,18 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
   return { ok: failed.length === 0, error: failed.length ? failed.map((r) => r.error).join("；") : undefined, cards: results.reduce((n, r) => n + (r.cards ?? 0), 0) };
 }
 
-/** Samples, the threshold events they produce and admin incidents are written in one transaction (outbox); sending happens elsewhere. */
+// In memory on purpose: a restarted process is not collecting anything.
+const inFlight = new WeakMap<DB, Set<string>>();
+export const isCollecting = (db: DB, accountId: string) => inFlight.get(db)?.has(accountId) ?? false;
+
 export async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }): Promise<RoundResult> {
+  const running = inFlight.get(db) ?? new Set<string>();
+  inFlight.set(db, running.add(account.id));
+  try { return await readAndStore(db, fetcher, state, account, prefetched); } finally { running.delete(account.id); }
+}
+
+/** Samples, the threshold events they produce and admin incidents are written in one transaction (outbox); sending happens elsewhere. */
+async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }): Promise<RoundResult> {
   let accountId = account.id;
   const roundId = Number(db.prepare("INSERT INTO rounds (started_at, account_id) VALUES (?, ?)").run(now(), accountId).lastInsertRowid);
   const finish = (ok: boolean, error?: string) =>
