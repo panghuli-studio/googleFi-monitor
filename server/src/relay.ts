@@ -31,6 +31,13 @@ export function issueRelayPairing(db: DB, at = now()): RelayPairing {
   return { code, expiresAt: at + PAIRING_TTL };
 }
 
+/** A client credential alone: hosting reads the server with it and needs no bot. */
+export function createRelayClient(db: DB, name: string): { clientId: string; token: string } {
+  const clientId = secret(12), token = secret(32);
+  db.prepare("INSERT INTO relay_clients (id, token_hash, name) VALUES (?, ?, ?)").run(clientId, hash(token), name.trim());
+  return { clientId, token };
+}
+
 export function relayState(db: DB, clientId: string, at = now()): RelayState {
   const client = db.prepare("SELECT last_synced_at FROM relay_clients WHERE id = ?").get(clientId) as { last_synced_at: number | null };
   const rows = db.prepare(`SELECT c.contact_key, c.chat_id, c.connected_at, c.telegram_username,
@@ -76,10 +83,8 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
     const paired = db.transaction(() => {
       const code = db.prepare("SELECT expires_at, used_at FROM relay_pairings WHERE code_hash = ?").get(hash(body.code as string)) as { expires_at: number; used_at: number | null } | undefined;
       if (!code || code.used_at !== null || code.expires_at <= now()) return null;
-      const clientId = secret(12), token = secret(32);
       db.prepare("UPDATE relay_pairings SET used_at = ? WHERE code_hash = ?").run(now(), hash(body.code as string));
-      db.prepare("INSERT INTO relay_clients (id, token_hash, name) VALUES (?, ?, ?)").run(clientId, hash(token), (body.name as string).trim());
-      return { clientId, token, botUsername: bot };
+      return { ...createRelayClient(db, body.name as string), botUsername: bot };
     })();
     return paired ? c.json(paired) : c.json({ error: "配对码无效、已使用或已过期，请重新生成" }, 400);
   });

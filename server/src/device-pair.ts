@@ -4,7 +4,7 @@ import type { Auth } from "./auth.ts";
 import type { DB } from "./db.ts";
 import { setHostingEnabled } from "./hosting.ts";
 import { PairError, PairRequests } from "./platform-pair.ts";
-import { createRelayApi, issueRelayPairing } from "./relay.ts";
+import { createRelayClient } from "./relay.ts";
 
 /**
  * The extension asks for a connection, the signed-in admin compares the four-digit code on the website and approves.
@@ -47,13 +47,10 @@ export function mountDevicePairing(app: Hono, db: DB, auth: Auth, onPaired: () =
       const session = await sessionId(c);
       const request = pairs.begin(c.req.param("id")!, session, await c.req.json().catch(() => null) as { code?: unknown; confirmed?: unknown } | null, approve);
       if (!approve) { pairs.deny(request); return c.json({ ok: true, status: "denied" }); }
-      let code: string;
-      try { code = issueRelayPairing(db).code; } catch { return c.json({ error: "请先在这台服务器上设置 Telegram 机器人" }, 409); }
-      const response = await createRelayApi(db).request("/pair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, name: request.label }) });
-      if (!response.ok) return c.json({ error: "无法创建插件连接，请重试" }, 409);
+      const credential = createRelayClient(db, request.label);
       // Approving a plugin is the only switch for hosting: there is no separate one on the website.
       setHostingEnabled(db, true);
-      pairs.approve(request, await response.json() as { token: string; clientId: string; botUsername: string });
+      pairs.approve(request, credential);
       void onPaired();
       return c.json({ ok: true, status: "approved" });
     } catch (e) { return fail(c, e); }
