@@ -165,3 +165,39 @@ test("usage is collected on schedule without any Telegram setup", async () => {
   assert.deepEqual(buildState(svc).readiness.missing, []);
   db.close();
 });
+
+function unreachableTelegram() {
+  const waiting: (() => void)[] = [];
+  const request = (async () => { await new Promise<void>((resolve) => waiting.push(resolve)); throw new TypeError("unreachable"); }) as typeof fetch;
+  return { request, waiting };
+}
+
+async function setupWithTelegram() {
+  const db = await openPortableDb();
+  const telegram = unreachableTelegram();
+  const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
+    async accountFetcher() { return { html: FIXTURE, finalUrl: "https://fi.google.com/account", status: 200, storageState: { cookies: [], origins: [] } }; },
+    telegramFetch: telegram.request,
+  });
+  await svc.useAccount(0);
+  setSetting(db, "telegram_token", "123456:ABCDEFGHIJKLMNOPQRSTUVWX");
+  return { db, svc, telegram };
+}
+
+test("the popup check answers without waiting for an unreachable Telegram", async () => {
+  const { db, svc } = await setupWithTelegram();
+  const flow = new LoginFlow(svc, { async open() { return {}; }, async returnTo() {} });
+  const result = await Promise.race([flow.detect([]), new Promise((resolve) => setTimeout(resolve, 1000, "still waiting"))]);
+  assert.deepEqual(result, { connected: true });
+  db.close();
+});
+
+test("overlapping Telegram syncs share one request instead of queueing", async () => {
+  const { db, svc, telegram } = await setupWithTelegram();
+  const syncs = Array.from({ length: 5 }, () => svc.syncTelegram());
+  while (!telegram.waiting.length) await new Promise((resolve) => setImmediate(resolve));
+  telegram.waiting.shift()!();
+  await Promise.race([Promise.all(syncs), new Promise((_, reject) => setTimeout(reject, 1000, new Error("a second request was queued")))]);
+  assert.equal(telegram.waiting.length, 0);
+  db.close();
+});

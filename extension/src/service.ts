@@ -111,13 +111,18 @@ export class BrowserMonitor implements ApiService {
     return result;
   }
 
-  async collectAutomatic(accountId?: string) {
+  /** `waitForDelivery: false` is for a caller with a user waiting: Telegram may take its full timeout. */
+  async collectAutomatic(accountId?: string, { waitForDelivery = true } = {}) {
     const result = await this.exclusive(() => {
       const ids = this.localActive() ? dueAccountIds(this.db, now(), accountId) : [];
       return ids.length ? collectRound(this.db, this.fetcher, this.loginStorageState(), ids) : Promise.resolve({ ok: true, cards: 0 });
     });
     await this.schedule();
-    if (this.localActive()) { await this.syncTelegram(); await this.flush(); }
+    if (this.localActive()) {
+      const delivery = this.syncTelegram().then(() => this.flush());
+      if (waitForDelivery) await delivery;
+      else void delivery.catch((error) => console.error("Notification delivery failed", error));
+    }
     return result;
   }
 
@@ -182,10 +187,16 @@ export class BrowserMonitor implements ApiService {
     await this.flush();
   }
 
+  private telegramSyncing: Promise<void> | null = null;
+
+  /** Every state poll asks for this, so overlapping calls share one request: queued 15 s timeouts would pile up. */
   async syncTelegram() {
     if (this.hosting.enabled()) return;
-    await this.telegramTask(() => this.telegram.sync());
-    await this.schedule();
+    this.telegramSyncing ??= (async () => {
+      await this.telegramTask(() => this.telegram.sync());
+      await this.schedule();
+    })().finally(() => { this.telegramSyncing = null; });
+    return this.telegramSyncing;
   }
 
   private async telegramTask(task: () => Promise<void>, propagate = false) {
