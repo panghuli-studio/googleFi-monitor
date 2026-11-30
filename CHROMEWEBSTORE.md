@@ -1,6 +1,6 @@
 # Chrome Web Store — Usage Monitor for Google Fi™
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-01
 
 本文是上架资料草稿，对应自建版：扩展单独使用，或连接用户自己部署的服务器。没有官方托管。需要发布者决定的事项见“提交前需发布者决定”。
 
@@ -62,7 +62,10 @@ The developer runs no server and receives no data. Manual data-only SIM disconne
 | `events.png` | 提醒记录：阈值、限额、登录失效与恢复、新账期 |
 | `hosting.png` | 连接自建服务器：在服务器网页上核对 4 位代码 |
 
-图标可沿用。宣传图 `marquee-1400x560.png`、`promo-small-440x280.png` 上的文字仍是旧名「Google Fi Monitor」，提交前需按新名称重做。
+| `marquee-1400x560.png` | 大型宣传图：扩展图标、产品名 Usage Monitor for Google Fi™、一句话卖点和示意用量条 |
+| `promo-small-440x280.png` | 小型宣传图：扩展图标、产品名（两行）和一句话卖点 |
+
+图标可沿用。两张宣传图由 `npm run store:promo`（`scripts/store-promo.mjs`）用 Playwright 渲染 HTML 生成，不需要构建扩展；改名或改文案时改脚本后重跑。按 Chrome 品牌规定，产品名带 ™，图上不出现 Google 的 logo 或仿冒 Google 的视觉。脚本发现文字贴边或超出画布时报错退出；字体取系统字体（macOS 上为 PingFang SC 与系统西文字体），换系统生成时字形会略有不同，生成后逐张看图。
 
 ## Permissions Justification
 
@@ -141,7 +144,6 @@ The developer runs no server and receives no data. Manual data-only SIM disconne
 
 ## 提交前剩余工作
 
-- 按新名称重做宣传图（`marquee-1400x560.png`、`promo-small-440x280.png`）。
 - 在实际安装的 Chrome 中验收，含服务器地址授权弹窗。
 - 用最终合并提交重新构建并打包：`npm --workspace extension run zip`。
 - 登录开发者后台上传、填写权限理由与数据披露、提交审核；上传和提交由发布者本人操作。
