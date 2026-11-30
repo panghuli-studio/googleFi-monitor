@@ -1,0 +1,35 @@
+name: Self-host
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - compose.yaml
+      - README.md
+      - README.zh-CN.md
+      - server/**
+      - web/**
+      - package.json
+      - package-lock.json
+      - scripts/selfhost-smoke.sh
+      - .github/workflows/selfhost.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: selfhost-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Public repositories must run on hosted runners: fork pull requests execute code from outside.
+jobs:
+  quickstart:
+    name: README quick start (docker compose)
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","Linux","X64","panghuli-lxd"]' || '"ubuntu-latest"') }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/selfhost-smoke.sh
