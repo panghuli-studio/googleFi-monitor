@@ -74,8 +74,8 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const cardBar = (c) => `<div class="bar ${level(c) === "ok" ? "" : level(c)}" role="progressbar" aria-valuenow="${Math.min(pct(c), 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(c.name)}（${t("card.warnAt", { w: c.warn })}）"><i style="width:${Math.min(pct(c), 100)}%;--warn:${c.warn}%;background-size:${Math.min(pct(c), 100) > 0 ? 10000 / Math.min(pct(c), 100) : 100}% 100%"></i><b class="tick" style="left:${c.warn}%" aria-hidden="true"></b></div>`;
   const sev = (c) => ({ ok: 0, warn: 1, bad: 2 })[level(c)];
-  const sorted = (acct) => cards(acct).sort((a, b) => sev(b) - sev(a) || b.used / b.limit - a.used / a.limit);
-  const noContact = () => cards().filter((c) => c.role === "data" && !c.contact && c.alerts !== false);
+  const sorted = (acct) => cards(acct).filter((c) => !c.disconnected).sort((a, b) => sev(b) - sev(a) || b.used / b.limit - a.used / a.limit);
+  const noContact = () => cards().filter((c) => c.role === "data" && !c.disconnected && !c.contact && c.alerts !== false);
   const badge = () => {
     const h = S.get("health");
     if (!S.running()) return S.get("setup") === "checking" ? null : { text: "!", cls: "bad" };

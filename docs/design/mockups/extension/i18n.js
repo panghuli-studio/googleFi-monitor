@@ -95,7 +95,6 @@ window.I = {
   "usage.dc.t": "断开 {name}？",
   "usage.dc.b": "断开连接功能待实现，当前确认操作不会改变此卡的连接状态。",
   "usage.dc.go": "确认断开",
-  "usage.dc.done": "已断开",
   "usage.nocontact": "{n} 张卡联系人未知",
   "contacts.waiting": "等待对方点开始",
   "set.s1.checking": "正在检查登录状态…",
