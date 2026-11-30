@@ -363,10 +363,11 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     return c.json({ ok: true });
   });
 
-  app.post("/api/accounts/:id/link-contacts", (c) => {
+  app.post("/api/accounts/:id/link-contacts", async (c) => {
     const id = c.req.param("id");
     if (!hasAccount(db, id) || id === UNBOUND_ACCOUNT) return c.json({ error: "账号不存在" }, 404);
-    linkContactsFromNames(db, id);
+    const { cardId } = await c.req.json().catch(() => ({})) as { cardId?: unknown };
+    linkContactsFromNames(db, id, typeof cardId === "string" ? cardId : undefined);
     return c.json({ ok: true });
   });
 
