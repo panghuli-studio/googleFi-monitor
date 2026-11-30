@@ -49,10 +49,11 @@ Each collection loads `https://fi.google.com/account` once per account and parse
 
 Requires Docker with Compose.
 
+<!-- CI runs these steps through scripts/selfhost-smoke.sh; change the script together with this section. -->
 ```bash
 git clone https://github.com/panghuli-studio/googleFi-monitor.git
 cd googleFi-monitor
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose exec googlefi-monitor cat /data/admin-password
 ```
 
