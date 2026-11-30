@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { LoginRequiredError, parseAccountHtml, StructureError } from "../src/parser.ts";
-import { CYCLE_END, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, MAIN, REMOVED_ENTRY, variant, withRemoved, withUsage } from "./helpers.ts";
+import { CYCLE_END, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, devicesSectionEntry, MAIN, variant, withRemoved, withUsage } from "./helpers.ts";
 
 const FAMILY = readFileSync(new URL("./fixtures/account-family-2026-11.html", import.meta.url), "utf8");
 const NEW_START = 1795593600;
@@ -105,13 +105,15 @@ test("removed devices are counted without becoming cards or breaking the strict 
   const parsed = parseAccountHtml(page);
   assert.equal(parsed.removedDevices, 2);
   assert.deepEqual(parsed.cards.map((c) => c.fiDeviceId), [MAIN, DATA_A, DATA_B]);
-  // The placeholder has been seen in a different nesting too; only the label in an entry without an ID matters.
-  const flat = variant((text) => {
+});
+
+test("removed entries count only in a section that also lists devices", () => {
+  const stray = variant((text) => {
     const d = JSON.parse(text);
-    d["3"][27][4][0][1][5][1].push([null, null, null, REMOVED_ENTRY[1]![1], null, null, null, [null, 3, 0, "100000000009"]]);
+    d["3"][27].push([devicesSectionEntry("(Removed device)", "Inactive")]);
     return JSON.stringify(d);
   });
-  assert.equal(parseAccountHtml(flat).removedDevices, 1);
+  assert.equal(parseAccountHtml(stray).removedDevices, 0);
 });
 
 test("sums the daily Device series as the cycle usage", () => {
