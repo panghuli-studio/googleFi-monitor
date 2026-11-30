@@ -1,0 +1,71 @@
+import { extractPageData, parseAccountIdentity } from "./parser.ts";
+import type { ActionResult, DisconnectTarget } from "./card-actions.ts";
+
+export interface FiDisconnectRequest {
+  url: string;
+  body: string;
+  pageToken: string;
+}
+
+function* arrays(value: unknown): Generator<unknown[]> {
+  if (Array.isArray(value)) {
+    yield value;
+    for (const item of value) yield* arrays(item);
+  } else if (value && typeof value === "object") {
+    for (const item of Object.values(value)) yield* arrays(item);
+  }
+}
+
+function at(value: unknown, ...path: number[]): unknown {
+  for (const index of path) {
+    if (!Array.isArray(value)) return undefined;
+    value = value[index];
+  }
+  return value;
+}
+
+export function prepareFiDisconnect(html: string, target: DisconnectTarget): FiDisconnectRequest {
+  const parsed = parseAccountIdentity(html, "https://fi.google.com/account");
+  const card = parsed.cards.find((c) => c.fiDeviceId === target.fiDeviceId);
+  if (parsed.accountId !== target.accountId || !card || card.role !== "data_only" || card.statusText !== "Active") throw new Error("无法核对副卡的已连接状态");
+  const data = extractPageData(html);
+  const rpcAccount = at(data["3"], 8, 1, 1);
+  if (typeof rpcAccount !== "string" || !rpcAccount) throw new Error("账户页缺少断开请求的账号选择信息");
+  const details = [...arrays(data)].filter((node) => node.length === 2 && node[0] === target.fiDeviceId && at(node, 1, 0, 1) === "Device details");
+  if (details.length !== 1) throw new Error("无法唯一确认副卡详情");
+  const controls = [...arrays(details[0][1])].filter((node) => at(node, 0, 1) === "Disconnect from Fi network");
+  if (controls.length !== 1) throw new Error("无法唯一确认副卡断开操作");
+  const confirmations = [...arrays(controls[0])].filter((node) => at(node, 0, 1) === "Yes, disconnect");
+  const action = confirmations.length === 1 ? at(confirmations[0], 10, 4, 0) : undefined;
+  const encodedToken = html.match(/"NF1pM"\s*:\s*("(?:\\.|[^"\\])*")/)?.[1];
+  const pageToken: unknown = encodedToken ? JSON.parse(encodedToken) : null;
+  if (typeof action !== "string" || !action || typeof pageToken !== "string" || !pageToken) throw new Error("账户页没有可验证的断开凭据");
+  if (target.authuser !== null && (!Number.isInteger(target.authuser) || target.authuser < 0 || target.authuser > 99)) throw new Error("Google 账号序号无效");
+  const url = new URL("https://fi.google.com/xhr/c5eExd");
+  // Fi's RPC selector differs from the account identity stored against the devices.
+  url.searchParams.set("id", rpcAccount);
+  url.searchParams.set("pli", "1");
+  if (target.authuser !== null) url.searchParams.set("authuser", String(target.authuser));
+  url.searchParams.set("rt", "j");
+  return { url: url.href, body: JSON.stringify([null, null, action]), pageToken };
+}
+
+export type FiDisconnectTransport = (request: FiDisconnectRequest) => Promise<{ status: number }>;
+
+export class RealFiClient {
+  readonly available = true;
+  private readonly send: FiDisconnectTransport;
+
+  constructor(send: FiDisconnectTransport) { this.send = send; }
+
+  async disconnect(target: DisconnectTarget, page: { html: string }): Promise<ActionResult> {
+    let request: FiDisconnectRequest;
+    try { request = prepareFiDisconnect(page.html, target); }
+    catch { return { outcome: "failed", message: "无法验证断开凭据，未发送请求" }; }
+    try {
+      const { status } = await this.send(request);
+      if ([400, 401, 403, 404].includes(status)) return { outcome: "failed", message: `Google Fi 拒绝请求（HTTP ${status}）` };
+      return { outcome: "unknown", message: `Google Fi 返回 HTTP ${status}，需核对账户页` };
+    } catch { return { outcome: "unknown", message: "断开请求未能确认，请核对账户页" }; }
+  }
+}

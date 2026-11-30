@@ -1,9 +1,10 @@
+import { RealFiClient, type FiCardActionClient } from "../../server/src/card-actions.ts";
 import { Mutex } from "async-mutex";
 import type { ApiService } from "../../server/src/api-core.ts";
 import { collectAccount, collectRound, type PageFetcher } from "../../server/src/collector.ts";
 import { closeIncident, openIncident, reevaluateAll } from "../../server/src/events.ts";
 import { flushOutbox, type Sender } from "../../server/src/notifier.ts";
-import { LoginRequiredError, parseAccountHtml } from "../../server/src/parser.ts";
+import { LoginRequiredError, parseAccountIdentity } from "../../server/src/parser.ts";
 import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "../../server/src/account-schedule.ts";
 import { getSetting, telegramEnabled, listAccounts, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
 import type { PortableDatabase } from "./database.ts";
@@ -39,12 +40,18 @@ export class BrowserMonitor implements ApiService {
   readonly sender: Sender;
   readonly db: PortableDatabase;
   readonly host: MonitorHost;
+  readonly cardActions: FiCardActionClient;
   private readonly accountFetcher: (authuser: number, timeout: number) => Promise<FetchResult>;
 
-  constructor(db: PortableDatabase, host: MonitorHost, deps: { environment?: BuildEnvironment; fetcher?: PageFetcher; sender?: Sender; telegramFetch?: typeof fetch; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
+  constructor(db: PortableDatabase, host: MonitorHost, deps: { cardActions?: FiCardActionClient; environment?: BuildEnvironment; fetcher?: PageFetcher; sender?: Sender; telegramFetch?: typeof fetch; accountFetcher?: (authuser: number, timeout: number) => Promise<FetchResult> } = {}) {
     this.db = db;
     this.environment = deps.environment;
     this.host = host;
+    this.cardActions = deps.cardActions ?? new RealFiClient(async (request) => {
+      if (!this.localActive()) throw new Error("托管模式已暂停本机操作");
+      const response = await fetch(request.url, { method: "POST", credentials: "include", redirect: "error", headers: { "Content-Type": "application/json", "X-Fi-PageToken": request.pageToken }, body: request.body, signal: AbortSignal.timeout(30_000) });
+      return { status: response.status };
+    });
     this.accountFetcher = deps.accountFetcher ?? ((authuser, timeout) => this.fetchPage(authuser, timeout));
     this.fetcher = async (state, timeout, authuser) => {
       if (!this.localActive()) throw new Error("托管模式已暂停本机采集");
@@ -70,23 +77,22 @@ export class BrowserMonitor implements ApiService {
 
   async useAccount(authuser: number) {
     if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw new Error("账号序号必须为 0–99 的整数");
-    const cards = await this.exclusive(async () => {
+    const verified = await this.exclusive(async () => {
       if (!this.localActive()) throw new Error("托管模式已暂停本机采集");
       const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
-      const parsed = parseAccountHtml(page.html, page.finalUrl);
+      const parsed = parseAccountIdentity(page.html, page.finalUrl);
       registerAccount(this.db, parsed.accountId, authuser);
       setSetting(this.db, "storage_state", JSON.stringify(browserState));
       setLoginOk(this.db, true, parsed.accountId);
       closeIncident(this.db, "login", parsed.accountId, "浏览器登录态校验成功。");
       const account = listAccounts(this.db).find((account) => account.id === parsed.accountId)!;
       // Login validation already fetched this page; synchronizing must not issue a second account GET.
-      const result = await collectAccount(this.db, this.fetcher, browserState, account, { parsed, fetched: page });
-      if (!result.ok) throw new Error(result.error ?? "无法同步 Google Fi 卡片");
-      return parsed.cards.length;
+      const result = await collectAccount(this.db, async () => page, browserState, account);
+      return { cards: parsed.cards.length, collectionOk: result.ok };
     });
     await this.schedule();
     void this.telegramTask(() => this.telegram.sync());
-    return { ok: true, cards };
+    return { ok: true, ...verified };
   }
 
   loginStorageState() { return getSetting(this.db, "storage_state") ? browserState : null; }

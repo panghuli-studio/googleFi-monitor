@@ -8,6 +8,7 @@ import { TelegramStep } from "@/components/telegram-step"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { IconButton, IconTip } from "@/components/icon-tip"
@@ -54,10 +55,25 @@ export function SettingsTab({ state, refresh, telegramError }: {
       )}
 
       {!state.hosting?.enabled && <UsageIntervalForm key={state.intervalHours} state={state} refresh={refresh} />}
+      {!state.hosting?.enabled && state.cardControl?.available && <CardDisconnectSetting state={state} refresh={refresh} />}
 
       <Dialog open={setupOpen} onOpenChange={setSetupOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>连接 Telegram</DialogTitle></DialogHeader><TelegramStep state={state} refresh={refresh} /></DialogContent></Dialog>
     </div>
   )
+}
+
+function CardDisconnectSetting({ state, refresh }: { state: AppState; refresh: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const change = async (enabled: boolean) => {
+    setBusy(true)
+    try { await api("/api/card-control", { method: "PUT", body: { enabled } }); refresh() }
+    catch (error) { toast.error(error instanceof Error ? error.message : "无法保存设置") }
+    finally { setBusy(false) }
+  }
+  return <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
+    <div className="flex items-center justify-between gap-4"><Label htmlFor="manual-disconnect">允许手动断开副卡</Label><Switch id="manual-disconnect" checked={state.cardControl.enabled} disabled={busy} onCheckedChange={(enabled) => void change(enabled)} /></div>
+    <p className="text-sm text-muted-foreground">每次断开都需确认。自动断开尚未开放。</p>
+  </section>
 }
 
 type IntervalUnit = "minute" | "hour"
