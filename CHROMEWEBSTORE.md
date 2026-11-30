@@ -52,7 +52,17 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 ## Graphics & Assets
 
-素材位于 `docs/store/assets/`。**现有的 `pairing.png`、`contacts.png`、`events.png`、`hosting.png` 拍自已停用的官方平台，提交前必须重拍**；按旧平台编写的截图脚本已删除，重拍前需另写（#104）。图标与宣传图可沿用。
+素材位于 `docs/store/assets/`。截图均为 1280×800，拍自生产构建的扩展设置页，数据全部是虚构示例（不含真实账号、号码、设备、Telegram 用户或域名）。`npm run store:screenshots` 先构建生产包，再运行 `scripts/store-screenshots.mjs` 重新生成，界面改动后重跑即可。
+
+| 文件 | 内容 |
+|---|---|
+| `overview.png` | 概览：逐卡用量、限额与提醒阈值、联系人、Telegram 通知已开启 |
+| `overview-dark.png` | 概览的深色主题 |
+| `contacts.png` | 联系人：Telegram 用户名与各自负责的卡 |
+| `events.png` | 提醒记录：阈值、限额、登录失效与恢复、新账期 |
+| `hosting.png` | 连接自建服务器：在服务器网页上核对 4 位代码 |
+
+图标可沿用。宣传图 `marquee-1400x560.png`、`promo-small-440x280.png` 上的文字仍是旧名「Google Fi Monitor」，提交前需按新名称重做。
 
 ## Permissions Justification
 
@@ -129,7 +139,7 @@ The developer runs no server and receives no data. Disconnecting a SIM is not av
 
 ## 提交前剩余工作
 
-- 重拍商店截图。
+- 按新名称重做宣传图（`marquee-1400x560.png`、`promo-small-440x280.png`）。
 - 在实际安装的 Chrome 中验收，含服务器地址授权弹窗。
 - 用最终合并提交重新构建并打包：`npm --workspace extension run zip`。
 - 登录开发者后台上传、填写权限理由与数据披露、提交审核；上传和提交由发布者本人操作。
