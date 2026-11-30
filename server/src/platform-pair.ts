@@ -13,7 +13,7 @@ interface PairRequest {
   expiresAt: number;
   owner: string | null;
   status: PairStatus;
-  credential?: { token: string; clientId: string; botUsername: string };
+  credential?: { token: string; clientId: string; botUsername?: string };
 }
 
 export class PairError extends Error {
