@@ -111,12 +111,14 @@ test("a verified username cannot be overwritten or cleared; resending it unchang
   assert.deepEqual(source(db, "c1"), { tg_id: "real_tg", tg_source: "verified" });
 });
 
-test("a later invite replaces a manual username with the verified one", () => {
+test("an invite redeemed by the typed account turns the manual username into a verified one", () => {
   const db = configuredDb();
   db.prepare("UPDATE contacts SET tg_id = 'typed_tg', tg_source = 'manual', chat_id = NULL WHERE key = 'c1'").run();
   const inv = issueInvite(db, "c1", T);
-  assert.equal(redeemInvite(db, inv.token, "777", T + 1, "real_tg").ok, true);
-  assert.deepEqual(source(db, "c1"), { tg_id: "real_tg", tg_source: "verified" });
+  assert.equal(redeemInvite(db, inv.token, "666", T + 1, "real_tg").ok, false);
+  assert.deepEqual(source(db, "c1"), { tg_id: "typed_tg", tg_source: "manual" });
+  assert.equal(redeemInvite(db, inv.token, "777", T + 2, "Typed_TG").ok, true);
+  assert.deepEqual(source(db, "c1"), { tg_id: "typed_tg", tg_source: "verified" });
 });
 
 test("saving the business config keeps the username and its source", () => {

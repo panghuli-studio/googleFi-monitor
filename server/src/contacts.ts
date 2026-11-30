@@ -144,7 +144,21 @@ export function verifiedTelegramUsername(username: string | null | undefined): s
   return name && /^[a-z][a-z0-9_]{4,31}$/.test(name) ? name : null;
 }
 
-export type RedeemResult = { ok: true; contactKey: string; name: string } | { ok: false; reason: "invalid" | "expired" | "used" };
+export type RedeemResult = { ok: true; contactKey: string; name: string } | { ok: false; reason: "invalid" | "expired" | "used" | "wrong_account" };
+
+/**
+ * A t.me link cannot be restricted to one person; /start is the first moment the sender is known. The recorded
+ * username wins over `tg-<id or username>` card names. With neither, whoever holds the link is accepted.
+ */
+function isIntendedAccount(db: DB, key: string, chatId: string, username: string | null): boolean {
+  const row = db.prepare("SELECT chat_id, tg_id, tg_source FROM contacts WHERE key = ?").get(key) as { chat_id: string | null; tg_id: string | null; tg_source: string | null };
+  // The same chat may have renamed itself since Telegram verified it.
+  if (row.tg_source === "verified" && row.chat_id === chatId) return true;
+  const expected = row.tg_id ? [row.tg_id] : (db.prepare("SELECT display_name FROM cards WHERE contact = ?").all(key) as { display_name: string }[])
+    .flatMap((card) => /\btg-([A-Za-z0-9_]{5,32})\b/i.exec(card.display_name)?.[1] ?? []);
+  // Digit-only ids are private chat ids.
+  return expected.length === 0 || expected.some((id) => (/^\d+$/.test(id) ? id === chatId : id.toLowerCase() === username));
+}
 
 /** Binds the chat to the invite's contact. Each token works once and only before it expires. */
 export function redeemInvite(db: DB, token: string, chatId: string, nowSec = now(), username?: string | null): RedeemResult {
@@ -157,9 +171,10 @@ export function redeemInvite(db: DB, token: string, chatId: string, nowSec = now
     if (row.expires_at <= nowSec) return { ok: false, reason: "expired" };
     const contact = db.prepare("SELECT name FROM contacts WHERE key = ?").get(row.contact_key) as { name: string } | undefined;
     if (!contact) return { ok: false, reason: "invalid" };
+    const tgId = verifiedTelegramUsername(username);
+    if (!isIntendedAccount(db, row.contact_key, chatId, tgId)) return { ok: false, reason: "wrong_account" };
     db.prepare("UPDATE invites SET used_at = ? WHERE token_hash = ?").run(nowSec, hashToken(token));
     db.prepare("UPDATE contacts SET chat_id = ?, connected_at = ? WHERE key = ?").run(chatId, nowSec, row.contact_key);
-    const tgId = verifiedTelegramUsername(username);
     if (tgId) db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'verified' WHERE key = ?").run(tgId, row.contact_key);
     closeIncident(db, "notify_failed", row.contact_key, `${contact.name} 已通过邀请链接重新接通。`);
     return { ok: true, contactKey: row.contact_key, name: contact.name };
