@@ -104,8 +104,6 @@ export const TIP_ITEMS = {
   // 以下键设计稿的 i18n.js 没有，实现时按实际界面补充，登记在 docs/design/deviations.md
   scan_cards: { icon: "scansearch", tip: "扫描卡片", desc: "扫描账号下的新卡" },
   login_done: { icon: "check", tip: "登录完成", desc: "在远程浏览器里登录后点这里" },
-  type_text: { icon: "keyboard", tip: "输入文字", desc: "向远程浏览器输入文字" },
-  send_text: { icon: "send", tip: "发送", desc: "把文字发到远程浏览器" },
   empty_contacts: { icon: "user", tip: "还没有联系人", desc: "联系人列表是空的" },
   alert_off_ro: { icon: "belloff", tip: "告警已关闭", desc: "这张卡已关闭告警", faq: "alert" },
   go_add: { icon: "plus", tip: "去添加联系人", desc: "去联系人页添加" },
@@ -143,4 +141,4 @@ export const TIP_ITEMS = {
 export type TipId = keyof typeof TIP_ITEMS
 
 /** 图标说明表按此顺序列出。 */
-export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "cards_n", "login_ok", "login_bad", "rec_on", "scan_on", "update", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards", "type_text"]
+export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "cards_n", "login_ok", "login_bad", "rec_on", "scan_on", "update", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]
