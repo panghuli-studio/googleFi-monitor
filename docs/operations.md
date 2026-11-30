@@ -174,7 +174,7 @@ sqlite3 "file:./googlefi-monitor-$(date +%F).db?immutable=1" 'PRAGMA integrity_c
 | `googlefi_outbox_oldest_due_age_seconds` | 已到发送时间仍未发出的最早一条已等待的秒数；没有积压为 0 |
 | `googlefi_outbox_messages_total{status}` / `googlefi_relay_messages_total{status}` | 通知发件箱、插件中继消息按状态统计 |
 | `googlefi_incidents_open{type}` | 未关闭的事件数，按事件类型 |
-| `googlefi_disconnected` / `googlefi_action_state{state}` | 前者表示已由官网状态确认断开的卡；手动动作结果见 `card_disconnect` 事件，自动断开仍未上线 |
+| `googlefi_disconnected` / `googlefi_action_state{state}` | 前者表示已断开的卡：手动断开后由官网状态确认，或采集时发现卡在 Google Fi 中已断开或移除；手动动作结果见 `card_disconnect` 事件，自动断开仍未上线 |
 
 没有管理员登录相关的指标；Google 登录态见 `googlefi_login_ok`。
 

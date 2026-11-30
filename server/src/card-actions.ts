@@ -1,5 +1,5 @@
 import type { PageFetcher } from "./collector.ts";
-import { parseAccountIdentity } from "./parser.ts";
+import { DISCONNECTED_STATUS_TEXTS, parseAccountIdentity } from "./parser.ts";
 import type { DB } from "./db.ts";
 import { insertEvent } from "./events.ts";
 import type { StorageState } from "./storage-state.ts";
@@ -124,7 +124,7 @@ async function observe(deps: CardActionDeps, card: CardRow, authuser: number | n
     if (pc.role !== "data_only") return { kind: "unverifiable", reason: "卡类型与配置不符" };
     if (pc.statusText === null) return { kind: "unverifiable", reason: "账户页没有这张卡的状态字段" };
     if (pc.statusText === CONNECTED_STATUS_TEXT) return { kind: "connected", html: fetched.html, cardIds: parsed.cards.map((c) => c.fiDeviceId) };
-    if (pc.statusText === "Inactive" || pc.statusText === "Disconnected") return { kind: "changed", text: pc.statusText };
+    if (DISCONNECTED_STATUS_TEXTS.has(pc.statusText)) return { kind: "changed", text: pc.statusText };
     return { kind: "unverifiable", reason: "账户页未显示可确认的断开状态" };
   } catch (err) {
     return { kind: "unverifiable", reason: err instanceof Error ? err.message : "读取失败" };
