@@ -11,6 +11,7 @@ import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setAuthuser, setLoginOk, setSetting } from "../src/store.ts";
 import { ACCOUNT, bindChats, configuredDb, fakeFetcher, FIXTURE, GiB, MAIN, DATA_A, DATA_B, variant, withUsage } from "./helpers.ts";
+import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 
 async function mockFi(worker, pages) {
   await worker.evaluate((pages) => {
@@ -81,9 +82,11 @@ db.close();
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
     const id = new URL(worker.url()).host;
     const readyPage = await context.newPage();
+    await cutOffFi(worker);
     await readyPage.goto(`chrome-extension://${id}/options.html`);
     await readyPage.getByRole("heading", { name: "概览", exact: true }).waitFor();
     assert.equal((await readyPage.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).status, 200);
+    await settleFiCheck(readyPage);
     await readyPage.close();
   await mockFi(worker, { "1": FIXTURE });
   const fi = await context.newPage();
@@ -125,35 +128,18 @@ db.close();
   }
 }
 {
-  // 弹窗只检测到期的账号，且未接通 Telegram 的账号不算就绪：关闭通知并把后台时钟拨过一个采集周期，登录过期才会被读到。
+  // 状态正常的账号只在到期时读取，把后台时钟拨过一个采集周期，登录过期才会被读到。
   const expiredProfile = await mkdtemp(join(tmpdir(), "googlefi-expired-session-test-"));
-  let context = await launch(expiredProfile);
+  const context = await launch(expiredProfile);
   try {
-    let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
     const id = new URL(worker.url()).host;
     const initPage = await context.newPage();
+    await cutOffFi(worker);
     await initPage.goto(`chrome-extension://${id}/options.html`);
     await initPage.getByRole("heading", { name: "概览", exact: true }).waitFor();
+    await settleFiCheck(initPage);
     await initPage.close();
-    const quiet = await openPortableDb();
-    setSetting(quiet, "telegram_enabled", "0");
-    const quietBytes = Array.from(quiet.export());
-    quiet.close();
-    await worker.evaluate(async (data) => {
-      await new Promise((resolve, reject) => {
-        const request = indexedDB.open("keyval-store");
-        request.onsuccess = () => {
-          const transaction = request.result.transaction("keyval", "readwrite");
-          transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
-          transaction.oncomplete = () => resolve(undefined);
-          transaction.onerror = () => reject(transaction.error);
-        };
-        request.onerror = () => reject(request.error);
-      });
-    }, quietBytes);
-    await context.close();
-    context = await launch(expiredProfile);
-    worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
     await mockFi(worker, { "1": FIXTURE });
     const fi = await context.newPage();
     await fi.route("https://fi.google.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Fi test</title>" }));
@@ -169,12 +155,48 @@ db.close();
     });
     const expiredPopup = await context.newPage();
     await expiredPopup.goto(`chrome-extension://${id}/popup.html`);
-    await expiredPopup.getByRole("button", { name: "开始设置", exact: true }).waitFor();
-    await expiredPopup.close();
+    await expiredPopup.getByRole("button", { name: "重新登录 Google Fi", exact: true }).waitFor();
+    await expiredPopup.getByText("Data SIM A", { exact: true }).waitFor();
+    const opening = context.waitForEvent("page");
+    await expiredPopup.getByRole("button", { name: "重新登录 Google Fi", exact: true }).click();
+    const guided = await opening;
+    await guided.getByRole("dialog").getByRole("heading", { name: "连接 Google Fi", exact: true }).waitFor();
+    assert.equal(await guided.getByRole("dialog").getByRole("heading", { name: "开启通知", exact: true }).count(), 0);
+    await guided.close();
+    // Signed in again outside the extension: the next open must notice without waiting for the schedule.
+    await worker.evaluate(() => { globalThis.fiSessionExpired = false; });
+    const recovered = await context.newPage();
+    await recovered.goto(`chrome-extension://${id}/popup.html`);
+    await recovered.getByRole("button", { name: "立即更新", exact: true }).waitFor();
+    assert.equal(await recovered.getByRole("button", { name: /登录 Google Fi/ }).count(), 0);
+    await recovered.close();
     await fi.close();
   } finally {
     await context.close();
     await rm(expiredProfile, { recursive: true, force: true });
+  }
+}
+{
+  const signedOutProfile = await mkdtemp(join(tmpdir(), "googlefi-signed-out-test-"));
+  const context = await launch(signedOutProfile);
+  try {
+    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+    const id = new URL(worker.url()).host;
+    await mockFi(worker, { "0": FIXTURE });
+    await worker.evaluate(() => { globalThis.fiSessionExpired = true; });
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${id}/popup.html`);
+    const signIn = popup.getByRole("button", { name: "登录 Google Fi", exact: true });
+    await signIn.waitFor();
+    await popup.screenshot({ path: join(output, "popup-signed-out.png") });
+    const opening = context.waitForEvent("page");
+    await signIn.click();
+    const guided = await opening;
+    await guided.getByRole("dialog").getByRole("heading", { name: "连接 Google Fi", exact: true }).waitFor();
+    await guided.screenshot({ path: join(output, "options-sign-in.png") });
+  } finally {
+    await context.close();
+    await rm(signedOutProfile, { recursive: true, force: true });
   }
 }
 let context = await launch();

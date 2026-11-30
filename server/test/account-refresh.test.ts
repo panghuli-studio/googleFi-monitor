@@ -64,10 +64,14 @@ test("per-account deadlines use attempts, preserve different intervals, and supp
   db.close();
 });
 
-test("an unconnected main contact pauses only its own account", () => {
+test("an unconnected main contact pauses no account; two main cards pause only their own", () => {
   const db = configuredDb(); addSecond(db);
   db.prepare("UPDATE cards SET contact='c1' WHERE account_id=?").run(SECOND);
   db.prepare("UPDATE contacts SET chat_id=NULL WHERE key='c1'").run();
+  assert.deepEqual(dueAccountIds(db, now()), [ACCOUNT, SECOND]);
+  const config = loadConfig(db);
+  config.cards.push({ ...config.cards.find((card) => card.id === "main_second")!, id: "extra_main", fiDeviceId: "device-2000000000000000002", displayName: "Extra" });
+  saveConfig(db, config, currentVersion(db), { allowIncomplete: true });
   assert.deepEqual(dueAccountIds(db, now()), [ACCOUNT]);
   db.close();
 });

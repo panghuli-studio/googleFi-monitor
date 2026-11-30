@@ -1,6 +1,6 @@
 import type { DB } from "./db.ts";
 import { isStale } from "./rules.ts";
-import { deriveAdmins, getSetting, listAccounts, loadConfig, telegramEnabled, UNBOUND_ACCOUNT, validateConfig, type AccountRow, type CardRow } from "./store.ts";
+import { deriveAdmins, getSetting, listAccounts, loadConfig, MULTIPLE_MAINS, UNBOUND_ACCOUNT, validateConfig, type AccountRow, type CardRow } from "./store.ts";
 
 export const ACCOUNT_COLLECTION_INTERVALS = [15, 30, 60, 360] as const;
 
@@ -19,10 +19,7 @@ export function accountReadiness(db: DB, account: AccountRow) {
   const keys = new Set(cards.flatMap((card) => card.contact ? [card.contact] : []));
   const scoped = { ...config, cards, contacts: config.contacts.filter((contact) => keys.has(contact.key)), adminContacts: deriveAdmins(cards) };
   const errors = validateConfig(scoped);
-  if (telegramEnabled(db)) {
-    if (errors.adminContact) missing.push(errors.adminContact);
-    if (scoped.contacts.some((contact) => scoped.adminContacts.includes(contact.key) && !contact.chatId)) missing.push("主卡联系人尚未通过邀请链接接通 Telegram");
-  }
+  if (errors.adminContact === MULTIPLE_MAINS) missing.push(MULTIPLE_MAINS);
   if (Object.keys(errors).some((key) => key !== "adminContact" && !key.endsWith(".contact"))) missing.push("配置存在无效字段");
   return { ready: missing.length === 0, missing };
 }

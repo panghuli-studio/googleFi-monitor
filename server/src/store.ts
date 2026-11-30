@@ -327,6 +327,8 @@ export class VersionConflictError extends Error {
 
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
+export const MULTIPLE_MAINS = "账号下出现多张主卡，无法确定管理员，管理通知暂停";
+
 export function validateConfig(cfg: BusinessConfig): Record<string, string> {
   const errors: Record<string, string> = {};
   const contactKeys = new Set<string>();
@@ -337,7 +339,7 @@ export function validateConfig(cfg: BusinessConfig): Record<string, string> {
   });
   for (const accountId of new Set(cfg.cards.map((c) => c.accountId))) {
     const mains = cfg.cards.filter((c) => c.accountId === accountId && c.role === "main");
-    if (mains.length > 1) errors.adminContact = "账号下出现多张主卡，无法确定管理员，管理通知暂停";
+    if (mains.length > 1) errors.adminContact = MULTIPLE_MAINS;
     else if (mains.length === 1 && !mains[0].contact) errors.adminContact ??= "主卡必须选择联系人（主卡联系人即管理员）";
   }
   if (!finite(cfg.intervalHours) || cfg.intervalHours < 1 / 60 || cfg.intervalHours > 24 || cfg.intervalHours !== Math.round(cfg.intervalHours * 60) / 60) errors.intervalHours = "流量更新间隔须为 1–1440 分钟的整数";
@@ -453,7 +455,7 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
   })();
 }
 
-/** Monitoring runs only when the config is complete and a Google login is stored. */
+/** Notification setup is deliberately not a condition: collecting usage must work without Telegram. */
 export function configReadiness(db: DB): { ready: boolean; missing: string[] } {
   const missing: string[] = [];
   if (!getSetting(db, "storage_state")) missing.push("尚未登录 Google");
@@ -461,11 +463,7 @@ export function configReadiness(db: DB): { ready: boolean; missing: string[] } {
   const cfg = loadConfig(db);
   if (cfg.cards.length === 0) missing.push("没有卡");
   const errors = validateConfig(cfg);
-  if (telegramEnabled(db)) {
-    if (errors.adminContact) missing.push(errors.adminContact);
-    const admins = cfg.contacts.filter((c) => cfg.adminContacts.includes(c.key));
-    if (admins.some((a) => !a.chatId)) missing.push("主卡联系人尚未通过邀请链接接通 Telegram");
-  }
+  if (errors.adminContact === MULTIPLE_MAINS) missing.push(MULTIPLE_MAINS);
   if (Object.keys(errors).some((k) => k !== "adminContact" && !k.endsWith(".contact"))) missing.push("配置存在无效字段");
   return { ready: missing.length === 0, missing };
 }

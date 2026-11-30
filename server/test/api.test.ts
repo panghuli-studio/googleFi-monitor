@@ -41,7 +41,7 @@ test("first-run flow: scan, apply, contacts, save, then the state shows real car
   const applied = await call("POST", "/api/scan/apply", { baseVersion: 0, accountId: scan.accountId, cards: scan.cards });
   assert.equal(applied.status, 200);
   let state = (await (await call("GET", "/api/state")).json()) as { configVersion: number; readiness: { ready: boolean }; cards: { id: string; limitGb: number; contact: string | null }[] };
-  assert.equal(state.readiness.ready, false);
+  assert.equal(state.readiness.ready, true, "no Telegram setup is needed");
   assert.deepEqual(state.cards.map((c) => c.limitGb), [10, 10, 10, 10]);
   const switches = (state.cards as unknown as { role: string; autoDisconnect: boolean }[]).map((c) => [c.role, c.autoDisconnect]);
   assert.deepEqual(switches.sort(), [["data_only", true], ["data_only", true], ["data_only", true], ["main", false]]);

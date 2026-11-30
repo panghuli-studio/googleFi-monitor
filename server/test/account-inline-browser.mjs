@@ -9,6 +9,7 @@ import { runAxe } from "./axe.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setLoginOk, setSetting } from "../src/store.ts";
 import { bindChats, configuredDb } from "./helpers.ts";
+import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 
 const source = configuredDb();
 const db = await openPortableDb();
@@ -36,6 +37,8 @@ db.prepare("UPDATE contacts SET tg_id = 'owner_main' WHERE key = 'admin'").run()
 setSetting(db, "telegram_bot_username", "sample_bot");
 setSetting(db, "telegram_relay_url", "https://googlefi.tail000000.ts.net");
 setSetting(db, "telegram_relay_token", "test-client-credential");
+// Collected just now: opening the options page must not find the account due.
+db.prepare("INSERT INTO rounds (started_at, finished_at, account_id, ok) VALUES (?, ?, ?, 1)").run(Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000), "100000000001");
 const bytes = Array.from(db.export());
 source.close(); db.close();
 const profile = await mkdtemp(join(tmpdir(), "fi-account-inline-"));
@@ -48,8 +51,10 @@ try {
   let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
   const warm = await context.newPage();
+  await cutOffFi(worker);
   await warm.goto(`chrome-extension://${id}/options.html`);
   assert.equal((await warm.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).status, 200);
+  await settleFiCheck(warm);
   await warm.close();
   await worker.evaluate(async (bytes) => {
     await new Promise((resolve, reject) => {

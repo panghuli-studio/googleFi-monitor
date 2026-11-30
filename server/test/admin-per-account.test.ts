@@ -4,7 +4,7 @@ import { handleMessage } from "../src/bot.ts";
 import { MIGRATIONS, migrate, openDb } from "../src/db.ts";
 import { ensureMainContact } from "../src/contacts.ts";
 import { closeIncident, openIncident } from "../src/events.ts";
-import { adminContact, allAdminContacts, bindAccount, configReadiness, currentVersion, ensureAccount, loadConfig, saveConfig, UNBOUND_ACCOUNT } from "../src/store.ts";
+import { adminContact, allAdminContacts, bindAccount, configReadiness, currentVersion, ensureAccount, loadConfig, saveConfig, UNBOUND_ACCOUNT, validateConfig } from "../src/store.ts";
 import { ACCOUNT, configuredDb, outbox, updateConfig } from "./helpers.ts";
 
 const SECOND = "200000000002";
@@ -57,7 +57,8 @@ test("each account needs exactly one main card with a contact", () => {
   const cfg = loadConfig(db2);
   cfg.cards.find((x) => x.id === "main_x")!.contact = null;
   saveConfig(db2, cfg, currentVersion(db2), { allowIncomplete: true });
-  assert.ok(configReadiness(db2).missing.some((m) => m.includes("主卡必须选择联系人")));
+  assert.match(validateConfig(loadConfig(db2)).adminContact, /主卡必须选择联系人/);
+  assert.equal(configReadiness(db2).missing.some((m) => m.includes("联系人")), false);
 });
 
 test("the bot shows an admin only the cards of the accounts they administer", () => {
@@ -124,14 +125,11 @@ test("moving the main card to another connected contact moves the admin, the com
   assert.deepEqual(flags, { admin: false, c1: true, c2: false });
 });
 
-test("a main card moved to a contact without Telegram stops monitoring; the server rule stays strict", () => {
+test("a main card moved to a contact without Telegram does not stop monitoring", () => {
   const db = configuredDb();
-  assert.equal(configReadiness(db).missing.some((m) => m.includes("接通 Telegram")), false);
   updateConfig(db, (c) => {
     c.contacts.push({ key: "c3", name: "联系人 3", chatId: null });
     c.cards.find((x) => x.id === "main")!.contact = "c3";
   });
-  const r = configReadiness(db);
-  assert.equal(r.ready, false);
-  assert.ok(r.missing.some((m) => m.includes("接通 Telegram")));
+  assert.deepEqual(configReadiness(db), { ready: true, missing: [] });
 });

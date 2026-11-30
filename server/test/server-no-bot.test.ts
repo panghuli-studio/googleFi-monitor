@@ -30,12 +30,12 @@ test("the server is the Telegram center by default and reenables a database from
   assert.equal(getSetting(db, "telegram_enabled"), "1");
 });
 
-test("the shared server still reports incomplete Telegram onboarding before scheduling collection", async () => {
+test("the shared server collects before any Telegram onboarding", async () => {
   const { db, svc } = serverSetup();
   assert.equal((await svc.collectNow()).ok, true);
-  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM samples").get() as { n: number }).n, 0);
-  assert.equal(configReadiness(db).ready, false);
-  assert.ok(configReadiness(db).missing.some((reason) => /Telegram|联系人/.test(reason)));
+  assert.equal(configReadiness(db).ready, true);
+  assert.equal((await svc.collectNow()).ok, true);
+  assert.ok((db.prepare("SELECT COUNT(*) AS n FROM samples").get() as { n: number }).n > 0);
 });
 
 test("the server queues and sends its own web-account alerts through the shared bot", async () => {
