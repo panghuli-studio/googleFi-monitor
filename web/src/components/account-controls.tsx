@@ -1,8 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
+import { useState, useRef } from "react"
 import { toast } from "sonner"
-import { Undo2, LogIn, Pencil, ScanFace, ShieldAlert, ShieldCheck, UserCheck, UserPlus } from "lucide-react"
+import { Undo2, LogIn, Pencil, ScanFace, ShieldAlert, ShieldCheck, UserCheck, UserPlus, Trash2 } from "lucide-react"
 
 import { IconButton, IconTip } from "@/components/icon-tip"
 import { Button } from "@/components/ui/button"
@@ -161,6 +162,33 @@ export function IgnoredList({ state, refresh }: { state: AppState; refresh: () =
   )
 }
 
+
+export function AccountDelete({ account, name, refresh }: { account: AccountView; name: string; refresh: () => void }) {
+  const cancel = useRef<HTMLButtonElement>(null)
+  const remove = async () => {
+    try {
+      await api(`/api/accounts/${account.id}`, { method: "DELETE" })
+      refresh()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger render={<IconButton tip="acct_del" label={`删除账号 ${name}`} icon={<Trash2 className="size-[18px]" />} danger />} />
+      <AlertDialogContent initialFocus={cancel}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>删除 {name}？</AlertDialogTitle>
+          <AlertDialogDescription>它的卡、用量历史和提醒记录会一起删除，不能恢复。联系人保留。</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel ref={cancel}>取消</AlertDialogCancel>
+          <AlertDialogAction type="button" variant="destructive" onClick={() => void remove()}>删除账号</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
 
 export function DetectContactsToggle({ account, refresh }: { account: AccountView; refresh: () => void }) {
   const setFlag = useFlag(refresh)

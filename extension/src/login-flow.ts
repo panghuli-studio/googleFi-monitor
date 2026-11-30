@@ -1,3 +1,4 @@
+import { ACCOUNTS_REMOVED } from "../../server/src/account-delete.ts";
 import { getSetting, listAccounts, primaryAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
 import { LoginRequiredError } from "../../server/src/parser.ts";
 import type { BrowserMonitor } from "./service.ts";
@@ -26,6 +27,7 @@ export class LoginFlow {
   private async detectExisting(urls: string[]) {
     if (!this.svc.localActive()) return { connected: false };
     const accounts = listAccounts(this.svc.db);
+    if (!accounts.length && getSetting(this.svc.db, ACCOUNTS_REMOVED)) return { connected: false };
     const stored = accounts.length > 0 && Boolean(getSetting(this.svc.db, "storage_state"));
     // A stored failure is only a memory: re-read it now instead of waiting until the account is due again.
     const doubtful = accounts.filter((account) => account.loginOk !== true && account.refreshIntervalMinutes !== 0);

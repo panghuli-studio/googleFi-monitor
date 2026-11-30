@@ -58,6 +58,7 @@ export const TIP_ITEMS = {
   add_blocked: { icon: "plus", tip: "先连接 Telegram", desc: "连接 Telegram 后才能添加联系人" },
   period_bar: { icon: "gauge", tip: "周期用量", desc: "本周期已用占套餐流量，未设置套餐时按各卡限额之和计算，颜色由绿到黄到红，竖线是提醒阈值；悬停看数值和周期日期", faq: "stats" },
   regen_link: { icon: "refresh", tip: "重新生成链接", desc: "重新生成 Telegram 确认链接" },
+  acct_del: { icon: "trash", tip: "删除账号", desc: "删除账号和它的卡、历史；会先确认" },
   del_main: { icon: "trash", tip: "主卡联系人，先给主卡换联系人", desc: "主卡联系人不能直接删除", faq: "delmain" },
   del: { icon: "trash", tip: "删除", desc: "删除，不可撤销的会再确认" },
   tg_none: { icon: "send", tip: "未连接，点击设置", desc: "灰色：还没连接 Telegram", faq: "tgcolor" },
@@ -138,4 +139,4 @@ export const TIP_ITEMS = {
 export type TipId = keyof typeof TIP_ITEMS
 
 /** 图标说明表按此顺序列出。 */
-export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]
+export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "acct_del", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]
