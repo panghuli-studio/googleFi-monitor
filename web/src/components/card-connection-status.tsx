@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react"
 import { toast } from "sonner"
-import { LoaderCircle, Plug, TriangleAlert, Unplug } from "lucide-react"
+import { LoaderCircle, Plug, TriangleAlert } from "lucide-react"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
-import { IconButton, IconTip } from "@/components/icon-tip"
+import { IconButton } from "@/components/icon-tip"
 import { api, type AppState, type CardView } from "@/lib/api"
 
 export function CardConnectionStatus({ card, control, refresh }: { card: CardView; control: AppState["cardControl"]; refresh: () => void }) {
@@ -21,7 +21,6 @@ export function CardConnectionStatus({ card, control, refresh }: { card: CardVie
     finally { setBusy(false); refresh() }
   }
   if (card.role === "main") return <span aria-hidden className="inline-flex size-9" />
-  if (card.disconnected) return <IconTip id="conn_off" label={`${card.displayName} 已断开`} className="size-9 items-center justify-center text-muted-foreground"><Unplug className="size-[18px]" /></IconTip>
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<IconButton tip="conn_on" label={`断开 ${card.displayName}`} content={card.action?.message ?? undefined} disabled={busy || card.action?.state === "disconnecting" || card.action?.state === "unknown"} aria-busy={busy || card.action?.state === "disconnecting"} icon={busy || card.action?.state === "disconnecting" ? <LoaderCircle className="size-[18px] animate-spin" /> : card.action ? <TriangleAlert role="img" aria-hidden={false} aria-label={card.action.state === "unknown" ? "结果未知" : "断开失败"} className="size-[18px] text-(--warn)" /> : <Plug className="size-[18px]" />} className="text-(--ok) hover:bg-(--bad-bg) hover:text-(--bad)" onClick={(event) => {

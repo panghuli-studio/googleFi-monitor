@@ -73,6 +73,10 @@ try {
     const env = await start(client, { pages: [FIXTURE, FIXTURE, DISCONNECTED] });
     const { context, page, calls, errors } = await open(env);
     await axe(page, "概览无障碍检查");
+    const rows = page.locator("tbody tr");
+    const countBadge = page.getByRole("button", { name: /^扫描 .+ 的 \d+ 张卡$/ });
+    assert.equal(await rows.count(), 4);
+    assert.match(await countBadge.getAttribute("aria-label"), / 4 张卡$/);
     await page.getByRole("button", { name: "断开 Data SIM A" }).click();
     const dialog = page.getByRole("alertdialog");
     await dialog.getByText("断开 Data SIM A？").waitFor();
@@ -90,16 +94,21 @@ try {
     assert.equal(await busy.isDisabled(), true, "断开中不可再点");
     await page.screenshot({ path: join(output, "busy-1280-light.png") });
     await toast(page).getByText("已断开 Data SIM A").waitFor();
-    await page.getByRole("img", { name: "Data SIM A 已断开" }).waitFor();
+    await page.getByRole("button", { name: "编辑 Data SIM A" }).waitFor({ state: "detached" });
     assert.equal(await page.getByRole("button", { name: "断开 Data SIM A" }).count(), 0, "已断开后没有可点的插头，也没有恢复");
+    assert.equal(await rows.count(), 3, "已断开的卡整行消失，不留空行");
+    assert.equal(await rows.filter({ hasText: "Data SIM A" }).count(), 0);
+    assert.match(await countBadge.getAttribute("aria-label"), / 3 张卡$/, "卡数只数显示的卡");
+    assert.equal((await countBadge.textContent()).trim(), "3");
+    assert.equal(await page.locator("main [role=alert]").count(), 0, "断开成功后没有错误提示");
+    assert.equal(await page.locator("[data-sonner-toast][data-type=error]").count(), 0);
+    assert.equal(await page.locator("svg.lucide-unplug").count(), 0, "概览不再有只读断开图标");
     assert.equal(await page.getByRole("button", { name: /恢复|连接 副卡/ }).count(), 0);
     assert.deepEqual(calls.map((c) => c.body), [{ confirm: true }]);
     assert.equal(client.calls.length, 1);
     assert.equal(await page.getByRole("button", { name: "断开 Data SIM B" }).count(), 1, "其他副卡不受影响");
-    const doneBox = await page.getByRole("img", { name: "Data SIM A 已断开" }).boundingBox();
     const plugBox = await page.getByRole("button", { name: "断开 Data SIM B" }).boundingBox();
     assert.ok(plugBox.width >= 36 && plugBox.height >= 36, `插头点击区不小于 36px，实测 ${plugBox.width}x${plugBox.height}`);
-    assert.ok(Math.abs(doneBox.x + doneBox.width / 2 - (plugBox.x + plugBox.width / 2)) <= 1, "已断开图标与插头同一列居中");
     await page.screenshot({ path: join(output, "done-1280-light.png") });
     await axe(page, "已断开状态无障碍检查");
     await page.getByRole("tab", { name: /^提醒记录/ }).click();
@@ -108,11 +117,11 @@ try {
     await context.close();
 
     const dark = await open(env, { colorScheme: "dark" });
-    await dark.page.getByRole("img", { name: "Data SIM A 已断开" }).waitFor();
+    assert.equal(await dark.page.getByRole("button", { name: "编辑 Data SIM A" }).count(), 0, "重新打开后已断开的卡仍不显示");
     await dark.page.screenshot({ path: join(output, "done-1280-dark.png") });
     await dark.context.close();
     const narrow = await open(env, { viewport: { width: 375, height: 800 } });
-    await narrow.page.getByRole("img", { name: "Data SIM A 已断开" }).waitFor();
+    assert.equal(await narrow.page.getByRole("button", { name: "编辑 Data SIM A" }).count(), 0);
     await narrow.page.screenshot({ path: join(output, "done-375-light.png") });
     await narrow.context.close();
     env.server.close(); env.svc.stop();
@@ -125,7 +134,7 @@ try {
     await toast(page).waitFor();
     await page.getByRole("img", { name: label }).waitFor();
     assert.equal(await page.getByRole("button", { name: "断开 Data SIM A" }).isEnabled(), outcome === "failed", `${shown} must not allow an unknown action to be resent`);
-    assert.equal(await page.getByRole("img", { name: "Data SIM A 已断开" }).count(), 0, `${shown}不得显示为已断开`);
+    assert.equal(await page.getByRole("button", { name: "编辑 Data SIM A" }).count(), 1, `${shown}时这张卡仍在列表中`);
     assert.equal(calls.length, 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, "375 宽无横向滚动");
     await page.screenshot({ path: join(output, `${outcome}-375.png`) });

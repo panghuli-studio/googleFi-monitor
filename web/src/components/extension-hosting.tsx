@@ -50,10 +50,10 @@ export function HostedOverview({ state, refresh, compact = false }: { state: App
     </section>
     {!hosting.snapshot ? <p role="status">暂无托管缓存，请同步或关闭托管以查看本机数据。</p> : !projected.cards.length ? <p role="status">服务器还没有卡片，请在网页版完成设置。</p> : projected.accounts.map((a) => <section key={a.id} className="rounded-[14px] bg-card p-4">
       <h2 className="mb-3 font-semibold">{a.name ?? `账号 ${a.id.replace("host-", "")}`}</h2>
-      <div className="flex flex-col gap-4">{projected.cards.filter((c) => c.accountId === a.id).map((c) => <div key={c.id} className="flex flex-col gap-1">
+      <div className="flex flex-col gap-4">{projected.cards.filter((c) => c.accountId === a.id && !c.disconnected).map((c) => <div key={c.id} className="flex flex-col gap-1">
         <div className="flex flex-wrap justify-between gap-2 text-sm"><span>{c.displayName}</span><span>{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span></div>
         <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={c.displayName} />
-        <p className="text-xs text-muted-foreground">采集：{fmtAgo(c.lastSuccessAt, projected.now)}{c.disconnected ? " · 已断开" : c.status === "unavailable" && !c.stale && !c.sampleFromPreviousCycle ? " · 最近采集失败" : c.stale || c.sampleFromPreviousCycle ? " · 数据已过期" : ""}</p>
+        <p className="text-xs text-muted-foreground">采集：{fmtAgo(c.lastSuccessAt, projected.now)}{c.status === "unavailable" && !c.stale && !c.sampleFromPreviousCycle ? " · 最近采集失败" : c.stale || c.sampleFromPreviousCycle ? " · 数据已过期" : ""}</p>
       </div>)}</div>
     </section>)}
     {!compact && account?.daily.length > 0 && <DailyChart state={projected} account={account} accounts={projected.accounts} onPick={(id) => setAccountIndex(projected.accounts.findIndex((a) => a.id === id))} />}

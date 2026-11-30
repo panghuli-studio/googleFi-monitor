@@ -2,6 +2,7 @@
 // 账号的 plan 是用户填的套餐流量（GB，整数 1–10000，可空）：我的 Fi 填了 100，家人 Fi 没填（进度条回退为各卡限额之和）。
 // 含接近限额、没有读数、联系人未知、已识别（卡名带 tg-用户名）、联系人已接通/待确认/未邀请的情形。
 // 卡的 alerts 字段缺省为开；只有 Apple Watch 演示关闭态
+// Galaxy S21 已断开（disconnected）：不在概览卡表和弹窗中出现，本账期断开前的用量仍计入账号合计与周期用量
 window.DATA = {
   accounts: [
     { id: "a1", name: "我的 Fi", plan: 100, recog: true, auto: true, autologin: false, cycle: { range: "11月20日 – 12月19日", daysLeft: 24, start: [11, 20], days: 30, elapsed: 7 } },
@@ -13,6 +14,7 @@ window.DATA = {
     { id: "b", acct: "a1", name: "iPad", kind: "tablet", role: "data", autoDisc: true, used: 9.1, limit: 10, warn: 90, contact: "c2" },
     { id: "c", acct: "a1", name: "Moto G tg-mike_moto", kind: "smartphone", role: "data", autoDisc: true, used: 0, limit: 10, warn: 90, contact: null },
     { id: "d", acct: "a1", name: "Apple Watch", kind: "watch", role: "data", alerts: false, autoDisc: true, used: 2.1, limit: 10, warn: 90, contact: "c3" },
+    { id: "x", acct: "a1", name: "Galaxy S21", kind: "smartphone", role: "data", disconnected: true, autoDisc: true, used: 0.6, limit: 10, warn: 90, contact: null },
     { id: "m2", acct: "a2", name: "iPhone 15", kind: "smartphone", role: "main", autoDisc: false, used: 6.8, limit: 10, warn: 90, contact: "me" },
     { id: "e", acct: "a2", name: "Pixel Watch", kind: "watch", role: "data", autoDisc: true, used: 1.2, limit: 10, warn: 90, contact: "c1" }
   ],
@@ -26,6 +28,7 @@ window.DATA = {
     b: [1.05, 1.42, 0.88, 1.75, 1.31, 1.52, 1.17],
     c: [0, 0, 0, 0, 0, 0, 0],
     d: [0.15, 0.31, 0.22, 0.38, 0.27, 0.41, 0.36],
+    x: [0.15, 0.2, 0.1, 0.15, 0, 0, 0],
     n1: [0, 0.05, 0.02, 0.08, 0.04, 0.06, 0.05],
     m2: [0.21, 0.45, 0.3, 0.52, 0.38, 0.27, 0.41, 0.33, 0.48, 0.29, 0.36, 0.44, 0.31, 0.39, 0.42, 0.28, 0.46, 0.25, 0.25],
     e: [0.04, 0.09, 0.05, 0.12, 0.07, 0.06, 0.08, 0.05, 0.1, 0.04, 0.07, 0.09, 0.06, 0.08, 0.06, 0.03, 0.04, 0.03, 0.04]
@@ -45,7 +48,7 @@ window.DATA = {
     { t: "11月23日 02:00", level: "bad", title: "Google 登录失效", detail: "已通知你" },
     { t: "11月22日 14:00", level: "bad", title: "采集过期", detail: "超过 6 小时没有读数" },
     { t: "11月21日 20:30", level: "bad", title: "通知永久失败", detail: "我妈：Telegram 未接通" },
-    { t: "11月21日 08:00", level: "ok", tipk: "cycle", icon: "unplug", tip: "conn_off", title: "Moto G 已在 Google Fi 中移除", detail: "标记为已断开，不再采集" },
+    { t: "11月21日 08:00", level: "ok", tipk: "cycle", icon: "unplug", tip: "conn_off", title: "Galaxy S21 已在 Google Fi 中移除", detail: "标记为已断开，不再采集" },
     { t: "11月20日 00:05", level: "ok", tipk: "cycle", title: "新账期开始（我的 Fi）", detail: "所有卡用量归零" }
   ]
 };
