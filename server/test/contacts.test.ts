@@ -142,3 +142,41 @@ test("redeeming without a usable username leaves tg_id untouched", () => {
     assert.equal((other.prepare("SELECT tg_id FROM contacts WHERE chat_id = '555'").get() as { tg_id: string | null }).tg_id, null, String(username));
   }
 });
+
+test("a contact with a known Telegram username can only be redeemed by that account, and the link stays usable", () => {
+  const db = scannedDb();
+  const key = createContact(db, "Bo", ["data_01"]);
+  db.prepare("UPDATE cards SET display_name = 'tg-sample_friend' WHERE id = 'data_01'").run();
+  const inv = issueInvite(db, key, T);
+  for (const username of ["someone_else", null]) {
+    assert.match(handleMessage(db, "555", `/start ${inv.token}`, T + 10, username), /另一个 Telegram 账号/);
+  }
+  assert.equal(listContacts(db).find((c) => c.key === key)!.chatId, null);
+  assert.match(handleMessage(db, "777", `/start ${inv.token}`, T + 20, "sample_friend"), /已接通/);
+  assert.equal(listContacts(db).find((c) => c.key === key)!.chatId, "777");
+});
+
+test("a typed username, a numeric card id and a verified binding are all enforced", () => {
+  const db = scannedDb();
+  const typed = createContact(db, "Typed", []);
+  db.prepare("UPDATE contacts SET tg_id = 'typed_user', tg_source = 'manual' WHERE key = ?").run(typed);
+  assert.equal(redeemInvite(db, issueInvite(db, typed, T).token, "1", T + 1, "intruder").ok, false);
+
+  const numeric = createContact(db, "Numeric", ["data_01"]);
+  db.prepare("UPDATE cards SET display_name = 'tg-123456789' WHERE id = 'data_01'").run();
+  const inv = issueInvite(db, numeric, T);
+  assert.equal(redeemInvite(db, inv.token, "2", T + 1, "intruder").ok, false);
+  assert.equal(redeemInvite(db, inv.token, "123456789", T + 2).ok, true);
+
+  const verified = createContact(db, "Verified", []);
+  assert.equal(redeemInvite(db, issueInvite(db, verified, T).token, "900", T + 1, "first_name1").ok, true);
+  assert.equal(redeemInvite(db, issueInvite(db, verified, T + 2).token, "901", T + 3, "intruder").ok, false);
+  // The same chat may reconnect after renaming itself.
+  assert.equal(redeemInvite(db, issueInvite(db, verified, T + 4).token, "900", T + 5, "renamed_one").ok, true);
+});
+
+test("a contact with no known identity still binds whoever opens the link", () => {
+  const db = scannedDb();
+  const key = createContact(db, "Unknown", ["data_02"]);
+  assert.equal(redeemInvite(db, issueInvite(db, key, T).token, "42", T + 1, "anyone_here").ok, true);
+});
