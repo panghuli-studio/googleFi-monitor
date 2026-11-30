@@ -1,3 +1,4 @@
+import { deleteAccount } from "./account-delete.ts";
 import { ACCOUNT_COLLECTION_INTERVALS, accountIntervalMinutes, cardIsStale, accountCollectionAt } from "./account-schedule.ts";
 import { Hono } from "hono";
 import type { DB } from "./db.ts";
@@ -371,6 +372,13 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
 
   app.post("/api/ignored/:fiDeviceId/restore", (c) =>
     restoreIgnored(db, c.req.param("fiDeviceId")) ? c.json({ ok: true }) : c.json({ error: "没有这条忽略记录" }, 404));
+
+  app.delete("/api/accounts/:id", async (c) => {
+    const removed = await svc.exclusive(async () => deleteAccount(db, c.req.param("id")));
+    if (!removed) return c.json({ error: "账号不存在" }, 404);
+    await svc.schedule();
+    return c.json({ ok: true });
+  });
 
   app.post("/api/accounts/:id/collect", async (c) => {
     const id = c.req.param("id");

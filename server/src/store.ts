@@ -144,6 +144,8 @@ export function hasAccount(db: DB, id: string): boolean {
  * (up to MAX_ACCOUNTS). Re-registering a known account only updates its authuser.
  */
 export function registerAccount(db: DB, id: string, authuser?: number) {
+  // Registering is always a deliberate add; see ACCOUNTS_REMOVED in account-delete.ts.
+  setSetting(db, "accounts_removed", null);
   if (!hasAccount(db, id)) {
     if (db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(UNBOUND_ACCOUNT)) bindAccount(db, id);
     else if (listAccounts(db).length >= MAX_ACCOUNTS) throw new Error(`最多监控 ${MAX_ACCOUNTS} 个账号`);
