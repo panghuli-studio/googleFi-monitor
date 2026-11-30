@@ -444,9 +444,9 @@ function editContactDialog(c) {
 }
 function inviteDialog(c) {
   const link = `https://t.me/${BOT}?start=Xk3f9aQ2`;
-  const d = openDialog(`<div class="stack"><h2>${t("inv.title", { name: esc(c.name) })}</h2><p class="muted">${t("inv.body")}</p><div class="row"><input class="inp" readonly value="${link}" aria-label="${t("inv.link")}" style="flex:1">${c.tg ? `<a class="btn icon" href="https://t.me/${esc(c.tg)}?text=${encodeURIComponent(link)}" target="_blank" rel="noopener" aria-label="${t("inv.send")}" title="${t("inv.send")}">${ic("send")}</a>` : `<button class="btn icon" data-copy aria-label="${t("copy")}" title="${t("copy")}">${ic("copy")}</button>`}</div><div class="row" role="status"><span class="spin"></span><p class="sm muted">${t("inv.waiting")}</p></div><div class="row" style="justify-content:flex-end"><button class="btn icon" data-close aria-label="${t("close")}" title="${t("close")}">${ic("x")}</button></div></div>`);
+  const d = openDialog(`<div class="stack"><h2>${t("inv.title", { name: esc(c.name) })}</h2><p class="muted">${t("inv.body")}</p><div class="row"><input class="inp" readonly value="${link}" aria-label="${t("inv.link")}" style="flex:1">${c.tg ? `<a class="btn icon" href="https://t.me/${esc(c.tg)}?text=${encodeURIComponent(link)}" target="_blank" rel="noopener" aria-label="${t("inv.send")}" title="${t("inv.send")}">${ic("send")}</a>` : `<button class="btn icon" data-copy aria-label="${t("copy")}" title="${t("copy")}">${ic("copy")}</button>`}</div></div>`, null, { x: true });
   const copyButton = d.querySelector("[data-copy]"); if (copyButton) copyButton.onclick = (e) => { e.currentTarget.innerHTML = ic("check"); e.currentTarget.title = t("copied"); };
-  d.querySelector("[data-close]").onclick = () => d.close();
+  d.querySelector("a[href]")?.addEventListener("click", () => setTimeout(() => d.close(), 0));
   c.pending = true;
   const timer = setTimeout(() => { c.pending = false; c.connected = true; c.tg ??= "user" + c.key.slice(-4); if (dlg === d) d.close(); render(); toastMsg(`${c.name} ${t("contacts.connected")}`); }, 4000);
   d.addEventListener("close", () => clearTimeout(timer), { once: true });

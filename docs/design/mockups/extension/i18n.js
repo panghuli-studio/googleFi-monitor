@@ -222,7 +222,6 @@ window.I = {
   "ago.now": "刚刚", "ago.min": "{n} 分钟前", "ago.hour": "{n} 小时前",
   "inv.title": "邀请 {name}",
   "inv.body": "把链接发给对方，对方点「开始」后自动接通。24 小时内有效，仅限一次。",
-  "inv.waiting": "等待对方点「开始」…",
   "add.title": "添加联系人",
   "add.cards": "负责的卡",
   "add.submit": "添加并生成邀请链接"

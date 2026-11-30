@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Check, CardSim, Copy, Hourglass, Link2, Pencil, Plus, Send, Trash2, User, Wrench, X } from "lucide-react"
+import { Check, CardSim, Copy, Hourglass, Link2, Pencil, Plus, Send, Trash2, User, Wrench } from "lucide-react"
 
 import { CardName } from "@/components/card-name"
 import { ContactEditDialog } from "@/components/contact-edit-dialog"
@@ -219,7 +219,7 @@ function InviteDialog({ invite, onClose }: { invite: PendingInvite | null; onClo
   }
   return (
     <Dialog open={!!invite} onOpenChange={(o) => { if (!o) { setCopied(false); onClose() } }}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent>
         {invite && (
           <div className="flex flex-col gap-4">
             <DialogHeader><DialogTitle>邀请 {invite.name}</DialogTitle></DialogHeader>
@@ -227,11 +227,9 @@ function InviteDialog({ invite, onClose }: { invite: PendingInvite | null; onClo
             <div className="flex items-center gap-3">
               <Input readOnly value={invite.link} aria-label="邀请链接" className="grow" onFocus={(e) => e.currentTarget.select()} />
               {invite.username
-                ? <IconButton outline label={`在 Telegram 里发给 @${invite.username}`} tip="send_invite" icon={<Send className="size-[18px]" />} onClick={() => window.open(chatDraftUrl(invite.username!, invite.link), "_blank", "noopener,noreferrer")} />
+                ? <IconButton outline label={`在 Telegram 里发给 @${invite.username}`} tip="send_invite" icon={<Send className="size-[18px]" />} onClick={() => { window.open(chatDraftUrl(invite.username!, invite.link), "_blank", "noopener,noreferrer"); onClose() }} />
                 : <IconButton outline label="复制" tip={copied ? "copied" : "copy"} icon={copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />} onClick={() => void copy()} />}
             </div>
-            <div className="flex items-center gap-3" role="status"><span className="size-4 animate-spin rounded-full border-2 border-border border-t-(--brand-text)" /><p className="text-[0.8125rem] text-muted-foreground">等待对方点「开始」…</p></div>
-            <div className="flex justify-end"><IconButton outline tip="close" label="关闭" icon={<X className="size-[18px]" />} onClick={onClose} /></div>
           </div>
         )}
       </DialogContent>
