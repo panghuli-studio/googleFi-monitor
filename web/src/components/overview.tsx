@@ -19,7 +19,7 @@ import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
 import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
-import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo, isAllClear } from "@/lib/usage-view"
+import { accountName, bySeverity, listedCards, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo, isAllClear } from "@/lib/usage-view"
 
 const CHIP: Record<string, string> = {
   ok: "bg-(--ok-bg) text-(--ok)",
@@ -160,7 +160,7 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
 }) {
   const [expanded, setExpanded] = useState(true)
   const tableId = useId()
-  const cards = accountCards(state, account)
+  const cards = listedCards(state, account)
   const name = accountName(state, account)
   const [flashed, setFlashed] = useState<string | null>(null)
 

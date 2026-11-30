@@ -25,11 +25,13 @@ export const accountName = (state: AppState, account: AccountView) => {
 }
 
 export const accountCards = (state: AppState, account: AccountView) => state.cards.filter((c) => c.accountId === account.id)
+/** Card lists and the card count hide disconnected cards; account totals still use `accountCards`, since usage before the disconnect counts toward Fi's cycle. */
+export const listedCards = (state: AppState, account: AccountView) => accountCards(state, account).filter((c) => !c.disconnected)
 export const totalGb = (cards: CardView[]) => cards.reduce((sum, c) => sum + (c.usageGb ?? 0), 0)
 
 export const daysLeft = (account: AccountView, now: number) => (account.cycle ? Math.max(0, Math.ceil((account.cycle.end - now) / 86400)) : null)
 
-export const cardsWithoutContact = (state: AppState) => state.cards.filter((c) => c.role === "data_only" && !c.contact && c.alertsEnabled)
+export const cardsWithoutContact = (state: AppState) => state.cards.filter((c) => c.role === "data_only" && !c.disconnected && !c.contact && c.alertsEnabled)
 
 /** The account's cycle: used over the plan size the user typed, or over the sum of its cards' limits when none is set. Cards without a reading for this cycle add nothing to `used`. */
 export const periodUsage = (cards: CardView[], planGb: number | null) => {

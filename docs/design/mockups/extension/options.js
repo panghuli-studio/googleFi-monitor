@@ -107,7 +107,6 @@ const bellBtn = (c) => {
 };
 function connCell(c) {
   if (c.role === "main") return "";
-  if (c.disconnected) return `<span class="connoff" role="img" aria-label="${esc(c.name)} ${t("usage.dc.done")}" data-tip-id="conn_off">${ic("unplug")}</span>`;
   return `<button class="btn icon ghost conn" data-act="dc" data-k="${c.id}" aria-label="${t("conn.go")} ${esc(c.name)}" data-tip-id="conn_on">${ic("plug")}</button>`;
 }
 function periodBar(a, cs) {
@@ -127,7 +126,7 @@ function acctGroup(a, i) {
   // 卡数可点：点一下重新扫描这个账号的卡（用户 2026-11-27）
   const cnt = `<button class="btn ghost meta cntbtn" data-act="rescan" data-k="${a.id}" aria-label="${t("pop.cards", { n: cs.length })}，${t("scan.now")}" data-tip-id="cards_n" data-tip-v="${cs.length}">${ic("sim")}${cs.length}</button>`;
   const icons = `<div class="row hi" style="gap:var(--s1)">${loginMenu(a, loginBad)}<button class="btn icon ghost ${tone(a.recog)}" data-act="toggle-rec" data-k="${a.id}" aria-pressed="${a.recog}" aria-label="${t("rec.label")}：${a.recog ? t("rec.on") : t("rec.off")}" data-tip-id="${a.recog ? "rec_on" : "rec_off"}">${ic("scanface")}</button>${updBtn(a, i)}${ibtn("trash", `${t("acct.del")} ${esc(a.name)}`, "acct-del", `data-k="${a.id}"`, "ghost")}</div>`;
-  const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot dotc" role="img" data-tip-id="acct" aria-label="${esc(a.name)}" style="--acct:var(--acct-${i + 1})"></span>${nameBlock}${cnt}</div><div class="hc">${periodBar(a, cs)}</div>${icons}</div>`;
+  const head = `<div class="ghead ha"><div class="row hn">${fold}<span class="acct-dot dotc" role="img" data-tip-id="acct" aria-label="${esc(a.name)}" style="--acct:var(--acct-${i + 1})"></span>${nameBlock}${cnt}</div><div class="hc">${periodBar(a, cards(a.id))}</div>${icons}</div>`;
   const rows = cs.map((c) => `<tr data-card="${c.id}"><td class="nm"><button class="cardlink" data-act="edit-card" data-k="${c.id}" aria-label="${t("edit")} ${esc(c.name)}"><b>${cname(c)}</b></button>${unavailable(c) ? `<span class="warnic" role="img" aria-label="${t("card.unavail")}" data-tip-id="unavail">${ic("alert")}</span>` : ""}${recMark(c, a)}</td>
     <td><div class="row between sm num"><span>${c.used.toFixed(2)} / ${c.limit} GB</span><span class="muted">${pct(c)}%</span></div>${cardBar(c)}${unavailable(c) ? `<p class="sm muted">${t("card.unavail.why")}</p>` : ""}</td>
     <td class="hide-sm">${contactCell(c)}</td><td class="cn"><span class="cg">${bellBtn(c)}${connCell(c) || '<span class="cslot"></span>'}</span></td></tr>`).join("");

@@ -257,7 +257,6 @@ details.foldbox[open] > summary.fold { margin-bottom: var(--s3); }
 .warnic { display: inline-flex; margin-left: var(--s2); color: var(--warn); vertical-align: middle; }
 .conn { color: var(--ok); }
 .conn:hover { color: var(--bad); background: var(--bad-bg); }
-.connoff { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; color: var(--fg-2); }
 .ctsel, .inp { min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); padding: 0 var(--s2); max-width: 100%; }
 .ctsel { width: fit-content; min-width: 0; field-sizing: content; max-width: 100%; }
 .ctsel.warn { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
