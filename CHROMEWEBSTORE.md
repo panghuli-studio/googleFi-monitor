@@ -1,6 +1,6 @@
 # Chrome Web Store — Usage Monitor for Google Fi™
 
-Last Updated: 2026-11-30
+Last Updated: 2026-12-01
 
 本文是上架资料草稿，对应自建版：扩展单独使用，或连接用户自己部署的服务器。没有官方托管。需要发布者决定的事项见“提交前需发布者决定”。
 
@@ -137,7 +137,6 @@ The developer runs no server and receives no data. Manual data-only SIM disconne
 |---|---|
 | 可见性 | 建议首次提交选“不公开”（Unlisted），并关闭审核通过后自动发布 |
 | 审核测试账号 | 需要有效 Google Fi 订阅；不要提供个人账号 |
-| 源码公开时间 | 仓库公开前，用户拿不到自建服务器（#105） |
 
 ## 提交前剩余工作
 
