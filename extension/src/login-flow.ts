@@ -30,7 +30,7 @@ export class LoginFlow {
     // A stored failure is only a memory: re-read it now instead of waiting until the account is due again.
     const doubtful = accounts.filter((account) => account.loginOk !== true && account.refreshIntervalMinutes !== 0);
     if (stored && !doubtful.length) {
-      const result = await this.svc.collectAutomatic();
+      const result = await this.svc.collectAutomatic(undefined, { waitForDelivery: false });
       if (!result.ok) {
         if (listAccounts(this.svc.db).every((account) => account.loginOk === false)) return { connected: false };
         throw new Error(`暂时无法校验 Google Fi 登录状态，请检查网络后重试：${result.error}`);
