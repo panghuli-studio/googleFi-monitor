@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Undo2, LogIn, Pencil, RefreshCw, ScanFace, ShieldAlert, ShieldCheck, UserCheck, UserPlus } from "lucide-react"
+import { Undo2, LogIn, Pencil, ScanFace, ShieldAlert, ShieldCheck, UserCheck, UserPlus } from "lucide-react"
 
 import { IconButton, IconTip } from "@/components/icon-tip"
 import { Button } from "@/components/ui/button"
@@ -99,7 +99,7 @@ export function LoginMenu({ account, refresh, relogin }: { account: AccountView;
   const setFlag = useFlag(refresh)
   const bad = account.loginOk === false
   const label = bad ? "登录已失效" : "已登录"
-  if (bad && isExtensionRuntime()) return <IconButton tip="login_bad" label={label} icon={<ShieldAlert className="size-[18px]" />} className={TONE.bad} onClick={relogin} />
+  if (bad) return <IconButton tip="login_bad" label={label} icon={<ShieldAlert className="size-[18px]" />} className={TONE.bad} onClick={relogin} />
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<IconButton tip={bad ? "login_bad" : "login_ok"} label={label} icon={bad ? <ShieldAlert className="size-[18px]" /> : <ShieldCheck className="size-[18px]" />} className={bad ? TONE.bad : TONE.ok} />} />
@@ -108,20 +108,6 @@ export function LoginMenu({ account, refresh, relogin }: { account: AccountView;
         {isExtensionRuntime() && (
           <DropdownMenuCheckboxItem checked={account.openLogin} onCheckedChange={(v) => void setFlag(account, "openLogin", v)}>失效时自动登录</DropdownMenuCheckboxItem>
         )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-export function ScanMenu({ account, refresh, rescan }: { account: AccountView; refresh: () => void; rescan: () => void }) {
-  const setFlag = useFlag(refresh)
-  const st = `自动扫描：${account.autoScan ? "已开启" : "已关闭"}`
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<IconButton tip={account.autoScan ? "scan_on" : "scan_off"} label={st} icon={<RefreshCw className="size-[18px]" />} className={account.autoScan ? TONE.ok : TONE.off} />} />
-      <DropdownMenuContent align="end" className={MENU}>
-        <DropdownMenuItem onClick={rescan}><RefreshCw /> 立即扫描</DropdownMenuItem>
-        <DropdownMenuCheckboxItem checked={account.autoScan} onCheckedChange={(v) => void setFlag(account, "autoScan", v)}>自动扫描</DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
