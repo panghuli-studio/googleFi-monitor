@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { useEffect, useId, useState } from "react"
-import { Plus, RefreshCw, TriangleAlert } from "lucide-react"
+import { Plus, TriangleAlert } from "lucide-react"
 
 import { AccountHeader } from "@/components/account-header"
 import { IgnoredList, RecMark } from "@/components/account-controls"
@@ -11,7 +11,6 @@ import { CardConnectionStatus } from "@/components/card-connection-status"
 import { CardEditDialog } from "@/components/card-edit-dialog"
 import { CardName } from "@/components/card-name"
 import { DailyChart } from "@/components/daily-chart"
-import { NotifyControls } from "@/components/notify-controls"
 import { toast } from "sonner"
 
 import { IconButton, IconTip, tipText } from "@/components/icon-tip"
@@ -20,7 +19,6 @@ import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
 import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
-import { usePlatform } from "@/lib/platform"
 import { accountCards, accountName, bySeverity, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo, isAllClear } from "@/lib/usage-view"
 
 const CHIP: Record<string, string> = {
@@ -86,14 +84,13 @@ function IconTh({ tip, className }: { tip: "th_smartphone" | "th_gauge" | "th_us
   )
 }
 
-export function Overview({ state, goTo, focus, collect, collecting, refresh, addAccount, toolbar, scanAccount, signIn, empty }: {
-  toolbar?: React.ReactNode
+export function Overview({ state, goTo, focus, collect, refresh, addAccount, toolbar, scanAccount, signIn, empty }: {
+  toolbar: React.ReactNode
   scanAccount?: (accountId: string) => void
   state: AppState
   goTo: GoTo
   focus?: CardFocus | null
   collect: () => void
-  collecting: boolean
   refresh: () => void
   addAccount: () => void
   /** Set on the self-hosted page: offers Google sign-in where it is missing or expired. */
@@ -108,21 +105,10 @@ export function Overview({ state, goTo, focus, collect, collecting, refresh, add
   const noContact = state.telegram.enabled ? cardsWithoutContact(state) : []
   const allClear = isAllClear(state)
   const chosen = accounts.find((a) => a.id === chartAccount) ?? accounts.find((a) => a.daily.length) ?? accounts[0]
-  const canCollect = state.account.loginStored
-  const platform = usePlatform()
 
   return (
     <div className="flex flex-col gap-6">
-      {toolbar ?? <div className="flex flex-wrap items-center justify-between gap-3">
-        {platform && <NotifyControls state={state} refresh={refresh} />}
-        <div className="ml-auto flex items-center gap-3">
-          <IconButton tip="add_acct" label="添加另一个 Fi 账号" variant="outline" icon={<Plus />} disabled={accounts.length >= 5} onClick={addAccount} />
-          <span className="text-[0.8125rem] text-muted-foreground">上次更新 {fmtAgo(state.lastSuccessAt, state.now)}</span>
-          <IconButton tip="update" variant="default" className="hover:bg-primary/80" icon={<RefreshCw className={collecting ? "animate-spin" : ""} />} disabled={collecting || !canCollect} aria-busy={collecting} onClick={collect} />
-        </div>
-      </div>
-
-      }
+      {toolbar}
 
       {state.incidents.map((i) => (
         <div key={i.key} role="alert" className="flex items-center gap-2 rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem]">

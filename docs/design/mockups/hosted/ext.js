@@ -19,7 +19,7 @@ const serverUrlOk = (v) => {
   if (u.protocol === "https:") return true;
   return u.protocol === "http:" && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|[^.]+$|.+\.(local|ts\.net)$)/.test(u.hostname);
 };
-const siteUrl = (hash = "") => `app.html?set=theme:${S.get("theme")}${hash}`;
+const siteUrl = (hash = "") => `../extension/options.html?set=host:web,theme:${S.get("theme")}${hash}`;
 const hosted = () => S.get("hosting") === "on";
 const SITE = {
   ok: { cls: "ok", tip: "hd_site_ok", icon: "server" },

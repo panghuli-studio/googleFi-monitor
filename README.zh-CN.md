@@ -124,8 +124,6 @@ npm run lint && npm run typecheck && npm test && npm run build   # 提交前
 | `docs/` | 文档，见 [docs/README.md](docs/README.md) |
 | `deploy/` | Grafana 看板和 Kubernetes 示例 |
 
-仓库里还保留着已停用的多用户平台入口（`serve-platform`），计划删除，不提供支持。
-
 ## 参与
 
 欢迎通过 [issue 表单](https://github.com/panghuli-studio/googleFi-monitor/issues/new/choose)反馈问题和建议。请勿附带 Cookie、密码、机器人 token、手机号或 SIM 标识。代码和注释用英文，约定见 [AGENTS.md](AGENTS.md)。

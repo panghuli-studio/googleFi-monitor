@@ -124,10 +124,8 @@ export function Options() {
     }
   };
   const [login, setLogin] = useState(false);
-  const [collecting, setCollecting] = useState(false);
   const refresh = useCallback(() => void mutate(), [mutate]);
   const collect = async () => {
-    setCollecting(true);
     try {
       const result = await api<{ ok: boolean; error?: string; cards?: number }>(
         "/api/collect",
@@ -138,7 +136,6 @@ export function Options() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
-      setCollecting(false);
       refresh();
     }
   };
@@ -240,7 +237,6 @@ export function Options() {
                     goTo={goTo}
                     focus={focus}
                     collect={() => void collect()}
-                    collecting={collecting}
                     addAccount={() => setLogin(true)}
                   />
                 )}

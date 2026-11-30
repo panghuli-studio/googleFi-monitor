@@ -4,10 +4,6 @@ import { accessSync, constants, readFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Duplex } from "node:stream";
-import { HostingPlatform, platformDataDirectory } from "./platform.ts";
-import { purgeTenant } from "./purge-tenant.ts";
-import { createPlatformAuth } from "./platform-auth.ts";
-import type { PlatformProfile } from "./platform-contract.ts";
 import { createApp } from "./api.ts";
 import { createAuth } from "./auth.ts";
 import { createOpsApp } from "./api-core.ts";
@@ -106,51 +102,6 @@ async function serve() {
   process.on("SIGINT", shutdown);
 }
 
-async function servePlatform() {
-  const profiles = JSON.parse(readFileSync(new URL("../../config/hosting-environments.json", import.meta.url), "utf8")) as Record<string, PlatformProfile>;
-  const environment = process.env.HOSTING_ENVIRONMENT;
-  if (environment !== "test" && environment !== "production") throw new Error("HOSTING_ENVIRONMENT 必须显式设为 test 或 production");
-  const profile = profiles[environment];
-  const root = process.env.PLATFORM_DATA_ROOT;
-  if (!root) throw new Error("请配置 PLATFORM_DATA_ROOT，平台不会复用旧单用户 DATA_DIR");
-  const dataDir = platformDataDirectory(root, profile);
-  const encryptionKey = Buffer.from(process.env.DATA_ENCRYPTION_KEY ?? "", "base64");
-  if (encryptionKey.length !== 32) throw new Error("请配置 32 字节 Base64 DATA_ENCRYPTION_KEY");
-  const auth = await createPlatformAuth({
-    dataDir, environment, baseURL: profile.origin,
-    adminEmails: process.env.ADMIN_EMAILS ?? "",
-    secret: process.env.SESSION_SECRET,
-    googleClientId: process.env.GOOGLE_CLIENT_ID,
-    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    turnstileSiteKey: process.env.TURNSTILE_SITE_KEY,
-    turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY,
-  });
-  const platform = new HostingPlatform({ auth, profile, dataRoot: root, encryptionKey, staticRoot: STATIC_ROOT,
-    officialBotToken: process.env.OFFICIAL_BOT_TOKEN, officialBotUsername: process.env.OFFICIAL_BOT_USERNAME,
-    firefoxBin: onPath("firefox-esr") ? "firefox-esr" : "firefox",
-  });
-  const server = createAdaptorServer({ fetch: platform.app.fetch });
-  const proxy = createProxyServer({ ws: true });
-  proxy.on("error", () => console.error("托管登录窗口代理失败"));
-  server.on("upgrade", (req, socket: Duplex, head) => {
-    void (async () => {
-      const headers = new Headers();
-      for (const [name, values] of Object.entries(req.headers)) for (const value of Array.isArray(values) ? values : values ? [values] : []) headers.append(name, value);
-      const port = await platform.attachVnc(new Request(profile.origin + req.url, { headers }), socket);
-      if (!port || socket.destroyed) { socket.destroy(); return; }
-      proxy.ws(req, socket, head, { target: `ws://127.0.0.1:${port}` });
-    })().catch(() => socket.destroy());
-  });
-  const listen = parseListen(LISTEN_ADDR);
-  server.listen(listen.port, listen.host, () => console.log(`托管平台 ${environment} 监听 ${LISTEN_ADDR}`));
-  const opsServer = METRICS_ADDR ? createAdaptorServer({ fetch: platform.opsApp.fetch }) : null;
-  if (opsServer && METRICS_ADDR) { const address = parseListen(METRICS_ADDR); opsServer.listen(address.port, address.host); }
-  await platform.start();
-  const shutdown = () => { void platform.close().finally(() => { server.close(); opsServer?.close(); process.exit(0); }); };
-  process.on("SIGTERM", shutdown);
-  process.on("SIGINT", shutdown);
-}
-
 async function collect() {
   const db = openDataDb(DATA_DIR);
   const svc = new Service({ db, dataDir: DATA_DIR });
@@ -221,35 +172,18 @@ function exportTelegramToken() {
   console.error("已从服务器移除这个 token。请重启服务，让它不再使用这个机器人，再把上面的 token 粘贴到扩展里。");
 }
 
-/** Prints what would be deleted for one platform user; deletes only with --confirm. Stop the platform and back up first. */
-function purgeTenantCommand(email: string | undefined, confirm: boolean) {
-  const profiles = JSON.parse(readFileSync(new URL("../../config/hosting-environments.json", import.meta.url), "utf8")) as Record<string, PlatformProfile>;
-  const environment = process.env.HOSTING_ENVIRONMENT;
-  if (environment !== "test" && environment !== "production") throw new Error("HOSTING_ENVIRONMENT 必须显式设为 test 或 production");
-  const root = process.env.PLATFORM_DATA_ROOT;
-  if (!root) throw new Error("请配置 PLATFORM_DATA_ROOT");
-  if (!email) throw new Error("用法：cli.ts purge-tenant <email> [--confirm]");
-  const { plan, deleted } = purgeTenant({ dataDir: platformDataDirectory(root, profiles[environment]), email, adminEmails: process.env.ADMIN_EMAILS ?? "", confirm });
-  console.log(`${deleted ? "已删除" : "将删除（dry-run，加 --confirm 才执行）"}：${plan.email}`);
-  console.log(`租户目录：${plan.tenantDir ?? "无"}（${plan.tenantFiles} 个文件，含租户数据库与 Google 登录 profile）`);
-  console.log(`白名单：${plan.allowlist ? "有" : "无"}；成员资料：${plan.profile ? "有" : "无"}；标签 ${plan.tags} 个`);
-  console.log(`登录用户 ${plan.users} 个；会话 ${plan.sessions} 个；登录账号记录 ${plan.accounts} 个`);
-}
-
 const [cmd, ...args] = process.argv.slice(2);
 const commands: Record<string, () => Promise<void> | void> = {
   serve,
-  "serve-platform": servePlatform,
   collect,
   status,
   backup: () => backup(args[0]),
   "export-telegram-token": exportTelegramToken,
-  "purge-tenant": () => purgeTenantCommand(args.find((a) => !a.startsWith("--")), args.includes("--confirm")),
   "import-storage-state": () => importStorageState(args.find((a) => !a.startsWith("--")), !args.includes("--no-verify")),
 };
 const run = commands[cmd ?? ""];
 if (!run) {
-  console.error("用法：cli.ts serve-platform | serve | collect | status | backup <file> | purge-tenant <email> [--confirm] | export-telegram-token | import-storage-state <file> [--no-verify]");
+  console.error("用法：cli.ts serve | collect | status | backup <file> | export-telegram-token | import-storage-state <file> [--no-verify]");
   process.exit(2);
 }
 Promise.resolve(run()).catch((err) => {

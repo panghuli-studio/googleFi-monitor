@@ -27,15 +27,6 @@ function subscribe(listener: () => void) {
   return () => removeEventListener("hashchange", listener)
 }
 
-/** 导航底部的圆形问号：只有图标，名称靠悬浮提示。 */
-export function FaqNavTrigger() {
-  return (
-    <IconTip id="faq" render={<TabsTrigger value="faq" className="faq-trigger" />}>
-      <CircleHelp aria-hidden />
-    </IconTip>
-  )
-}
-
 function IconTable() {
   return (
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6 max-md:p-3" aria-labelledby="faq-icons-title">

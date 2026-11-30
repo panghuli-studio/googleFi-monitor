@@ -8,7 +8,7 @@ import { createRelayApi, issueRelayPairing } from "./relay.ts";
 export { buildState, type CardStatus, type LoginController } from "./api-core.ts";
 
 // 静态导出只生成 privacy.html，商店要求的隐私政策网址是无后缀的 /privacy。
-export const serveWeb = (root: string) => serveStatic({ root, rewriteRequestPath: (path) => /^\/privacy\/?$/.test(path) ? "/privacy.html" : path });
+const serveWeb = (root: string) => serveStatic({ root, rewriteRequestPath: (path) => /^\/privacy\/?$/.test(path) ? "/privacy.html" : path });
 
 export function createApp(svc: ApiService, login: LoginController, metrics: Metrics, staticRoot: string, opts: { ops?: boolean; auth?: Auth } = {}) {
   const app = createApi(svc, login, metrics, opts);

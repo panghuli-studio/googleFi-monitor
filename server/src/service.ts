@@ -6,7 +6,7 @@ import { collectRound, loadStorageState, readAccount, saveStorageState, type Pag
 import type { DB } from "./db.ts";
 import { closeIncident, openIncident, reevaluateAll } from "./events.ts";
 import { fetchAccountPage, type StorageState } from "./fetcher.ts";
-import { BotRunner, type BotController } from "./bot.ts";
+import { BotRunner } from "./bot.ts";
 import { flushRelayMessages } from "./relay.ts";
 import { LoginSession } from "./login.ts";
 import { purgeExpiredHistory } from "./retention.ts";
@@ -53,8 +53,6 @@ export interface ServiceOptions {
   sender?: Sender;
   /** Tests and one-shot maintenance can explicitly disable the server bot. */
   telegram?: boolean;
-  bot?: BotController;
-  allowed?: () => boolean;
 }
 
 /** Owns the collection lock, the scheduler and the background loops of `serve`. */
@@ -69,21 +67,16 @@ export class Service {
   private stopped = false;
   private started = false;
   lastRound: (RoundResult & { at: number }) | null = null;
-  readonly bot: BotController;
-  private readonly allowed: () => boolean;
+  readonly bot: BotRunner;
   loginSession: LoginSession | null = null;
   firefoxBin = "firefox-esr";
 
   constructor(opts: ServiceOptions) {
     this.db = opts.db;
     this.dataDir = opts.dataDir;
-    this.fetcher = async (...args) => {
-      if (!this.allowed()) throw new Error("托管访问权限已撤销");
-      return (opts.fetcher ?? fetchAccountPage)(...args);
-    };
+    this.fetcher = opts.fetcher ?? fetchAccountPage;
     this.sender = opts.sender ?? telegramSender;
-    this.bot = opts.bot ?? new BotRunner(this.db);
-    this.allowed = opts.allowed ?? (() => true);
+    this.bot = new BotRunner(this.db);
     setSetting(this.db, "telegram_enabled", opts.telegram === false ? "0" : "1");
   }
 
@@ -103,7 +96,6 @@ export class Service {
   }
 
   async collectNow(accountId?: string): Promise<RoundResult> {
-    if (!this.allowed()) return { ok: false, error: "托管访问权限已撤销" };
     const result = await this.exclusive(() => collectRound(this.db, this.fetcher, undefined, accountId ? [accountId] : undefined));
     this.lastRound = { ...result, at: now() };
     if (this.started) this.schedule();
@@ -123,7 +115,6 @@ export class Service {
   }
 
   async flush() {
-    if (!this.allowed()) return;
     try {
       await flushOutbox(this.db, this.sender);
       if (notifyEnabled(this.db)) await flushRelayMessages(this.db, this.sender);
@@ -171,7 +162,6 @@ export class Service {
     if (deadlines.length < enabled.length) deadlines.push(time + 60);
     if (!deadlines.length) { this.nextRun = null; return; }
     this.nextRun = setTimeout(async () => {
-      if (!this.allowed()) { this.schedule(); return; }
       try { await this.collectAutomatic(); }
       catch (err) { console.error("采集失败", err instanceof Error ? err.message : err); this.schedule(); }
     }, Math.max(1, Math.min(...deadlines) - time) * 1000);

@@ -115,20 +115,14 @@ export function handleIncomingMessage(db: DB, chatId: string, text: string, nowS
 }
 
 /** Long-polling bot. It is the only getUpdates consumer: Telegram allows one at a time per token. */
-export interface BotController { restart(token: string | null): Promise<void>; syncCommands(): Promise<void>; stop(): Promise<void> }
-
-export class BotRunner implements BotController {
+export class BotRunner {
   private bot: Bot | null = null;
   private token: string | null = null;
   private retry: NodeJS.Timeout | null = null;
   private readonly db: DB;
-  private readonly handle: typeof handleIncomingMessage;
-  private readonly plan: () => ReturnType<typeof commandPlan>;
 
-  constructor(db: DB, options: { handle?: typeof handleIncomingMessage; plan?: () => ReturnType<typeof commandPlan> } = {}) {
+  constructor(db: DB) {
     this.db = db;
-    this.handle = options.handle ?? handleIncomingMessage;
-    this.plan = options.plan ?? (() => commandPlan(db));
   }
 
   async restart(token: string | null) {
@@ -143,7 +137,7 @@ export class BotRunner implements BotController {
       if (ctx.chat.type === "group" || ctx.chat.type === "supergroup") await ctx.leaveChat().catch(() => undefined);
     });
     bot.on("message:text", async (ctx) => {
-      const reply = this.handle(this.db, String(ctx.chat.id), ctx.message.text, now(), ctx.from.username);
+      const reply = handleIncomingMessage(this.db, String(ctx.chat.id), ctx.message.text, now(), ctx.from.username);
       // Multiple sources can exceed Telegram's per-message limit.
       for (let offset = 0; offset < reply.length; offset += 4000) await ctx.reply(reply.slice(offset, offset + 4000));
       if (ctx.message.text.startsWith("/start")) void this.syncCommands();
@@ -165,7 +159,7 @@ export class BotRunner implements BotController {
     const bot = this.bot;
     if (!bot) return;
     try {
-      const { set, reset } = this.plan();
+      const { set, reset } = commandPlan(this.db);
       // Strangers get an empty default menu; only invited chats see commands.
       await bot.api.deleteMyCommands();
       for (const [chat, cmds] of set) await bot.api.setMyCommands(cmds, { scope: { type: "chat", chat_id: Number(chat) } });

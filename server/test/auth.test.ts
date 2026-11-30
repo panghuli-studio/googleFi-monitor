@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { createApp } from "../src/api.ts";
 import { createAuth, type AuthOptions } from "../src/auth.ts";
@@ -92,6 +92,16 @@ test("there is no way to set the password from the web", async () => {
   const { send } = setup();
   assert.equal((await send("/auth/setup", { code: "x", password: "attacker password" })).status, 404);
   assert.deepEqual(await (await send("/auth/status")).json(), { authenticated: false });
+});
+
+test("the privacy policy needs no sign-in", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fi-web-"));
+  writeFileSync(join(dir, "privacy.html"), "<h1>policy</h1>");
+  const db = openDataDb(dir);
+  const svc = new Service({ db, dataDir: dir });
+  const auth = createAuth({ dataDir: dir, publicUrl: ORIGIN, password: PASSWORD });
+  const app = createApp(svc, svc.login, createMetrics(db), relative(process.cwd(), dir), { auth });
+  assert.match(await (await app.request(`${ORIGIN}/privacy`)).text(), /policy/);
 });
 
 test("unsafe configuration refuses to start", () => {

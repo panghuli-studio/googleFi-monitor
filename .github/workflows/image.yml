@@ -2,7 +2,7 @@ name: Image
 
 on:
   pull_request:
-    paths: [Dockerfile, .github/workflows/image.yml, package.json, package-lock.json, web/**, server/src/**, config/**]
+    paths: [Dockerfile, .github/workflows/image.yml, package.json, package-lock.json, web/**, server/src/**]
   push:
     branches: [main]
     tags: ["v*"]
