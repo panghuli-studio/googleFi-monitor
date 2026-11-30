@@ -10,7 +10,6 @@ export const FAQ_ENTRIES = [
   { id: "delay", q: "流量为什么有延迟？", a: "Google Fi 的数据约延迟一天，最近两天还会变。更勤地更新不会更及时。" },
   { id: "period", q: "账期是什么？", a: "Fi 按账期结算，到期用量归零。周期日期和剩余天数在周期用量进度条的提示里。" },
   { id: "stats", q: "周期用量进度条是什么意思？", a: "本周期该账号已用流量占套餐流量的比例；未设置套餐时按各卡限额之和计算，颜色由绿到黄到红，竖线是提醒阈值。悬停或点按可看已用/限额和周期日期、剩余天数。" },
-  { id: "disc", q: "断开副卡会怎样？", a: "断开后这张卡无法在这里恢复，要到 Google Fi 重新连接。这个功能目前待实现。" },
   { id: "tgcolor", q: "Telegram 的颜色是什么意思？", a: "绿：已连接。黄：等你在 Telegram 确认，或等联系人点开始。灰：未连接。红：连不上。" },
   { id: "hosting", q: "什么是托管？", a: "托管是让你自己部署的服务器定时采集，Chrome 关着也照常更新。在插件里填服务器地址，并在打开的网页上确认。插件只显示服务器数据，本机停止采集；离线时保留缓存，关闭托管可恢复本机采集。服务器会保存你的 Google 登录态，它能访问整个 Google 账号，请保护好这台服务器和它的数据。" },
   { id: "hostone", q: "为什么同一账号只能一个采集端？", a: "两端各自采集会重复通知、数据口径不一致，还可能互相影响登录。插件托管模式尚未上线，目前不要让插件和服务器同时采集同一账号。" },
@@ -27,7 +26,7 @@ export const TIP_ITEMS = {
   th_smartphone: { icon: "smartphone", tip: "卡", desc: "每一行是一张 Fi 卡，点卡名可改限额与提醒" },
   th_gauge: { icon: "gauge", tip: "用量", desc: "本账期已用流量，竖线是提醒阈值" },
   th_user: { icon: "user", tip: "联系人", desc: "这张卡的提醒发给谁" },
-  th_wrench: { icon: "wrench", tip: "操作", desc: "这一列放告警开关和连接开关" },
+  th_wrench: { icon: "wrench", tip: "操作", desc: "这一列放告警开关和连接状态" },
   th_sim: { icon: "sim", tip: "负责的卡", desc: "联系人负责的卡，点击跳到概览" },
   pend: { icon: "hourglass", tip: "等待对方点开始", desc: "邀请已发出，等对方在 Telegram 点开始", faq: "tgcolor" },
   main: { icon: "key", tip: "主卡", desc: "账号的主卡，不能断开" },
@@ -44,7 +43,7 @@ export const TIP_ITEMS = {
   theme_dark: { icon: "moon", tip: "外观：深色", desc: "浅色、深色或跟随系统" },
   alert_on: { icon: "bell", tip: "告警已开启，点击关闭", desc: "这张卡会发提醒，点击关闭", faq: "alert" },
   alert_off: { icon: "belloff", tip: "告警已关闭，点击开启", desc: "这张卡不再发提醒，点击开启", faq: "alert" },
-  conn_on: { icon: "plug", tip: "已连接，点击断开", desc: "副卡已连接，点击断开（待实现）", faq: "disc" },
+  conn_on: { icon: "plug", tip: "已连接，点击断开", desc: "副卡已连接，点击断开" },
   conn_off: { icon: "unplug", tip: "已断开", desc: "这张卡已断开" },
   unavail: { icon: "alert", tip: "无法更新", desc: "这张卡读不到用量", faq: "delay" },
   fold_open: { icon: "chevron", tip: "折叠", desc: "展开或折叠这个账号的卡表" },
@@ -122,4 +121,4 @@ export const TIP_ITEMS = {
 export type TipId = keyof typeof TIP_ITEMS
 
 /** The legend lists icons in this order. */
-export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "acct_del", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]
+export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "acct_del", "add_acct", "theme_system", "alert_on", "alert_off", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]
