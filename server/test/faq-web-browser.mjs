@@ -55,27 +55,6 @@ try {
     assert.equal(await question.getAttribute("aria-expanded"), "false");
     await page.goto(`${origin}/#/faq/hosting`);
     assert.equal(await page.getByRole("button", { name: "什么是托管？", exact: true }).getAttribute("aria-expanded"), "true");
-    const diag = await page.evaluate(() => {
-      const out = { scrollWidth: document.documentElement.scrollWidth, innerWidth, offenders: [] };
-      for (const el of document.querySelectorAll("body *")) {
-        const r = el.getBoundingClientRect();
-        if (r.right > innerWidth + 0.5 && r.width > 0) {
-          const cs = getComputedStyle(el);
-          out.offenders.push({ tag: el.tagName, cls: String(el.className).slice(0, 120), right: Math.round(r.right), width: Math.round(r.width), ws: cs.whiteSpace, font: cs.fontFamily.slice(0, 60), text: (el.textContent || "").trim().slice(0, 60) });
-        }
-      }
-      out.offenders = out.offenders.slice(-25);
-      return out;
-    });
-    console.log("DIAG", width, JSON.stringify(diag, null, 1));
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("DOM.enable"); await cdp.send("CSS.enable");
-    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
-    for (const sel of ["h1", "h2", "button", "p"]) {
-      const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: sel }).catch(() => ({ nodeId: 0 }));
-      if (nodeId) console.log("DIAG font", sel, JSON.stringify((await cdp.send("CSS.getPlatformFontsForNode", { nodeId })).fonts));
-    }
-    await page.screenshot({ path: `.scratch/diag-faq-${width}.png`, fullPage: true });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
     await context.close();
