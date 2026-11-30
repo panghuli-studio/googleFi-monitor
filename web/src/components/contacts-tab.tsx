@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Check, CardSim, Copy, Hourglass, Link2, Pencil, Plus, Send, Trash2, User, Wrench } from "lucide-react"
+import { Check, CardSim, Copy, Hourglass, Pencil, Plus, Send, Trash2, User, Wrench } from "lucide-react"
 
 import { CardName } from "@/components/card-name"
 import { ContactEditDialog } from "@/components/contact-edit-dialog"
@@ -48,7 +48,6 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
   const [editing, setEditing] = useState<ContactView | null>(null)
   const [invite, setInvite] = useState<PendingInvite | null>(null)
   const listed = state.contacts
-  const meOk = state.contacts.some((c) => c.isMain && c.connected)
   const manyAccounts = state.accounts.length > 1
 
   const reinvite = async (c: ContactView) => {
@@ -67,13 +66,6 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
   return (
     <>
       <div className="flex flex-col gap-6">
-        {!meOk && (
-          <div role="note" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]">
-            <span aria-hidden className="text-(--warn)">i</span>
-            <span className="grow">先连接你的 Telegram</span>
-            <IconButton tip="go_connect" label="去连接" icon={<Link2 className="size-[18px]" />} className="size-8 text-(--brand-text)" onClick={() => goTo("settings")} />
-          </div>
-        )}
         <section className="flex flex-col rounded-[20px] bg-card p-6 max-md:p-3" aria-label="联系人">
           <Table>
             <TableHeader>
@@ -129,7 +121,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
           </Table>
           {listed.length === 0 && <div className="flex justify-center px-4 py-12 text-muted-foreground"><IconTip id="empty_contacts"><User className="size-10" /></IconTip></div>}
           <div data-testid="add-row" className="flex justify-end border-t px-3 pt-2 max-md:px-2">
-            <IconButton outline label="添加联系人" tip={meOk ? "add_contact" : "add_blocked"} icon={<Plus className="size-[18px]" />} disabled={!meOk} onClick={() => setAdding(true)} />
+            <IconButton outline label="添加联系人" tip="add_contact" icon={<Plus className="size-[18px]" />} onClick={() => setAdding(true)} />
           </div>
         </section>
         <AddContactDialog open={adding} onOpenChange={setAdding} state={state} onSaved={(inv) => { refresh(); setInvite(inv) }} />
@@ -140,12 +132,12 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
   )
 }
 
-/** Name plus the cards the contact looks after; saving returns an invite link. */
+/** Name plus the cards the contact looks after; saving returns an invite link once a bot is configured. */
 function AddContactDialog({ open, onOpenChange, state, onSaved }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   state: AppState
-  onSaved: (invite: PendingInvite) => void
+  onSaved: (invite: PendingInvite | null) => void
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -154,7 +146,7 @@ function AddContactDialog({ open, onOpenChange, state, onSaved }: {
   )
 }
 
-function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => void; onSaved: (invite: PendingInvite) => void }) {
+function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => void; onSaved: (invite: PendingInvite | null) => void }) {
   const [name, setName] = useState("")
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -165,9 +157,9 @@ function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => 
     e.preventDefault()
     setBusy(true)
     const body = { name: name.trim(), cardIds: [...picked] }
-    const inv = await run(() => api<Invite>("/api/contacts", { method: "POST", body }))
+    const inv = await run(() => api<Omit<Invite, "link"> & { link: string | null }>("/api/contacts", { method: "POST", body }))
     const username = state.cards.filter((c) => picked.has(c.id)).map((c) => telegramIdOf(c.displayName)).find((id) => id && !/^\d+$/.test(id))
-    if (inv) { onSaved({ name: body.name, link: inv.link, username: username ?? null }); onClose() }
+    if (inv) { onSaved(inv.link ? { name: body.name, link: inv.link, username: username ?? null } : null); onClose() }
     setBusy(false)
   }
 

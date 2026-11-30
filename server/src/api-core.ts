@@ -459,8 +459,10 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   app.post("/api/contacts", async (c) => {
     const b = await body<{ name: string; cardIds: string[] }>(c);
     return contactRoute(c, () => {
-      if (!svc.telegram && !getSetting(db, "telegram_bot_username")) throw new ContactError("请先设置 Telegram bot token");
       const key = createContact(db, String(b.name ?? ""), b.cardIds ?? []);
+      // A contact is useful without notifications; the invite link needs a bot and can be requested later.
+      const hasBot = svc.telegram ? svc.telegram.state().configured : Boolean(getSetting(db, "telegram_bot_username"));
+      if (!hasBot) return { contactKey: key, link: null };
       return svc.telegram ? svc.telegram.invite(key) : inviteBody(issueInvite(db, key));
     });
   });
