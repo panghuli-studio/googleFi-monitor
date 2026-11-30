@@ -12,10 +12,11 @@ concurrency:
 permissions:
   contents: read
 
+# Public repositories must run on hosted runners: fork pull requests execute code from outside.
 jobs:
   checks:
     name: lint / typecheck / test / build
-    runs-on: [self-hosted, Linux, X64, panghuli-lxd]
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","Linux","X64","panghuli-lxd"]' || '"ubuntu-latest"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -36,7 +37,7 @@ jobs:
 
   browser:
     name: playwright 浏览器脚本
-    runs-on: [self-hosted, Linux, X64, panghuli-lxd]
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","Linux","X64","panghuli-lxd"]' || '"ubuntu-latest"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
