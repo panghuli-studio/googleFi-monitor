@@ -68,10 +68,10 @@ test("/usage and /disconnect are split by role", () => {
   assert.doesNotMatch(handleMessage(db, "1002", "/help"), /\/disconnect/);
 });
 
-test("unconnected contacts get no notifications and block readiness only for the main contact", () => {
+test("unconnected contacts get no notifications and never block monitoring", () => {
   const db = scannedDb();
   ensureMainContact(db);
-  assert.ok(configReadiness(db).missing.some((m) => m.includes("尚未通过邀请链接接通")));
+  assert.deepEqual(configReadiness(db).missing.filter((m) => /Telegram|联系人/.test(m)), []);
   const key = createContact(db, "小明", ["data_01", "data_02"]);
   assert.deepEqual(loadConfig(db).cards.filter((c) => c.contact === key).map((c) => c.id), ["data_01", "data_02"]);
   assert.throws(() => createContact(db, "x", ["main_01"]));

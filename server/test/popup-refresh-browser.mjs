@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { assertSameUsage, assertTotalsMatchCards, usageSnapshot } from "./gb-assert.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { setSetting } from "../src/store.ts";
+import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 
 const html = await readFile(new URL("./fixtures/account-2026-11.html", import.meta.url), "utf8");
 const names = ["Main Phone", "Data SIM A", "Data SIM B", "Data SIM C"];
@@ -28,8 +29,10 @@ async function harness() {
   let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
   const options = await context.newPage();
+  await cutOffFi(worker);
   await options.goto(`chrome-extension://${id}/options.html`);
   await options.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
+  await settleFiCheck(options);
   await options.close();
   // 未接通 Telegram 的账号不算就绪，按账号调度不会读取它；关闭通知，弹窗才会按到期时间检测。
   const seed = await openPortableDb();
@@ -236,13 +239,13 @@ try {
   await empty.hold();
   const popup = await empty.open();
   await empty.waitHeld();
-  await popup.getByText("正在检查已有的 Google Fi 登录状态…", { exact: true }).waitFor();
+  await popup.getByText("正在检查 Google Fi 登录状态…", { exact: true }).waitFor();
   assert.equal(await popup.getByText("还没有连接 Google Fi", { exact: true }).count(), 0);
-  assert.equal(await popup.getByRole("button", { name: "开始设置", exact: true }).count(), 0);
+  assert.equal(await popup.getByRole("button", { name: "登录 Google Fi", exact: true }).count(), 0);
   assert.equal(await empty.worker.evaluate(() => globalThis.popupFi.waiting.length > 0), true);
   await empty.release();
   await empty.cachedCards(popup);
-  await popup.getByText("正在检查已有的 Google Fi 登录状态…", { exact: true }).waitFor({ state: "hidden" });
+  await popup.getByText("正在检查 Google Fi 登录状态…", { exact: true }).waitFor({ state: "hidden" });
   console.log("首次打开回归通过：无缓存时显示检测进度，检测完成后自动出现四张卡。");
 } finally {
   await empty.close();

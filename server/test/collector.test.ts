@@ -25,7 +25,7 @@ test("first round on a fresh install identifies the account and adds its cards w
   assert.equal(boundAccountId(db), ACCOUNT);
   assert.equal(loadConfig(db).cards.length, 4);
   assert.equal((db.prepare("SELECT COUNT(*) n FROM incidents WHERE open = 1").get() as { n: number }).n, 0);
-  assert.equal(configReadiness(db).ready, false);
+  assert.equal(configReadiness(db).ready, true);
 });
 
 test("below thresholds: samples are written, no notifications", async () => {
@@ -310,13 +310,13 @@ test("a sub card without a contact does not stop collection and only skips its o
 test("collection that stops after a success opens a visible incident and recovers when ready again", async () => {
   const db = configuredDb();
   await collectRound(db, fakeFetcher([FIXTURE]));
-  db.prepare("UPDATE cards SET contact = NULL WHERE role = 'main'").run();
+  db.prepare("UPDATE cards SET role = 'main' WHERE id = 'data_a'").run();
   checkStaleness(db);
   checkStaleness(db);
   const open = db.prepare("SELECT key, detail FROM incidents WHERE open = 1").all() as { key: string; detail: string }[];
   assert.deepEqual(open.map((i) => i.key), ["not_ready:config"]);
-  assert.match(open[0].detail, /主卡必须选择联系人/);
-  db.prepare("UPDATE cards SET contact = 'admin' WHERE role = 'main'").run();
+  assert.match(open[0].detail, /多张主卡/);
+  db.prepare("UPDATE cards SET role = 'data_only' WHERE id = 'data_a'").run();
   checkStaleness(db);
   assert.equal((db.prepare("SELECT COUNT(*) n FROM incidents WHERE open = 1").get() as { n: number }).n, 0);
 });

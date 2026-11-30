@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setLoginOk, setSetting } from "../src/store.ts";
 import { bindChats, configuredDb } from "./helpers.ts";
+import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 
 const source = configuredDb();
 const db = await openPortableDb();
@@ -47,8 +48,10 @@ try {
   let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
   const warm = await context.newPage();
+  await cutOffFi(worker);
   await warm.goto(`chrome-extension://${id}/options.html`);
   assert.equal((await warm.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).status, 200);
+  await settleFiCheck(warm);
   await warm.close();
   await worker.evaluate(async (bytes) => {
     await new Promise((resolve, reject) => {

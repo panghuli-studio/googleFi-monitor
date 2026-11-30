@@ -10,6 +10,7 @@ import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setAuthuser, setLoginOk, setSetting } from "../src/store.ts";
 import { ACCOUNT, bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_B, variant, withUsage } from "./helpers.ts";
+import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 
 const output = resolve(".scratch/design-compare");
 await mkdir(output, { recursive: true });
@@ -108,8 +109,10 @@ async function openReal(bytes) {
   let context = await launch(dir);
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const warm = await context.newPage();
+  await cutOffFi(worker);
   await warm.goto(`chrome-extension://${new URL(worker.url()).host}/options.html`);
   await warm.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
+  await settleFiCheck(warm);
   await warm.close();
   await worker.evaluate(async (data) => {
     await new Promise((resolve, reject) => {

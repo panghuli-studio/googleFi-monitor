@@ -6,12 +6,14 @@ import { join, resolve } from "node:path";
 import { URL } from "node:url";
 import { chromium } from "playwright";
 import { ACCOUNT, configuredDb, FIXTURE } from "./helpers.ts";
-import { setAuthuser, setSetting } from "../src/store.ts";
+import { setAuthuser, setSetting, setLoginOk } from "../src/store.ts";
+import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 
 const db = configuredDb();
 setAuthuser(db, 0, ACCOUNT);
 setSetting(db, "telegram_enabled", "0");
 db.prepare("INSERT INTO rounds(started_at, finished_at, account_id, ok) VALUES(?,?,?,1)").run(Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000), ACCOUNT);
+setLoginOk(db, true);
 const bytes = Array.from(db.serialize());
 db.close();
 const profile = await mkdtemp(join(tmpdir(), "fi-account-alarm-"));
@@ -22,8 +24,10 @@ try {
   let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
   let page = await context.newPage();
+  await cutOffFi(worker);
   await page.goto(`chrome-extension://${id}/options.html`);
   await page.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
+  await settleFiCheck(page);
   await page.close();
   await worker.evaluate(async (bytes) => {
     await new Promise((resolve, reject) => {

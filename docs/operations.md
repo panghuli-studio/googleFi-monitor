@@ -82,7 +82,7 @@ docker run -d --name googlefi-monitor --shm-size=1g -p 127.0.0.1:8080:8080 -v go
 1. 打开 `PUBLIC_URL`，用管理员密码登录。
 2. 首次打开会弹出“登录 Google Fi”，在服务器内的浏览器里登录；成功后自动保存并读取卡片。
 3. 打开概览上的“通知”开关，填写自己的 Telegram 机器人 token，按链接在 Telegram 里接通自己；副卡联系人用邀请链接接通。同一个 token 不要同时给别的程序做 `getUpdates` 或 webhook。
-4. 点卡名设置限额、提醒阈值和联系人。主卡联系人接通后开始定时采集。
+4. 点卡名设置限额、提醒阈值和联系人。登录并读到卡片后即开始定时采集，不需要先配置 Telegram。
 
 ### 连接 Chrome 插件
 

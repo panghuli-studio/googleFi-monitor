@@ -2,6 +2,8 @@ import { getSetting, listAccounts, primaryAccount, setLoginOk, setSetting } from
 import { LoginRequiredError } from "../../server/src/parser.ts";
 import type { BrowserMonitor } from "./service.ts";
 
+const FIRST_USE_ACCOUNTS = 5;
+
 interface PendingLogin { fiTabId: number; returnTabId: number | null; expiresAt: number }
 export interface LoginTabs {
   open(url: string): Promise<{ id?: number }>;
@@ -24,7 +26,10 @@ export class LoginFlow {
   private async detectExisting(urls: string[]) {
     if (!this.svc.localActive()) return { connected: false };
     const accounts = listAccounts(this.svc.db);
-    if (accounts.length && getSetting(this.svc.db, "storage_state")) {
+    const stored = accounts.length > 0 && Boolean(getSetting(this.svc.db, "storage_state"));
+    // A stored failure is only a memory: re-read it now instead of waiting until the account is due again.
+    const doubtful = accounts.filter((account) => account.loginOk !== true && account.refreshIntervalMinutes !== 0);
+    if (stored && !doubtful.length) {
       const result = await this.svc.collectAutomatic();
       if (!result.ok) {
         if (listAccounts(this.svc.db).every((account) => account.loginOk === false)) return { connected: false };
@@ -33,28 +38,41 @@ export class LoginFlow {
       return { connected: listAccounts(this.svc.db).some((account) => account.loginOk === true) };
     }
     const candidates = new Set<number>();
-    for (const value of urls) {
+    // Tabs are ignored for a stored account so that re-checking it never adds another one.
+    for (const value of stored ? [] : urls) {
       const url = new URL(value);
       if (url.origin !== "https://fi.google.com" || !/^\/account\/?$/.test(url.pathname)) continue;
       const authuser = Number(url.searchParams.get("authuser") ?? 0);
       if (Number.isInteger(authuser) && authuser >= 0 && authuser <= 99) candidates.add(authuser);
     }
-    for (const account of accounts) if (account.authuser !== null && account.refreshIntervalMinutes !== 0) candidates.add(account.authuser);
+    for (const account of stored ? doubtful : accounts) if (account.authuser !== null && account.refreshIntervalMinutes !== 0) candidates.add(account.authuser);
     for (const account of accounts) if (account.refreshIntervalMinutes === 0 && account.authuser !== null) candidates.delete(account.authuser);
     if (accounts.length && !candidates.size) return { connected: false };
-    if (!candidates.size) candidates.add(0);
     let connected = false;
     let unavailable: string | null = null;
-    for (const authuser of candidates) {
+    const read = async (authuser: number) => {
       try {
         await this.svc.useAccount(authuser);
         connected = true;
+        return "connected" as const;
       } catch (error) {
         if (error instanceof LoginRequiredError) {
           await this.svc.exclusive(async () => {
             for (const account of accounts) if (account.authuser === authuser) setLoginOk(this.svc.db, false, account.id);
           });
-        } else unavailable ??= error instanceof TypeError ? "网络请求失败，请检查网络后重试" : error instanceof Error ? error.message : String(error);
+          return "signed-out" as const;
+        }
+        unavailable ??= error instanceof TypeError ? "网络请求失败，请检查网络后重试" : error instanceof Error ? error.message : String(error);
+        return error instanceof TypeError ? "offline" as const : "unreadable" as const;
+      }
+    };
+    for (const authuser of candidates) await read(authuser);
+    // On first use the Fi account may not be the browser's first Google account.
+    if (!accounts.length && !connected) {
+      for (let authuser = 0; authuser < FIRST_USE_ACCOUNTS; authuser++) {
+        if (candidates.has(authuser)) continue;
+        const result = await read(authuser);
+        if (result !== "unreadable") break;
       }
     }
     if (!connected && unavailable !== null) throw new Error(`暂时无法校验 Google Fi 登录状态：${unavailable}`);

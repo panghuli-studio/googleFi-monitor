@@ -4,9 +4,10 @@ window.I = {
   // 状态文案
   "pop.sub.fresh": "还没有连接 Google Fi",
   "pop.sub.setup": "设置还没有完成",
+  "pop.unreadable": "没读到 Google Fi 用量",
   "pop.fresh.title": "连接 Google Fi，开始监控",
   "pop.fresh.body": "",
-  "pop.fresh.cta": "开始设置",
+  "pop.fresh.cta": "登录 Google Fi",
   "pop.setup.left": "还差 {n} 步，监控就开始了",
   "pop.setup.cta": "继续设置",
   "pop.cards": "{n} 张卡",

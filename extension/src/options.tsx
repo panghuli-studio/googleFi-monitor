@@ -1,5 +1,7 @@
+import { CHECKING_TEXT, confirmedState, needsLogin, useFiCheck, type FiPhase } from "./fi-check";
 import { useCallback, useEffect, useState } from "react";
 import useSWR from "swr";
+import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -32,7 +34,7 @@ function sectionFromHash() {
   if (isFaqHash(location.hash)) return "faq";
   const id = location.hash.slice(1);
   if (id === "accounts") return "overview";
-  if (id === "connect" || id === "settings") return "overview";
+  if (id === "connect" || id === "settings" || id === "login") return "overview";
   return sections.find((section) => section.id === id)?.id;
 }
 
@@ -56,6 +58,16 @@ const needsAttention = (
           Boolean(telegramError))
       : false;
 
+function FiEmpty({ phase, error, retry, signIn }: { phase: FiPhase; error: string | null; retry: () => void; signIn: () => void }) {
+  if (phase === "checking") return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />{CHECKING_TEXT}</p>;
+  if (phase === "error") return <>
+    <p className="text-sm" title={error ?? undefined}>没读到 Google Fi 用量</p>
+    <span className="sr-only">{error}</span>
+    <Button onClick={retry}>重试</Button>
+  </>;
+  return phase === "signedOut" ? <Button onClick={signIn}>登录 Google Fi</Button> : null;
+}
+
 export function Options() {
   const { data: state, error, mutate } = useAppState();
   const { data: browserStatus } = useSWR(
@@ -69,6 +81,11 @@ export function Options() {
     ["#connect", "#settings"].includes(location.hash) ? 1 : 0,
   );
   const [focus, setFocus] = useState<CardFocus | null>(null);
+  const recheck = useCallback(() => mutate(), [mutate]);
+  const fi = useFiCheck(recheck);
+  const { retry: checkFi } = fi;
+  // The popup's sign-in button lands here; the dialog opens only if the check confirms it is needed.
+  const [wantsLogin, setWantsLogin] = useState(() => location.hash === "#login");
   const goTo: GoTo = (id, opts) => {
     if (id === "settings") setNotificationRequest((value) => value + 1);
     selectTab(id);
@@ -82,13 +99,17 @@ export function Options() {
   useEffect(() => {
     const onHash = () => {
       const id = sectionFromHash();
+      if (location.hash === "#login") {
+        setWantsLogin(true);
+        checkFi();
+      }
       if (["#connect", "#settings"].includes(location.hash))
         setNotificationRequest((value) => value + 1);
       if (id) setTab(id);
     };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
-  }, []);
+  }, [checkFi]);
   const [scan, setScan] = useState<ScanResult | null>(null);
   const scanAccount = async (accountId: string) => {
     try {
@@ -212,7 +233,9 @@ export function Options() {
                       />
                     }
                     scanAccount={(id) => void scanAccount(id)}
-                    state={state}
+                    state={confirmedState(state, fi.phase)}
+                    signIn={() => setLogin(true)}
+                    empty={<FiEmpty phase={fi.phase} error={fi.error} retry={fi.retry} signIn={() => setLogin(true)} />}
                     refresh={refresh}
                     goTo={goTo}
                     focus={focus}
@@ -242,7 +265,17 @@ export function Options() {
               onApplied={refresh}
             />
           )}
-          <BrowserLogin open={login} onOpenChange={setLogin} onDone={refresh} />
+          <BrowserLogin
+            open={login || Boolean(wantsLogin && state && !state.hosting?.enabled && needsLogin(state, fi.phase))}
+            onOpenChange={(open) => {
+              setLogin(open);
+              if (!open) setWantsLogin(false);
+            }}
+            onDone={() => {
+              setWantsLogin(false);
+              fi.retry();
+            }}
+          />
         </main>
       </Tabs>
     </>

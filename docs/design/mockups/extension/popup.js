@@ -1,7 +1,7 @@
 const { cname, ic, ilink, esc, cardBar, total, level, levelText, healthBanner, stepsLeft, control, flow, sorted, noContact, badge, D } = P;
 const root = document.getElementById("popup");
 const bar = document.getElementById("toolbar");
-let toast = "", checkTimer;
+let toast = "";
 const OPT = "options.html";
 const goto = (hash) => `${OPT}${location.search}${hash}`;
 const SEVCLS = { warn: "sev-warn", bad: "sev-bad" };
@@ -12,7 +12,8 @@ function toolbar() {
 }
 function headAction() {
   const h = S.get("health"), busy = S.get("busy") === "1";
-  if (h === "login") return `<a class="btn primary compact" href="${goto("#/usage")}">${ic("shieldalert")}${t("pop.relogin")}</a>`;
+  if (P.rechecking()) return `<button class="btn icon primary" aria-label="${t("pop.checking")}" title="${t("pop.checking")}" disabled><span class="spin"></span></button>`;
+  if (h === "login") return `<a class="btn primary compact" href="${goto("#/login")}">${ic("shieldalert")}${t("pop.relogin")}</a>`;
   if (h === "telegram") return `<a class="btn primary compact" href="${goto("#/settings")}">${ic("send")}${t("pop.fixtg")}</a>`;
   const label = h === "collect" ? t("pop.retry") : t("pop.update");
   return `<button class="btn icon primary" data-act="update" aria-label="${label}" title="${label}" ${busy ? "disabled" : ""}>${busy ? '<span class="spin"></span>' : ic("refresh")}</button>`;
@@ -20,9 +21,9 @@ function headAction() {
 function head() {
   const s = S.get("setup"), h = S.get("health");
   const stale = h === "login" || h === "collect";
-  const sub = S.running()
+  const sub = P.rechecking() ? t("pop.checking") : S.running()
     ? (toast || (stale ? t("pop.last", { t: t("ago.hour", { n: 6 }) }) : t("pop.last", { t: t("ago.now") })))
-    : s === "checking" ? t("pop.checking") : ["fresh", "failed"].includes(s) ? t("pop.sub.fresh") : t("pop.sub.setup");
+    : ["checking", "scanning", "unreadable"].includes(s) ? "" : t("pop.sub.fresh");
   return `<header class="row between"><div class="row" style="min-width:0"><span class="brand-icon pop-brand" aria-hidden="true">◉</span><div style="min-width:0"><h1>${t("app")}</h1><p class="sm muted" role="status" aria-live="polite">${sub}</p></div></div>${S.running() ? headAction() : ""}</header>`;
 }
 function footer() {
@@ -31,11 +32,10 @@ function footer() {
 function setupView() {
   const s = S.get("setup");
   if (s === "checking") return `<section class="group stack" role="status"><div class="row"><span class="spin"></span><p>${t("pop.checking")}</p></div><div class="skeleton" style="height:14px;width:70%"></div></section>`;
-  if (s === "fresh" || s === "failed") return `<section class="group stack"><h2>${t("pop.fresh.title")}</h2></section><a class="btn primary lg" href="${goto("#/settings")}">${t("pop.fresh.cta")}</a>`;
-  if (s === "waiting" || s === "scanning") return `<section class="group stack" role="status"><div class="row"><span class="spin"></span><p>${s === "waiting" ? t("set.s1.waiting") : t("set.s2.scanning")}</p></div></section><a class="btn primary lg" href="${goto("#/settings")}">${t("pop.setup.cta")}</a>`;
-  const done = { scanning: [1, 0, 0], token: [1, 1, 0], tg: [1, 1, 0] }[s];
-  const names = [t("set.s1"), t("set.s2"), t("set.s3")];
-  return `<section class="group stack"><h2>${t("pop.setup.left", { n: stepsLeft() })}</h2><ul class="stack" style="list-style:none;margin:0;padding:0;gap:var(--s2)">${names.map((n, i) => `<li class="row"><span class="badge ${done[i] ? "ok" : ""}" aria-hidden="true">${done[i] ? "✓" : i + 1}</span><span class="${done[i] ? "muted" : ""}">${n}</span></li>`).join("")}</ul></section><a class="btn primary lg" href="${goto("#/settings")}">${t("pop.setup.cta")}</a>`;
+  if (s === "scanning") return `<section class="group stack" role="status"><div class="row"><span class="spin"></span><p>${t("set.s2.scanning")}</p></div><div class="skeleton" style="height:14px;width:70%"></div></section>`;
+  if (s === "unreadable") return `<section class="group stack"><h2>${t("pop.unreadable")}</h2></section><button class="btn primary lg" data-act="redetect">${ic("refresh")}${t("pop.retry")}</button>`;
+  const body = s === "waiting" ? `<section class="group stack" role="status"><div class="row"><span class="spin"></span><p>${t("set.s1.waiting")}</p></div></section>` : `<section class="group stack"><h2>${t("pop.fresh.title")}</h2></section>`;
+  return `${body}<a class="btn primary lg" href="${goto("#/login")}">${ic("shieldalert")}${t("pop.fresh.cta")}</a>`;
 }
 function alertNote(c) {
   const ct = D.contacts.find((x) => x.key === c.contact);
@@ -73,10 +73,10 @@ function runView() {
 function render() {
   toolbar();
   root.innerHTML = head() + (S.running() ? runView() : setupView()) + footer();
-  clearTimeout(checkTimer);
-  if (S.get("setup") === "checking") checkTimer = setTimeout(() => S.set({ setup: "fresh" }), 1600);
+  P.detect();
 }
 root.addEventListener("click", (e) => {
+  if (e.target.closest("[data-act=redetect]")) S.set({ setup: "checking" });
   if (e.target.closest("[data-act=update]")) {
     S.set({ busy: "1" });
     setTimeout(() => { toast = t("pop.updated"); S.set({ busy: "0" }); setTimeout(() => { toast = ""; render(); }, 2500); }, 1200);
