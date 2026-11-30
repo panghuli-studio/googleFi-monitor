@@ -15,7 +15,7 @@ finish() {
     docker compose logs --no-color --timestamps || true
   fi
   docker compose down -v || true
-  rm -f "$jar"
+  rm -f "$jar" "$jar.err"
   exit "$status"
 }
 trap finish EXIT
@@ -29,13 +29,16 @@ echo "compose up took $((SECONDS - started))s"
 
 # -T: README is typed in a terminal; here stdin is not one.
 password=""
+attempts=1
 started=$SECONDS
-until password=$(docker compose exec -T googlefi-monitor cat /data/admin-password 2>/dev/null); do
+until password=$(docker compose exec -T googlefi-monitor cat /data/admin-password 2>"$jar.err"); do
+  if [ "$attempts" -eq 1 ]; then echo "first attempt failed: $(cat "$jar.err")"; fi
   if [ $((SECONDS - started)) -ge 60 ]; then echo "admin-password did not appear within 60s" >&2; exit 1; fi
+  attempts=$((attempts + 1))
   sleep 1
 done
 password=${password%$'\n'}
-echo "admin-password readable after $((SECONDS - started))s"
+echo "admin-password read on attempt $attempts after $((SECONDS - started))s"
 if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::add-mask::$password"; fi
 
 started=$SECONDS
