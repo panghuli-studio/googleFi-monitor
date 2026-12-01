@@ -61,9 +61,11 @@ export class LocalizedError extends Error {
 
 export const localizedError = (db: DB, code: string, params?: Params) => new LocalizedError(languageOf(db), msg(code, params));
 
-/** Keeps the message of a LocalizedError as data so it can be stored and re-rendered; other errors keep their text. */
-export const errorMessage = (err: unknown): Message | string =>
-  err instanceof LocalizedError ? err.detail : err instanceof Error ? err.message : String(err);
+/** Keeps an error's message as data when it has one (`detail`), so it can be stored and re-rendered; other errors keep their text. */
+export const errorMessage = (err: unknown): Message | string => {
+  const detail = (err as { detail?: unknown } | null)?.detail;
+  return isMessage(detail) ? detail : err instanceof Error ? err.message : String(err);
+};
 
 const DATE: Record<Language, string> = { zh: "zh-CN", en: "en-US" };
 

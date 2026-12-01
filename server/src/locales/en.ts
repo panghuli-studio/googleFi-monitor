@@ -234,6 +234,7 @@ const en: Messages = {
     xvfbExited: "Xvfb exited before it was ready",
     xvfbInvalid: "Xvfb returned an invalid display",
     xvfbTimeout: "Xvfb couldn't allocate a display",
+    loginRequired: "Google sign-in expired: the account page redirected to the sign-in page",
   },
   outboxError: {
     targetChanged: "Recipient changed",

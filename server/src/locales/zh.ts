@@ -234,6 +234,7 @@ const zh = {
     xvfbExited: "Xvfb 尚未就绪便已退出",
     xvfbInvalid: "Xvfb 返回无效的显示会话",
     xvfbTimeout: "Xvfb 未能分配显示会话",
+    loginRequired: "Google 登录态失效：账户页跳转到了登录页",
   },
   outboxError: {
     targetChanged: "接收目标已变更",

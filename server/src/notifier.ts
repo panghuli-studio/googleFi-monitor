@@ -11,8 +11,8 @@ export interface Sender {
 
 export const telegramSender: Sender = {
   async send(token, chatId, text) {
-    // No database here: the error carries its message so callers render it in the saved language.
-    if (!token) throw new LocalizedError("en", msg("error.noBotToken"));
+    // No database here: the error carries its message so callers render it in the saved language (the text defaults to Chinese, as before).
+    if (!token) throw new LocalizedError("zh", msg("error.noBotToken"));
     await new Api(token).sendMessage(chatId, text);
   },
 };
@@ -146,6 +146,6 @@ export async function sendTestMessage(db: DB, contactKey: string, sender: Sender
 
 export async function verifyToken(token: string): Promise<{ username: string }> {
   const me = await new Api(token).getMe();
-  if (!me.username) throw new LocalizedError("en", msg("error.noBotUsername"));
+  if (!me.username) throw new LocalizedError("zh", msg("error.noBotUsername"));
   return { username: me.username };
 }

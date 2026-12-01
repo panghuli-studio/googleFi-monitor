@@ -2,6 +2,7 @@ import type { DB } from "./db.ts";
 import { addNewCards, linkContactsFromNames, listIgnored } from "./cards.ts";
 import { closeIncident, evaluateCard, insertEvent, isIncidentOpen, latestSample, openIncident, recordCycleStart } from "./events.ts";
 import type { FetchResult } from "./fetcher.ts";
+import { errorMessage, languageOf, LocalizedError, msg, render, tr } from "./i18n.ts";
 import { parseStorageState, type StorageState } from "./storage-state.ts";
 import { DISCONNECTED_STATUS_TEXTS, LoginRequiredError, parseAccountHtml, StructureError, type ParsedAccount } from "./parser.ts";
 import { bindAccount, currentVersion, ensureAccount, hasAccount, getSetting, listAccounts, listCards, loadConfig, now, saveConfig, setInventory, setLoginOk, setSetting, UNBOUND_ACCOUNT, type AccountRow } from "./store.ts";
@@ -24,10 +25,12 @@ export function saveStorageState(db: DB, state: StorageState) {
   setSetting(db, "storage_state", JSON.stringify(state));
 }
 
+const DEFAULT_LOGIN_ERROR = new LoginRequiredError().message;
+
 /** Reads and parses the account page; does not write anything. */
 export async function readAccount(state: StorageState, fetcher: PageFetcher, timeoutMs: number, authuser?: number): Promise<{ parsed: ParsedAccount; fetched: FetchResult }> {
   const fetched = await fetcher(state, timeoutMs, authuser);
-  if (fetched.status >= 400) throw new Error(`账户页返回 HTTP ${fetched.status}`);
+  if (fetched.status >= 400) throw new LocalizedError("zh", msg("error.accountPageStatus", { status: fetched.status }));
   return { parsed: parseAccountHtml(fetched.html, fetched.finalUrl), fetched };
 }
 
@@ -62,8 +65,9 @@ function markCardsAttempt(db: DB, accountId: string, error: string) {
 export async function collectRound(db: DB, fetcher: PageFetcher, state = loadStorageState(db), accountIds?: readonly string[]): Promise<RoundResult> {
   if (!state) {
     const roundId = Number(db.prepare("INSERT INTO rounds (started_at) VALUES (?)").run(now()).lastInsertRowid);
-    db.prepare("UPDATE rounds SET finished_at = ?, ok = 0, error = ? WHERE id = ?").run(now(), "尚未登录 Google", roundId);
-    return { ok: false, error: "尚未登录 Google" };
+    const error = tr(db, "readiness.notSignedIn");
+    db.prepare("UPDATE rounds SET finished_at = ?, ok = 0, error = ? WHERE id = ?").run(now(), error, roundId);
+    return { ok: false, error };
   }
   const accounts = listAccounts(db).filter((account) => accountIds === undefined || accountIds.includes(account.id));
   if (!accounts.length && accountIds === undefined) accounts.push(ensureAccount(db));
@@ -95,20 +99,22 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
   try {
     result = prefetched ?? await readAccount(state, fetcher, cfg.timeoutMinutes * 60_000, account.authuser ?? undefined);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    // parser.ts must stay free of imports (extension-spike copies it), so its default login error is mapped here.
+    const reason = err instanceof LoginRequiredError && err.message === DEFAULT_LOGIN_ERROR ? msg("error.loginRequired") : errorMessage(err);
+    const text = render(languageOf(db), reason);
     db.transaction(() => {
       if (err instanceof LoginRequiredError) {
         setLoginOk(db, false, accountId);
-        openIncident(db, "login", accountId, `${msg}。所有卡暂停更新，请在管理页面重新登录 Google。`);
+        openIncident(db, "login", accountId, msg("detail.loginExpired", { reason }));
       } else if (err instanceof StructureError) {
-        openIncident(db, "inventory", accountId, `${msg}。本轮没有写入任何读数。`);
+        openIncident(db, "inventory", accountId, msg("detail.inventoryRound", { reason }));
       } else {
-        openIncident(db, "inventory", accountId, `读取账户页失败：${msg}`);
+        openIncident(db, "inventory", accountId, msg("detail.readFailed", { reason }));
       }
-      markCardsAttempt(db, accountId, msg);
-      finish(false, msg);
+      markCardsAttempt(db, accountId, text);
+      finish(false, text);
     })();
-    return { ok: false, error: msg };
+    return { ok: false, error: text };
   }
 
   const { parsed, fetched } = result;
@@ -116,7 +122,7 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
   const outcome = db.transaction((): RoundResult => {
     saveStorageState(db, fetched.storageState);
     setLoginOk(db, true, accountId);
-    closeIncident(db, "login", accountId, "账户页已能正常读取。");
+    closeIncident(db, "login", accountId, msg("detail.loginRead"));
 
     // The first successful read of an install with no identified account names it, so scanning needs no separate step.
     if (accountId === UNBOUND_ACCOUNT && !hasAccount(db, parsed.accountId)) {
@@ -125,13 +131,14 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
     }
     const bound = accountId === UNBOUND_ACCOUNT ? null : accountId;
     if (bound && bound !== parsed.accountId) {
-      openIncident(db, "account_mismatch", accountId, "读到的 Google Fi 账号与绑定的账号不同，本轮不写入任何读数。");
-      markCardsAttempt(db, accountId, "账号与绑定不符");
-      finish(false, "账号与绑定不符");
-      return { ok: false, error: "账号与绑定不符" };
+      openIncident(db, "account_mismatch", accountId, msg("detail.accountMismatch"));
+      const error = tr(db, "incident.account_mismatch");
+      markCardsAttempt(db, accountId, error);
+      finish(false, error);
+      return { ok: false, error };
     }
-    closeIncident(db, "account_mismatch", accountId, "账号与绑定一致。");
-    closeIncident(db, "inventory", accountId, "完整卡列表核验成功。");
+    closeIncident(db, "account_mismatch", accountId, msg("detail.accountMatches"));
+    closeIncident(db, "inventory", accountId, msg("detail.inventoryOk"));
 
     const replacement = mainDeviceReplacement(db, bound, parsed);
     if (replacement) {
@@ -154,14 +161,14 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
         db,
         "unconfigured",
         pc.fiDeviceId,
-        `账号下有一张未配置的${pc.role === "main" ? "主卡" : "Data-only SIM"}「${pc.name}」，请在管理页面点“扫描卡片”后添加。`,
+        msg("detail.unconfigured", { role: msg(pc.role === "main" ? "detail.unconfiguredMain" : "detail.unconfiguredData"), name: pc.name }),
         { accountId },
       );
     }
     const openUnconfigured = db.prepare("SELECT scope FROM incidents WHERE type = 'unconfigured' AND open = 1 AND account_id = ?").all(accountId) as { scope: string }[];
     for (const { scope } of openUnconfigured) {
-      if (configured.has(scope) || ignored.has(scope)) closeIncident(db, "unconfigured", scope, "该卡已加入配置或已忽略。");
-      else if (!seen.has(scope)) closeIncident(db, "unconfigured", scope, "该卡已不在账号的卡列表中。");
+      if (configured.has(scope) || ignored.has(scope)) closeIncident(db, "unconfigured", scope, msg("detail.unconfiguredAdded"));
+      else if (!seen.has(scope)) closeIncident(db, "unconfigured", scope, msg("detail.unconfiguredGone"));
     }
     setInventory(db, { lastSuccessAt: t, unconfigured }, accountId);
 
@@ -186,17 +193,17 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
         card.disconnected = false;
       }
       if (!card.disconnected && (removedNow.has(card.id) || listedOff)) {
-        const what = listedOff ? `在 Google Fi 中已断开（${listed?.statusText}）` : "已在 Google Fi 中移除";
+        const what = listedOff ? msg("event.disconnectedOff", { status: listed?.statusText ?? "" }) : msg("event.removed");
         setDisconnected.run(1, card.id);
         db.prepare("UPDATE card_state SET consecutive_failures = 0 WHERE card_id = ?").run(card.id);
-        closeIncident(db, "card_failure", card.id, `${card.displayName} ${what}，标记为已断开，不再采集。`);
-        insertEvent(db, { kind: "card_removed", title: `${card.displayName} ${what}`, detail: "标记为已断开，不再采集", cardId: card.id });
+        closeIncident(db, "card_failure", card.id, msg("detail.cardGone", { card: card.displayName, what }));
+        insertEvent(db, { kind: "card_removed", params: { card: card.displayName, what }, cardId: card.id });
         continue;
       }
       if (card.disconnected) continue;
       const pc = parsedById.get(card.fiDeviceId);
       if (!pc || pc.role !== card.role) {
-        const reason = pc ? "卡类型与配置不符" : "完整卡列表中没有这张卡";
+        const reason = msg(pc ? "detail.roleMismatch" : "detail.notListed");
         const row = db
           .prepare(
             `INSERT INTO card_state (card_id, last_attempt_at, last_ok, consecutive_failures, last_error) VALUES (?, ?, 0, 1, ?)
@@ -204,9 +211,9 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
                consecutive_failures = consecutive_failures + 1, last_error = excluded.last_error
              RETURNING consecutive_failures`,
           )
-          .get(card.id, t, reason) as { consecutive_failures: number };
+          .get(card.id, t, render(languageOf(db), reason)) as { consecutive_failures: number };
         if (row.consecutive_failures >= 2) {
-          openIncident(db, "card_failure", card.id, `${card.displayName} 连续 ${row.consecutive_failures} 轮无法读取：${reason}。`, { accountId });
+          openIncident(db, "card_failure", card.id, msg("detail.cardFailing", { card: card.displayName, rounds: row.consecutive_failures, reason }), { accountId });
         }
         continue;
       }
@@ -248,7 +255,7 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
          ON CONFLICT(card_id) DO UPDATE SET last_success_at = excluded.last_success_at, last_attempt_at = excluded.last_attempt_at,
            last_ok = 1, consecutive_failures = 0, last_error = NULL`,
       ).run(card.id, t, t);
-      if (isIncidentOpen(db, `card_failure:${card.id}`)) closeIncident(db, "card_failure", card.id, `${card.displayName} 已恢复采集。`);
+      if (isIncidentOpen(db, `card_failure:${card.id}`)) closeIncident(db, "card_failure", card.id, msg("detail.cardRecovered", { card: card.displayName }));
       const sample = latestSample(db, card.id);
       if (sample) evaluateCard(db, card, sample);
     }

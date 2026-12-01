@@ -13,21 +13,22 @@ import { flushRelayMessages } from "./relay.ts";
 import { LoginSession } from "./login.ts";
 import { purgeExpiredHistory } from "./retention.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
+import { localizedError, msg, tr } from "./i18n.ts";
 import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "./account-schedule.ts";
 import { boundAccountId, configReadiness, ensureAccount, getSetting, listAccounts, listCards, loadConfig, now, setLoginOk, setSetting, telegramEnabled, notifyEnabled } from "./store.ts";
 
 /** Marks stale cards; runs on its own timer so a stuck collection loop is still detected. */
 export function checkStaleness(db: DB, nowSec = now()) {
   const enabled = listAccounts(db).filter((account) => accountIntervalMinutes(db, account) !== null);
-  for (const account of listAccounts(db)) if (accountIntervalMinutes(db, account) === null) closeIncident(db, "stale", account.id, "已关闭自动更新，停止检查采集有效期。");
-  if (!enabled.length) { closeIncident(db, "not_ready", "config", "已关闭自动更新。"); return; }
+  for (const account of listAccounts(db)) if (accountIntervalMinutes(db, account) === null) closeIncident(db, "stale", account.id, msg("detail.autoUpdateOffStale"));
+  if (!enabled.length) { closeIncident(db, "not_ready", "config", msg("detail.autoUpdateOff")); return; }
   const readiness = configReadiness(db);
   if (!readiness.ready && !listAccounts(db).some((account) => accountReadiness(db, account).ready)) {
     const collectedBefore = db.prepare("SELECT 1 FROM rounds WHERE ok = 1 LIMIT 1").get();
-    if (collectedBefore) openIncident(db, "not_ready", "config", `配置未就绪，采集已暂停：${readiness.missing.join("；")}。`);
+    if (collectedBefore) openIncident(db, "not_ready", "config", msg("detail.notReady", { missing: readiness.missing.join(tr(db, "list.semicolon")) }));
     return;
   }
-  closeIncident(db, "not_ready", "config", "配置已就绪，采集恢复。");
+  closeIncident(db, "not_ready", "config", msg("detail.ready"));
   const active = new Set(listAccounts(db).filter((account) => accountReadiness(db, account).ready || accountIntervalMinutes(db, account) === null).map((account) => account.id));
   const cards = listCards(db).filter((card) => active.has(card.accountId));
   const stale = new Map<string, string[]>(cards.map((c) => [c.accountId, []]));
@@ -39,10 +40,10 @@ export function checkStaleness(db: DB, nowSec = now()) {
   db.transaction(() => {
     for (const [accountId, names] of stale) {
       if (names.length) {
-        openIncident(db, "stale", accountId, `以下卡超过账号更新间隔的两倍加超时时间没有成功采集：${names.join("、")}。`);
+        openIncident(db, "stale", accountId, msg("detail.stale", { names: names.join(tr(db, "list.comma")) }));
       } else {
         const account = listAccounts(db).find((account) => account.id === accountId);
-        closeIncident(db, "stale", accountId, account && accountIntervalMinutes(db, account) === null ? "已关闭自动更新，停止检查采集有效期。" : "所有卡已恢复成功采集。");
+        closeIncident(db, "stale", accountId, msg(account && accountIntervalMinutes(db, account) === null ? "detail.autoUpdateOffStale" : "detail.staleRecovered"));
       }
     }
   })();
@@ -188,11 +189,11 @@ export class Service {
     return this.exclusive(async () => {
       const { parsed, fetched } = await readAccount(state, this.fetcher, loadConfig(this.db).timeoutMinutes * 60_000);
       const bound = boundAccountId(this.db);
-      if (bound && bound !== parsed.accountId) throw new Error("登录的 Google 账号与已绑定的 Fi 账号不同，登录态未保存");
+      if (bound && bound !== parsed.accountId) throw localizedError(this.db, "error.wrongGoogleAccount");
       this.db.transaction(() => {
         saveStorageState(this.db, fetched.storageState);
         setLoginOk(this.db, true);
-        closeIncident(this.db, "login", ensureAccount(this.db).id, "已重新登录 Google。");
+        closeIncident(this.db, "login", ensureAccount(this.db).id, msg("detail.relogged"));
       })();
       this.schedule();
       return { accountId: parsed.accountId, cards: parsed.cards.length };
@@ -210,7 +211,7 @@ export class Service {
     },
     finish: async () => {
       const session = this.loginSession;
-      if (!session) throw new Error("没有进行中的登录");
+      if (!session) throw localizedError(this.db, "error.noLoginSession");
       try {
         const state = await session.finish();
         await this.acceptStorageState(state);

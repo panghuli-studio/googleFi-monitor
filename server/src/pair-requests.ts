@@ -20,8 +20,8 @@ interface PairRequest {
 export class PairError extends Error {
   readonly status: 400 | 403 | 404 | 409 | 410 | 429;
   readonly detail: Message;
-  // No database here: routes render `detail` in the saved language; `message` is English for logs.
-  constructor(status: 400 | 403 | 404 | 409 | 410 | 429, code: string) { const detail = msg(code); super(render("en", detail)); this.status = status; this.detail = detail; }
+  // No database here: routes render `detail` in the saved language; `message` keeps the Chinese text it always had.
+  constructor(status: 400 | 403 | 404 | 409 | 410 | 429, code: string) { const detail = msg(code); super(render("zh", detail)); this.status = status; this.detail = detail; }
 }
 
 /** Short-lived, in-memory requests: a restart only makes the plugin ask again. */
