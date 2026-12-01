@@ -38,6 +38,7 @@ try {
 
   const menu = header.getByRole("button", { name: "Language", exact: true });
   await menu.click();
+  await page.getByRole("menuitemradio").first().waitFor();
   assert.deepEqual(await page.getByRole("menuitemradio").allInnerTexts(), ["Match browser", "中文", "English"]);
   assert.equal(await page.getByRole("menuitemradio", { name: "Match browser" }).getAttribute("aria-checked"), "true");
   await page.getByRole("menuitemradio", { name: "中文" }).click();
