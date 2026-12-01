@@ -38,6 +38,8 @@ try {
         };
       });
     }, { bytes, environment: metadata.environment });
+    const seeded = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
+    assert.deepEqual(seeded.data.accounts.map((a) => a.name), [metadata.environment === "test" ? "测试账号" : "生产账号"], `the running ${metadata.environment} worker serves the seeded account`);
   }
   assert.notEqual(ids.get("test"), ids.get("production"));
   await context.close();
