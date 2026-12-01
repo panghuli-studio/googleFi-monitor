@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { LoginRequiredError, parseAccountHtml, StructureError } from "../src/parser.ts";
+import { htmlToText, LoginRequiredError, parseAccountHtml, StructureError } from "../src/parser.ts";
 import { CYCLE_END, CYCLE_START, DATA_A, DATA_B, DATA_C, FIXTURE, devicesSectionEntry, MAIN, variant, withRemoved, withUsage } from "./helpers.ts";
 
 const FAMILY = readFileSync(new URL("./fixtures/account-family-2026-11.html", import.meta.url), "utf8");
@@ -431,4 +431,10 @@ test("partial raw prefixes follow Pacific calendar days across both daylight-sav
       assert.deepEqual(card.dayStarts, Array.from({ length: 10 }, (_, i) => start.add({ days: i }).epochMilliseconds / 1000));
     }
   }
+});
+
+test("display text keeps no markup from nested tags", () => {
+  assert.equal(htmlToText("<span>0.18\u00a0GB</span>"), "0.18 GB");
+  assert.equal(htmlToText("<scr<script>ipt>alert(1)</scr</script>ipt>0.18 GB"), "iptalert(1)ipt0.18 GB");
+  assert.ok(!/[<>]/.test(htmlToText("<<b>script>x</b>")));
 });

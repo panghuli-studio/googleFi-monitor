@@ -11,9 +11,9 @@ Reading usage requires an active Google Fi subscription. If the publisher provid
 The UI is currently in Chinese; labels are quoted below with English glosses.
 
 1. Click the toolbar icon to open the popup, then open the settings page: 概览 (Overview), 联系人 (Contacts), 提醒记录 (Alert history), 常见问题 (FAQ).
-2. Local mode: follow the guide to sign in on the Google Fi site. The extension reads the account session in the current Chrome profile and shows accounts and cards. Click a card name to edit its limit and alert thresholds.
+2. Local mode: follow the guide to sign in on the Google Fi site. The extension reads the account session in the current Chrome profile and shows accounts and SIMs. Click a SIM name to edit its limit and alert thresholds.
 3. Notifications: in Overview, turn on 「通知」 (Notifications) and enter your own Telegram bot token.
 4. Connecting to a self-hosted server (optional): in Overview, turn on 「托管」 (Hosting) and enter the server address. Chrome requests access only to that host. Check the 4-digit code on the server's web page and confirm. Once on, the extension stops local collection and only shows the server's read-only snapshot.
 5. `optional_host_permissions` is declared as `https://*/*` and `http://*/*` because the user chooses the server address; none is granted at install time.
 6. All scripts and the SQLite WebAssembly are bundled; there is no remote code.
-7. Automatic disconnect is not released yet. Manually disconnecting a secondary card requires confirmation and really stops service on that card; primary cards have no disconnect action. Please use your own test card; cancelling the confirmation sends no request.
+7. Automatic disconnect is not released yet. Manually disconnecting a data-only SIM requires confirmation and really stops service on that SIM; main SIMs have no disconnect action. Please use your own test SIM; cancelling the confirmation sends no request.
