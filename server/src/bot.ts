@@ -5,7 +5,7 @@ import { languageOf, msg, render, tr } from "./i18n.ts";
 import type { Language } from "./locale.ts";
 import { latestSample } from "./events.ts";
 import { formatGb, percentOf } from "./rules.ts";
-import { deriveAdmin, getSetting, listCards, now, setSetting } from "./store.ts";
+import { deriveAdmin, getSetting, listCards, now, setSetting, type CardRow } from "./store.ts";
 import { handleRelayMessage, refreshRelayUsername } from "./relay.ts";
 
 
@@ -26,8 +26,17 @@ function roleOf(db: DB, chatId: string): Role {
   return { kind: "contact", cardIds };
 }
 
+function visibleCards(db: DB, cardIds: Set<string> | null) {
+  return listCards(db).filter((c) => cardIds === null || cardIds.has(c.id));
+}
+
+function collectedLine(db: DB, language: Language, cards: CardRow[]): string[] {
+  const last = Math.max(0, ...cards.map((card) => latestSample(db, card.id)?.collected_at ?? 0));
+  return last ? [render(language, msg("bot.collectedAt", { at: { beijingTime: last } }))] : [];
+}
+
 export function usageText(db: DB, cardIds: Set<string> | null): string {
-  const cards = listCards(db).filter((c) => cardIds === null || cardIds.has(c.id));
+  const cards = visibleCards(db, cardIds);
   const language = languageOf(db);
   if (!cards.length) return render(language, msg("bot.noCards"));
   const t = now();
@@ -44,13 +53,49 @@ export function usageText(db: DB, cardIds: Set<string> | null): string {
       end: { fiDate: s.cycle_end - 1 },
     }));
   });
-  const last = Math.max(0, ...cards.map((card) => latestSample(db, card.id)?.collected_at ?? 0));
-  if (last) lines.push(render(language, msg("bot.collectedAt", { at: { beijingTime: last } })));
-  return lines.join("\n");
+  return [...lines, ...collectedLine(db, language, cards)].join("\n");
+}
+
+/** One block per card from its latest sample: a line per day up to the day it was read, then the cycle total against the limit. */
+export function dailyText(db: DB, cardIds: Set<string> | null): string {
+  const cards = visibleCards(db, cardIds);
+  const language = languageOf(db);
+  if (!cards.length) return render(language, msg("bot.noCards"));
+  const t = now();
+  const blocks = cards.map((card) => {
+    const s = latestSample(db, card.id);
+    if (!s) return render(language, msg("bot.noSample", { card: card.displayName }));
+    const starts = JSON.parse(s.day_starts) as number[];
+    const values = JSON.parse(s.device_daily) as number[];
+    // Some page layouts pad the cycle with future zero days; they are not readings yet.
+    const days = starts.flatMap((start, i) => (start <= s.collected_at ? [render(language, msg("bot.dailyDay", { day: { fiDate: start }, used: formatGb(values[i] ?? 0) }))] : []));
+    return [
+      render(language, msg("bot.dailyHead", { card: card.displayName, old: s.cycle_end <= t ? msg("bot.previousCycle") : "", start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } })),
+      ...days,
+      render(language, msg("bot.dailyTotal", { used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0) })),
+    ].join("\n");
+  });
+  return [...blocks, ...collectedLine(db, language, cards)].join("\n\n");
+}
+
+/** Telegram rejects messages over 4096 characters; parts break at line ends so a day's line is never cut in two. */
+export function splitMessage(text: string, limit = 4000): string[] {
+  const parts: string[] = [];
+  let current = "";
+  for (const line of text.split("\n")) {
+    const joined = current ? `${current}\n${line}` : line;
+    if (joined.length <= limit) { current = joined; continue; }
+    if (current) parts.push(current);
+    let rest = line;
+    while (rest.length > limit) { parts.push(rest.slice(0, limit)); rest = rest.slice(limit); }
+    current = rest;
+  }
+  if (current) parts.push(current);
+  return parts;
 }
 
 function helpText(language: Language, role: Role): string {
-  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDisconnect", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpHelp"];
+  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", "bot.helpDisconnect", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpHelp"];
   return lines.map((code) => render(language, msg(code))).join("\n");
 }
 
@@ -60,11 +105,16 @@ export type Command = { command: string; description: string };
 export function commandsFor(role: Role["kind"], language: Language = "zh"): Command[] {
   if (role === "none") return [];
   const t = (code: string) => render(language, msg(code));
-  const cmds = [{ command: "usage", description: t(role === "main" ? "bot.menuUsageAll" : "bot.menuUsageMine") }];
+  const cmds = [
+    { command: "usage", description: t(role === "main" ? "bot.menuUsageAll" : "bot.menuUsageMine") },
+    { command: "daily", description: t(role === "main" ? "bot.menuDailyAll" : "bot.menuDailyMine") },
+  ];
   if (role === "main") cmds.push({ command: "disconnect", description: t("bot.menuDisconnect") });
   cmds.push({ command: "help", description: t("bot.menuHelp") });
   return cmds;
 }
+
+const RELAY_COMMANDS = new Set(["usage", "disconnect", "help"]);
 
 /** Desired per-chat menus, plus chats that had one before and must be reset. */
 export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: string[] } {
@@ -76,8 +126,10 @@ export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: strin
   }
   const remote = db.prepare("SELECT c.chat_id, MAX(c.is_main) AS main FROM relay_contacts c JOIN relay_clients p ON p.id = c.client_id WHERE c.chat_id IS NOT NULL AND p.hosting = 0 GROUP BY c.chat_id").all() as { chat_id: string; main: number }[];
   for (const chat of remote) {
-    const isMain = chat.main || roleOf(db, chat.chat_id).kind === "main";
-    set.set(chat.chat_id, commandsFor(isMain ? "main" : "contact", languageOf(db)));
+    const local = roleOf(db, chat.chat_id).kind;
+    const cmds = commandsFor(chat.main || local === "main" ? "main" : "contact", languageOf(db));
+    // Extension snapshots carry only the /usage summary, so a relay-only chat is offered just what the relay answers.
+    set.set(chat.chat_id, local === "none" ? cmds.filter((c) => RELAY_COMMANDS.has(c.command)) : cmds);
   }
   const before = JSON.parse(getSetting(db, "bot_command_chats") ?? "[]") as string[];
   return { set, reset: before.filter((c) => !set.has(c)) };
@@ -105,6 +157,8 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
   switch (cmd) {
     case "/usage":
       return usageText(db, role.cardIds);
+    case "/daily":
+      return dailyText(db, role.cardIds);
     case "/disconnect":
       return tr(db, role.kind === "main" ? "bot.disconnectNotReleased" : "bot.noPermission");
     default:
@@ -117,7 +171,7 @@ export function handleIncomingMessage(db: DB, chatId: string, text: string, nowS
   refreshRelayUsername(db, chatId, username);
   const remote = handleRelayMessage(db, chatId, text, nowSec, username);
   if (remote === null) return handleMessage(db, chatId, text, nowSec, username);
-  if (!/^\/usage(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;
+  if (!/^\/(?:usage|daily)(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;
   return [...new Set([handleMessage(db, chatId, text, nowSec), remote])].join("\n\n");
 }
 
@@ -148,8 +202,7 @@ export class BotRunner {
     });
     bot.on("message:text", async (ctx) => {
       const reply = handleIncomingMessage(this.db, String(ctx.chat.id), ctx.message.text, now(), ctx.from.username);
-      // Multiple sources can exceed Telegram's per-message limit.
-      for (let offset = 0; offset < reply.length; offset += 4000) await ctx.reply(reply.slice(offset, offset + 4000));
+      for (const part of splitMessage(reply)) await ctx.reply(part);
       if (ctx.message.text.startsWith("/start")) void this.syncCommands();
     });
     bot.catch((err) => console.error("Telegram bot failed to handle a message", err.message));
