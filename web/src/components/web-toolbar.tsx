@@ -19,7 +19,7 @@ import { useTranslation } from "@/lib/i18n"
 interface RelayClient { id: string; name: string; lastSyncedAt: number | null }
 
 /** Same controls as the extension's overview toolbar; here "hosting" means this server serves connected extensions. */
-export function WebToolbar({ state, refresh, addAccount }: { state: AppState; refresh: () => void; addAccount: () => void }) {
+export function WebToolbar({ state, refresh, botRequest, addAccount }: { state: AppState; refresh: () => void; botRequest: number; addAccount: () => void }) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -29,6 +29,7 @@ export function WebToolbar({ state, refresh, addAccount }: { state: AppState; re
           state={state}
           refresh={refresh}
           telegramError={state.telegram.error}
+          openRequest={botRequest}
           on={state.telegram.notify && state.telegram.configured}
           canManage
           setEnabled={(enabled) => api("/api/notify", { method: "PUT", body: { enabled } })}
