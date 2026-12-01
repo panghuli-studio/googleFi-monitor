@@ -10,7 +10,7 @@ import { getSetting, listCards, loadConfig, now, setSetting } from "../../server
 import { privateHost } from "../../server/src/private-host.ts";
 import type { RelayState, RelayPairResponse, RelayMessageResult, RelayMessageState, RelaySnapshot } from "../../server/src/relay-protocol.ts";
 
-class RelayHttpError extends Error {
+export class RelayHttpError extends Error {
   readonly status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }

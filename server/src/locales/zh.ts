@@ -209,6 +209,8 @@ const zh = {
     badHandover: "Telegram 设置格式不正确",
     handoverOtherBot: "服务器已在使用另一个 Telegram 机器人，未迁移。请先在网页版移除它，再开启托管",
     handoverBound: "服务器上已有联系人连接了 Telegram，为免覆盖未迁移。请先在网页版处理，再开启托管",
+    releaseNotHeld: "服务器上的 Telegram 机器人不是由这个插件迁移来的，不会交还",
+    releaseFailed: "服务器暂时无法停止 Telegram 机器人，托管未关闭，请稍后再试",
     handoverBotFailed: "服务器连不上这个 Telegram 机器人，未迁移，请稍后再试",
     badSnapshot: "联系人摘要格式不正确，不能包含登录信息或设备标识",
     badContact: "联系人格式不正确",

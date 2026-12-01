@@ -38,6 +38,7 @@ export function createApp(svc: ApiService, login: LoginController, metrics: Metr
   app.route("/relay", createRelayApi(svc.db, {
     onClientRevoked: () => svc.bot.syncCommands(),
     onTelegramAdopted: () => { svc.tokenChanged(); void svc.bot.syncCommands(); },
+    releaseBot: async () => (await svc.bot.release?.()) ?? 0,
     telegramApi: opts.telegramApi,
   }));
   app.use("/*", serveWeb(staticRoot));

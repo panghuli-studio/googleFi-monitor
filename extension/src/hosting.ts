@@ -1,10 +1,14 @@
 import { Mutex } from "async-mutex";
 import type { DB } from "../../server/src/db.ts";
 import type { HostingStatus, BrowserHostingState, TelegramHandover } from "../../server/src/hosting-protocol.ts";
+import { applyTelegramSettings, parseRelease } from "../../server/src/telegram-handover.ts";
 import { readLocale } from "../../server/src/locale-store.ts";
 import { errorMessage, languageOf, localizedError, render, tr } from "../../server/src/i18n.ts";
 import { getSetting, listCards, now, setSetting, telegramEnabled } from "../../server/src/store.ts";
-import type { TelegramRelay } from "./telegram-relay.ts";
+import { RelayHttpError, type TelegramRelay } from "./telegram-relay.ts";
+
+/** The relay client this extension handed its bot to; only that client can take it back. */
+const HANDED_OVER = "telegram_handed_over_to";
 
 /** This extension's own bot as the hosting server needs it; null when it has none (no token, or the relay bot). */
 export function telegramHandover(db: DB): TelegramHandover | null {
@@ -82,8 +86,36 @@ export class BrowserHosting {
     await this.persist();
   }
 
+  /**
+   * Gets the bot back before local Telegram resumes. Any other failure keeps hosting on, so exactly one side receives:
+   * 409 means the server no longer holds the bot for this client and 401 that the credential is gone, neither of
+   * which another attempt can change.
+   */
+  private async takeBotBack() {
+    const client = getSetting(this.db, HANDED_OVER);
+    if (!client || client !== getSetting(this.db, "telegram_relay_client")) return;
+    let release = null;
+    try {
+      release = parseRelease(await this.relay.call("/relay/client/telegram", { method: "DELETE" }));
+      if (!release) throw localizedError(this.db, "extension.hostingIncompatible");
+    } catch (error) {
+      if (error instanceof TypeError) throw localizedError(this.db, "extension.hostingUnreachable");
+      if (!(error instanceof RelayHttpError && (error.status === 409 || error.status === 401))) throw error;
+    }
+    this.db.transaction(() => {
+      if (release) {
+        applyTelegramSettings(this.db, release, { mirror: true });
+        setSetting(this.db, "telegram_offset", String(Math.max(Number(getSetting(this.db, "telegram_offset") ?? 0), release.offset)));
+        setSetting(this.db, "telegram_enabled", release.enabled ? "1" : "0");
+      }
+      setSetting(this.db, HANDED_OVER, null);
+    })();
+    await this.persist();
+  }
+
   async setEnabled(on: boolean) {
     const previous = this.enabled();
+    if (!on && previous) await this.takeBotBack();
     setSetting(this.db, "browser_hosting_enabled", on ? "1" : null);
     if (on) {
       try {
@@ -93,7 +125,8 @@ export class BrowserHosting {
         if (handover) {
           // Telegram allows one getUpdates consumer per token: the local poll ends before the server starts its own.
           await this.stopLocalTelegram();
-          await this.relay.call("/relay/client/telegram", { method: "PUT", body: handover });
+          const { held } = await this.relay.call<{ held: boolean }>("/relay/client/telegram", { method: "PUT", body: handover });
+          setSetting(this.db, HANDED_OVER, held ? getSetting(this.db, "telegram_relay_client") : null);
         }
         await this.pushLocale();
       } catch (error) {

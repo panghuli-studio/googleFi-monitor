@@ -208,6 +208,8 @@ const en: Messages = {
     badHandover: "Invalid Telegram settings",
     handoverOtherBot: "The server already uses a different Telegram bot, so nothing was moved. Remove it in the web app first, then turn on hosting",
     handoverBound: "Contacts on the server are already connected to Telegram, so nothing was moved to avoid overwriting them. Sort them out in the web app first, then turn on hosting",
+    releaseNotHeld: "The Telegram bot on the server wasn't moved there by this extension, so it isn't given back",
+    releaseFailed: "The server couldn't stop its Telegram bot right now, so hosting is still on. Try again later",
     handoverBotFailed: "The server couldn't reach this Telegram bot, so nothing was moved. Try again later",
     badSnapshot: "Invalid contact summary; it must not contain sign-in data or device IDs",
     badContact: "Invalid contact",

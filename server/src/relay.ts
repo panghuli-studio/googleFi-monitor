@@ -13,7 +13,7 @@ import { parseLocale } from "./locale.ts";
 import { localizedError, tr } from "./i18n.ts";
 import { writeLocale } from "./locale-store.ts";
 import { ConfigError, getSetting, now } from "./store.ts";
-import { applyHandover, handoverConflict, parseHandover, sameBot } from "./telegram-handover.ts";
+import { applyHandover, handoverConflict, heldBy, parseHandover, releaseHandover, sameBot } from "./telegram-handover.ts";
 import type { RelayContactSnapshot, RelayPairing, RelayState } from "./relay-protocol.ts";
 
 const hash = (text: string) => bytesToHex(sha256(new TextEncoder().encode(text)));
@@ -68,12 +68,14 @@ function snapshot(body: unknown): RelayContactSnapshot[] | null {
 
 export interface RelayOptions {
   onClientRevoked?: () => Promise<void>;
-  /** Restarts the server bot after a hosting extension handed over its token. */
+  /** Restarts (or, without a token, stops) the server bot after a handover or a release. */
   onTelegramAdopted?: () => void;
+  /** Stops the server bot for good and returns the offset the extension resumes from. */
+  releaseBot?: () => Promise<number>;
   telegramApi?: (token: string) => Pick<Api, "getMe" | "getUpdates">;
 }
 
-export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, telegramApi = (token) => new Api(token) }: RelayOptions = {}) {
+export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, releaseBot = async () => 0, telegramApi = (token) => new Api(token) }: RelayOptions = {}) {
   const app = new Hono<{ Variables: { clientId: string } }>();
   app.use("*", bodyLimit({ maxSize: 400_000, onError: (c) => c.json({ error: tr(db, "relay.tooLarge") }, 413) }));
   app.use("*", cors({ origin: (origin) => /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : null, allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type", "X-Googlefi-Environment"], maxAge: 600 }));
@@ -135,7 +137,7 @@ export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, tel
     try {
       const conflictNow = db.transaction(() => {
         const late = handoverConflict(db, handover);
-        if (!late) applyHandover(db, handover, username);
+        if (!late) applyHandover(db, handover, username, c.get("clientId"));
         return late;
       })();
       if (conflictNow) return c.json({ error: tr(db, conflictNow) }, 409);
@@ -144,7 +146,22 @@ export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, tel
       throw error;
     }
     onTelegramAdopted?.();
-    return c.json({ ok: true, botUsername: username });
+    return c.json({ ok: true, botUsername: username, held: heldBy(db, c.get("clientId")) });
+  });
+  // Only the client whose handover brought the bot here gets it back; a bot set up on the web app stays.
+  app.delete("/client/telegram", async (c) => {
+    if (!heldBy(db, c.get("clientId"))) return c.json({ error: tr(db, "relay.releaseNotHeld") }, 409);
+    let offset: number;
+    try {
+      offset = await releaseBot();
+    } catch {
+      // The bot stays here: the extension remains hosted, so exactly one side keeps receiving.
+      onTelegramAdopted?.();
+      return c.json({ error: tr(db, "relay.releaseFailed") }, 502);
+    }
+    const release = db.transaction(() => releaseHandover(db, offset))();
+    onTelegramAdopted?.();
+    return c.json(release);
   });
   // Only a hosting extension speaks for this server's user; a relay-only client renders its own messages.
   app.put("/locale", async (c) => {

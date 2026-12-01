@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock, test, type TestContext } from "node:test";
+import { Api } from "grammy";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { createHostingApi } from "../../extension/src/hosting-api.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
@@ -24,26 +25,79 @@ type Bound = { key: string; chat_id: string | null; tg_id: string | null; tg_sou
 const contacts = (db: DB) => db.prepare("SELECT key, chat_id, tg_id, tg_source, payment_reminder FROM contacts ORDER BY key").all() as Bound[];
 const cardSettings = (db: DB) => loadConfig(db).cards.map((c) => ({ fiDeviceId: c.fiDeviceId, limitGb: c.limitGb, warningPercent: c.warningPercent, alertsEnabled: c.alertsEnabled, contact: c.contact })).sort((a, b) => a.fiDeviceId.localeCompare(b.fiDeviceId));
 
-/** A server that hosts the user's account but has no bot yet, and an extension with its own bot and connected contacts. */
-async function setup(t: TestContext, prepare: (server: DB) => void = () => {}) {
+/**
+ * Telegram's long-poll contract shared by both sides: getUpdates holds until an update at or after `offset` exists,
+ * a higher offset acknowledges earlier updates, and a second consumer while one is held is a conflict (409).
+ */
+function telegramServer() {
+  const queue: { update_id: number; message: Record<string, unknown> }[] = [];
+  const wakers = new Set<() => void>();
+  const sent: string[] = [];
+  const state = { active: 0, conflicts: 0, nextId: 100 };
+  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const method = new URL(String(input)).pathname.split("/").at(-1)!;
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    if (method === "getMe") return Response.json({ ok: true, result: { id: 1, is_bot: true, first_name: "Bot", username: "own_bot" } });
+    if (method === "sendMessage") { sent.push(String(body.chat_id)); return Response.json({ ok: true, result: { message_id: 1, date: 0, chat: { id: body.chat_id, type: "private" } } }); }
+    if (method !== "getUpdates") return Response.json({ ok: true, result: true });
+    if (state.active) { state.conflicts++; return Response.json({ ok: false, error_code: 409, description: "Conflict: terminated by other getUpdates request" }); }
+    state.active++;
+    let held = true;
+    const release = () => { if (held) { held = false; state.active--; } };
+    // A client abort ends the request at once, as closing the connection does for Telegram.
+    init?.signal?.addEventListener("abort", release);
+    try {
+      queue.splice(0, queue.filter((u) => u.update_id < (body.offset ?? 0)).length);
+      const deadline = performance.now() + (body.timeout ?? 0) * 1000;
+      while (!queue.length && performance.now() < deadline && !init?.signal?.aborted) {
+        await new Promise<void>((resolve) => {
+          const done = () => { clearTimeout(timer); wakers.delete(done); init?.signal?.removeEventListener("abort", done); resolve(); };
+          const timer = setTimeout(done, deadline - performance.now());
+          wakers.add(done);
+          init?.signal?.addEventListener("abort", done);
+        });
+      }
+      if (init?.signal?.aborted) throw new DOMException("The operation was aborted.", "AbortError");
+      return Response.json({ ok: true, result: queue.slice(0, 100) });
+    } finally { release(); }
+  };
+  const push = (chatId: number, text = "/usage") => {
+    const id = state.nextId++;
+    queue.push({ update_id: id, message: { message_id: id, date: 0, from: { id: chatId, is_bot: false, first_name: "Test" }, chat: { id: chatId, type: "private", first_name: "Test" }, text } });
+    for (const wake of [...wakers]) wake();
+  };
+  return { fetch, push, sent, state };
+}
+type TelegramServer = ReturnType<typeof telegramServer>;
+
+/**
+ * A server that hosts the user's account but has no bot yet, and an extension with its own bot and connected contacts.
+ * With `telegram`, both sides really poll one simulated Telegram: the server through its bot runner, the extension
+ * through its continuous long poll.
+ */
+async function setup(t: TestContext, prepare: (server: DB) => void = () => {}, { telegram }: { telegram?: TelegramServer } = {}) {
   const server = configuredDb();
   server.prepare("UPDATE contacts SET chat_id = NULL, connected_at = NULL").run();
   setHostingEnabled(server, true);
   prepare(server);
   const svc = new Service({ db: server, dataDir: mkdtempSync(join(tmpdir(), "gf-handover-")), fetcher: fakeFetcher([FIXTURE]), sender: { send: async () => {} }, telegram: true });
-  const restarts = mock.method(svc, "tokenChanged", () => {});
+  const runner = new BotRunner(server, { fetch: telegram?.fetch as typeof fetch });
+  const restarts = mock.method(svc, "tokenChanged", () => { if (telegram) void runner.restart(getSetting(server, "telegram_token")); });
+  const release = mock.method(svc.bot, "release", () => runner.release());
   const bot: { method: string; offset?: number }[] = [];
   const app = createApp(svc, svc.login, createMetrics(server), "/nonexistent", {
-    telegramApi: (value) => ({
+    telegramApi: telegram ? (value) => new Api(value, { fetch: telegram.fetch as typeof fetch }) : (value) => ({
       async getMe() { bot.push({ method: "getMe" }); if (value === "000000:BROKENBROKENBROKENBROKEN") throw new Error("Unauthorized"); return { id: 1, is_bot: true, first_name: "Bot", username: "own_bot", can_join_groups: false, can_read_all_group_messages: false, supports_inline_queries: false, can_connect_to_business: false, has_main_web_app: false, has_topics_enabled: false, allows_users_to_create_topics: false } as Awaited<ReturnType<import("grammy").Api["getMe"]>>; },
       async getUpdates(other) { bot.push({ method: "getUpdates", offset: other?.offset }); return []; },
     }),
   });
-  const requests: { path: string; body: string }[] = [];
+  const requests: { path: string; method: string; body: string }[] = [];
+  const network = { releaseFails: false };
   const fetchMock = mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const url = new URL(String(input));
     assert.equal(url.origin, "https://hub.example", "the extension talks only to its paired server");
-    requests.push({ path: url.pathname, body: String(init?.body ?? "") });
+    requests.push({ path: url.pathname, method: init?.method ?? "GET", body: String(init?.body ?? "") });
+    if (network.releaseFails && init?.method === "DELETE") throw new TypeError("fetch failed");
     return app.request(url.pathname + url.search, { ...init, headers: { ...(init?.headers as Record<string, string>), host: "hub.example" } });
   });
   const logs: string[] = [];
@@ -51,7 +105,7 @@ async function setup(t: TestContext, prepare: (server: DB) => void = () => {}) {
 
   const db = await openPortableDb();
   const alarms = new Map<string, number>();
-  const ext = new BrowserMonitor(db, { async persist() {}, async alarm(name, minutes) { alarms.set(name, minutes); }, async clearAlarm(name) { alarms.delete(name); }, async openFi() {} });
+  const ext = new BrowserMonitor(db, { async persist() {}, async alarm(name, minutes) { alarms.set(name, minutes); }, async clearAlarm(name) { alarms.delete(name); }, async openFi() {}, ...(telegram ? { async keepAlive() {} } : {}) }, telegram ? { telegramFetch: telegram.fetch as typeof fetch } : {});
   const cfg = loadConfig(configuredDb());
   for (const card of cfg.cards) { card.limitGb = 7; card.warningPercent = 75; }
   cfg.cards.find((c) => c.fiDeviceId === DATA_A)!.alertsEnabled = false;
@@ -72,8 +126,14 @@ async function setup(t: TestContext, prepare: (server: DB) => void = () => {}) {
     const response = await hostingApp.request("/api/browser/hosting", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }) });
     return { status: response.status, body: await response.json() as { error?: string } };
   };
-  t.after(() => { fetchMock.mock.restore(); mock.restoreAll(); svc.stop(); server.close(); db.close(); });
-  return { server, db, ext, alarms, client, bot, requests, logs, restarts, hosting, call: (path: string, init: RequestInit) => app.request(path, { ...init, headers: { "content-type": "application/json", host: "hub.example", ...(init.headers as Record<string, string>) } }) };
+  t.after(async () => {
+    setSetting(db, "telegram_enabled", "0");
+    await ext.schedule();
+    await runner.stop();
+    await sleep(20);
+    fetchMock.mock.restore(); mock.restoreAll(); svc.stop(); server.close(); db.close();
+  });
+  return { server, db, ext, alarms, client, bot, requests, network, logs, restarts, release, runner, hosting, call: (path: string, init: RequestInit) => app.request(path, { ...init, headers: { "content-type": "application/json", host: "hub.example", ...(init.headers as Record<string, string>) } }) };
 }
 
 test("turning hosting on moves the bot, chat bindings and SIM settings to the server, which takes over polling", async (t) => {
@@ -98,22 +158,121 @@ test("turning hosting on moves the bot, chat bindings and SIM settings to the se
   for (const line of s.logs) assert.doesNotMatch(line, /ABCDEFGHIJKLMNOPQRSTUVWX/);
 });
 
-test("repeating the handover for the same bot is idempotent and turning hosting off sends nothing back", async (t) => {
+test("repeating the handover for the same bot is idempotent", async (t) => {
   const s = await setup(t);
   assert.equal((await s.hosting(true)).status, 200);
   const version = currentVersion(s.server);
-  const snapshot = { contacts: contacts(s.server), cards: cardSettings(s.server) };
-  s.requests.length = 0;
-  assert.equal((await s.hosting(false)).status, 200);
-  assert.equal(s.requests.length, 0, "turning hosting off never returns the token");
-  assert.equal(getSetting(s.db, "telegram_token"), token, "the extension keeps its own token");
-  // Settings edited on the web app while hosted must survive the next handover.
+  // Settings edited on the web app while hosted must survive a repeated handover.
   s.server.prepare("UPDATE cards SET limit_gb = 20").run();
-  snapshot.cards = cardSettings(s.server);
+  const snapshot = { token: getSetting(s.server, "telegram_token"), contacts: contacts(s.server), cards: cardSettings(s.server) };
   assert.equal((await s.hosting(true)).status, 200);
-  assert.deepEqual({ contacts: contacts(s.server), cards: cardSettings(s.server) }, snapshot);
+  assert.deepEqual({ token: getSetting(s.server, "telegram_token"), contacts: contacts(s.server), cards: cardSettings(s.server) }, snapshot);
   assert.equal(currentVersion(s.server), version);
   assert.equal(s.bot.length, 2, "a bot the server already polls is not contacted again, which would cut its poll off");
+});
+
+test("turning hosting off gives the bot back with the server's current bindings, settings and offset", async (t) => {
+  const s = await setup(t);
+  assert.equal((await s.hosting(true)).status, 200);
+  // While hosted, the web app changes settings and a contact connects or changes a subscription on the server.
+  s.server.prepare("UPDATE cards SET limit_gb = 20").run();
+  s.server.prepare("INSERT INTO contacts (key, name, chat_id, connected_at, tg_id, tg_source) VALUES ('c9', 'Web', '1009', 5, 'web_user', 'verified')").run();
+  s.server.prepare("UPDATE contacts SET payment_reminder = 0 WHERE key = 'c1'").run();
+  s.release.mock.mockImplementation(async () => 77);
+  const expected = { contacts: contacts(s.server), cards: cardSettings(s.server) };
+  s.requests.length = 0;
+  const result = await s.hosting(false);
+  assert.equal(result.status, 200, result.body.error ?? "");
+  assert.deepEqual(s.requests.map((r) => `${r.method} ${r.path}`), ["DELETE /relay/client/telegram"]);
+  assert.doesNotMatch(s.requests[0].body, /ABCDEFGHIJKLMNOPQRSTUVWX/);
+  assert.deepEqual({ contacts: contacts(s.db), cards: cardSettings(s.db) }, expected, "contacts need no new invitation");
+  assert.equal(getSetting(s.db, "telegram_offset"), "77", "the extension resumes where the server stopped");
+  assert.equal(getSetting(s.db, "telegram_token"), token);
+  assert.equal(getSetting(s.server, "telegram_token"), null, "the server forgot the bot");
+  assert.equal(getSetting(s.server, "telegram_token_client"), null);
+  assert.equal((s.server.prepare("SELECT COUNT(*) AS n FROM contacts WHERE chat_id IS NOT NULL").get() as { n: number }).n, 0);
+  assert.equal(s.alarms.get("monitor:telegram"), 0.5, "the extension polls again");
+  assert.equal(s.ext.hosting.enabled(), false);
+
+  assert.equal((await s.hosting(true)).status, 200, "the next handover is not blocked by stale bindings");
+  assert.deepEqual({ contacts: contacts(s.server), cards: cardSettings(s.server) }, { contacts: contacts(s.db), cards: cardSettings(s.db) });
+  for (const line of s.logs) assert.doesNotMatch(line, /ABCDEFGHIJKLMNOPQRSTUVWX/);
+});
+
+test("on, off and on again: both sides poll one Telegram without a conflict, a lost or a repeated reply", async (t) => {
+  const telegram = telegramServer();
+  const s = await setup(t, () => {}, { telegram });
+  const chats: number[] = [];
+  const message = (wait = true) => { const chat = 3000 + chats.length; chats.push(chat); telegram.push(chat); return wait ? until(() => telegram.sent.includes(String(chat))) : Promise.resolve(); };
+  const until = async (done: () => boolean) => { const end = performance.now() + 3000; while (!done() && performance.now() < end) await sleep(5); assert.ok(done(), "no reply within 3 s"); };
+  await sleep(30);
+  assert.ok(s.ext.telegramPolling());
+  await message();
+  assert.equal((await s.hosting(true)).status, 200);
+  await message();
+  await message(false);
+  assert.equal((await s.hosting(false)).status, 200);
+  await message(false);
+  assert.equal((await s.hosting(true)).status, 200);
+  await message(false);
+  await until(() => chats.every((chat) => telegram.sent.includes(String(chat))));
+  assert.equal((await s.hosting(false)).status, 200);
+  await message();
+  await sleep(200);
+  assert.deepEqual(chats.map((chat) => telegram.sent.filter((c) => c === String(chat)).length), chats.map(() => 1), "every message is answered exactly once");
+  assert.equal(telegram.state.conflicts, 0);
+  assert.deepEqual(contacts(s.server).map((c) => c.chat_id).filter(Boolean), [], "the server holds no bindings once the bot is back");
+  assert.deepEqual(contacts(s.db).filter((c) => c.chat_id).map((c) => c.key), ["admin", "c1", "c2"]);
+});
+
+test("a failed release keeps hosting on, so exactly one side keeps receiving", async (t) => {
+  const s = await setup(t);
+  assert.equal((await s.hosting(true)).status, 200);
+  s.network.releaseFails = true;
+  const offline = await s.hosting(false);
+  assert.equal(offline.status, 400);
+  assert.match(offline.body.error!, /无法连接/);
+  assert.equal(s.ext.hosting.enabled(), true);
+  assert.equal(s.alarms.has("monitor:telegram"), false, "the extension does not poll while the server still does");
+  assert.equal(getSetting(s.server, "telegram_token"), token);
+
+  s.network.releaseFails = false;
+  s.release.mock.mockImplementation(async () => { throw new Error("network"); });
+  const restarts = s.restarts.mock.callCount();
+  const failed = await s.hosting(false);
+  assert.equal(failed.status, 400);
+  assert.match(failed.body.error!, /暂时无法停止/);
+  assert.equal(s.ext.hosting.enabled(), true);
+  assert.equal(getSetting(s.server, "telegram_token"), token);
+  assert.equal(s.restarts.mock.callCount(), restarts + 1, "the server resumes its own poll");
+
+  s.release.mock.mockImplementation(async () => 0);
+  assert.equal((await s.hosting(false)).status, 200);
+  assert.equal(s.ext.hosting.enabled(), false);
+});
+
+test("only the client that handed the bot over can take it back; a bot set up on the web app stays", async (t) => {
+  await t.test("another client or no credential", async (t) => {
+    const s = await setup(t);
+    assert.equal((await s.hosting(true)).status, 200);
+    const other = createRelayClient(s.server, "Other");
+    assert.equal((await s.call("/relay/client/telegram", { method: "DELETE" })).status, 401);
+    const refused = await s.call("/relay/client/telegram", { method: "DELETE", headers: { authorization: `Bearer ${other.token}` } });
+    assert.equal(refused.status, 409);
+    assert.match((await refused.json() as { error: string }).error, /不是由这个插件迁移来的/);
+    assert.equal(getSetting(s.server, "telegram_token"), token);
+    assert.equal(s.release.mock.callCount(), 0);
+  });
+  await t.test("a bot configured on the web app", async (t) => {
+    const s = await setup(t, (server) => { setSetting(server, "telegram_token", token); setSetting(server, "telegram_bot_username", "own_bot"); });
+    assert.equal((await s.hosting(true)).status, 200);
+    s.requests.length = 0;
+    assert.equal((await s.hosting(false)).status, 200);
+    assert.deepEqual(s.requests, [], "nothing to take back");
+    const refused = await s.call("/relay/client/telegram", { method: "DELETE", headers: { authorization: `Bearer ${s.client.token}` } });
+    assert.equal(refused.status, 409);
+    assert.equal(getSetting(s.server, "telegram_token"), token);
+  });
 });
 
 test("a new contact connected in the extension is added on the next handover without touching the server's", async (t) => {
