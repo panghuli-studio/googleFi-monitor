@@ -1,75 +1,75 @@
-# 扩展真实账号实测
+# Extension field tests on a real account
 
-> 下文保留初次实测的过程。当前规则已按用户后续确认更新：无原始明细且页面明确显示零的新卡视为未使用，并采用同账号其他卡已验证的账期。两卡及三卡夹具现均成功解析；当前原始页面也已在本地解析成功。完整监控实现位于 `extension/`，`extension-spike/` 仅保留诊断工具。用户 Chrome 中新版完整监控的现场验证仍待完成。
+> This keeps the process of the first field test. The current rules were updated after later confirmation from the user: a new card with no raw detail whose page explicitly shows zero is treated as unused, and takes the verified billing period of another card on the same account. The two-card and three-card fixtures now both parse; the current raw page also parses locally. The full monitor lives in `extension/`; `extension-spike/` keeps only the diagnostic tool. On-site verification of the new full monitor in the user's Chrome is still pending.
 
-2026-11-25 在已登录的 Chrome 中验证。原始 HTML 仅留本机，不进仓库；`server/test/fixtures/account-family-2026-11.html` 是从页面中提取设备列表、详情和汇总结构后，按允许清单替换字符串的最小脱敏样本。姓名、号码、设备标识、账号标识和其他非必要文字均已替换，其余原始模型未收入样本。
+Verified on 2026-11-25 in a signed-in Chrome. The raw HTML stays on the local machine and never enters the repository. `server/test/fixtures/account-family-2026-11.html` is a minimal anonymized sample: the device list, details and summary structure were extracted from the page and strings replaced against an allowlist. Names, numbers, device identifiers, account identifiers and other unnecessary text were replaced; the rest of the raw model was not included.
 
-## 已确认的数据差异
+## Confirmed data discrepancies
 
-扩展请求 `/account?authuser=1` 返回 HTTP 200，解析报“找不到账期终点（Cycle ends）”。下载原始 HTML 后，在 `YW2M1e[data-d]` 解码的数据中确认：
+The extension's request to `/account?authuser=1` returned HTTP 200, and parsing reported that the billing period end (Cycle ends) could not be found. After downloading the raw HTML, the data decoded from `YW2M1e[data-d]` showed:
 
-- 没有 `Cycle ends` 文案，当前解析器要求的带文案时间戳节点不存在。
-- 设备详情位于 `/3/27/10`：两条设备记录中，一条包含 `Data-only SIM`，另一条没有，符合现有主副卡分类规则。
-- 副卡 Daily 位于 `/3/27/10/0/1/1/1/2/4/0/0/0`；主卡 Daily 位于 `/3/27/10/1/1/1/1/2/4/0/0/0`。路径仅用于这份样本定位，不作为稳定接口。
-- 两张卡的 Daily 各有 20 个时间戳，范围为 `1795420800` 至 `1797062400`，相邻间隔均为 86400 秒；Device 数值全部为 0。副卡还有同样为 0 的 Tethered devices 序列。
-- 同一份 HTML 的 Device 摘要却分别为 `<span>0.13 GB</span>` 和 `<span>0.04 GB</span>`。位置是各 Daily 节点下的 `/2/5/0/0/8/2/1/1/1`。Fi 首页显示已用 `0.17 GB`，与两条摘要相加相符，与 Daily 求和不符。
-- 账号汇总 Daily 同样有 20 个点，All devices 与 Tethered devices 均为 0。
+- There is no `Cycle ends` text; the timestamp node with that label the parser required does not exist.
+- Device details are at `/3/27/10`: of the two device records, one contains `Data-only SIM` and the other does not, consistent with the existing primary/secondary classification rule.
+- The secondary card's Daily is at `/3/27/10/0/1/1/1/2/4/0/0/0`; the primary card's Daily is at `/3/27/10/1/1/1/1/2/4/0/0/0`. These paths only locate data in this sample and are not a stable interface.
+- Each card's Daily has 20 timestamps from `1795420800` to `1797062400`, all 86400 seconds apart; every Device value is 0. The secondary card also has a Tethered devices series, likewise all 0.
+- Yet the Device summaries in the same HTML are `<span>0.13 GB</span>` and `<span>0.04 GB</span>`, at `/2/5/0/0/8/2/1/1/1` under each Daily node. The Fi home page shows `0.17 GB` used, which matches the sum of the two summaries but not the sum of Daily.
+- The account summary Daily also has 20 points, with All devices and Tethered devices all 0.
 
-根本原因是原解析器假定渲染用的图表配置就是已填充的业务数据；本账号的图表是占位模板。修复不能只补一个账期字段，也不能把模板中的 0 当成有效读数。
+The root cause is that the old parser assumed the chart configuration used for rendering was populated business data; for this account the chart is a placeholder template. The fix cannot just add a billing period field, and it cannot treat the zeros in the template as valid readings.
 
-## 账期与 URL 参数
+## Billing period and URL parameters
 
-原始数据 `/3/27/2/6` 中两条设备记录提供完整信息：
+In the raw data, the two device records at `/3/27/2/6` provide complete information:
 
-| 字段位置 | 样本内容与校验 |
+| Field position | Sample content and validation |
 | --- | --- |
-| `[0]` | `1`，原始用量记录类型 |
-| `[5]` | 与卡列表中的账号标识完全一致，标识已脱敏 |
-| `[6]` | 加 `device-` 前缀后分别与主卡、副卡的卡标识完全一致，标识已脱敏 |
-| `[10]`、`[11]` | `1792911600`、`1795593600`，即太平洋时间 2026-10-25 00:00 至 2026-11-25 00:00，终点不含 |
-| `[20]` | 各有 31 个每日值；主卡合计 39,159,900、副卡合计 138,361,312，非零值在第 31 天 |
-| `[2][1]` | 分别与上述每日求和完全相等 |
+| `[0]` | `1`, raw usage record type |
+| `[5]` | Exactly matches the account identifier in the card list (anonymized) |
+| `[6]` | With the `device-` prefix, exactly matches the primary and secondary card identifiers (anonymized) |
+| `[10]`, `[11]` | `1792911600`, `1795593600`, i.e. 2026-10-25 00:00 to 2026-11-25 00:00 Pacific time, end exclusive |
+| `[20]` | 31 daily values each; primary card total 39,159,900, secondary card total 138,361,312, non-zero values on day 31 |
+| `[2][1]` | Exactly equal to the daily sums above |
 
-两组值按 1024³ 换算并保留两位小数，分别为 0.04、0.13，与同卡 HTML 摘要一致；合计显示为 0.17，与 Fi 首页一致。这是当前样本支持的对应关系，未以四舍五入的摘要生成读数。原始记录还在 `/4/1/...` 中重复嵌入，账号、设备、账期及每日值一致，解析时去重、不累加。
+Converted with 1024³ and rounded to two decimals, the two values are 0.04 and 0.13, matching the HTML summaries for the same cards; the total shows as 0.17, matching the Fi home page. This is the correspondence the current sample supports; readings are not generated from the rounded summaries. The raw records are also embedded again under `/4/1/...` with the same account, device, billing period and daily values; parsing deduplicates them instead of adding them up.
 
-解析器已按该结构增加分支：设备或账号不匹配、缺卡、每日合计与总量不一致、重复记录冲突、账期天数或各卡账期不一致时全部拒绝。不捕获错误后改用零值图表。旧夹具没有该结构，继续使用原来的图表与 Cycle ends 规则。
+The parser gained a branch for this structure: it rejects mismatched devices or accounts, missing cards, daily sums that disagree with the total, conflicting duplicate records, and inconsistent billing period lengths or periods across cards. It never catches the error and falls back to the zero-valued chart. Old fixtures lack this structure and keep using the original chart and Cycle ends rules.
 
-账期跨越夏令时切换，实际秒数为 31 天加 1 小时。使用内置 Temporal 按太平洋当地日期逐日生成时间戳，数组长度必须与显式终点精确对齐，不固定加 86400 秒。
-额外通过 Chrome 的查看源代码功能取得了地址栏中同时带 `id`、`pli=1`、`authuser=1` 的页面，保存到本机。保存后的源码数据包含一个损坏的 HTML 实体 `&quoquot;`，无法直接解码为 JSON。**仅作诊断**，将该实体修正为 `&quot;` 后，`/3/27` 整块与扩展取得的页面一致，包括设备、Daily 与摘要。
+The billing period spans a daylight saving change, so it is actually 31 days plus 1 hour in seconds. Timestamps are generated day by day from Pacific local dates with the built-in Temporal, and the array length must line up exactly with the explicit end; it does not add a fixed 86400 seconds.
+A page whose address bar carried `id`, `pli=1` and `authuser=1` together was also obtained through Chrome's view source and saved locally. The saved source contains a corrupted HTML entity `&quoquot;` and cannot be decoded to JSON directly. **For diagnosis only**, after fixing that entity to `&quot;`, the whole `/3/27` block matched the page the extension fetched, including devices, Daily and summaries.
 
-这次对照未发现同时增加 id、pli 后上述业务数据发生变化，但受保存样本损坏影响，不作为完整原始数据一致性的证明。两个参数没有单独改变做对照，含义与各自影响均未证实。
+This comparison found no change in the business data above when id and pli were added, but because the saved sample was corrupted it does not prove the full raw data is identical. The two parameters were not varied separately, so their meaning and individual effects are unconfirmed.
 
-## 浏览器和扩展验证
+## Browser and extension verification
 
-- 后台服务重启后，终端读取 Chrome 的 `DevToolsActivePort` 仍被 macOS 以 `EPERM` 拒绝。桌面界面可以操作 Fi 扩展，取得样本不再依赖该文件权限。
-- 扩展的弹窗代码已更新，后台仍运行旧代码时，HTTP 200 采集后下载按钮提示没有页面。Chrome 扩展管理页重新加载后，再次采集与下载成功。磁盘后台源码已在解析前保存 lastHtml，无需修改下载逻辑。
-- **已测**：原始 HTML 两条设备摘要合计与 Fi 首页展示的 `0.17 GB` 一致；同份 HTML 的 Daily 数组与摘要不一致。逐卡界面展示尚未对照，不能宣称所有采集数据都与页面一致。
-- **未测**：完全退出并重开 Chrome 后 alarm 是否恢复。重载扩展不等于重启浏览器。
+- After the background service restarted, macOS still refused the terminal's read of Chrome's `DevToolsActivePort` with `EPERM`. The Fi extension can be operated from the desktop UI, so obtaining samples no longer depends on that file permission.
+- With the popup code updated but the background still running old code, the download button reported no page after an HTTP 200 collection. After reloading on the Chrome extensions page, collecting and downloading again succeeded. The background source on disk already saves lastHtml before parsing, so the download logic needed no change.
+- **Tested**: the sum of the two device summaries in the raw HTML matches the `0.17 GB` shown on the Fi home page; the Daily arrays in the same HTML disagree with the summaries. The per-card UI display has not been compared yet, so we cannot claim all collected data matches the page.
+- **Not tested**: whether the alarm recovers after fully quitting and reopening Chrome. Reloading the extension is not the same as restarting the browser.
 
-## 最新实测与当前边界
+## Latest field test and current limits
 
-修复前的脱敏两卡样本在 `node --test server/test/parser.test.ts` 中因找不到 Cycle ends 失败；修复后解析成功，旧夹具保持通过。生成的扩展解析器与服务端对两份夹具的输出一致。
+Before the fix, the anonymized two-card sample failed in `node --test server/test/parser.test.ts` because Cycle ends was missing; after the fix it parses and the old fixtures still pass. The generated extension parser and the server produce the same output for both fixtures.
 
-重载真实 Chrome 扩展后，最新下载的页面已列出第三张副卡，用户确认刚添加或激活。页面详情显示 0 GB，但原始用量记录仍只有前两张卡；最新整轮采集报“部分卡缺少原始用量记录”。没有把新增卡记为 0，也没有声称实时弹窗已成功。第三张卡的详情页尚未证明存在可用于准确读数的另一数据源。
+After reloading the real Chrome extension, the latest downloaded page lists a third secondary card, which the user confirmed was just added or activated. The page details show 0 GB, but the raw usage records still cover only the first two cards; the latest full collection reported 「部分卡缺少原始用量记录」 (some cards are missing raw usage records). The new card was not recorded as 0, and the live popup was not claimed to succeed. The third card's details page has not been shown to contain another data source usable for an accurate reading.
 
-新增 `account-family-new-sim-2026-11.html` 脱敏夹具保留这一实际边界，服务端与扩展都必须明确失败。新增卡首次完整明细出现后，还需要再次做实时采集验证。
+The new anonymized fixture `account-family-new-sim-2026-11.html` preserves this real limit; both the server and the extension must fail explicitly. After the new card's first complete detail appears, live collection needs to be verified again.
 
-用户已允许检查页面运行后数据。实测扩展通过 Chrome 官方 devtools.network 接口被动保存 Fi 账户 batchexecute 响应；只在开发者工具打开时工作，不保存请求头、响应头、Cookie 或请求正文，不采集其他来源的响应。旧的原始关键词诊断已删除。已在本机取得 UM1vV 和 gkYLlb 响应，但未证明它们能补齐新增卡精确明细。
+The user allowed inspecting the page's runtime data. In testing, the extension passively saved the Fi account batchexecute responses through Chrome's official devtools.network API. It works only while DevTools is open, does not save request headers, response headers, cookies or request bodies, and does not capture responses from other origins. The old raw keyword diagnostics were removed. UM1vV and gkYLlb responses were obtained locally, but they were not shown to fill in the exact detail for the new card.
 
-最终解析实现仍只需要一次账户页 GET，不执行页面脚本、不依赖开发者工具。原生产采集器未改，账期及原始记录的新规则已同步到 `docs/architecture.md`。
+The final parser still needs only one GET of the account page, runs no page scripts and does not depend on DevTools. The original production collector was not changed; the new billing period and raw record rules were synced to `docs/architecture.md`.
 
-## 验证状态
+## Verification status
 
-- 已验证：脱敏两卡样本与本机真实两卡 HTML 均能解析；卡类型、精确值与各卡 HTML 摘要相符，合计显示与 Fi 首页相符。
-- 已验证：最新三卡页面缺少新增卡记录时明确失败；已通过详情页确认第三张卡显示 0 GB，未将显示值转换成精确零读数。
-- 未完成：在当前三卡账号上完成整轮实时成功采集，弹窗显示每张卡的有效用量。
-- 未测：完全退出并重开用户 Chrome 后 alarm 是否恢复；重载扩展不等于重启浏览器。
-- 未证实：id、pli 的独立影响，以及热点非零时原始用量记录与热点用量的关系。
+- Verified: both the anonymized two-card sample and the real local two-card HTML parse; card types and exact values match each card's HTML summary, and the displayed total matches the Fi home page.
+- Verified: the latest three-card page fails explicitly when the new card's records are missing; the details page confirmed the third card shows 0 GB, and the displayed value was not converted into an exact zero reading.
+- Not done: a fully successful live collection on the current three-card account, with the popup showing valid usage for every card.
+- Not tested: whether the alarm recovers after fully quitting and reopening the user's Chrome; reloading the extension is not the same as restarting the browser.
+- Unconfirmed: the individual effects of id and pli, and how raw usage records relate to hotspot usage when hotspot usage is non-zero.
 
-当前结果支持“扩展可携带登录态读取并解析已报告的卡片数据”，但还不足以宣称纯扩展监控方案完整可行。新增卡首次明细、实时整轮成功、浏览器重启后的定时恢复仍需实测。
+The current results support "the extension can carry the sign-in session to read and parse reported card data", but are not enough to claim a pure-extension monitor is fully viable. The new card's first detail, a fully successful live run, and scheduled recovery after a browser restart still need field testing.
 
-## 本次自动检查
+## Automated checks for this round
 
-`npm run lint`、`npm run typecheck`、`npm test`、`npm run build` 均通过；另按要求运行 `node --test server/test/`，74 项通过、0 项失败。扩展各 JavaScript 文件的 `node --check` 及 `git diff --check` 通过。测试和构建通过不代表当前三卡账号已成功采集。
+`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` all passed; `node --test server/test/` was also run as requested, with 74 passing and 0 failing. `node --check` on each extension JavaScript file and `git diff --check` passed. Passing tests and builds does not mean the current three-card account has been collected successfully.
 
-日期实现复用运行环境内置的 Temporal，无新增依赖。官方支持依据：[Node.js 26 发布说明](https://nodejs.org/en/blog/release/v26.0.0)、[Chrome 144 的 Temporal API](https://developer.chrome.com/blog/chrome-144-beta#the_temporal_api)。诊断采样依据 [Chrome devtools.network API](https://developer.chrome.com/docs/extensions/reference/api/devtools/network)。本次也检索了 modern-web-guidance 的文件下载主题，未找到适用的专项指南，保留原有本机文件下载方式。
+The date implementation reuses the runtime's built-in Temporal, with no new dependency. Official support references: [Node.js 26 release notes](https://nodejs.org/en/blog/release/v26.0.0), [the Temporal API in Chrome 144](https://developer.chrome.com/blog/chrome-144-beta#the_temporal_api). Diagnostic sampling is based on the [Chrome devtools.network API](https://developer.chrome.com/docs/extensions/reference/api/devtools/network). The modern-web-guidance file download topic was also searched; no applicable guide was found, so the existing local file download approach was kept.

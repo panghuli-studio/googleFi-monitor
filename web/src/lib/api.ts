@@ -195,7 +195,7 @@ function statePollMs(s?: AppState) {
 }
 
 export function useAppState() {
-  // Poll fast while an invite is waiting so "已接通" shows up right after the contact taps Start.
+  // Poll fast while an invite is waiting so the "connected" status shows up right after the contact taps Start.
   // Must be a new function each render: SWR only re-reads the interval from fresh data when this reference changes.
   return useSWR<AppState>("/api/state", fetcher, { refreshInterval: (s) => statePollMs(s) })
 }

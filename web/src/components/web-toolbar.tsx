@@ -17,7 +17,7 @@ import { api, type AppState } from "@/lib/api"
 
 interface RelayClient { id: string; name: string; lastSyncedAt: number | null }
 
-/** Same controls as the extension's overview toolbar; here "托管" means this server serves connected extensions. */
+/** Same controls as the extension's overview toolbar; here "hosting" means this server serves connected extensions. */
 export function WebToolbar({ state, refresh, addAccount }: { state: AppState; refresh: () => void; addAccount: () => void }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">

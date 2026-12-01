@@ -1,119 +1,119 @@
-# 托管功能设计
+# Hosting design
 
 > [!WARNING]
-> 历史记录：官方托管时期的设计与决策。2026-11-29 起不再有官方托管，现行做法见 [architecture.md](architecture.md) 和 [operations.md](operations.md)。
+> Historical record: design and decisions from the official hosting period. Since 2026-11-29 there is no official hosting; for current practice see [architecture.md](architecture.md) and [operations.md](operations.md).
 
-> 状态：设计与决策记录，写于官方托管平台实现之前。多用户平台的代码和接口文档已删除（#103），需要时查 git 历史；插件侧界面见 [extension-ui.md](extension-ui.md)。下文“服务器全局单租户”“网页版暂无开关界面”等描述对应当时的 `serve`。
+> Status: design and decision record, written before the official hosting platform was implemented. The multi-user platform code and API docs were deleted (#103); check the git history if needed. The extension UI is in [extension-ui.md](extension-ui.md). Descriptions below such as "the server is globally single-tenant" and "the web app has no switch UI yet" refer to `serve` at that time.
 
-对应 Issue #39。目标：不开 Chrome 也能持续采集，由官方托管平台负责采集；生产域名与测试内网后台分别配置，插件按构建环境固定后台地址。
+Tracks Issue #39. Goal: keep collecting without Chrome open, with an official hosting platform doing the collection; production domain and internal test backend configured separately, and the extension fixing the backend address per build environment.
 
-标注：【代码】为读代码确认；【推测】为未验证，不能当事实用。
+Tags: [code] means confirmed by reading code; [guess] means unverified and must not be used as fact.
 
-## 1. 现状
+## 1. Current state
 
-### 服务器已有的托管能力【代码】
+### Hosting capabilities the server already has [code]
 
-| 能力 | 位置 | 说明 |
+| Capability | Location | Notes |
 |---|---|---|
-| noVNC 页面内登录 | `server/src/login.ts`、`cookies.ts` | Xvfb + Firefox + x11vnc + websockify，登录后读 `cookies.sqlite` 存库；校验账户页后才保存 |
-| 多账号采集 | `collector.ts`、`service.ts` | 每账号各用自己的 `authuser`、各自事务；最多 5 个账号 |
-| 定时采集与停采 | `service.ts`、`store.ts` 的 `configReadiness` | 配置未就绪不采集；就绪状态变化会开启/关闭 `not_ready` 管理事件 |
-| 登录失效与过期事件 | `events.ts` | `login`、`account_mismatch`、`stale` 等事件，经 Telegram 通知管理员 |
-| Telegram 中心 | `relay.ts`、`relay-protocol.ts` | 机器人 token 只在服务器；插件用配对码换独立客户端凭据，同步脱敏摘要；`/usage` 合并两端用量 |
-| 配对管理 | `api.ts` | 生成配对码（限同源管理页）、列出和解除客户端 |
+| noVNC in-page sign-in | `server/src/login.ts`, `cookies.ts` | Xvfb + Firefox + x11vnc + websockify; after sign-in reads `cookies.sqlite` into the database; saves only after verifying the account page |
+| Multi-account collection | `collector.ts`, `service.ts` | Each account uses its own `authuser` and its own transaction; up to 5 accounts |
+| Scheduled collection and pausing | `service.ts`, `configReadiness` in `store.ts` | No collection while configuration is not ready; readiness changes open/close the `not_ready` admin incident |
+| Sign-in expired and staleness events | `events.ts` | Events such as `login`, `account_mismatch`, `stale`, notified to admins via Telegram |
+| Telegram hub | `relay.ts`, `relay-protocol.ts` | The bot token stays on the server; the extension exchanges a pairing code for a separate client credential and syncs anonymized summaries; `/usage` merges usage from both sides |
+| Pairing management | `api.ts` | Generate pairing codes (same-origin admin page only), list and revoke clients |
 
-### 插件接入
+### Extension integration
 
-插件基本设置提供托管开关，默认关闭，复用当前环境的官方 HTTPS 后台和客户端凭据。服务器需要更新到包含当前托管协议的版本，并先在网页版开启托管。
+Extension basic settings offer a hosting switch, off by default, reusing the official HTTPS backend of the current environment and the client credential. The server must be updated to a version with the current hosting protocol, and hosting must first be turned on in the web app.
 
-- 开启时先读取 `/relay/hosting`，再通过 `PUT /relay/client/hosting` 暂停该客户端的 Telegram 摘要与排队通知。服务器配置、联系人绑定和采样历史保持不变。
-- 插件切换整个数据源，暂停所有本机账号采集。概览与弹窗只显示服务器卡片、用量、账期和采集时间；设置页仍可关闭托管。当前不支持本机账号和托管账号混合展示。
-- 账号、卡片、联系人和提醒记录统一在网页版管理；插件客户端凭据不能调用管理 API。
-- 每 30 秒同步一次只读快照，缓存独立保存在插件数据库设置中，不写入本机采样与配置表。缓存绑定后台地址和客户端 ID，更换配对后不会显示旧来源数据。
-- 断网、服务器关闭托管或撤销凭据时，保留最后同步的缓存，显示错误与时间，按当前时间判断过期；不恢复本机采集。用户关闭托管后恢复原有本机配置和定时任务，下次本机 Telegram 摘要同步恢复该客户端来源。
-- 官方平台采用 Google 登录、Turnstile 与白名单准入，用户数据独立。界面支持官方机器人和用户自配机器人。测试与生产分别部署，当前改动未部署到公网。
+- Turning it on first reads `/relay/hosting`, then pauses that client's Telegram summaries and queued notifications through `PUT /relay/client/hosting`. Server configuration, contact bindings and sample history are unchanged.
+- The extension switches its whole data source and pauses collection for all local accounts. The overview and popup show only server cards, usage, billing periods and collection times; the settings page can still turn hosting off. Mixing local and hosted accounts is not supported yet.
+- Accounts, cards, contacts and alert history are all managed in the web app; the extension client credential cannot call the admin API.
+- A read-only snapshot is synced every 30 seconds; the cache is stored separately in the extension database settings and not written to the local sample and configuration tables. The cache is bound to the backend address and client ID, so data from an old source is not shown after re-pairing.
+- When offline, or when the server turns hosting off or revokes the credential, the last synced cache is kept, the error and time are shown, and staleness is judged against the current time; local collection is not resumed. When the user turns hosting off, the original local configuration and scheduled tasks are restored, and the next local Telegram summary sync restores that client source.
+- The official platform used Google sign-in, Turnstile and an allowlist for admission, with per-user data isolation. The UI supports the official bot and user-configured bots. Test and production were deployed separately; the current changes were not deployed to the public internet.
 
-## 2. 产品形态与边界
+## 2. Product shape and boundaries
 
-### 数据源规则
+### Data source rule
 
-**一个 Google 账号同一时刻只有一个采集端。**托管模式开启后，该账号由服务器采集；插件不再对同一账号发起采集，只做展示，管理操作进入网页版。
+**A Google account has exactly one collector at a time.** Once hosting mode is on, the server collects that account; the extension no longer collects the same account, only displays it, and management actions go to the web app.
 
-理由：
-- 服务器登录态与用户 Chrome 隔离，冲突不在 Cookie 上，而在账户页访问频率、重复通知和数据口径：两端各自写读数，通知与用量会不一致。
-- 单一数据源让“数据采集于”时间只有一个口径。
+Reasons:
+- The server sign-in session is isolated from the user's Chrome, so the conflict is not about cookies but about account page request frequency, duplicate notifications and data consistency: if both sides write readings, notifications and usage diverge.
+- A single data source gives "data collected at" a single meaning.
 
-边界：
-- 托管开启是插件侧的数据源开关；开启后插件停止所有本机账号采集，不做本机兜底（见决策记录）。关闭即恢复本机采集，不删除服务器数据。
-- 服务器端要同时给出明确的“未就绪/登录失效/停采”状态，插件如实显示。服务器采集失败或离线时，插件只展示最后一次同步的数据并标明“数据采集于”时间，不自行去读 Fi，不用旧数据冒充当前。
-- 托管模式下插件停止 `monitor:collect` 闹钟、扫描、登录检查等本机采集动作；关闭托管即恢复。
-- 服务端和插件托管开关均默认关闭。
-- 网页版（服务器）没有基本设置页：网站本身就是托管平台，概览页头显示「托管中」状态，指向「托管」页（已连接的插件列表，可断开）。`GET/PUT /api/hosting` 仍在服务端，但网页版暂时没有开关界面。扩展形态提供独立托管开关，不能替管理员开启服务端托管。
+Boundaries:
+- Turning on hosting is a data source switch on the extension side; once on, the extension stops collection for all local accounts with no local fallback (see the decision record). Turning it off resumes local collection without deleting server data.
+- The server must expose explicit "not ready / sign-in expired / paused" states, which the extension shows as is. When server collection fails or the server is offline, the extension shows only the last synced data with its "data collected at" time; it never reads Fi itself and never passes old data off as current.
+- In hosting mode the extension stops local collection actions such as the `monitor:collect` alarm, scanning and sign-in checks; turning hosting off resumes them.
+- Both the server and extension hosting switches default to off.
+- The web app (server) has no basic settings page: the site itself is the hosting platform, and the overview header shows a 「托管中」 (Hosted) status that links to the 「托管」 (Hosting) page (list of connected extensions, which can be disconnected). `GET/PUT /api/hosting` remains on the server, but the web app has no switch UI for now. The extension provides its own hosting switch, which cannot turn on server hosting on the admin's behalf.
 
-### 数据怎么回到插件界面
+### How data gets back to the extension UI
 
-| 方案 | 做法 | 优点 | 缺点 |
+| Option | Approach | Pros | Cons |
 |---|---|---|---|
-| 1 远程客户端读状态 API（选用） | 插件用客户端凭据读托管服务器的只读状态接口，直接渲染 | 单一数据源；无需把服务器读数写回本机库；不会产生两份历史 | 插件离线渲染需缓存；需要新接口与稳定的协议版本 |
-| 2 沿用现有摘要同步 | 方向是插件→服务器，只带文字摘要 | 已有实现 | 方向相反，托管模式下插件没有数据可同步；摘要是文字，不能渲染卡片和图表 |
+| 1 Remote client reads a state API (chosen) | The extension reads the hosting server's read-only state endpoint with its client credential and renders it directly | Single data source; no need to write server readings back to the local database; no two histories | Offline rendering needs a cache; needs a new endpoint and a stable protocol version |
+| 2 Reuse the existing summary sync | Direction is extension → server, text summaries only | Already implemented | Wrong direction: in hosting mode the extension has no data to sync; summaries are text and cannot render cards or charts |
 
-选 1。现有摘要同步只服务 Telegram，不改。接口返回结构化字段（卡、用量、账期、采集时间、登录/就绪状态），不返回账号标识、设备标识、Cookie、联系人。当前接口包含按账号序号分组的每日用量、账期及自定义账号名称和套餐流量，用于只读图表；不包含真实 Google 账号标识。
+Option 1 was chosen. The existing summary sync serves only Telegram and is unchanged. The endpoint returns structured fields (cards, usage, billing period, collection time, sign-in/readiness state), not account ids, device ids, cookies or contacts. The current endpoint includes daily usage grouped by account index, billing periods, and custom account names and plan data for read-only charts; it does not include real Google account ids.
 
-### 托管引导（方案 A 的一次性登录）
+### Hosting onboarding (one-time sign-in for option A)
 
-托管登录态只有一条路径：服务器用页面内嵌浏览器（noVNC）登录一次 Google，不传递用户 Chrome 的任何 Cookie。
+There is only one path to a hosted sign-in session: the server signs in to Google once in an embedded in-page browser (noVNC), without passing any cookies from the user's Chrome.
 
-1. 首次开启托管时，插件提示用户在页面内嵌浏览器里登录一次 Google。
-2. 登录完成后服务器自动校验（沿用“校验账户页后才保存”【代码】），通过后提示就绪。
-3. 之后由服务器保存会话；会话有效期取决于 Google，失效后需要重新登录。
-4. 登录失效时（服务器上报 `login` 状态），插件提示重新登录，并给出同一登录入口。
+1. When hosting is first turned on, the extension asks the user to sign in to Google once in the embedded browser.
+2. After sign-in, the server verifies automatically (keeping "save only after verifying the account page" [code]) and reports ready once it passes.
+3. The server keeps the session from then on; its lifetime depends on Google, and the user must sign in again after it expires.
+4. When sign-in expires (the server reports the `login` state), the extension asks the user to sign in again and offers the same sign-in entry.
 
-## 3. 认证与最小权限
+## 3. Authentication and least privilege
 
-- 沿用配对码流程：服务器管理页生成一次性配对码（10 分钟、单次），插件换取独立客户端凭据【代码】。
-- 读取托管状态使用同一客户端凭据，路径 `GET /relay/hosting`；服务器只存凭据散列【代码】。
-- 当前凭据没有范围区分：任何已配对客户端都能调用全部 `/relay/*`【代码】。托管数据读取只读、且接口内容已脱敏；客户端托管模式写入仅影响自己的摘要和通知；若以后要开放更多读取，应给凭据加范围（见未决问题）。
-- 托管状态接口由服务器管理员显式开启（默认关闭），关闭时对所有客户端返回 404。
-- 凭据可随时在服务器管理页解除；插件重新配对会撤销旧来源【代码】。
-- 管理 API（`/api/*`）不对插件凭据开放，只允许对应用户的有效平台会话。平台准入和逐用户隔离按平台实现统一处理。
+- Keep the pairing code flow: the server admin page generates a one-time pairing code (10 minutes, single use), which the extension exchanges for a separate client credential [code].
+- Reading hosting state uses the same client credential at `GET /relay/hosting`; the server stores only a hash of the credential [code].
+- Credentials currently have no scopes: any paired client can call all of `/relay/*` [code]. Hosting data reads are read-only and the content is anonymized; a client's hosting mode writes only affect its own summaries and notifications. If more reads are opened later, credentials should get scopes (see open questions).
+- The hosting state endpoint is turned on explicitly by the server admin (off by default) and returns 404 to all clients when off.
+- Credentials can be revoked at any time on the server admin page; re-pairing the extension revokes the old source [code].
+- The admin API (`/api/*`) is not open to extension credentials, only to a valid platform session of the corresponding user. Platform admission and per-user isolation are handled uniformly by the platform implementation.
 
-## 4. 开源自建要点
+## 4. Open-source self-hosting notes
 
-- 官方后台地址集中维护在 `config/hosting-environments.json`。测试包只含测试地址，生产包只含生产地址；配对前核对服务器环境，凭据和缓存不跨环境使用。
-- 必须 HTTPS：凭据在 `Authorization` 头里传输。浏览器扩展到 `http://` 的非本机地址不安全；仅在 tailnet 等受控网络内才可用明文（现有部署方式）。
-- 反向代理需放行 `/api/login/vnc` 的 WebSocket 升级；`/relay/*` 对扩展来源开放 CORS【代码】；管理页（`/`、`/api/*`）应置于认证之后，只放行 `/relay/*` 与 `/healthz` 给外部。
-- 需要文档化的内容（阶段三）：容器运行（`--shm-size=1g`）、数据卷备份与恢复、反向代理示例、首次登录引导。
-- 隐私提示（插件连接界面必须显示）：使用他人托管的服务器时，用量摘要和联系人昵称会发到该服务器；托管模式下服务器还保管 Google 登录态。建议自建，或只连接自己信任的服务器。
+- Official backend addresses are maintained centrally in `config/hosting-environments.json`. The test package contains only the test address, and the production package only the production address; the server environment is checked before pairing, and credentials and caches are never used across environments.
+- HTTPS is required: the credential travels in the `Authorization` header. Browser extensions talking to non-local `http://` addresses are not safe; plaintext is acceptable only inside a controlled network such as a tailnet (the existing deployment).
+- Reverse proxies must allow the WebSocket upgrade on `/api/login/vnc`; `/relay/*` allows CORS from the extension origin [code]; the admin pages (`/`, `/api/*`) should sit behind authentication, exposing only `/relay/*` and `/healthz` externally.
+- To be documented (phase three): running the container (`--shm-size=1g`), data volume backup and restore, reverse proxy examples, first sign-in onboarding.
+- Privacy notice (must be shown in the extension connection UI): when using a server hosted by someone else, usage summaries and contact nicknames are sent to that server; in hosting mode the server also holds the Google sign-in session. Self-hosting is recommended, or connect only to servers you trust.
 
-## 5. 安全模型
+## 5. Security model
 
-服务器保管 Google 登录态，属于高价值凭据；拿到数据库等于能以该账号访问 Google。最小化风险：
+The server holds the Google sign-in session, a high-value credential: getting the database means being able to access Google as that account. Minimizing risk:
 
-1. 登录态只存服务器数据库，不通过任何 API 返回（现有 `/api/state` 不含 Cookie【代码】），日志不输出 Cookie（现有约定）。
-2. 采集只对 `https://fi.google.com/account` 发一次 GET，拦截其他请求，不点击不提交（现有约定）。
-3. 托管状态接口字段白名单，测试断言不含账号、设备、聊天、token、Cookie 字样。
-4. 登录态与用户 Chrome 隔离（方案 A）：服务器泄露不等于用户日常浏览器会话泄露；登录最好用专用 Google 账号或至少开启二步验证【建议，非代码事实】。
-5. 数据库按凭据保管，备份加密、异地存放（`operations.md` 已有）。
-6. 公网发布前必须通过真实 Google、Turnstile、白名单、逐用户数据隔离和服务器登录流程验收。
+1. The sign-in session is stored only in the server database and never returned by any API (the existing `/api/state` contains no cookies [code]); logs never output cookies (existing convention).
+2. Collection sends only one GET to `https://fi.google.com/account`, blocks other requests, and never clicks or submits (existing convention).
+3. The hosting state endpoint uses a field allowlist, and tests assert it contains no account, device, chat, token or cookie strings.
+4. The sign-in session is isolated from the user's Chrome (option A): a server leak is not a leak of the user's everyday browser session; ideally sign in with a dedicated Google account, or at least enable two-step verification [recommendation, not a code fact].
+5. Treat the database as a credential, with encrypted off-site backups (already in `operations.md`).
+6. Before public release, real Google, Turnstile, allowlist, per-user data isolation and server sign-in flows must pass acceptance.
 
-## 6. 里程碑
+## 6. Milestones
 
-| 阶段 | 内容 | 是否改变现有行为 |
+| Phase | Contents | Changes existing behavior |
 |---|---|---|
-| 一（本次） | 设计文档；服务器侧只读托管状态接口 `GET /relay/hosting`，默认关闭，管理侧 `GET/PUT /api/hosting` 开关；测试 | 否 |
-| 二（已接入，待用户验收） | 插件设置里“托管服务器”一栏：复用配对地址，显示托管状态；开启托管后停本机采集（无本机兜底）；离线缓存最后一次同步的数据 | 是，须默认关闭 |
-| 三 | 首次登录引导（方案 A 的一次性登录）、自建部署文档（HTTPS、反向代理、访问控制）、凭据范围 | 否 |
+| One (this round) | Design doc; server-side read-only hosting state endpoint `GET /relay/hosting`, off by default, with the admin-side `GET/PUT /api/hosting` switch; tests | No |
+| Two (integrated, pending user acceptance) | A "hosting server" section in extension settings: reuses the pairing address, shows hosting state; turning hosting on stops local collection (no local fallback); offline cache of the last synced data | Yes, must default to off |
+| Three | First sign-in onboarding (one-time sign-in for option A), self-hosting docs (HTTPS, reverse proxy, access control), credential scopes | No |
 
-## 7. 未决问题（需要用户决定）
+## 7. Open questions (for the user to decide)
 
-1. 开关放在服务器管理页（本次做法），还是由插件配对后远程开启？前者更安全，后者更省事。
-2. 客户端凭据是否需要范围（只读托管 / 可同步 Telegram 摘要）？涉及现有已配对客户端的兼容。
-3. 当前包含每日用量与图表数据，后续是否需要限制历史范围？
-4. 公共托管服务器是否要被官方支持或推荐？涉及隐私提示措辞和风险承担。
-5. 是否支持“多用户共用一台托管服务器”（现有 Telegram 中心按客户端隔离，但 Google 登录态、配置是全局单租户【代码】）。本文默认一台服务器服务一个人或一家人。（官方平台曾按用户隔离租户，已随 #103 删除；现行 `serve` 单用户。）
+1. Should the switch live on the server admin page (this round's approach), or be turned on remotely by the extension after pairing? The former is safer, the latter more convenient.
+2. Do client credentials need scopes (read-only hosting / can sync Telegram summaries)? This affects compatibility with already paired clients.
+3. Daily usage and chart data are currently included; should the history range be limited later?
+4. Should public hosting servers be officially supported or recommended? This affects the privacy notice wording and who bears the risk.
+5. Should "multiple users sharing one hosting server" be supported (the existing Telegram hub isolates by client, but the Google sign-in session and configuration are globally single-tenant [code])? This doc assumes one server serves one person or one household. (The official platform once isolated tenants per user; that was removed with #103. The current `serve` is single-user.)
 
-## 8. 决策记录
+## 8. Decision record
 
-- 不采用方案 B（传递用户 Chrome 登录态）：Google 登录凭据对应整个 Google 账号，传出设备的风险和商店审查风险高，且存在会话轮换互相踢下线的不确定性（未验证）。决定日期 2026-11-26，决定人：项目负责人。
-- 托管开启后，插件不得对同一 Google 账号做本机采集兜底（决定日期 2026-11-26）：同一账号同一时刻只有一个采集端，避免两边互相踢登录态和重复数据；服务器采集失败或离线时，插件只展示最后一次同步的数据并标明时间，不自行去读 Fi。实现含义：托管模式下插件停止 `monitor:collect` 闹钟、扫描、登录检查等本机采集动作；关闭托管即恢复本机采集。
-- 托管服务器的管理页（网页版）必须登录才能访问（决定日期 2026-11-26）：入口是落地页，先通过 Cloudflare Turnstile 人机验证，再只允许通过 Google OAuth 登录，不提供口令登录（只适用于已停止的官方平台；2026-11-29 起自建的 `serve` 只用管理员密码，不用 Google 登录和 Turnstile，见 [运维文档](operations.md)）。插件对 `/relay/*` 用配对凭据。
+- Option B (passing the user's Chrome sign-in session) is rejected: Google sign-in credentials cover the whole Google account, sending them off the device carries high risk and store review risk, and session rotation could sign the two sides out of each other (unverified). Decided 2026-11-26 by the project owner.
+- Once hosting is on, the extension must not fall back to local collection for the same Google account (decided 2026-11-26): one collector per account at a time avoids the two sides kicking each other's sign-in sessions and duplicating data; when server collection fails or the server is offline, the extension shows only the last synced data with its time and never reads Fi itself. Implementation: in hosting mode the extension stops local collection actions such as the `monitor:collect` alarm, scanning and sign-in checks; turning hosting off resumes local collection.
+- The hosting server's admin pages (web app) require sign-in (decided 2026-11-26): the entry is a landing page that first passes Cloudflare Turnstile verification and then allows only Google OAuth sign-in, with no password sign-in (applies only to the discontinued official platform; since 2026-11-29 the self-hosted `serve` uses only the admin password, without Google sign-in or Turnstile, see the [operations doc](operations.md)). The extension uses pairing credentials for `/relay/*`.

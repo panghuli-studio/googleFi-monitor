@@ -1,30 +1,30 @@
-# 文档索引
+# Documentation index
 
-项目介绍与安装见根目录的 [README](../README.md)（[中文](../README.zh-CN.md)）；开发约定见 [AGENTS.md](../AGENTS.md)。
+See the root [README](../README.md) for the project overview and installation, and [AGENTS.md](../AGENTS.md) for development conventions.
 
-## 现行
+## Current
 
-| 文档 | 内容 |
+| Document | Contents |
 |---|---|
-| [architecture.md](architecture.md) | 数据来源与解析、用量口径、规则、联系人与 Telegram、页面内登录、本机扩展 |
-| [operations.md](operations.md) | 自建服务器：部署、配置、登录、备份恢复、监控、命令与接口 |
-| [extension-ui.md](extension-ui.md) | 扩展界面与接口、连接自建服务器、测试与生产构建 |
-| [../extension/README.md](../extension/README.md) | 扩展的构建、本机数据与验证 |
-| [ci.md](ci.md) | CI 工作流与运行器 |
-| [../DESIGN.md](../DESIGN.md)、[design/README.md](design/README.md) | 设计变量、界面改动流程 |
-| [design/COMPONENTS.md](design/COMPONENTS.md)、[design/deviations.md](design/deviations.md) | 组件对照、与设计稿的有意偏离 |
-| [../CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) | 商店条目、权限理由、数据披露、提交清单 |
-| [store/privacy.md](store/privacy.md) | 隐私政策（网页 `/privacy` 和镜像构建读取这份文件，勿移动） |
-| [store/reviewer-instructions.md](store/reviewer-instructions.md) | 商店审核说明 |
+| [architecture.md](architecture.md) | Data source and parsing, usage accounting, rules, contacts and Telegram, in-page sign-in, local extension |
+| [operations.md](operations.md) | Self-hosted server: deployment, configuration, sign-in, backup and restore, monitoring, commands and API |
+| [extension-ui.md](extension-ui.md) | Extension UI and API, connecting to a self-hosted server, test and production builds |
+| [../extension/README.md](../extension/README.md) | Extension build, local data and verification |
+| [ci.md](ci.md) | CI workflows and runners |
+| [../DESIGN.md](../DESIGN.md), [design/README.md](design/README.md) | Design tokens, UI change process |
+| [design/COMPONENTS.md](design/COMPONENTS.md), [design/deviations.md](design/deviations.md) | Component mapping, intentional deviations from the mockups |
+| [../CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) | Store listing, permission justifications, data disclosure, submission checklist |
+| [store/privacy.md](store/privacy.md) | Privacy policy (the web `/privacy` page and the image build read this file; do not move it) |
+| [store/reviewer-instructions.md](store/reviewer-instructions.md) | Store review instructions |
 
-设计稿 `design/mockups/` 是静态 HTML：`extension/`（弹窗、设置页、告警、网页版主界面）、`hosted/ext.html`（插件设置页对稿基准）、`selfhost/`（网页登录、引导登录 Google Fi）。
+The mockups in `design/mockups/` are static HTML: `extension/` (popup, settings page, alerts, web app main screen), `hosted/ext.html` (reference for the extension settings page), `selfhost/` (web sign-in, guided Google Fi sign-in).
 
-## 历史记录与已停用内容
+## History and retired content
 
-保留，不再更新。
+Kept for reference, no longer updated.
 
-| 文档 | 内容 |
+| Document | Contents |
 |---|---|
-| [hosting.md](hosting.md) | 官方托管时期的设计与决策 |
-| [extension-spike-findings.md](extension-spike-findings.md)、[../extension-spike/README.md](../extension-spike/README.md) | 早期实测与采样工具 |
-| [records/](records/) | 故障排查证据 |
+| [hosting.md](hosting.md) | Design and decisions from the official hosting period |
+| [extension-spike-findings.md](extension-spike-findings.md), [../extension-spike/README.md](../extension-spike/README.md) | Early field tests and sampling tool |
+| [records/](records/) | Troubleshooting evidence |

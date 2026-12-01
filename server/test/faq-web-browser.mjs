@@ -1,5 +1,5 @@
 /* global console, document, innerWidth */
-// FAQ 的静态网页版与第二内核回归，所有外部请求均拦截。
+// FAQ regression on the static web build and a second engine; all external requests are blocked.
 /* global process */
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -17,7 +17,7 @@ import { configuredDb } from "./helpers.ts";
 
 const dataDir = await mkdtemp(join(tmpdir(), "fi-web-shell-"));
 const db = configuredDb();
-const service = new Service({ db, dataDir, sender: { async send() { assert.fail("测试不应真实发送 Telegram"); } } });
+const service = new Service({ db, dataDir, sender: { async send() { assert.fail("test must not send real Telegram messages"); } } });
 const state = buildState(service);
 const app = new Hono();
 app.get("/api/state", async (c) => {
@@ -59,7 +59,7 @@ try {
     assert.deepEqual(errors, []);
     await context.close();
   }
-  console.log(`FAQ 网页版 ${engine.name()}：375/1280、深链接、键盘折叠、托管问答深链接、axe 通过`);
+  console.log(`FAQ web ${engine.name()}: 375/1280, deep links, keyboard collapse, hosting FAQ deep link, axe passed`);
 } finally {
   await browser.close();
   server.close();

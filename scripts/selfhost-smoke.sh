@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs "Quick start: self-hosted server" from README.md on this checkout and signs in once.
-# Keep the steps identical to README.md and README.zh-CN.md: change them together.
+# Keep the steps identical to README.md.
 # Needs Docker with Compose, curl and a free port 8080; removes the compose project and its volume on exit.
 set -euo pipefail
 cd "$(dirname "$0")/.."

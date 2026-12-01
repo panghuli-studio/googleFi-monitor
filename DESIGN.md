@@ -1,79 +1,79 @@
-# Usage Monitor for Google Fi™ 界面设计
+# Usage Monitor for Google Fi™ UI design
 
-## 本轮方向
+## Current direction
 
-2026-11-25，用户提供沉浸式翻译的弹窗与设置截图，要求按其视觉层次重做插件。采用炭灰底色、圆角分组、玫红主操作，以及独立设置页的左侧导航。保留 Usage Monitor for Google Fi™ 自己的名称与业务内容。
+On 2026-11-25 the user provided screenshots of the Immersive Translate popup and settings and asked for the extension to be redone with its visual hierarchy: charcoal background, rounded groups, a rose primary action, and a separate settings page with left navigation. Usage Monitor for Google Fi™ keeps its own name and content.
 
-## 设计变量
+## Design tokens
 
-以下颜色是本项目选值，并非对参考截图的精确取色。颜色仅在 `web/src/app/shell.css` 维护（插件与网页共用）；页面使用既有语义类名。
+These colors are this project's choices, not exact picks from the reference screenshots. Colors are maintained only in `web/src/app/shell.css` (shared by the extension and the web app); pages use the existing semantic class names.
 
-| 用途 | 浅色 | 深色 | 意图与边界 |
+| Use | Light | Dark | Intent and limits |
 |---|---|---|---|
-| 页面 | #f8f9fb | #11171d | 全页底色 |
-| 分组 | #ffffff | #1b232b | 表单与数据区域，不层层套底色 |
-| 正文 | #202833 | #e5eaf0 | 正文与数字 |
-| 次要文字 | #596575 | #a5b0bd | 提示与标签，避免低对比灰字 |
-| 主操作 | #b91c60 | #b91c60 | 白字按钮；小字链接另用深色模式的亮粉 |
-| 强调文字 | #b91c60 | #ff82b7 | 当前导航、品牌标识 |
-| 分隔 | #dce1e8 | #36414c | 卡片与表单边界 |
-| 次要表面 | #edf0f5 | #26313c | 次要按钮、选中背景 |
+| Page | #f8f9fb | #11171d | Full-page background |
+| Group | #ffffff | #1b232b | Forms and data areas; no nested background layers |
+| Body text | #202833 | #e5eaf0 | Body text and numbers |
+| Secondary text | #596575 | #a5b0bd | Hints and labels; avoid low-contrast grey |
+| Primary action | #b91c60 | #b91c60 | Buttons with white text; small text links use the bright pink in dark mode |
+| Accent text | #b91c60 | #ff82b7 | Current navigation item, brand mark |
+| Divider | #dce1e8 | #36414c | Card and form borders |
+| Secondary surface | #edf0f5 | #26313c | Secondary buttons, selected background |
 
-圆角基值 14px，主弹窗内容分组 20px；正文使用系统字体及 PingFang SC / Microsoft YaHei。正文 14–16px，设置页标题 28px，数字使用等宽数字。内容宽度上限 1200px；左导航 208px，窄屏横向滚动导航。弹窗的根元素与正文固定宽 392px，不用 `max-width: 100vw` 限制 Chrome 自动展开宽度。
+Base radius 14px; content groups in the main popup 20px. Body text uses the system font plus PingFang SC / Microsoft YaHei. Body 14–16px, settings page title 28px, numbers use tabular figures. Content width is capped at 1200px; left navigation 208px, scrolling horizontally on narrow screens. The popup root and body have a fixed width of 392px; do not use `max-width: 100vw`, which limits Chrome's automatic popup width.
 
-## 组件与交互
+## Components and interaction
 
-- 复用现有 shadcn / Base UI 的按钮、对话框、输入框、选项、标签页和表格，保留焦点管理与键盘操作。
-- 弹窗只展示连接状态、账期用量、每张卡和采集入口；完整配置放设置页。
-- 设置页分为用量概览、联系人、事件记录、基本设置；Fi 账号和卡片在概览中管理，点卡名编辑限额、提醒阈值和联系人；基本设置里的 Telegram 弹窗只显示连接内容，不放 Fi 账号、卡片列表或步骤计数。
-- 深浅模式默认跟随系统，设置中可明确选择浅色、深色或系统；标签页之间同步偏好。
-- 未配置、加载、错误和忙碌必须显示真实状态；不使用虚构联系人、用量或成功提示。
-- 新卡没有原始用量记录且页面明确显示零时显示零；非零缺失仍报结构错误。
-- 不展示 Cookie、机器人密钥、完整 SIM ID 或电话号码。
-- 对话框沿用 shadcn 默认外观：宽 384px（扫描结果 672px、登录 Google 896px），内边距 16px，标题 16px，页脚为带分隔线的浅底条，右上角关闭按钮；删除、断开等确认用 AlertDialog，没有关闭按钮，危险按钮为浅红底红字，删除卡的确认叠在编辑卡对话框上。表单控件与按钮高 32px（表格内下拉 28px），字号 14px。
+- Reuse the existing shadcn / Base UI buttons, dialogs, inputs, selects, tabs and tables, keeping their focus management and keyboard behavior.
+- The popup shows only connection status, billing period usage, each card and the collect action; full configuration lives on the settings page.
+- The settings page has usage overview, contacts, event log and basic settings. Fi accounts and cards are managed in the overview; click a card name to edit its limit, alert thresholds and contacts. The Telegram dialog in basic settings shows only the connection, without Fi accounts, card lists or step counters.
+- Light/dark mode follows the system by default; settings allow choosing light, dark or system explicitly, and the preference syncs across tabs.
+- Unconfigured, loading, error and busy states must show the real state; no fictional contacts, usage or success messages.
+- When a new card has no raw usage records and the page explicitly shows zero, show zero; non-zero gaps still report a structure error.
+- Never show cookies, the bot secret, full SIM IDs or phone numbers.
+- Dialogs keep the shadcn default look: 384px wide (scan results 672px, Google sign-in 896px), 16px padding, 16px title, a light footer bar with a divider, and a close button at the top right. Confirmations such as delete and disconnect use AlertDialog without a close button; destructive buttons are red text on a light red background; the delete-card confirmation stacks on top of the edit-card dialog. Form controls and buttons are 32px high (28px for selects inside tables), 14px font size.
 
-## 技术决策
+## Technical decisions
 
-网页版继续使用 Next.js。扩展采用 WXT + React 构建静态入口，复用网页版业务组件及 Base UI；扩展的内容安全策略不允许 Next.js 静态导出所用的内联启动脚本。此处只更换入口和样式，不并行引入另一套组件体系。
+The web app stays on Next.js. The extension is built with WXT + React as static entry points, reusing the web app's business components and Base UI; the extension's content security policy does not allow the inline bootstrap script used by the Next.js static export. Only the entry points and styles change; no second component system is introduced in parallel.
 
-原生颜色方案用 `color-scheme` 与 `light-dark()`，支持最低 Chrome 144。扩展禁止内联脚本，主题初始化放在打包的外部模块中。需要真实浏览器视觉及无障碍检查后，才能宣称本轮界面验收通过。
+Native color schemes use `color-scheme` and `light-dark()`, with Chrome 144 as the minimum. The extension forbids inline scripts, so theme initialization lives in a bundled external module. The UI is accepted only after visual and accessibility checks in a real browser.
 
-登录入口不要求用户理解 authuser；通过官网登录，检测 Fi 账户页后验证并返回原设置标签页，再展示扫描结果供确认。
+The sign-in flow does not require users to understand authuser: sign in on the Fi site, detect the Fi account page, verify it, return to the original settings tab, and then show the scan results for confirmation.
 
-## 弹窗加载反馈
+## Popup loading feedback
 
-弹窗先读取本机已保存的数据，随后异步校验 Google Fi 并刷新卡片。刷新时保留卡片和上次更新时间，标题显示正在更新；网络失败时保留上次用量并提供重试。首次没有缓存时显示明确的检测提示，只有确认未登录后才引导登录。刷新图标遵循减少动态效果偏好。
+The popup reads the locally saved data first, then verifies Google Fi asynchronously and refreshes the cards. While refreshing, the cards and the last update time stay visible and the title shows that it is updating; on network failure the last usage is kept and a retry is offered. On first use with no cache a clear detection message is shown, and sign-in is suggested only after confirming the user is signed out. The refresh icon respects the reduced motion preference.
 
-## 图标提示与常见问题
+## Icon tooltips and FAQ
 
-图标提示统一延迟 300ms 显示，键盘聚焦即显示，Esc 关闭；支持进入提示内点击「了解更多」。导航底部问号进入图标说明表和折叠问答，条目可通过 `#/faq/<条目>` 直达。选项页和网页共用文案与组件，弹窗链接打开选项页。
+Icon tooltips appear after a uniform 300ms delay, immediately on keyboard focus, and close with Esc; the pointer can move into a tooltip to click 「了解更多」 (Learn more). The question mark at the bottom of the navigation opens the icon reference table and collapsible Q&A; entries can be linked directly with `#/faq/<entry>`. The options page and the web app share copy and components; popup links open the options page.
 
-### 扩展托管
+### Extension hosting
 
-基本设置复用原型的托管开关与确认弹窗，默认关闭。开启后概览和弹窗展示只读服务器卡片、每卡采集时间、同步状态及现有每日图表；管理入口指向网页版。本机与托管数据不混合。离线保留缓存并显示错误，关闭托管始终可操作。
+Basic settings reuse the mockup's hosting switch and confirmation dialog, off by default. When on, the overview and popup show read-only server cards, per-card collection time, sync status and the existing daily chart; management links point to the web app. Local and hosted data are never mixed. Offline, the cache is kept and an error is shown; turning hosting off is always possible.
 
-## 插件设置页设计基准
+## Extension settings page design reference
 
-2026-11-27 用户认可 `docs/design/mockups/hosted/ext.html`（`c4d6718`）与实际交互。插件使用概览、联系人、提醒记录、常见问题四项文字导航。托管与通知位于概览页头，选择后台与机器人使用弹窗卡片单选；账号卡数负责扫描，账号右侧负责登录、识别联系人与刷新间隔。弹窗的托管布局尚待确认，本次不新增弹窗托管布局。
+On 2026-11-27 the user approved `docs/design/mockups/hosted/ext.html` (`c4d6718`) and its actual interaction. The extension uses four text navigation items: 概览 (Overview), 联系人 (Contacts), 提醒记录 (Alert history), 常见问题 (FAQ). Hosting and notifications sit in the overview header; choosing the backend and the bot uses radio cards in a dialog. The account's card count handles scanning; the right side of the account handles sign-in, contact detection and refresh interval. The popup's hosting layout is still to be confirmed; no popup hosting layout is added this time.
 
-## 自建服务器登录
+## Self-hosted server sign-in
 
-原型 `docs/design/mockups/selfhost/login.html`（`?state=` 切换状态，`?theme=` 切换深浅）。使用品牌卡片。管理员密码在部署时设定，网页只有登录（2026-11-30 取消首次设置页），不提供 Google 登录，也不做人机验证。页头用图标按钮退出登录。2026-11-29 认可，实现为 `web/src/components/server-gate.tsx`。
+Mockup `docs/design/mockups/selfhost/login.html` (`?state=` switches states, `?theme=` switches light/dark). Uses the brand card. The admin password is set at deployment; the web app only has sign-in (the first-run setup page was removed on 2026-11-30), offers no Google sign-in, and has no CAPTCHA. The header has an icon button to sign out. Approved on 2026-11-29, implemented in `web/src/components/server-gate.tsx`.
 
-### 插件连接自建服务器
+### Connecting the extension to a self-hosted server
 
-原型 `docs/design/mockups/hosted/ext.html`。没有官方后台：开启托管时填自己服务器的地址，开启通知时只填自己的机器人 token。开启托管后插件只能查看。2026-11-29 认可。
+Mockup `docs/design/mockups/hosted/ext.html`. There is no official backend: turning on hosting asks for your own server address, and turning on notifications asks only for your own bot token. With hosting on, the extension is view-only. Approved on 2026-11-29.
 
-## 网页版与插件版一致
+## Web app and extension parity
 
-页头（名称、版本号、外观）、导航（概览、联系人、提醒记录、常见问题，都是文字）、概览工具栏（左侧状态与通知开关和机器人，右侧「添加 Fi 账号」）两端相同。概览工具栏两端都是「托管」开关、「通知」开关、机器人，导航里不单列「托管」。唯一可见差别是网页版页头多一个退出登录。网页版的「托管」开关：打开时显示本服务器地址供插件填写；关闭时确认框里列出已连接的插件，可逐个断开。网页版页头不再有扫描卡片按钮（用账号行上的扫描图标）。弹窗页脚版本号居中，右侧「问题反馈」打开 GitHub issue。2026-11-30 认可。
+The header (name, version, appearance), navigation (Overview, Contacts, Alert history, FAQ, all text) and the overview toolbar (status, notification switch and bot on the left; 「添加 Fi 账号」 (Add Fi account) on the right) are the same in both. In both, the overview toolbar has the 「托管」 (Hosting) switch, the 「通知」 (Notifications) switch and the bot; Hosting is not a separate navigation item. The only visible difference is the extra sign-out in the web app header. The web app's Hosting switch: when on, it shows this server's address for the extension to enter; when turning it off, the confirmation dialog lists the connected extensions, which can be disconnected one by one. The web app header no longer has a scan cards button (use the scan icon on the account row). The popup footer centers the version number; 「问题反馈」 (Feedback) on the right opens a GitHub issue. Approved on 2026-11-30.
 
-## 引导登录 Google Fi
+## Guided Google Fi sign-in
 
-原型 `docs/design/mockups/selfhost/fi-login.html`。自建网页：首次打开且没有任何账号时自动弹出登录框，关掉后本标签页不再弹；账号失效时在故障提示上给「重新登录」，不自动弹。登录框里检测到登录成功后自动保存、关闭、采集，手动完成按钮保留作后备。2026-11-30 认可。
+Mockup `docs/design/mockups/selfhost/fi-login.html`. Self-hosted web app: on first open with no accounts, the sign-in dialog opens automatically; once closed it does not reopen in that tab. When an account expires, the error notice offers 「重新登录」 (Sign in again) instead of opening automatically. When the dialog detects a successful sign-in it saves, closes and collects automatically; the manual done button stays as a fallback. Approved on 2026-11-30.
 
-## 手动断开副卡
+## Manually disconnecting a secondary card
 
-2026-11-30：按用户明确要求接入手动断开。沿用现有界面与组件；新增状态和确认文案见 `docs/design/pages/card-disconnect.md`。尚未用真实断开请求验证。自动断开继续不可用。
+2026-11-30: manual disconnect was added at the user's explicit request. It reuses the existing UI and components; the new states and confirmation copy are in `docs/design/pages/card-disconnect.md`. Not yet verified with a real disconnect request. Automatic disconnect remains unavailable.
 
-2026-12-01 用户要求：已断开的卡（手动断开，或采集发现已在 Google Fi 中移除、停用）不在概览卡表、弹窗和托管只读列表中显示，账号的卡数只数显示出来的卡；数据库中的卡、联系人和历史用量不删。账号合计用量与周期用量条仍计入已断开卡本账期的读数，因为断开前用掉的流量照样算在 Fi 账号本账期里。
+2026-12-01, at the user's request: disconnected cards (manually disconnected, or found removed or deactivated in Google Fi during collection) are not shown in the overview card table, the popup or the hosted read-only list, and an account's card count only counts the cards shown. Cards, contacts and usage history in the database are not deleted. Account total usage and the billing period usage bar still include the disconnected card's readings for the current period, because data used before the disconnect still counts toward the Fi account's current billing period.

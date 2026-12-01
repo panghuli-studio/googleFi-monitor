@@ -52,7 +52,7 @@ try {
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return original(input, init);
-      if (url.origin !== "https://fi.google.com" || url.pathname !== "/account") throw new Error("测试禁止访问其他外部地址");
+      if (url.origin !== "https://fi.google.com" || url.pathname !== "/account") throw new Error("test must not reach any other external address");
       globalThis.fiReads.push(url.searchParams.get("authuser"));
       const response = new Response(html, { status: 200 });
       Object.defineProperty(response, "url", { value: url.href });
@@ -69,7 +69,7 @@ try {
     assert.equal((await invoke(`/api/accounts/${ACCOUNT}`, "PUT", { collectIntervalMinutes: minutes })).status, 200);
     const alarm = (await alarms()).find((alarm) => alarm.name === `monitor:collect:${ACCOUNT}`);
     assert.equal(alarm.periodInMinutes, minutes);
-    assert.ok(alarm.scheduledTime > Date.now() + (minutes * 60 - 10) * 1000, "下一次时间继承最近尝试，而非立即额外读取");
+    assert.ok(alarm.scheduledTime > Date.now() + (minutes * 60 - 10) * 1000, "next run follows the latest attempt instead of an immediate extra read");
   }
   await invoke(`/api/accounts/${ACCOUNT}`, "PUT", { collectIntervalMinutes: null });
   assert.equal((await alarms()).some((alarm) => alarm.name.startsWith("monitor:collect")), false);
@@ -78,5 +78,5 @@ try {
   assert.equal((await invoke(`/api/accounts/${ACCOUNT}/collect`, "POST", {})).data.ok, true);
   assert.deepEqual(await worker.evaluate(() => globalThis.fiReads), ["0"]);
   assert.equal((await alarms()).some((alarm) => alarm.name.startsWith("monitor:collect")), false);
-  console.log("真实 Chromium 验证通过：旧闹钟清理、四档账号间隔、下次执行时间、关闭免读取、关闭后手动单次 GET。");
+  console.log("Real Chromium passed: stale alarm cleanup, four per-account intervals, next run time, no reads when off, single manual GET when off.");
 } finally { await context.close(); await rm(profile, { recursive: true, force: true }); }

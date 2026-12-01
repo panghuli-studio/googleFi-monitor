@@ -26,14 +26,14 @@ await new Promise((r) => server.once("listening", r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
 const PROBES = {
-  页头: ["header", ["height", "paddingTop", "paddingBottom", "paddingLeft", "paddingRight", "borderBottomWidth", "backgroundColor"]],
-  品牌图标: [".brand-icon", ["width", "height", "borderRadius", "backgroundColor", "color", "fontSize"]],
-  品牌名: ["header strong", ["fontSize", "fontWeight", "color"]],
-  导航容器: ["[role=tablist]", ["width", "rowGap", "paddingLeft", "backgroundColor"]],
-  导航项: ["[data-slot=tabs-trigger]", ["height", "paddingLeft", "paddingRight", "columnGap", "fontSize", "fontWeight", "borderRadius", "color", "justifyContent"]],
-  导航选中项: ["[data-slot=tabs-trigger][data-active]", ["backgroundColor", "color"]],
-  内容区: ["main", ["width", "paddingLeft", "color"]],
-  页面: ["body", ["fontSize", "lineHeight", "fontFamily", "backgroundColor", "color"]],
+  header: ["header", ["height", "paddingTop", "paddingBottom", "paddingLeft", "paddingRight", "borderBottomWidth", "backgroundColor"]],
+  brandIcon: [".brand-icon", ["width", "height", "borderRadius", "backgroundColor", "color", "fontSize"]],
+  brandName: ["header strong", ["fontSize", "fontWeight", "color"]],
+  navList: ["[role=tablist]", ["width", "rowGap", "paddingLeft", "backgroundColor"]],
+  navItem: ["[data-slot=tabs-trigger]", ["height", "paddingLeft", "paddingRight", "columnGap", "fontSize", "fontWeight", "borderRadius", "color", "justifyContent"]],
+  navItemActive: ["[data-slot=tabs-trigger][data-active]", ["backgroundColor", "color"]],
+  content: ["main", ["width", "paddingLeft", "color"]],
+  page: ["body", ["fontSize", "lineHeight", "fontFamily", "backgroundColor", "color"]],
 };
 const measure = (probes) => {
   const out = {};
@@ -47,16 +47,16 @@ const measure = (probes) => {
   };
   for (const [name, [selector, props]] of Object.entries(probes)) {
     const el = document.querySelector(selector);
-    out[`${name}.存在`] = el ? "存在" : "缺失";
+    out[`${name}.present`] = el ? "yes" : "no";
     if (!el) continue;
     const css = getComputedStyle(el);
     const box = el.getBoundingClientRect();
     for (const p of props) out[`${name}.${p}`] = p === "height" || p === "width" ? `${Math.round(box[p])}px` : /olor/.test(p) ? rgba(css[p]) : css[p];
-    if (name === "导航容器" || name === "内容区") out[`${name}.x`] = `${Math.round(box.x)}px`;
-    if (name === "页面标题") out[`${name}.top`] = `${Math.round(box.top)}px`;
+    if (name === "navList" || name === "content") out[`${name}.x`] = `${Math.round(box.x)}px`;
+    if (name === "pageTitle") out[`${name}.top`] = `${Math.round(box.top)}px`;
   }
-  out["导航项数量"] = String(document.querySelectorAll("[data-slot=tabs-trigger]").length);
-  out["横向溢出"] = String(document.documentElement.scrollWidth > innerWidth);
+  out["navItemCount"] = String(document.querySelectorAll("[data-slot=tabs-trigger]").length);
+  out["horizontalOverflow"] = String(document.documentElement.scrollWidth > innerWidth);
   return out;
 };
 
@@ -69,7 +69,7 @@ const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("servic
 const id = new URL(worker.url()).host;
 let diffs = 0;
 try {
-  for (const [label, width, scheme] of [["1100 浅色", 1100, "light"], ["1100 深色", 1100, "dark"], ["375 浅色", 375, "light"]]) {
+  for (const [label, width, scheme] of [["1100 light", 1100, "light"], ["1100 dark", 1100, "dark"], ["375 light", 375, "light"]]) {
     const run = async (url, settings) => {
       const page = await context.newPage();
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -84,7 +84,7 @@ try {
     const want = await run(`chrome-extension://${id}/options.html`, /^基本设置/);
     const got = await run(origin, /^(基本)?设置/);
     for (const key of new Set([...Object.keys(want), ...Object.keys(got)])) {
-      if (want[key] !== got[key]) { console.log(`✗ [${label}] ${key}: 插件 ${want[key]}，网页 ${got[key]}`); diffs++; }
+      if (want[key] !== got[key]) { console.log(`✗ [${label}] ${key}: extension ${want[key]}, web ${got[key]}`); diffs++; }
     }
   }
 } finally {
@@ -93,5 +93,5 @@ try {
   await rm(dir, { recursive: true, force: true });
   await rm(dataDir, { recursive: true, force: true });
 }
-console.log(`差异数：${diffs}`);
+console.log(`Differences: ${diffs}`);
 process.exit(diffs ? 1 : 0);

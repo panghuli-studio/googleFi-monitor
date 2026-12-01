@@ -70,6 +70,6 @@ test("the extension reschedules its collection alarm using the configured minute
   const latestSchedule = monitor.schedule();
   release();
   await Promise.all([oldSchedule, latestSchedule]);
-  assert.equal(alarms.get(`monitor:collect:${ACCOUNT}`), 1, "延迟完成的旧计划不能覆盖最后保存的更新间隔");
+  assert.equal(alarms.get(`monitor:collect:${ACCOUNT}`), 1, "a late-finishing old schedule must not override the last saved interval");
   db.close();
 });

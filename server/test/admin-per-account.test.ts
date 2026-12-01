@@ -116,7 +116,7 @@ test("moving the main card to another connected contact moves the admin, the com
   const db = twoAccounts();
   updateConfig(db, (c) => (c.cards.find((x) => x.id === "main")!.contact = "c1"));
   assert.equal(adminContact(db, ACCOUNT), "c1");
-  assert.deepEqual([...loadConfig(db).adminContacts].sort(), ["c1"], "两个账号的主卡都归 c1，管理员去重为一个");
+  assert.deepEqual([...loadConfig(db).adminContacts].sort(), ["c1"], "both accounts' main cards belong to c1, so the admins dedupe to one");
   assert.equal(configReadiness(db).missing.some((m) => m.includes("主卡")), false);
   const plan = commandPlan(db);
   assert.deepEqual(plan.set.get("1002")!.map((c) => c.command), ["usage", "disconnect", "help"]);

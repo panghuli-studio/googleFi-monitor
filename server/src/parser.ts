@@ -1,6 +1,6 @@
 // Parses the page data embedded in the initial HTML of https://fi.google.com/account.
 // The data is an HTML-entity-escaped JSON object of nested positional arrays without
-// field names; see docs/architecture.md "数据来源与解析".
+// field names; see the data source and parsing section of docs/architecture.md.
 
 export class LoginRequiredError extends Error {
   constructor(message = "Google 登录态失效：账户页跳转到了登录页") {

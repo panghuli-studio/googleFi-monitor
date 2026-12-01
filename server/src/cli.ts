@@ -35,7 +35,7 @@ function parseListen(addr: string): { host: string; port: number } {
   const i = addr.lastIndexOf(":");
   const host = addr.slice(0, i).replace(/^\[|\]$/g, "");
   const port = Number(addr.slice(i + 1));
-  if (i < 0 || !Number.isInteger(port)) throw new Error(`LISTEN_ADDR 格式应为 host:port，收到 ${addr}`);
+  if (i < 0 || !Number.isInteger(port)) throw new Error(`LISTEN_ADDR must be host:port, got ${addr}`);
   return { host, port };
 }
 
@@ -61,7 +61,7 @@ async function serve() {
   const opsServer = METRICS_ADDR ? createAdaptorServer({ fetch: createOpsApp(metrics).fetch }) : null;
 
   const proxy = createProxyServer({ ws: true });
-  proxy.on("error", (err) => console.error("VNC 代理错误", err.message));
+  proxy.on("error", (err) => console.error("VNC proxy error", err.message));
   // A signed-out or expired session must lose an already open remote browser, not only new requests.
   const viewers = new Map<Duplex, Headers>();
   const recheck = setInterval(() => {
@@ -82,10 +82,10 @@ async function serve() {
     }, () => socket.destroy());
   });
 
-  server.listen(port, host, () => console.log(`googlefi-monitor 监听 ${LISTEN_ADDR}，数据目录 ${DATA_DIR}`));
+  server.listen(port, host, () => console.log(`googlefi-monitor listening on ${LISTEN_ADDR}, data directory ${DATA_DIR}`));
   if (opsServer && METRICS_ADDR) {
     const ops = parseListen(METRICS_ADDR);
-    opsServer.listen(ops.port, ops.host, () => console.log(`/healthz 与 /metrics 监听 ${METRICS_ADDR}`));
+    opsServer.listen(ops.port, ops.host, () => console.log(`/healthz and /metrics listening on ${METRICS_ADDR}`));
   }
   svc.start();
 
@@ -107,7 +107,7 @@ async function collect() {
   const svc = new Service({ db, dataDir: DATA_DIR });
   const r = await svc.collectNow();
   await svc.flush();
-  console.log(r.ok ? `采集成功：${r.cards} 张卡` : `采集失败：${r.error}`);
+  console.log(r.ok ? `Collection succeeded: ${r.cards} cards` : `Collection failed: ${r.error}`);
   db.close();
   process.exitCode = r.ok ? 0 : 1;
 }
@@ -137,29 +137,29 @@ function status() {
 
 /** Seeds the Google login from a Playwright storageState JSON or a Firefox cookies.sqlite, after one read-only check. */
 async function importStorageState(file: string | undefined, verify: boolean) {
-  if (!file) throw new Error("用法：import-storage-state <storage-state.json | cookies.sqlite> [--no-verify]");
+  if (!file) throw new Error("Usage: import-storage-state <storage-state.json | cookies.sqlite> [--no-verify]");
   const state = file.endsWith(".sqlite") ? storageStateFromFirefoxCookies(file) : parseStorageState(readFileSync(file, "utf8"));
   const db = openDataDb(DATA_DIR);
   const svc = new Service({ db, dataDir: DATA_DIR });
   if (verify) {
     const r = await svc.acceptStorageState(state);
-    console.log(`登录态有效，已保存：账号 ${r.accountId.slice(0, 3)}…，${r.cards} 张卡`);
+    console.log(`Login state is valid and saved: account ${r.accountId.slice(0, 3)}…, ${r.cards} cards`);
   } else {
     db.prepare("INSERT INTO settings (key, value) VALUES ('storage_state', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(
       JSON.stringify(state),
     );
-    console.log(`已保存 ${state.cookies.length} 个 Cookie（未校验）`);
+    console.log(`Saved ${state.cookies.length} cookies (not verified)`);
   }
   db.close();
 }
 
 /** Online, consistent copy of the database (includes config, login and Telegram token). */
 async function backup(dest: string | undefined) {
-  if (!dest) throw new Error("用法：backup <目标文件>");
+  if (!dest) throw new Error("Usage: backup <destination file>");
   const db = openDataDb(DATA_DIR);
   await db.backup(dest);
   db.close();
-  console.log(`已备份到 ${dest}`);
+  console.log(`Backed up to ${dest}`);
 }
 
 /** Prints the bot token on stdout and removes it from this server; restart the server afterwards so it stops polling. */
@@ -167,9 +167,9 @@ function exportTelegramToken() {
   const db = openDataDb(DATA_DIR);
   const token = takeTelegramToken(db);
   db.close();
-  if (!token) throw new Error("服务器上没有保存 Telegram bot token");
+  if (!token) throw new Error("No Telegram bot token is stored on this server");
   console.log(token);
-  console.error("已从服务器移除这个 token。请重启服务，让它不再使用这个机器人，再把上面的 token 粘贴到扩展里。");
+  console.error("Removed this token from the server. Restart the service so it stops using this bot, then paste the token above into the extension.");
 }
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -183,7 +183,7 @@ const commands: Record<string, () => Promise<void> | void> = {
 };
 const run = commands[cmd ?? ""];
 if (!run) {
-  console.error("用法：cli.ts serve | collect | status | backup <file> | export-telegram-token | import-storage-state <file> [--no-verify]");
+  console.error("Usage: cli.ts serve | collect | status | backup <file> | export-telegram-token | import-storage-state <file> [--no-verify]");
   process.exit(2);
 }
 Promise.resolve(run()).catch((err) => {

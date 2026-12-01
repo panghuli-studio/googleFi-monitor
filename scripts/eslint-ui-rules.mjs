@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 const NATIVE = ["button", "input", "select", "textarea", "table", "label"];
-const MESSAGE = "界面控件用 shadcn 组件（Button/Input/Select/Textarea/Table/Label），见 docs/design/COMPONENTS.md；图表用 components/ui/chart，不手写 <svg>。";
+const MESSAGE = "Use shadcn components for UI controls (Button/Input/Select/Textarea/Table/Label), see docs/design/COMPONENTS.md; use components/ui/chart for charts instead of hand-written <svg>.";
 
 export const UI_RULE_MARK = "[ui-guard]";
 
@@ -9,11 +9,11 @@ const rule = [
   "error",
   {
     selector: `JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(${NATIVE.join("|")})$/]`,
-    message: `${UI_RULE_MARK} 禁止手写原生 <button>/<input>/<select>/<textarea>/<table>/<label>。${MESSAGE}`,
+    message: `${UI_RULE_MARK} Do not hand-write native <button>/<input>/<select>/<textarea>/<table>/<label>. ${MESSAGE}`,
   },
   {
     selector: "JSXOpeningElement[name.type='JSXIdentifier'][name.name='svg']",
-    message: `${UI_RULE_MARK} 禁止手写 <svg>。${MESSAGE}`,
+    message: `${UI_RULE_MARK} Do not hand-write <svg>. ${MESSAGE}`,
   },
 ];
 

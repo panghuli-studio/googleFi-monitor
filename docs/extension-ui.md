@@ -1,32 +1,32 @@
-# 插件设置页
+# Extension settings page
 
-插件界面的基准是 `docs/design/mockups/hosted/ext.html`（设计提交 `c4d6718`）与其脚本的实际交互。导航只有概览、联系人、提醒记录、常见问题；通知和托管设置使用概览页头弹窗。
+The reference for the extension UI is `docs/design/mockups/hosted/ext.html` (design commit `c4d6718`) and the actual interaction of its script. Navigation has only Overview, Contacts, Alert history and FAQ; notification and hosting settings use dialogs from the overview header.
 
-## 组件与接口
+## Components and API
 
-复用 React 19、shadcn、Base UI 1.9.0 的 Dialog、RadioGroup、Switch、Checkbox、Menu 和 Tooltip，没有并行引入另一套组件底座。账号卡数按钮调用 `POST /api/scan {accountId}`；扫描弹窗的自动加入开关保存对应账号的 `autoScan`。扫描只展示这个账号缺失的卡片。
+Reuses Dialog, RadioGroup, Switch, Checkbox, Menu and Tooltip from React 19, shadcn and Base UI 1.9.0; no second component foundation is introduced. The account card count button calls `POST /api/scan {accountId}`; the auto-add switch in the scan dialog saves that account's `autoScan`. Scanning shows only the cards missing from that account.
 
-账号刷新使用 `POST /api/accounts/:id/collect`，间隔保存 `PUT /api/accounts/:id {collectIntervalMinutes}`。`null` 为关闭，选项是 15、30、60、360 分钟；旧库继承的其他分钟数照实显示。该字段由按账号调度变更提供，接口未接入时不发送未知请求。
+Account refresh uses `POST /api/accounts/:id/collect`; the interval is saved with `PUT /api/accounts/:id {collectIntervalMinutes}`. `null` means off; the options are 15, 30, 60 and 360 minutes, and other minute values inherited from older databases are shown as is. The field comes from the per-account scheduling change; until that API is available, no unknown requests are sent.
 
-独立通知使用 `telegram.transport === 'direct'` 识别能力。验证 token 后才开启通知；关闭保留 token 和联系人。具体传输由 Telegram 直连变更提供。现有确认本人入口复用真实邀请和连接状态，不伪造确认成功。
+Standalone notifications detect the capability through `telegram.transport === 'direct'`. Notifications are turned on only after the token is verified; turning them off keeps the token and contacts. The actual transport comes from the Telegram direct connection change. The existing confirm-yourself entry reuses the real invite and connection state and never fakes a successful confirmation.
 
-托管开关打开「开启托管」弹窗，填写自己部署的服务器地址（公网须 `https`，`http` 只允许本机、内网和 tailnet）。点击「连接」后，后台（`POST /api/browser/hosting/pair`，body `{url}`）先请求该主机的访问权限，用 `GET /relay/info` 确认对方是本项目服务器，再调用 `POST /relay/pair/start`；返回的 `verificationUrl` 必须与填写的地址同源（服务器的 `PUBLIC_URL` 要一致）。弹窗显示 4 位核对码并轮询（`GET /api/browser/hosting/pair`）；用户在服务器网页登录管理员后核对确认，服务器须已设置 Telegram 机器人。设备密钥只保存在插件数据库里。托管开启后页头显示服务器地址和「更换服务器」按钮，插件只能查看；关闭开关回到本机采集。
+The hosting switch opens the 「开启托管」 (Enable hosting) dialog, where you enter the address of your own server (`https` required on the public internet; `http` only for localhost, private networks and tailnet). After clicking 「连接」 (Connect), the background (`POST /api/browser/hosting/pair`, body `{url}`) first requests access to that host, uses `GET /relay/info` to confirm it is a server of this project, then calls `POST /relay/pair/start`. The returned `verificationUrl` must have the same origin as the entered address (the server's `PUBLIC_URL` must match). The dialog shows a 4-digit verification code and polls (`GET /api/browser/hosting/pair`); the user signs in as admin on the server web page, checks the code and confirms, and the server must already have a Telegram bot configured. The device key is stored only in the extension database. With hosting on, the header shows the server address and a 「更换服务器」 (Change server) button, and the extension is view-only; turning the switch off returns to local collection.
 
-## 构建与隔离
+## Builds and isolation
 
-| 构建 | 输出目录 | 本机数据库 |
+| Build | Output directory | Local database |
 |---|---|---|
-| `npm run build:extension`（测试，名称带“测试”） | `extension/dist/chrome-mv3` | `monitor-database:test` |
+| `npm run build:extension` (test; the name ends with “（测试）”) | `extension/dist/chrome-mv3` | `monitor-database:test` |
 | `npm run build:extension:production` | `extension/dist/production/chrome-mv3` | `monitor-database:production` |
 
-两个目录可以同时加载，数据互不读取。扩展包内不含任何服务器地址。更早版本遗留的 `monitor-database` 旧库不再迁移。
+Both directories can be loaded at the same time, and neither reads the other's data. The extension package contains no server address. The legacy `monitor-database` from earlier versions is no longer migrated.
 
-## 对稿检查
+## Mockup checks
 
-`npm run test:design` 对照最新插件原型测量导航、页头、内容卡片、表格和徽章；旧“基本设置”不再作为插件页面。
+`npm run test:design` measures navigation, header, content cards, tables and badges against the latest extension mockup; the old 「基本设置」 (Basic settings) is no longer an extension page.
 
-`npm run test:plugin-ui` 在 Chromium 与 Firefox 各检查 375/1280px、深浅主题，验证四项导航可见、真实旧间隔显示、服务器地址输入、机器人 token、取消后 token 清除和弹窗图标。此矩阵以模拟接口验证组件契约，真实扩展后台另由 `test:extension`、账号及 FAQ 浏览器测试检查，不等于已完成用户 Chrome 安装验收。
+`npm run test:plugin-ui` checks 375/1280px and light/dark themes in both Chromium and Firefox, verifying that the four navigation items are visible, real legacy intervals are displayed, the server address input, the bot token, token clearing after cancel, and dialog icons. This matrix verifies the component contract against a mocked API; the real extension background is covered separately by `test:extension` and the account and FAQ browser tests. Passing it does not mean installation in the user's Chrome has been accepted.
 
-发现的两个根因：375px 导航沿用桌面 16px 内边距，最后一项超出；现按原型窄屏 8px、13px 字号、4px 间隔。弹窗 `size-8` 被无层叠层的共享 `.brand-icon {width:40px}` 覆盖，Chromium/Firefox 均实测 40px；用弹窗限定选择器恢复 32px，避免改变设置页品牌图标。
+Two root causes found: at 375px the navigation used the desktop 16px padding and the last item overflowed; it now follows the mockup's narrow layout with 8px padding, 13px font size and 4px gaps. The dialog's `size-8` was overridden by the shared, unlayered `.brand-icon {width:40px}`, measured at 40px in both Chromium and Firefox; a dialog-scoped selector restores 32px without changing the settings page brand icon.
 
-图表的 `100.00 GB` 实测被 Recharts 在空格处分成两个 `tspan`，原因是固定 60px 轴宽不足。插件改用 Recharts 3.8.0 已提供的 `YAxis width="auto"`，由库计算刻度实际宽度，矩阵同时断言 GB 单行且边界位于图表内。网站暂不改。
+The chart label `100.00 GB` was measured split into two `tspan`s at the space by Recharts, because the fixed 60px axis width was too narrow. The extension now uses `YAxis width="auto"`, already available in Recharts 3.8.0, so the library computes the actual tick width; the matrix also asserts that GB stays on one line and the edge stays inside the chart. The website is unchanged for now.

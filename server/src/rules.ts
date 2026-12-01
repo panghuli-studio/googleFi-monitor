@@ -1,6 +1,6 @@
 // Two account-page totals (189,246,221 and 193,378,205) are both shown as "0.18 GB";
 // only 1024^3 bytes per GB reproduces that with normal rounding (10^9 would give 0.19).
-// See docs/architecture.md "用量单位".
+// See the usage-unit risk in docs/architecture.md.
 export const BYTES_PER_GB = 1024 ** 3;
 
 export type Level = "none" | "warning" | "action";

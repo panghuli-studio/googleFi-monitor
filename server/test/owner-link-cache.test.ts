@@ -27,7 +27,7 @@ async function setup() {
     const url = new URL(String(input));
     assert.equal(url.origin, "https://hub.example");
     requests.push({ path: url.pathname, method: init?.method ?? "GET", body: String(init?.body ?? "") });
-    if (failInvite && url.pathname === "/relay/invites") return Response.json({ error: "模拟生成失败" }, { status: 503 });
+    if (failInvite && url.pathname === "/relay/invites") return Response.json({ error: "simulated generation failure" }, { status: 503 });
     return app.request(String(input), init);
   };
   let persisted = 0;
@@ -46,7 +46,7 @@ test("the owner link is reused across calls and relay restarts without entering 
     const first = await f.relay.invite("admin");
     const again = await f.relay.invite("admin");
     const restored = await f.instance().invite("admin");
-    assert.ok(first.link === again.link && first.link === restored.link, "同一配对与主卡联系人应保留有效连接链接");
+    assert.ok(first.link === again.link && first.link === restored.link, "the same pairing and main-card contact keep a valid connect link");
     assert.equal(f.generated(), 1);
     assert.ok(getSetting(f.local, CACHE));
     assert.ok(f.persisted() > 0);
@@ -55,7 +55,7 @@ test("the owner link is reused across calls and relay restarts without entering 
     const exported = await (await api.request("/api/config/export")).text();
     assert.ok(!exported.includes(first.link) && !exported.includes(CACHE));
     const uploads = f.requests.filter((r) => r.path === "/relay/snapshot");
-    assert.ok(uploads.every((r) => !r.body.includes(first.link) && !r.body.includes(CACHE)), "确认链接仅保存在本机设置中");
+    assert.ok(uploads.every((r) => !r.body.includes(first.link) && !r.body.includes(CACHE)), "the link is stored only in local settings");
   } finally { f.close(); }
 });
 
@@ -65,7 +65,7 @@ test("concurrent owner-link requests share one generated result", async () => {
     const results = await Promise.all(Array.from({ length: 5 }, () => f.relay.invite("admin")));
     assert.equal(f.generated(), 1);
     assert.equal(new Set(results.map((r) => r.link)).size, 1);
-    assert.ok(results.every((r) => r === results[0]), "并发请求应拿到同一个生成结果");
+    assert.ok(results.every((r) => r === results[0]), "concurrent requests get the same generated result");
   } finally { f.close(); }
 });
 
@@ -145,7 +145,7 @@ test("generation failures are not cached and do not leave owner requests stuck i
   const f = await setup();
   try {
     f.fail(true);
-    await assert.rejects(() => f.relay.invite("admin"), /模拟生成失败/);
+    await assert.rejects(() => f.relay.invite("admin"), /simulated generation failure/);
     assert.equal(getSetting(f.local, CACHE), null);
     f.fail(false);
     const successful = await f.relay.invite("admin");

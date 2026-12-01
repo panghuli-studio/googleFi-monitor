@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 const profiles = { production: { environment: "production", label: "生产环境" }, test: { environment: "test", label: "测试环境" } } as const;
 const profileFor = (mode: string) => {
-  if (!["production", "testing", "development"].includes(mode)) throw new Error("扩展构建模式必须为 production、testing 或 development");
+  if (!["production", "testing", "development"].includes(mode)) throw new Error("extension build mode must be production, testing or development");
   return profiles[mode === "production" ? "production" : "test"];
 };
 

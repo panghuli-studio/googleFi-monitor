@@ -66,7 +66,7 @@ try {
   const before = await s.worker.evaluate(() => globalThis.telegramCalls.length);
   await s.call("/api/browser/poll", {});
   assert.equal(await s.worker.evaluate(() => globalThis.telegramCalls.length), before);
-  console.log("✓ 浏览器扩展真实消息接口：邀请绑定、重启进度恢复、409错误和停止轮询通过（Telegram网络为替身）");
+  console.log("✓ Extension real message API: invite binding, progress restore after restart, 409 error and polling stop passed (Telegram network stubbed)");
 } finally {
   if (context) await context.close();
   await rm(profile, { recursive: true, force: true });

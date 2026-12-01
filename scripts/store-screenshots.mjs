@@ -136,7 +136,7 @@ try {
     await page.mouse.move(0, 0);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: join(output, name) });
-    console.log(`已保存 ${join(output, name)}`);
+    console.log(`Saved ${join(output, name)}`);
   };
   const tab = (name) => page.getByRole("tab", { name, exact: true });
 
@@ -165,7 +165,7 @@ try {
   await dialog.getByLabel("核对码 4821").waitFor();
   await shot("hosting.png");
 
-  assert.deepEqual(errors, [], "页面没有脚本错误");
+  assert.deepEqual(errors, [], "page has no script errors");
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

@@ -108,16 +108,16 @@ try {
   await address.fill("http://fi.example.net");
   await dialog.getByRole("button", { name: "连接", exact: true }).click();
   await dialog.getByText("请填 https:// 开头的地址，内网地址可以用 http://").waitFor();
-  assert.equal(await worker.evaluate(() => globalThis.pairStarts), 0, "公网明文地址不发请求");
+  assert.equal(await worker.evaluate(() => globalThis.pairStarts), 0, "public plain-HTTP address sends no request");
   await address.fill("https://fi.example.net");
   await dialog.getByRole("button", { name: "连接", exact: true }).click();
   await dialog.getByLabel("核对码 4821").waitFor();
   assert.deepEqual(await worker.evaluate(() => globalThis.openedTabs), [`https://fi.example.net/#/pair?id=${"a".repeat(48)}`]);
   await page.screenshot({ path: join(output, "pair-waiting.png") });
-  await runAxe(page, "托管连接等待弹窗");
+  await runAxe(page, "hosting pairing wait dialog");
   await setOutcome("denied");
   await dialog.getByText("已在网页上拒绝这次连接").waitFor();
-  assert.equal((await request("/api/state")).data.hosting.enabled, false, "拒绝后不开启托管");
+  assert.equal((await request("/api/state")).data.hosting.enabled, false, "hosting stays off after denial");
   await setOutcome("expired");
   await dialog.getByRole("button", { name: "连接", exact: true }).click();
   await dialog.getByText("连接请求已过期，请重新连接").waitFor();
@@ -126,7 +126,7 @@ try {
   await dialog.getByLabel("核对码 4821").waitFor();
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
   await dialog.waitFor({ state: "detached" });
-  assert.equal((await request("/api/state")).data.hosting.paired, false, "取消后没有保存凭据");
+  assert.equal((await request("/api/state")).data.hosting.paired, false, "no credential saved after cancel");
   await toggle.click();
   await address.fill("https://fi.example.net");
   await dialog.getByRole("button", { name: "连接", exact: true }).click();
@@ -171,7 +171,7 @@ try {
   await page.getByRole("dialog").waitFor({ state: "detached" });
   assert.equal((await request("/api/state")).data.hosting.enabled, false);
   assert.deepEqual(errors, []);
-  console.log("托管浏览器验证通过：开启、服务器卡片和图表、离线缓存、弹窗、禁止本机读取、关闭，以及四组无障碍检查");
+  console.log("Hosting browser checks passed: enable, server cards and chart, offline cache, popup, local reads blocked, disable, and four accessibility checks");
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });
@@ -208,7 +208,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log("Firefox 托管页面深浅色和两种宽度验证通过（模拟扩展消息接口，未验证 Firefox 扩展后台）");
+  console.log("Firefox hosting page passed in light/dark and two widths (extension message API simulated; Firefox extension background not verified)");
 } finally {
   await second.close();
   await new Promise((resolve) => staticServer.close(resolve));

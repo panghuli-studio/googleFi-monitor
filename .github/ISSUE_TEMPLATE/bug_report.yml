@@ -1,47 +1,47 @@
-name: 缺陷反馈 / Bug report
-description: 某个功能的表现和预期不一致 / Something does not behave as expected
+name: Bug report
+description: Something does not behave as expected
 labels: ["bug"]
 body:
   - type: checkboxes
     id: checks
     attributes:
-      label: 提交前确认 / Before submitting
+      label: Before submitting
       options:
-        - label: 我搜索过已有的 issue，没有找到相同的问题 / I searched existing issues
+        - label: I searched existing issues
           required: true
-        - label: 我已去掉内容和截图里的 Cookie、密码、机器人 token、手机号、SIM ID、邮箱和账号标识 / I removed cookies, passwords, bot tokens, phone numbers, SIM IDs, emails and account IDs
+        - label: I removed cookies, passwords, bot tokens, phone numbers, SIM IDs, emails and account IDs
           required: true
   - type: dropdown
     id: component
     attributes:
-      label: 出问题的部分 / Affected part
+      label: Affected part
       options:
-        - Chrome 插件（本机模式） / Chrome extension (local mode)
-        - Chrome 插件（连接自建服务器） / Chrome extension (connected to your server)
-        - 自建服务器的网页 / Self-hosted web page
-        - Telegram 通知 / Telegram notifications
-        - 部署与升级 / Deployment and upgrades
+        - Chrome extension (local mode)
+        - Chrome extension (connected to your server)
+        - Self-hosted web page
+        - Telegram notifications
+        - Deployment and upgrades
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: 版本 / Version
-      description: 插件版本见弹窗底部；服务器写镜像标签或提交号 / Extension version is at the bottom of the popup; for the server give the image tag or commit
+      label: Version
+      description: Extension version is at the bottom of the popup; for the server give the image tag or commit
       placeholder: extension 0.1.0, server main-c62611c
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: 运行环境 / Environment
+      label: Environment
       placeholder: Chrome 144 / macOS; server in Docker on Linux amd64
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 复现步骤 / Steps to reproduce
+      label: Steps to reproduce
       placeholder: |
         1. …
         2. …
@@ -50,19 +50,19 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: 预期结果 / Expected result
+      label: Expected result
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: 实际结果 / Actual result
-      description: 可以附截图 / Screenshots welcome
+      label: Actual result
+      description: Screenshots welcome
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: 日志 / Logs
-      description: 服务端日志或插件后台控制台报错，同样先去掉个人信息 / Server or extension console logs, with personal data removed
+      label: Logs
+      description: Server or extension console logs, with personal data removed
       render: shell

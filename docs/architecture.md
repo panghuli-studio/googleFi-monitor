@@ -1,208 +1,210 @@
-# 架构
+# Architecture
 
-> 本文描述采集、解析、规则、联系人与 Telegram 这些共用核心，以及自建服务器 `serve` 和本机扩展。管理员登录与部署见 [operations.md](operations.md)。
+> This document describes the shared core (collection, parsing, rules, contacts and Telegram), the self-hosted server `serve`, and the local extension. Admin sign-in and deployment are in [operations.md](operations.md).
 
-## 范围
+## Scope
 
-监控一个 Google Fi 账号下的主卡和 data-only SIM（下称副卡），按 Fi 账期逐卡统计用量，到阈值用 Telegram 通知。所有业务配置在管理页面修改，存在 SQLite。
+Monitors the primary line and data-only SIMs (secondary cards below) of a Google Fi account, tracks usage per card per Fi billing period, and sends Telegram notifications at thresholds. All business configuration is edited in the admin pages and stored in SQLite.
 
-达到限额仍只发送通知，自动断开尚未上线。手动断开副卡使用独立受控路径：每次确认、主卡拒绝；核对身份后使用当次官网动作凭据发一次请求，再读取账户页核对结果。结果未知不重复发送，详见 `disconnect-testing.md`。
+Reaching the limit still only sends notifications; automatic disconnect is not released. Manual secondary card disconnect uses a separate controlled path: confirmation every time, primary cards refused; after verifying identity it sends one request with the action credential from the current Fi page, then reads the account page to verify the result. An unknown result is never resent; see `disconnect-testing.md`.
 
-## 组件
+## Components
 
-一个进程（`node server/src/cli.ts serve`）包含：
+One process (`node server/src/cli.ts serve`) contains:
 
-| 组件 | 文件 | 作用 |
+| Component | Files | Role |
 |---|---|---|
-| HTTP 服务 | `server/src/api.ts` | 静态管理页面（`web/out`）、JSON API（`/api/*`）、`/metrics`、`/healthz` |
-| 采集 | `server/src/fetcher.ts`、`collector.ts` | 用库里的 Google 登录态打开账户页，解析后在一个事务里写入读数、事件和待发通知 |
-| 解析 | `server/src/parser.ts` | 从账户页初始 HTML 取出卡列表、每日用量、账期 |
-| 规则 | `server/src/rules.ts`、`events.ts` | 阈值判定、去重、管理事件的开启与恢复 |
-| 通知 | `server/src/notifier.ts` | 发件箱发送循环（每 15 秒），Telegram Bot API |
-| Telegram 中心 | `server/src/relay.ts`、`relay-protocol.ts` | 插件配对、邀请与聊天绑定、按来源授权的用量摘要、提醒去重 |
-| 调度 | `server/src/service.ts` | 采集定时、过期检查（每分钟，独立于采集）、进程内互斥锁与文件锁 |
-| 页面内登录 | `server/src/login.ts`、`cookies.ts` | Xvfb + 真实 Firefox + x11vnc + websockify，页面用 noVNC 显示 |
-| 配置 | `server/src/store.ts` | 业务配置的校验、保存与版本 |
-| 指标 | `server/src/metrics.ts` | 每次抓取时从 SQLite 读数，不访问 Fi |
+| HTTP server | `server/src/api.ts` | Static admin pages (`web/out`), JSON API (`/api/*`), `/metrics`, `/healthz` |
+| Collection | `server/src/fetcher.ts`, `collector.ts` | Opens the account page with the stored Google session, parses it, and writes readings, events and pending notifications in one transaction |
+| Parsing | `server/src/parser.ts` | Extracts the card list, daily usage and billing period from the account page's initial HTML |
+| Rules | `server/src/rules.ts`, `events.ts` | Threshold evaluation, deduplication, opening and recovering admin incidents |
+| Notifications | `server/src/notifier.ts` | Outbox send loop (every 15 seconds), Telegram Bot API |
+| Telegram hub | `server/src/relay.ts`, `relay-protocol.ts` | Extension pairing, invites and chat binding, usage summaries authorized by source, alert deduplication |
+| Scheduling | `server/src/service.ts` | Collection timers, staleness check (every minute, independent of collection), in-process mutex and file lock |
+| In-page sign-in | `server/src/login.ts`, `cookies.ts` | Xvfb + real Firefox + x11vnc + websockify, shown in the page with noVNC |
+| Configuration | `server/src/store.ts` | Validation, saving and versioning of business configuration |
+| Metrics | `server/src/metrics.ts` | Reads SQLite on every scrape; never accesses Fi |
 
-## 数据流
+## Data flow
 
-1. 账号调度到点（新安装默认每小时，账号配置未完整时不采集）→ 取互斥锁和 `DATA_DIR/collect.lock` 文件锁。
-2. 无头 Firefox（Playwright）带库中的 Cookie 打开 `https://fi.google.com/account`，只放行这一个顶层文档请求，页面脚本和其他请求全部拦掉。
-3. 解析 HTML。跳转到登录页、结构不符、缺字段时整轮失败，不写读数。
-4. 一个 SQLite 事务内：保存刷新后的 Cookie；核对账号绑定；比对卡列表（未配置卡）；逐卡写读数；按阈值生成事件和待发通知（`outbox` 表）；开启或恢复管理事件。
-5. 发件箱循环读待发记录，发送前按当前配置复核接收人，再调用 Telegram。
+1. An account's schedule fires (hourly by default on new installs; no collection while the account configuration is incomplete) → take the mutex and the `DATA_DIR/collect.lock` file lock.
+2. Headless Firefox (Playwright) opens `https://fi.google.com/account` with the stored cookies, letting only that one top-level document request through and blocking all page scripts and other requests.
+3. Parse the HTML. A redirect to the sign-in page, a structure mismatch or missing fields fails the whole round, and no readings are written.
+4. In one SQLite transaction: save the refreshed cookies; verify the account binding; compare the card list (unconfigured cards); write readings per card; generate events and pending notifications (`outbox` table) by threshold; open or recover admin incidents.
+5. The outbox loop reads pending records, re-checks recipients against the current configuration before sending, then calls Telegram.
 
-页面、`/metrics` 只读 SQLite。会访问 Google 的有定时采集、“立即采集”“扫描卡片”、登录校验和明确确认的手动副卡断开；会访问 Telegram 的有独立插件的短轮询与发件箱、后台机器人接收循环与发件箱、保存 token 校验、测试消息及命令菜单同步。
+The pages and `/metrics` only read SQLite. What accesses Google: scheduled collection, 「立即采集」 (Collect now), 「扫描卡片」 (Scan cards), sign-in verification and an explicitly confirmed manual secondary card disconnect. What accesses Telegram: the standalone extension's short polling and outbox, the server bot's receive loop and outbox, token verification on save, test messages and command menu sync.
 
-## 数据来源与解析
+## Data source and parsing
 
-账户页初始 HTML 里有一个 `<span class="YW2M1e" data-d="…">`，属性值是 HTML 实体转义的 JSON 对象，内部是没有字段名的嵌套数组。解析器按形状查找，不依赖整条固定路径：
+The account page's initial HTML contains a `<span class="YW2M1e" data-d="…">` whose attribute value is an HTML-entity-escaped JSON object of nested arrays without field names. The parser searches by shape rather than relying on fixed full paths:
 
-| 数据 | 位置与形状 |
+| Data | Location and shape |
 |---|---|
-| 卡列表 | 数组元素形如 `[null, [null, [[null, [语言, [null, 名称]]]], [[null, [语言, [null, 副标题]]]]], […第 26 位: [标识]], null, null, [null, 类型码, _, 账号标识]]`。标识以 `device-` 开头的是卡，其余（如 `sirius-7`）是订阅，忽略 |
-| 已移除设备 | 卡列表里不带标识、含文字 `(Removed device)`（副标题 `Inactive`）的元素；Fi 移除设备后原标识和名称从整页消失，只留这类条目。只计数（`removedDevices`），不当作卡。实测见于一张副卡在 Fi 官网断开后的真实页面（2026-11-30），嵌套位置只见过这一份，因此按文字识别 |
-| 账号标识 | 卡列表元素最后一段的第 4 位；所有卡必须一致 |
-| 卡详情 | `["device-…", [["en_US", "Device details"], …]]` |
-| 卡类型 | 详情里出现文字 `Data-only SIM` 的是副卡，否则是主卡 |
-| 原始用量记录 | 数组第 0 位为 `1`、第 5 位为账号标识、第 6 位加 `device-` 前缀后等于卡标识；第 2 位数组的第 1 位为总量，第 20 位为每日用量数组，第 10、11 位为账期起止 Unix 秒。存在此结构时按它解析，先选择设备记录中最新起点的账期，历史账期不混入；有记录的卡要求每日求和等于总量、账号与账期一致；无记录的卡仅在页面明确显示零且其他卡提供已校验账期时视为未使用；重复记录须一致，不能重复累计 |
-| 图表每日用量 | 没有上述原始记录结构的旧页面使用详情里的 `[["en_US", "Daily"], null, [[null, 时间戳数组, 序列数组, …]]]`。时间戳是每天 0 点（太平洋时间）的 10 位 Unix 秒；序列元素 `[null, 序号, [语言, 名称], 数值数组, …]`，名称为 `Device` 或 `Tethered devices` |
-| 账期终点 | 原始记录第 11 位；旧页面使用 `[[null, [语言, [null, "Cycle ends<br><b>N days</b>"]]], "10 位时间戳"]`，终点不含 |
-| 账期起点 | 原始记录第 10 位；旧页面使用各卡 `Daily` 时间戳数组的第一个，要求所有卡一致 |
-| 页面显示值 | 详情里 `Device` 一行的显示文字（如 `0.18 GB`），原样保存 |
-| 账号汇总 | “Your daily activity” 下的 `All devices` / `Tethered devices` 序列，只解析，不参与计算 |
+| Card list | Array elements shaped like `[null, [null, [[null, [lang, [null, name]]]], [[null, [lang, [null, subtitle]]]]], […position 26: [id]], null, null, [null, type code, _, account id]]`. Ids starting with `device-` are cards; others (such as `sirius-7`) are subscriptions and ignored |
+| Removed devices | Card list elements without an id that contain the text `(Removed device)` (subtitle `Inactive`). After Fi removes a device, its original id and name disappear from the whole page and only this kind of entry remains. Only counted (`removedDevices`), never treated as a card. Observed on a real page after a secondary card was disconnected on the Fi site (2026-11-30); the nesting position has been seen in only that one page, so it is matched by text |
+| Account id | Position 4 of the last segment of a card list element; must be the same for all cards |
+| Card details | `["device-…", [["en_US", "Device details"], …]]` |
+| Card type | A card whose details contain the text `Data-only SIM` is secondary; otherwise primary |
+| Raw usage records | Arrays with `1` at position 0, the account id at position 5, and at position 6 a value that equals the card id once prefixed with `device-`; position 1 of the array at position 2 is the total, position 20 is the daily usage array, positions 10 and 11 are the billing period start and end in Unix seconds. When this structure exists it is used: the billing period with the latest start among device records is chosen first and historical periods are not mixed in; cards with records must have daily sums equal to the total and a consistent account and period; cards without records count as unused only when the page explicitly shows zero and another card provides a verified period; duplicate records must agree and are never added up twice |
+| Chart daily usage | Old pages without the raw record structure use `[["en_US", "Daily"], null, [[null, timestamp array, series array, …]]]` in the details. Timestamps are 10-digit Unix seconds at midnight (Pacific time); series elements are `[null, index, [lang, name], values array, …]`, named `Device` or `Tethered devices` |
+| Billing period end | Position 11 of the raw record; old pages use `[[null, [lang, [null, "Cycle ends<br><b>N days</b>"]]], "10-digit timestamp"]`, end exclusive |
+| Billing period start | Position 10 of the raw record; old pages use the first entry of each card's `Daily` timestamp array, which must be the same for all cards |
+| Displayed value | The display text of the `Device` row in the details (such as `0.18 GB`), saved as is |
+| Account summary | The `All devices` / `Tethered devices` series under "Your daily activity"; parsed only, not used in calculations |
 
-校验：时间戳间隔为 86400 秒（夏令时切换日允许 ±3600）；数值数组与时间戳等长且都是非负数；账期长度 27–32 天。任何一项不满足即报“账户页结构无法识别”，开启“卡列表核验失败”管理事件，本轮不写读数。
+Validation: timestamps are 86400 seconds apart (±3600 allowed on daylight saving change days); value arrays have the same length as the timestamps and are all non-negative; the billing period is 27–32 days. If anything fails, the error 「账户页结构无法识别」 (account page structure not recognized) is reported, the 「卡列表核验失败」 (card list verification failed) admin incident is opened, and no readings are written this round.
 
-部分家庭计划的初始 HTML 含 20 天全零图表模板，且没有 Cycle ends 文案；模板首尾不能代表实际账期。原始记录中的每日时间戳由显式账期起点按太平洋当地日期逐日生成，显式起止边界必须构成 27–32 个太平洋当地日；进行中的账期每日数组只包含已上报的日期（可以只有 1 天），长度不得超出完整账期，不补未来日期的零用量。相同设备在所选账期内的重复记录仍须完全一致。日期处理使用运行环境内置的 Temporal API，需要 Node.js 26；实测扩展需要 Chrome 144 或更新版本。原始记录模式不读取模板中的热点用量和账号汇总，这两项返回 `null`，不记成 0。
+Some family plans' initial HTML contains a 20-day all-zero chart template and no Cycle ends text; the template's first and last days do not represent the actual billing period. Daily timestamps in raw records are generated day by day from the explicit period start by Pacific local date, and the explicit start and end must span 27–32 Pacific local days. For an ongoing period, the daily array contains only the reported dates (possibly just 1 day), must not exceed the full period, and is not padded with zero usage for future dates. Duplicate records for the same device within the chosen period must still match exactly. Date handling uses the runtime's built-in Temporal API, which requires Node.js 26; the extension requires Chrome 144 or later in testing. Raw record mode does not read hotspot usage or the account summary from the template; both return `null` and are not recorded as 0.
 
-刚激活的卡可能已出现在列表中，但尚无原始用量记录；已实测到这种情况。用户确认此时没有明细即没有使用：当该卡详情明确显示 0 GB / MB / KB / B，且同账号其他卡提供一致、通过校验的显式账期时，该卡按此账期记录零用量。新账期开始时，页面显示值也可能是跨账期累计值。按用户确认的“没有明细即没有使用”规则，若设备没有本期记录，且全部非零摘要都能由已结束、完整、互不重叠的历史记录按页面精度解释，则本期记零；历史副本只计一次。这是依据 Fi 省略未使用设备明细的规则，摘要精度匹配本身不证明精确零。无法解释的非零摘要、历史记录损坏或冲突、或没有任何已验证账期时仍失败，不使用图表模板生成账期。见 [扩展实测记录](extension-spike-findings.md)。
+A newly activated card may already appear in the list without any raw usage records; this has been observed. The user confirmed that no detail means no usage: when that card's details explicitly show 0 GB / MB / KB / B and another card on the same account provides a consistent, verified explicit billing period, the card records zero usage for that period. When a new billing period starts, the displayed value may also be cumulative across periods. Under the user-confirmed "no detail means no usage" rule, if a device has no record for the current period and every non-zero summary can be explained, at the page's precision, by ended, complete, non-overlapping historical records, the current period is recorded as zero; historical copies count once. This relies on Fi omitting detail for unused devices; matching the summary precision alone does not prove an exact zero. Unexplained non-zero summaries, corrupt or conflicting historical records, or the absence of any verified period still fail, and the chart template is never used to generate a period. See the [extension field test notes](extension-spike-findings.md).
 
-卡在列表中的标识也可能与它的用量记录不同：2026-12-01 实测到一张副卡按自己的标识没有记录，它的设备详情在 `[1][1][0][2][3][1]` 引用了另一条记录，用量与页面显示一致。只有当该卡按自己的标识没有记录、被引用的记录存在、且不属于列表中的其他卡时，才采用被引用的记录；否则仍按上一段的零用量规则或整轮失败处理。
+A card's id in the list can also differ from its usage record: on 2026-12-01 a secondary card was observed with no record under its own id, while its device details referenced another record at `[1][1][0][2][3][1]` whose usage matched the displayed value. The referenced record is used only when the card has no record under its own id, the referenced record exists, and it does not belong to another card in the list; otherwise the zero-usage rule above applies or the whole round fails.
 
-页面数据对象含第 `4` 块时，只从这一块的设备合计中识别原始用量记录；计费用量分项也符合记录形状，但不能与设备合计混作重复记录，更不能重复累加。合计的相同副本去重，冲突副本仍整轮失败；合计来源为空或缺少设备时，不从其他块或图表模板补记录。不含第 `4` 块的旧页面保留原有记录识别方式。
+When the page data object contains block `4`, raw usage records are identified only from that block's device totals. Billing usage breakdowns also match the record shape, but must not be mixed with device totals as duplicates, let alone added up again. Identical copies of a total are deduplicated, and conflicting copies still fail the whole round; when the total source is empty or missing devices, records are not filled in from other blocks or the chart template. Old pages without block `4` keep the original record identification.
 
-### 用量口径
+### Usage accounting
 
-- 副卡本账期用量 = 该卡 `Device` 序列求和。`Tethered devices` 单独保存，不加进用量；两者是否重叠未证实。
-- 主卡本账期用量 = 本账期各手机设备的 `Device` 序列之和。`main_device_usage` 按本地卡 ID、账期和设备标识保存最新贡献；重复采集或换回旧手机只更新对应贡献，不重复相加。换机后旧设备不再出现在页面时，保留最后一次读数；升级从旧数据库每账期最新主卡读数初始化。新账期不带入旧贡献。
-- 主卡、各副卡、账号汇总分别保存，不互相加减。旧手机离开列表后无法补到尚未上报的延迟流量，因此汇总仍可能少于运营商最终结算；不会把新手机 0 GB 当作主线路账期清零。
-- 数值按字节处理。单位及显示换算由页面样本反推，尚非运营商公开协议确认。
-- 1 GB 按 1024³ 字节换算：账户页两个读数 189,246,221 和 193,378,205 都显示为 `0.18 GB`，按 1024³ 四舍五入两者都得 0.18；按 10⁹ 会显示 0.19。新增非零副卡样本的原始读数为 138,361,312，显示 `0.13 GB`；按 1024³ 四舍五入为 0.13，按 10⁹ 为 0.14，进一步支持该口径。限额、阈值、页面和指标都用同一换算。流量显示统一四舍五入到两位小数（网页、弹窗用 `web/src/lib/format-gb.ts`，服务端用 `rules.ts` 的 `formatGb`）；限额原样显示，百分比取整。
+- Secondary card usage this period = sum of that card's `Device` series. `Tethered devices` is saved separately and not added to usage; whether the two overlap is unconfirmed.
+- Primary card usage this period = sum of the `Device` series of every phone this period. `main_device_usage` keeps the latest contribution per local card ID, billing period and device id; repeated collection or switching back to an old phone only updates that contribution and never adds it twice. When an old device no longer appears on the page after a phone change, its last reading is kept; on upgrade, the table is initialized from the latest primary card reading per period in the old database. A new billing period does not carry over old contributions.
+- The primary card, each secondary card and the account summary are stored separately and never added to or subtracted from each other. Once an old phone leaves the list, delayed traffic it has not reported yet cannot be added, so the summary may still be lower than the carrier's final billing; a new phone's 0 GB is never treated as resetting the primary line's period.
+- Values are handled in bytes. The units and display conversion were inferred from page samples, not confirmed by any published carrier protocol.
+- 1 GB is converted as 1024³ bytes: two readings on the account page, 189,246,221 and 193,378,205, both display as `0.18 GB`; rounding with 1024³ gives 0.18 for both, while 10⁹ would display 0.19. A newer non-zero secondary card sample reads 138,361,312 raw and displays `0.13 GB`; with 1024³ it rounds to 0.13 and with 10⁹ to 0.14, further supporting this convention. Limits, thresholds, pages and metrics all use the same conversion. Data amounts are always rounded to two decimals (web and popup use `web/src/lib/format-gb.ts`, the server uses `formatGb` in `rules.ts`); limits are shown as is and percentages are rounded.
 
-### 卡与账号
+### Cards and accounts
 
-- 副卡按 `fi_device_id`（`device-…`）绑定，名称和顺序不影响通知路由。
-- 主卡代表已绑定账号下唯一的主线路，而非手机硬件。完整列表中旧设备消失、且配置和页面各只有一张主卡时，采集自动更新设备绑定，保留本地卡 ID、名称、联系人、限额、阈值、历史读数及告警去重记录。更新生成配置版本；扫描也把新设备显示为已有主卡，不重复添加。
-- 自动关联只在账号标识与现有绑定一致、新设备未绑定其他卡、旧标识在完整列表中完全消失时进行。没有账号绑定、多张候选主卡或身份冲突时不自动关联，继续按未配置卡/采集失败通知管理员。副卡不使用这条规则。
-- 卡 `id`（如 `main_01`、`data_01`）由程序生成，作为指标标签，不含敏感信息。
+- Secondary cards are bound by `fi_device_id` (`device-…`); names and order do not affect notification routing.
+- The primary card represents the single primary line under the bound account, not the phone hardware. When an old device disappears from the complete list and both the configuration and the page have exactly one primary card, collection updates the device binding automatically, keeping the local card ID, name, contacts, limits, thresholds, historical readings and alert deduplication records. The update creates a configuration version; scanning also shows the new device as the existing primary card instead of adding it again.
+- Automatic re-binding happens only when the account id matches the existing binding, the new device is not bound to another card, and the old id has completely disappeared from the complete list. Without an account binding, with multiple candidate primary cards or with an identity conflict, nothing is re-bound and admins keep being notified about unconfigured cards / collection failure. Secondary cards do not use this rule.
+- Card `id`s (such as `main_01`, `data_01`) are generated by the program, used as metric labels, and contain no sensitive information.
 
-## 规则
+## Rules
 
-| 规则 | 实现 |
+| Rule | Implementation |
 |---|---|
-| 阈值 | 提醒用量 = 限额 × 提醒%，要求 0 < 提醒% < 100；用量达到限额为第二级（"action" 级，固定 100%，不可配）。默认 10 GB、90%；自动断开开关副卡默认开、主卡默认关 |
-| 首次即达限额 | 只生成达到限额的事件，不补发提醒 |
-| 卡级去重 | 事件键：卡 + 账期起点 + 级别；通知键再加接收人。已发不再发，失败保留重试 |
-| 用量回落 | 已发事件不撤回、不重发；新账期重新计算 |
-| 接收人 | 提醒和达到限额发该卡联系人；副卡达到限额同时发管理员；同一人只发一条 |
-| 发送前复核 | 接收人已不是该卡联系人或管理员、联系人未接通 Telegram、未配置卡事件已关闭 → 取消，不改投 |
-| 未知值 | 登录失效、结构变化、账号不符、卡不在列表时不写 0，保留上次读数，页面显示“无法更新” |
-| 过期 | 起点为最近成功采集，从未成功的卡为首次加入配置的时间；超过 2 × 采集间隔 + 采集超时即过期。由每分钟一次的独立检查判定 |
-| 重新评估 | 保存配置后、进程启动时，用各卡最近一次属于当前账期且未过期的读数重新判定，不访问 Fi |
-| 持久化 | 一轮的读数、事件、待发通知在同一事务写入；进程任何时刻退出，重启后不会出现“有读数无事件” |
+| Thresholds | Warning usage = limit × warning %, with 0 < warning % < 100; reaching the limit is the second level ("action" level, fixed at 100%, not configurable). Defaults are 10 GB and 90%; the auto-disconnect switch defaults to on for secondary cards and off for primary cards |
+| Limit reached on first reading | Only the limit-reached event is generated; no catch-up warning |
+| Per-card deduplication | Event key: card + period start + level; the notification key adds the recipient. Sent once only; failures are kept for retry |
+| Usage drops | Sent events are not retracted or resent; a new billing period recalculates |
+| Recipients | Warnings and limit-reached go to the card's contacts; secondary cards reaching the limit also go to admins; one message per person |
+| Re-check before sending | Recipient no longer a contact of the card or an admin, contact not connected to Telegram, or unconfigured-card incident closed → cancelled, not redirected |
+| Unknown values | On expired sign-in, structure change, account mismatch or a card missing from the list, 0 is not written; the last reading is kept and the page shows 「无法更新」 (Can't update) |
+| Staleness | Measured from the last successful collection, or for cards that never succeeded, from when they were first added to the configuration; stale after 2 × collection interval + collection timeout. Decided by an independent check every minute |
+| Re-evaluation | After saving configuration and on process start, each card's latest reading that belongs to the current period and is not stale is re-evaluated, without accessing Fi |
+| Persistence | A round's readings, events and pending notifications are written in the same transaction; if the process exits at any point, a restart never leaves "readings without events" |
 
-首次识别：还没有识别出账号的安装，第一次成功读到账户页时就用页面里的账号 ID 命名账号（不再需要单独的扫描步骤）；登录完成后界面直接发起一次采集，卡随即自动加入。
+First identification: for installs that have not identified an account yet, the first successful read of the account page names the account with the account ID from the page (no separate scan step); after sign-in completes, the UI starts a collection directly and cards are added right away.
 
-新卡与忽略：账号的「自动扫描」开启（默认）时，采集读到未配置的卡就按默认值（限额 10 GB、提醒 90%，副卡默认达到限额自动断开、主卡默认不）加入，不再发「未配置」告警；关闭后只发告警，由用户扫描添加。用户删除的卡记入 `ignored_cards`，之后的扫描不再加回，恢复忽略（`POST /api/ignored/:fiDeviceId/restore`）后下次采集重新加入。账号的「识别联系人」开启（默认）时，卡名（含主卡，主卡的联系人即管理员）里的 `tg-<Telegram 用户名或数字 ID>`（不分大小写，5–32 位字母、数字、下划线）会把卡关联到已有该用户名或 ID 的联系人，没有就新建一个未接通的联系人；用户名或 ID 本身不产生 chat，联系人仍需邀请链接接通。账号开关用 `PUT /api/accounts/:id` 修改（`autoScan`、`detectContacts`、`openLogin`；后者给扩展在登录失效时打开登录页用），同一个接口还改 `name` 和 `planGb`。`planGb` 是用户填的 Google 套餐流量（整数 1–10000 GB，`accounts.plan_gb` 可空，`null` 或空串清空，非法值返回 400），`GET /api/state` 的每个账号带它；概览账号头部的周期用量进度条以它为分母，没填时回退为该账号各卡限额之和。服务端与插件共用同一份迁移（`server/src/schema.ts`），升级后旧账号的 `plan_gb` 为空。
+New cards and ignoring: when the account's 「自动扫描」 (Auto scan) is on (the default), collection adds unconfigured cards with default values (limit 10 GB, warning 90%, secondary cards auto-disconnect at the limit by default, primary cards do not) and no longer sends the unconfigured alert; when off, it only alerts and the user adds cards by scanning. Cards the user deletes are recorded in `ignored_cards` and later scans do not add them back; after restoring an ignored card (`POST /api/ignored/:fiDeviceId/restore`), the next collection adds it again. When the account's 「识别联系人」 (Detect contacts) is on (the default), `tg-<Telegram username or numeric ID>` in a card name (including the primary card, whose contact is the admin; case-insensitive, 5–32 letters, digits, underscores) links the card to an existing contact with that username or ID, or creates a new unconnected contact; the username or ID alone does not create a chat, and the contact still has to connect through an invite link. Account switches are changed with `PUT /api/accounts/:id` (`autoScan`, `detectContacts`, `openLogin`; the last lets the extension open the sign-in page when sign-in expires), and the same endpoint also changes `name` and `planGb`. `planGb` is the Google plan data the user enters (integer 1–10000 GB; `accounts.plan_gb` is nullable, `null` or an empty string clears it, invalid values return 400), and every account in `GET /api/state` includes it; the period usage bar in the overview account header uses it as the denominator, falling back to the sum of the account's card limits when unset. The server and the extension share the same migrations (`server/src/schema.ts`); after upgrading, existing accounts have an empty `plan_gb`.
 
-刷新间隔按账号保存：`PUT /api/accounts/:id` 接受 `collectIntervalMinutes: null | 15 | 30 | 60 | 360`，`null` 表示关闭自动更新，`GET /api/state` 的账号返回相同字段。`accounts.collect_interval_minutes` 内部以 `0` 保存关闭，以 SQL `NULL` 继承旧全局 `interval_hours`，升级不改既有 6 小时或自定义分钟数。旧全局配置和 `/api/collect` 仍可供旧客户端使用，修改旧全局间隔只影响仍继承的账号。显式设置过账号间隔后，不再受全局修改影响。
+Refresh intervals are stored per account: `PUT /api/accounts/:id` accepts `collectIntervalMinutes: null | 15 | 30 | 60 | 360`, where `null` turns automatic updates off, and accounts in `GET /api/state` return the same field. `accounts.collect_interval_minutes` stores off internally as `0` and uses SQL `NULL` to inherit the legacy global `interval_hours`, so upgrades keep existing 6-hour or custom minute values. The legacy global configuration and `/api/collect` remain available for old clients, and changing the legacy global interval only affects accounts that still inherit it. Once an account interval has been set explicitly, global changes no longer affect it.
 
-每个账号的下一次自动采集为最近一次尝试的开始时间加该账号间隔，失败也遵守这一间隔。服务端选最早到期时间设置定时器，插件为每个账号保存独立 Chrome alarm；进入互斥锁后重新检查到期时间及关闭状态，过时或重复触发不会额外读取。`POST /api/accounts/:id/collect` 手动只读指定账号，不受关闭自动更新影响，手动尝试也重置下一次自动采集时间。浏览器重新启动或从休眠恢复后，仅补采已到期账号，不重放错过的每轮任务。`npm run build:extension && node server/test/account-refresh-browser.mjs` 在临时 Chromium 配置中，以脱敏页面验证真实闹钟和单账号读取，不使用个人 Chrome 登录态。
+Each account's next automatic collection is the start time of its last attempt plus its interval; failures follow the same interval. The server sets a timer for the earliest due time, and the extension keeps a separate Chrome alarm per account; after taking the mutex, the due time and off state are checked again, so stale or duplicate triggers cause no extra reads. `POST /api/accounts/:id/collect` manually reads only the given account regardless of automatic updates being off, and a manual attempt also resets the next automatic collection time. After a browser restart or wake from sleep, only accounts already due are collected; missed rounds are not replayed. `npm run build:extension && node server/test/account-refresh-browser.mjs` verifies real alarms and single-account reads with anonymized pages in a temporary Chromium profile, without the personal Chrome sign-in session.
 
-关闭自动更新的账号不产生采集过期告警，也不在弹窗打开时检查登录或扫描；首次连接与用户明确登录校验仍可读取一次并复用页面同步卡片。打开弹窗或概览时，登录状态正常的账号只检查到期账号，不提前采集；记录为登录失效或从未校验过的账号立即重新读取一次，结果出来之前不提示登录。全新安装先试已打开的 Fi 标签页，再依次试 `authuser` 0–4，读到 Fi 账号、发现未登录或网络不通即停止。自动扫描只随实际采集进行，手动扫描为显式操作。插件 `browser_hosting_enabled=1` 时，所有本机采集、扫描和登录读取均拒绝，清除账号采集闹钟；后台重启也会清除遗留采集闹钟并按当前配置重建。关闭自动更新后，旧样本用于配置重评估仍受旧全局采集有效期约束，避免无限期对旧读数生成阈值提醒；用户手动刷新仍正常评估新样本。
+Accounts with automatic updates off raise no collection staleness alerts and are not checked for sign-in or scanned when the popup opens; the first connection and an explicit sign-in verification by the user can still read once and reuse the page to sync cards. When the popup or overview opens, healthy accounts are checked only if due and never collected early; accounts recorded as signed out or never verified are read again immediately, and no sign-in prompt is shown before the result arrives. A fresh install tries open Fi tabs first, then `authuser` 0–4 in turn, stopping when it reads a Fi account, finds the user signed out, or the network fails. Auto scan happens only with actual collection; manual scanning is an explicit action. When the extension has `browser_hosting_enabled=1`, all local collection, scanning and sign-in reads are refused and the account collection alarms are cleared; a background restart also clears leftover collection alarms and rebuilds them from the current configuration. After automatic updates are turned off, old samples used to re-evaluate configuration are still bound by the legacy global collection validity, so old readings do not keep producing threshold alerts indefinitely; a manual refresh by the user still evaluates new samples normally.
 
-采集过期阈值为该账号间隔的两倍加采集超时；网页状态、托管摘要、卡片指标与通知检查使用相同规则。旧全局间隔指标继续表示兼容默认值。
+The collection staleness threshold is twice the account interval plus the collection timeout; web status, hosting summaries, card metrics and notification checks use the same rule. The legacy global interval metric keeps representing the compatibility default.
 
-采集按账号进行：每个账号各用自己的 `authuser` 读一次账户页，各开一行 `rounds` 和一个事务，账号不匹配时停止当前账号并提示重新连接，不探测其他 `authuser`，账期、每日用量、登录态和账号级告警互不影响，一个账号失败不会回滚或阻塞另一个。指标里账号级的值带 `account` 标签（账号 ID 末 4 位）。
+Collection is per account: each account reads the account page once with its own `authuser`, with its own `rounds` row and transaction. On account mismatch, the current account stops and asks to reconnect, without probing other `authuser` values. Billing periods, daily usage, sign-in state and account-level alerts are independent, and one account's failure never rolls back or blocks another. Account-level metric values carry an `account` label (last 4 digits of the account ID).
 
-管理事件（开启一次、恢复一次，再次发生重新通知）：账号级事件只发该账号的管理员，其余发所有管理员。
+Admin incidents (opened once, recovered once, notified again if they recur): account-level incidents go only to that account's admin; others go to all admins.
 
-| 事件 | 键 | 开启 | 恢复 |
+| Incident | Key | Opens | Recovers |
 |---|---|---|---|
-| Google 登录失效 | 账号（该账号的管理员） | 账户页跳转登录页 | 下一次成功读取或重新登录 |
-| 账号与绑定不符 | 账号 | 该账号用 authuser 读到的页面属于别的账号，且换用其余 authuser（最多再试 5 个）也找不到它 | 读到的一致；找到时记住新的 authuser |
-| 卡列表核验失败 | 账号 | 结构无法识别或读取失败 | 下一次完整读取 |
-| 单卡采集失败 | 卡 | 连续两轮读不到该卡（已判定为在 Fi 中移除的副卡除外，见下文） | 该卡下一次成功，或判定为已移除 |
-| 采集过期 | 账号 | 有卡过期 | 全部恢复 |
-| 未配置的卡 | 设备标识 | 列表中有、配置中没有 | 加入配置，或列表中已没有 |
-| 通知永久失败 | 联系人 | Telegram 返回 4xx（429 除外） | 对该联系人发测试消息成功，或对方用新邀请链接重新接通 |
+| Google sign-in expired | Account (that account's admin) | The account page redirects to the sign-in page | Next successful read or sign-in |
+| Account does not match binding | Account | The page read with the account's authuser belongs to another account, and the other authuser values (up to 5 more tries) do not find it either | The read matches; when found, the new authuser is remembered |
+| Card list verification failed | Account | Structure not recognized or read failed | Next complete read |
+| Single card collection failed | Card | The card cannot be read for two consecutive rounds (except secondary cards determined to be removed in Fi, see below) | The card's next success, or it is determined to be removed |
+| Collection stale | Account | Some card is stale | All recovered |
+| Unconfigured card | Device id | In the list but not in the configuration | Added to the configuration, or no longer in the list |
+| Notification permanently failed | Contact | Telegram returns 4xx (except 429) | A test message to that contact succeeds, or they reconnect with a new invite link |
 
-在 Fi 中断开或移除的副卡：账户页完整解析成功后，卡仍在列表中但状态为 `Inactive` 或 `Disconnected`（与手动断开核对用同一组状态值），或该账号已配置、但不在卡列表里的卡（含已标记断开的）总数不超过「已移除设备」条目数时，其中未断开的副卡判定为已在 Google Fi 中断开：置 `cards.disconnected = 1`，关闭该卡的单卡采集失败事件，记一条 `card_removed`，不计失败、不再采集和提醒。缺失数多于已移除条目时一律按单卡采集失败处理。主卡不参与判定：换手机也会留下已移除条目，由主卡换机逻辑处理。已断开的卡以正常状态重新出现在卡列表中时清除 `disconnected`，当轮恢复采集。
+Secondary cards disconnected or removed in Fi: after the account page parses completely, if a card is still in the list with status `Inactive` or `Disconnected` (the same set of status values as the manual disconnect check), or if the number of the account's configured cards missing from the card list (including those already marked disconnected) does not exceed the number of 「已移除设备」 (removed device) entries, the secondary cards among them that are not yet disconnected are determined to be disconnected in Google Fi: `cards.disconnected = 1` is set, the card's single card collection failure incident is closed, a `card_removed` is recorded, and the card is no longer counted as failing, collected or alerted. When more cards are missing than there are removed entries, they are all handled as single card collection failures. Primary cards are excluded: a phone change also leaves a removed entry, which the primary card phone change logic handles. When a disconnected card reappears in the card list with a normal status, `disconnected` is cleared and collection resumes that round.
 
-提醒记录（`events` 表，页面「提醒记录」与 `GET /api/events` 只列这八种 `kind`，常量 `EVENT_KINDS`；记录异常、恢复、账期切换、手动断开结果和卡在 Fi 中断开，其余正常用量不记）：
+Alert history (the `events` table; the 「提醒记录」 (Alert history) page and `GET /api/events` list only these eight `kind`s, constant `EVENT_KINDS`; records errors, recoveries, billing period changes, manual disconnect results and cards disconnected in Fi, but not normal usage):
 
-| `kind` | 含义 | 去重键 | 是否发通知 |
+| `kind` | Meaning | Dedup key | Notification |
 |---|---|---|---|
-| `card_warning`、`card_action` | 卡达到提醒阈值、限额 | `card:<卡>:<账期起点>:<级别>` | 发联系人（限额时副卡再发管理员）；扩展弹桌面通知 |
-| `incident_open`、`incident_recover` | 管理事件开启、恢复（见上表） | `incident:<键>:<序号>:open/recover` | 发管理员；开启时扩展弹桌面通知 |
-| `card_disconnect` | 手动断开副卡的成功、失败或结果未知 | 无去重键，每次受控操作一条 | 不发 Telegram 或桌面通知 |
-| `cycle_start` | 新账期开始（标题带账号名，说明「所有卡用量归零」） | `cycle:<账号>:<账期起点>`，每账号每账期一条 | 不发 Telegram，不弹桌面通知 |
-| `notify_blocked` | 提醒发不出去：卡达到阈值或限额，但联系人未知（卡没有联系人，且没有可替代的管理员）或未接通（接收人都没有 chat） | `blocked:<卡>:<账期起点>:<级别>`，与 `card:` 键相互独立 | 不发任何通知，只是记录 |
-| `card_removed` | 副卡在 Google Fi 中已断开或移除，标记为已断开（见上文） | 无；卡标记断开后不再判定，以正常状态重新出现后再次断开时再记一条 | 不发 Telegram，不弹桌面通知 |
+| `card_warning`, `card_action` | Card reached the warning threshold, limit | `card:<card>:<period start>:<level>` | Sent to contacts (for secondary cards at the limit, also admins); the extension shows a desktop notification |
+| `incident_open`, `incident_recover` | Admin incident opened, recovered (see table above) | `incident:<key>:<seq>:open/recover` | Sent to admins; the extension shows a desktop notification on open |
+| `card_disconnect` | Success, failure or unknown result of a manual secondary card disconnect | None; one per controlled operation | No Telegram or desktop notification |
+| `cycle_start` | New billing period started (title includes the account name, text 「所有卡用量归零」 (all card usage reset to zero)) | `cycle:<account>:<period start>`, one per account per period | No Telegram, no desktop notification |
+| `notify_blocked` | An alert couldn't be sent: a card reached a threshold or limit, but the contact is unknown (the card has no contact and no admin can stand in) or not connected (no recipient has a chat) | `blocked:<card>:<period start>:<level>`, independent of the `card:` key | No notification of any kind, only recorded |
+| `card_removed` | Secondary card disconnected or removed in Google Fi and marked disconnected (see above) | None; no further checks once marked disconnected, and another entry is recorded if it reappears with a normal status and is disconnected again | No Telegram, no desktop notification |
 
-`cycle_start` 在采集写入新读数前，用该账号各卡已有读数里最大的账期起点与新读数比较，新账期起点更大才写；账号的第一次读数不写。`notify_blocked` 只在启用 Telegram 时记录（关闭 Telegram 即不发提醒，不算发不出去）；卡的 `alertsEnabled` 为 false 时 `evaluateCard` 整体跳过，不记录（取消静音后按当前账期重新评估）。联系人之后补上或接通，仍会按原规则生成 `card_warning`/`card_action` 并发送，之前的 `notify_blocked` 保留为历史。
+Before collection writes new readings, `cycle_start` compares the largest period start among the account's existing card readings with the new readings and is written only when the new start is later; an account's first reading does not write it. `notify_blocked` is recorded only when Telegram is enabled (with Telegram off no alerts are sent, so nothing counts as blocked); when a card's `alertsEnabled` is false, `evaluateCard` skips it entirely and nothing is recorded (after unmuting, the current period is re-evaluated). If the contact is later added or connected, `card_warning`/`card_action` is still generated and sent under the original rules, and the earlier `notify_blocked` stays as history.
 
-Telegram 临时错误（网络、429、5xx）按 30 秒起、翻倍、最长 1 小时退避重试。没有 token 时不发送，通知保持“待发送”，页面提示。
+Temporary Telegram errors (network, 429, 5xx) are retried with backoff starting at 30 seconds, doubling, up to 1 hour. Without a token nothing is sent; notifications stay pending and the page shows a hint.
 
-## 配置
+## Configuration
 
-- 环境变量只有 `DATA_DIR`（默认 `/data`）、`LISTEN_ADDR`（默认 `127.0.0.1:8080`）和可选的 `METRICS_ADDR`（让 `/healthz`、`/metrics` 只在单独的端口提供）。
-- 其余（Google 登录态、Telegram token、账号绑定、卡、联系人、管理员、限额、阈值、采集间隔与超时）存 SQLite，在管理页面修改。
-- 每次保存整份配置生成新版本（自增号、时间、修改摘要、快照）；保存时带页面打开时的版本号，库中更新时拒绝。事件记录触发时的版本号、用量、限额和阈值。
-- 首次配置时允许管理员和卡联系人暂缺；缺任何一项时“待配置”，不启动定时采集。
-- token 只写不回显，页面只显示末 4 位。
+- The only environment variables are `DATA_DIR` (default `/data`), `LISTEN_ADDR` (default `127.0.0.1:8080`) and the optional `METRICS_ADDR` (serves `/healthz` and `/metrics` on a separate port only).
+- Everything else (Google sign-in session, Telegram token, account binding, cards, contacts, admins, limits, thresholds, collection interval and timeout) is stored in SQLite and edited in the admin pages.
+- Every save of the whole configuration creates a new version (incrementing number, time, change summary, snapshot); saves carry the version the page was opened with and are rejected if the database has been updated since. Events record the version, usage, limit and threshold at trigger time.
+- During first-time setup, admins and card contacts may be missing; while anything is missing the state is "pending configuration" and scheduled collection does not start.
+- Tokens are write-only and never echoed; the page shows only the last 4 characters.
 
-## 联系人与 Telegram 机器人
+## Contacts and the Telegram bot
 
-- 独立插件使用用户自己的机器人，不需要后台。`DirectTelegram` 通过 grammY 1.48.0 的浏览器入口调用 `getUpdates`、`sendMessage` 和命令菜单接口，复用 `handleIncomingMessage`、邀请及联系人权限。`getUpdates` 每次请求 `timeout:0`，由 `monitor:telegram` 每 30 秒唤醒一次；设置页等待邀请时可主动调用 `/api/browser/poll`。不运行常驻 `Bot.start()`。
-- 用户自己的 token 只保存在本机 SQLite / IndexedDB，界面仅显示末 4 位，不传给托管平台。独立模式需要配置自己的机器人，不经过后台。`TelegramRelay` 只在托管时作为后台连接使用（配对、读取托管快照、暂停该客户端的中继），托管配对 `pair(…, { telegram: false })` 不改动本机机器人 token、联系人绑定和待发消息；它的 Telegram 摘要同步与中继发送代码不在扩展运行路径上。
-- `telegram_offset`、邀请绑定和 `telegram_replies` 中待发回复在同一 SQLite 事务中更新，并在下一次轮询确认进度前落盘。已处理的更新按 `update_id` 去重；回复分段发送并逐段落盘，临时失败保留到下次唤醒，永久失败结束重试。`/usage` 在实际发送前按当前权限重新生成，撤销绑定后不会继续发送旧用量。
-- Telegram 不提供 `sendMessage` 的幂等键。如果进程恰好在 Telegram 已接收消息、而本地尚未确认时退出，重试可能产生一条重复消息；不宣称跨网络与本地数据库恰好一次发送。卡片事件去重和已落盘的已发送记录继续复用原发件箱。
-- 更换 token 会取消旧邀请和待发提醒、清空聊天绑定、已验证用户名、接收进度及回复队列，必须重新邀请。保存相同 token 不清空绑定。配置、收消息和发件箱共用本机互斥锁，避免处理旧机器人更新时切换身份。
-- `PUT /api/telegram/enabled {enabled}` 控制通知，关闭时保留 token 和联系人并停轮询与发送。托管状态 `browser_hosting_enabled=1` 则清除本机采集、维护和 Telegram 闹钟；已排队的本机事件也不发送。托管时由服务器上配置的机器人负责通知。
-- 群聊和超级群邀请不会兑换绑定，机器人离开群聊；只有私聊参与邀请与用量查询。真正的权限只来自邀请兑换的 `chat_id`。
-- 管理员就是主卡的联系人。
-- 联系人在页面上创建（名称 + 关联的副卡），`chat_id` 只能由邀请链接写入：页面生成 `https://t.me/<机器人>?start=<令牌>`，对方点开按 Start，机器人收到 `/start <令牌>` 后把该会话绑定到联系人并回复确认。t.me 链接本身无法限定打开者，因此绑定前核对发送者：联系人记有 `tg_id`（或关联卡名里有 `tg-<用户名或数字 ID>`）时，不一致就拒绝且链接不作废；两者都没有时，谁打开就绑定谁。已验证的同一会话改名后仍可重连。页面在有邀请等待时每 3 秒刷新状态。
-- 令牌 7 天内有效、只能用一次；每个联系人同时只有一条有效链接，重新生成即作废旧链接。库里只存令牌的 SHA-256。
-- 未接通的联系人不接收任何通知；通知是可选功能，主卡有没有联系人、是否接通都不影响定时采集。一个账号出现多张主卡时仍暂停该账号采集。
-- 联系人的 Telegram 用户名存在 `contacts.tg_id`，来源记在 `contacts.tg_source`：`verified`（邀请兑换或中心同步时由 Telegram 返回，只能被新的验证结果覆盖）、`manual`（用户在联系人页手填，`PUT /api/contacts/:key` 的 `telegramUsername`，去掉 `@` 与空格并小写，5–32 位字母、数字、下划线、不能全是数字，不能与其他联系人重复，空串清空）、`name`（由卡名 `tg-<用户名>` 识别，保存时同样当作未验证）。`verified` 的用户名不能被手动修改或清空。用户名用来显示、把卡名关联到联系人，并限定谁能兑换邀请链接（见下条）；谁能收通知、谁是管理员只看已绑定的 `chat_id`。`GET /api/state` 的联系人带 `telegramUsername` 与 `telegramSource`（有用户名时为 `verified`、`manual` 或 `name`）；联系人页只有已接通且来源为 `verified`（或没有用户名）的显示绿色。迁移把已有联系人中有 `chat_id` 且 `tg_id` 非纯数字的标为 `verified`，其余有 `tg_id` 的标为 `name`，无法区分的保守当作未验证。
-- 机器人由 `serve` 进程用 grammY 长轮询常驻接收消息，是该 token 唯一的 `getUpdates` 使用者；替换 token 后自动重启，轮询中断（例如滚动发布时旧进程还在轮询，Telegram 返回 409）30 秒后重试。
+- The standalone extension uses the user's own bot and needs no backend. `DirectTelegram` calls `getUpdates`, `sendMessage` and the command menu APIs through the browser entry of grammY 1.48.0, reusing `handleIncomingMessage`, invites and contact permissions. Each `getUpdates` request uses `timeout:0`, woken every 30 seconds by `monitor:telegram`; the settings page can call `/api/browser/poll` directly while waiting for an invite. No long-running `Bot.start()`.
+- The user's own token is stored only in local SQLite / IndexedDB, the UI shows only its last 4 characters, and it is never sent to a hosting platform. Standalone mode needs the user's own bot and does not go through a backend. `TelegramRelay` is used only as the backend connection when hosted (pairing, reading the hosted snapshot, pausing relay for that client); hosting pairing `pair(…, { telegram: false })` does not touch the local bot token, contact bindings or pending messages. Its Telegram summary sync and relay send code are not on the extension's runtime path.
+- `telegram_offset`, invite bindings and pending replies in `telegram_replies` are updated in the same SQLite transaction and persisted before the next poll acknowledges progress. Processed updates are deduplicated by `update_id`; replies are sent in segments, each persisted as it goes; temporary failures are kept for the next wake-up and permanent failures end retries. `/usage` is regenerated with the current permissions right before sending, so revoked bindings never receive stale usage.
+- Telegram offers no idempotency key for `sendMessage`. If the process exits right after Telegram accepted a message but before it was confirmed locally, a retry may send a duplicate; we do not claim exactly-once delivery across the network and the local database. Card event deduplication and persisted sent records keep reusing the original outbox.
+- Changing the token cancels old invites and pending alerts and clears chat bindings, verified usernames, receive progress and the reply queue; contacts must be invited again. Saving the same token does not clear bindings. Configuration, message receiving and the outbox share a local mutex, so the identity never switches while updates from the old bot are being processed.
+- `PUT /api/telegram/enabled {enabled}` controls notifications; turning it off keeps the token and contacts and stops polling and sending. Hosting state `browser_hosting_enabled=1` clears the local collection, maintenance and Telegram alarms, and queued local events are not sent either. When hosted, the bot configured on the server handles notifications.
+- Invites in group chats and supergroups are never redeemed, and the bot leaves the group; only private chats take part in invites and usage queries. The only real permission comes from the `chat_id` of a redeemed invite.
+- The admin is the primary card's contact.
+- Contacts are created in the page (name + linked secondary cards), and `chat_id` can only be written by an invite link: the page generates `https://t.me/<bot>?start=<token>`, the other person opens it and presses Start, and when the bot receives `/start <token>` it binds that chat to the contact and replies with a confirmation. A t.me link cannot restrict who opens it, so the sender is checked before binding: if the contact has a `tg_id` (or a linked card name contains `tg-<username or numeric ID>`), a mismatch is refused and the link stays valid; if neither exists, whoever opens it is bound. The same verified chat can reconnect after renaming. While an invite is pending, the page refreshes the state every 3 seconds.
+- Invite tokens are valid for 7 days and single-use; each contact has at most one valid link at a time, and regenerating invalidates the old one. The database stores only the token's SHA-256.
+- Unconnected contacts receive no notifications. Notifications are optional; whether the primary card has a contact or is connected does not affect scheduled collection. When an account has multiple primary cards, collection for that account is still paused.
+- A contact's Telegram username is stored in `contacts.tg_id`, and its source in `contacts.tg_source`: `verified` (returned by Telegram on invite redemption or hub sync; can only be overwritten by a new verified result), `manual` (entered by the user on the contacts page via `telegramUsername` in `PUT /api/contacts/:key`; `@` and spaces stripped and lowercased; 5–32 letters, digits, underscores, not all digits, not a duplicate of another contact; an empty string clears it), or `name` (detected from `tg-<username>` in a card name, likewise treated as unverified when saved). A `verified` username cannot be changed or cleared manually. Usernames are used for display, for linking card names to contacts, and for restricting who can redeem an invite link (see the item above); who receives notifications and who is an admin depend only on the bound `chat_id`. Contacts in `GET /api/state` carry `telegramUsername` and `telegramSource` (`verified`, `manual` or `name` when there is a username); the contacts page shows green only for contacts that are connected with source `verified` (or without a username). The migration marks existing contacts with a `chat_id` and a non-numeric `tg_id` as `verified`, others with a `tg_id` as `name`, and conservatively treats indistinguishable ones as unverified.
+- The bot runs inside the `serve` process with grammY long polling as the sole `getUpdates` consumer for its token; it restarts automatically after the token is replaced, and if polling is interrupted (for example Telegram returns 409 while the old process is still polling during a rolling deploy) it retries after 30 seconds.
 
-| 命令 | 主卡联系人 | 副卡联系人 | 未接通的会话 |
+Bot replies are user-facing and still in Chinese; they are quoted with English glosses.
+
+| Command | Primary card contact | Secondary card contact | Unconnected chat |
 |---|---|---|---|
-| `/start <令牌>` | 用邀请链接接通 | 同左 | 同左 |
-| `/usage` | 所有卡：用量 / 限额、百分比、账期（来自最近采样） | 只看自己关联的卡 | 回复“请使用邀请链接” |
-| `/disconnect <卡>` | 固定回复“下线功能尚未上线” | 回复无权限 | 回复“请使用邀请链接” |
-| `/help` 及其他消息 | 列出可用命令 | 列出可用命令 | 回复“请使用邀请链接” |
+| `/start <token>` | Connects through the invite link | Same | Same |
+| `/usage` | All cards: usage / limit, percentage, billing period (from the latest sample) | Only their own linked cards | Replies 「请使用邀请链接」 (Please use the invite link) |
+| `/disconnect <card>` | Always replies 「下线功能尚未上线」 (Disconnect is not available yet) | Replies with no permission | Replies 「请使用邀请链接」 (Please use the invite link) |
+| `/help` and other messages | Lists available commands | Lists available commands | Replies 「请使用邀请链接」 (Please use the invite link) |
 
-## 页面内登录
+## In-page sign-in
 
-1. 点“登录 Google”：服务端建临时配置目录，启动 `Xvfb`、`firefox-esr`（非自动化模式，打开 Google 登录页）、`x11vnc`（只监听本机）、`websockify`。
-2. 页面用 noVNC 经 `/api/login/vnc`（同源 WebSocket，服务端转发到 websockify）显示浏览器。
-3. 页面每 2 秒查询 `GET /api/login/status`：服务端复制 `cookies.sqlite` 与 `-wal`（运行中的 Firefox 独占锁着原文件）查找登录 Cookie，出现后页面自动执行下一步；也可手动点“登录完成”。随后结束 Firefox 让它写盘，从临时目录的 `cookies.sqlite` 读出 google.com 的 Cookie，转成 Playwright `storageState`，打开一次账户页校验；读到未登记的账号时作为新账号等待添加（最多 5 个），存库，关闭全部进程并删除临时目录。
-4. 15 分钟没有画面交互自动关闭。
+1. Click 「登录 Google」 (Sign in to Google): the server creates a temporary profile directory and starts `Xvfb`, `firefox-esr` (non-automation mode, opening the Google sign-in page), `x11vnc` (listening on localhost only) and `websockify`.
+2. The page shows the browser with noVNC through `/api/login/vnc` (a same-origin WebSocket that the server forwards to websockify).
+3. Every 2 seconds the page queries `GET /api/login/status`: the server copies `cookies.sqlite` and `-wal` (the running Firefox holds an exclusive lock on the originals) to look for the sign-in cookie, and once it appears the page moves on automatically; 「登录完成」 (Sign-in complete) can also be clicked manually. Then Firefox is shut down so it flushes to disk, google.com cookies are read from `cookies.sqlite` in the temporary directory and converted into a Playwright `storageState`, and the account page is opened once to verify. An unregistered account is held as a new account to be added (up to 5); everything is saved, all processes are closed and the temporary directory is deleted.
+4. It closes automatically after 15 minutes without screen interaction.
 
-用真实 Firefox 而不是 Playwright 浏览器登录，是因为 Google 常拒绝自动化浏览器登录。
+Real Firefox is used for sign-in instead of a Playwright browser because Google often refuses sign-in from automated browsers.
 
-## 安全
+## Security
 
-- 写接口校验 `Origin` 与本站一致；WebSocket 同样校验。
-- `serve` 的 `/api/*`、远程登录画面和主端口上的 `/metrics` 需要管理员密码会话（见 [运维文档](operations.md)）；页面不显示 `chat_id`。
-- 数据库含登录态和 token，属于凭据。
-- 日志不打印 Cookie、token、SIM ID、手机号。
+- Write endpoints check that `Origin` matches this site; WebSockets are checked too.
+- `serve`'s `/api/*`, the remote sign-in screen and `/metrics` on the main port require an admin password session (see the [operations doc](operations.md)); the page never shows `chat_id`.
+- The database contains the sign-in session and tokens and counts as a credential.
+- Logs never print cookies, tokens, SIM IDs or phone numbers.
 
-## 风险
+## Risks
 
-| 风险 | 表现 | 应对 |
+| Risk | Symptom | Mitigation |
 |---|---|---|
-| 页面改版 | 无字段名的位置数组变化 | 解析失败即报管理事件，不写 0；用脱敏夹具回归 |
-| 登录态失效 | 账户页跳转登录页 | 管理事件 + 页面提示重新登录 |
-| 登录态被并发使用 | Google 会轮换会话 Cookie；同一份 Cookie 被两个客户端用时，旧副本可能失效（推测，见运维文档） | 每轮把刷新后的 Cookie 写回库；监控专用一个登录，不与桌面浏览器共用 |
-| 用量单位 | 字节与 1024³ 换算由样本反推 | 拿到非零副卡样本后核对 |
-| Fi 数据延迟 | 网页用量约延迟一天 | 通知和页面注明 |
+| Page redesign | The position-based arrays without field names change | Parsing failure reports an admin incident and does not write 0; regression tests with anonymized fixtures |
+| Sign-in session expires | The account page redirects to the sign-in page | Admin incident + page prompt to sign in again |
+| Sign-in session used concurrently | Google rotates session cookies; when two clients use the same cookies, the old copy may become invalid (guess, see the operations doc) | Write refreshed cookies back to the database every round; use a dedicated sign-in for monitoring, not shared with a desktop browser |
+| Usage units | Bytes and the 1024³ conversion are inferred from samples | Verify once a non-zero secondary card sample is available |
+| Fi data delay | Usage on the website lags by about a day | Noted in notifications and pages |
 
-## 本机 Chrome 扩展
+## Local Chrome extension
 
-`extension/` 使用 WXT + React，复用 `web/src/components/` 的 shadcn / Base UI 组件。`server/src/api-core.ts` 保存共享 Hono 接口，`api.ts` 仅补充服务器静态资源；`schema.ts` 保存共享数据库契约和迁移，Node 使用 better-sqlite3，扩展使用 sql.js。联系人、邀请、阈值、事件及通知发件箱复用同一业务实现。
+`extension/` uses WXT + React and reuses the shadcn / Base UI components in `web/src/components/`. `server/src/api-core.ts` holds the shared Hono API, and `api.ts` only adds the server's static assets; `schema.ts` holds the shared database contract and migrations, with better-sqlite3 on Node and sql.js in the extension. Contacts, invites, thresholds, events and the notification outbox reuse the same business implementation.
 
-独立扩展后台只请求 Google Fi 账户页与 `https://api.telegram.org/`。Google 登录凭据由 Chrome 管理，扩展不导出 Cookie；数据库中的空登录态对象仅表示用户已校验本机账号，不包含凭据。SQLite 快照保存在本扩展来源的 IndexedDB，写入后才返回调用方。用户自己的机器人 token、联系人、配置、接收进度、回复队列与历史保存在本机数据库。
+The standalone extension background only requests the Google Fi account page and `https://api.telegram.org/`. Google sign-in credentials are managed by Chrome and the extension does not export cookies; the empty sign-in session object in the database only indicates that the user has verified the local account and contains no credentials. The SQLite snapshot is stored in IndexedDB under the extension's origin and returns to the caller only after it is written. The user's own bot token, contacts, configuration, receive progress, reply queue and history are stored in the local database.
 
-采集及维护使用 Chrome alarms；后台初始化与浏览器启动时恢复任务。关闭 Fi 页或扩展弹窗不影响定时任务；退出整个 Chrome 会停止运行，系统休眠与浏览器调度也可能延后任务。Telegram 短轮询使用独立 30 秒闹钟，维护任务不重复轮询；轮询与维护完成后重新检查采集闹钟，邀请接通后无需打开设置页即可恢复采集。通知先写本地持久化发件箱，直接向 Telegram 发送并逐条保存结果；失败按现有退避策略处理。Chrome 的闹钟可能延迟，不保证在精确的 30 秒内收到命令。
+Collection and maintenance use Chrome alarms; tasks are restored on background initialization and browser start. Closing the Fi page or the extension popup does not affect scheduled tasks; quitting Chrome entirely stops them, and system sleep and browser scheduling may delay them. Telegram short polling uses a separate 30-second alarm so maintenance does not poll again; after polling and maintenance finish, the collection alarm is checked again, so collection resumes after an invite connects without opening the settings page. Notifications are first written to a local persistent outbox, sent directly to Telegram and the result saved one by one; failures follow the existing backoff policy. Chrome alarms may be delayed, so commands are not guaranteed to arrive within exactly 30 seconds.
 
-用户打开设置页时，界面通过扩展消息访问内存中的 Hono 接口，不开启本机 HTTP 服务。后台核验发送方扩展标识及扩展来源，拒绝其他来源和非 `/api/` 路径。扩展页面只运行打包的本地脚本，SQLite 的 WebAssembly 单独使用 `wasm-unsafe-eval`，不允许普通 `eval`、内联脚本或远程代码。
+When the user opens the settings page, the UI reaches the in-memory Hono API through extension messaging, without starting a local HTTP server. The background verifies the sender's extension ID and the extension origin, rejecting other origins and non-`/api/` paths. Extension pages run only bundled local scripts; SQLite's WebAssembly alone uses `wasm-unsafe-eval`, and plain `eval`, inline scripts and remote code are not allowed.
 
-连接 Google Fi 时由扩展打开官网标签页，保存发起连接的设置页标签标识及 20 分钟有效期。只监听该 Fi 标签页完成加载的事件，从它实际导航后的账户地址取得账号序号；校验成功后激活原设置页，再显示扫描结果供用户确认。用户无需输入 authuser。监听不读取非 Fi 网站的内容；无需申请 tabs 权限。
+When connecting Google Fi, the extension opens a tab on the Fi site and saves the ID of the settings tab that started the connection, valid for 20 minutes. It listens only for the load-complete event of that Fi tab and takes the account index from the account URL it actually navigated to; once verified, it activates the original settings tab and then shows the scan results for the user to confirm. Users never enter authuser. The listener does not read content from non-Fi sites, and no tabs permission is needed.
 
-卡片显示名称每次成功采集都以 Google Fi 返回值为准，包括自动加入新卡开关关闭的账号。名称同步不改变卡标识、限额、提醒比例或联系人；相同名称不会生成重复配置版本。插件不再提供卡片改名输入。
+Card display names follow the value Google Fi returns on every successful collection, including for accounts with auto-add of new cards turned off. Name sync does not change card ids, limits, warning ratios or contacts; identical names do not create duplicate configuration versions. The extension no longer offers a card rename input.

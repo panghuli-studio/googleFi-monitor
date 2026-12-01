@@ -19,11 +19,11 @@ for (const [name, path] of [["test", "extension/dist/chrome-mv3"], ["production"
     for (const item of readdirSync(folder, { withFileTypes: true })) {
       const path = join(folder, item.name);
       if (item.isDirectory()) inspect(path);
-      else if (/\.(js|json|html|css)$/.test(item.name)) for (const host of privateHosts) assert.ok(!host.test(readFileSync(path, "utf8")), `扩展包含个人地址 ${host}：${path}`);
+      else if (/\.(js|json|html|css)$/.test(item.name)) for (const host of privateHosts) assert.ok(!host.test(readFileSync(path, "utf8")), `Extension contains a private address ${host}: ${path}`);
     }
   };
   inspect(dir);
-  console.log(`${name} 构建环境、权限和产物检查通过`);
+  console.log(`${name}: build environment, permissions and output checks passed`);
 }
 
 const temporary = mkdtempSync(join(tmpdir(), "fi-sync-check-"));
@@ -34,9 +34,9 @@ try {
   const script = join(root, "scripts/sync-local-extension.mjs");
   const denied = spawnSync(process.execPath, [script, "--environment", "production", target], { encoding: "utf8" });
   assert.notEqual(denied.status, 0);
-  assert.match(denied.stderr, /跨环境覆盖/);
+  assert.match(denied.stderr, /cross-environment/);
   assert.equal(readFileSync(join(target, "manifest.json"), "utf8"), manifest);
   const accepted = spawnSync(process.execPath, [script, target], { encoding: "utf8" });
   assert.equal(accepted.status, 0, accepted.stderr);
-  console.log("本地更新脚本：同环境同步通过，跨环境覆盖在写入前被拒绝");
+  console.log("Local update script: same-environment sync passed, cross-environment overwrite refused before writing");
 } finally { rmSync(temporary, { recursive: true, force: true }); }

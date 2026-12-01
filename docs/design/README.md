@@ -1,16 +1,16 @@
-# 设计文档
+# Design docs
 
-- `../../DESIGN.md`：设计变量、组件与交互取舍
-- `deviations.md`：实现与设计稿的有意偏离，没登记的差异都算缺陷
-- `COMPONENTS.md`：原型元素到 shadcn 组件的对照
-- `mockups/extension`：静态 HTML 设计稿，只表达视觉与交互
+- `../../DESIGN.md`: design tokens, component and interaction choices
+- `deviations.md`: intentional deviations from the mockups; any unrecorded difference is a defect
+- `COMPONENTS.md`: mapping from mockup elements to shadcn components
+- `mockups/extension`: static HTML mockups, for visuals and interaction only
 
-## UI 任务模板
+## UI task template
 
-任何界面改动按固定三步走，原型与代码在同一个 PR：
+Every UI change follows the same three steps, with mockup and code in the same PR:
 
-1. 改原型与文档：先改 `mockups/extension`，再改 `DESIGN.md`；与设计稿有意不一致的写进 `deviations.md`（批准人和原因）。
-2. 改代码：控件一律用 shadcn 组件，按 `COMPONENTS.md` 映射，不照抄设计稿的 HTML 标记；缺的组件用 `npx shadcn@latest add` 加。
-3. 对照验证：跑 `npm run test:design`，并自己读 375 和 1280、浅色和深色的截图，抽查 WebKit 或 Firefox；结果填进 PR 模板的「界面改动」一节。
+1. Update the mockup and docs: change `mockups/extension` first, then `DESIGN.md`; record intentional differences from the mockup in `deviations.md` (approver and reason).
+2. Change the code: use shadcn components for every control, mapped per `COMPONENTS.md`; do not copy the mockup's HTML markup. Add missing components with `npx shadcn@latest add`.
+3. Compare and verify: run `npm run test:design`, review the 375 and 1280, light and dark screenshots yourself, and spot-check WebKit or Firefox. Record the results in the "UI changes" section of the PR template.
 
-提交前 `npm run lint` 会拦住手写原生控件和 `<svg>`；Claude Code 收工时的 Stop 钩子（`.claude/hooks/frontend-stop.mjs`）会在改过 `web/` 前端文件后自动打开页面截图并查报错。
+Before committing, `npm run lint` blocks hand-written native controls and `<svg>`. When Claude Code finishes, the Stop hook (`.claude/hooks/frontend-stop.mjs`) opens the pages, takes screenshots and checks for errors if `web/` frontend files changed.

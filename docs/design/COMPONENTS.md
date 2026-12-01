@@ -1,61 +1,61 @@
-# 原型元素到 shadcn 组件的对照
+# Mapping mockup elements to shadcn components
 
-设计稿（`docs/design/mockups/extension`）是静态 HTML，只表达视觉与交互。实现时按本表映射到 shadcn 组件，不照抄设计稿的 HTML 标记（`<button class="btn">`、`<details class="foldbox">`、手写 `<svg>` 等）。组件目录是 `web/src/components/ui/`，缺的用 `npx shadcn@latest add <名称>` 加（先在 `web/` 下执行，再检查扩展是否也用到）。
+The mockups (`docs/design/mockups/extension`) are static HTML for visuals and interaction only. Map them to shadcn components using this table; do not copy the mockup HTML markup (`<button class="btn">`, `<details class="foldbox">`, hand-written `<svg>` and so on). Components live in `web/src/components/ui/`; add missing ones with `npx shadcn@latest add <name>` (run it in `web/` first, then check whether the extension uses it too).
 
-`npm run lint` 会拦截 `web/src`、`extension/src` 里 `components/ui` 之外手写的 `<button>`、`<input>`、`<select>`、`<textarea>`、`<table>`、`<label>`、`<svg>`；存量记在 `eslint.ui-baseline.json`，只许变少，见文末「检查」。
+`npm run lint` blocks hand-written `<button>`, `<input>`, `<select>`, `<textarea>`, `<table>`, `<label>` and `<svg>` in `web/src` and `extension/src` outside `components/ui`. Existing violations are recorded in `eslint.ui-baseline.json` and may only decrease; see "Checks" at the end.
 
-状态列写的是该控件交付前必须能看到的状态；通用的九种状态（默认、悬停、键盘聚焦、按下、选中、禁用、加载中、空、出错）里没列出的不用做。
+The states column lists the states a control must show before delivery; of the nine common states (default, hover, keyboard focus, pressed, selected, disabled, loading, empty, error), those not listed are not required.
 
-| 原型元素 | shadcn 组件 | 何时用 | 何时不用 | 必备状态 |
+| Mockup element | shadcn component | When to use | When not to use | Required states |
 |---|---|---|---|---|
-| 主/次按钮（`.btn`、`.btn.primary`） | `Button`（`variant` 默认 / `secondary` / `outline`） | 提交、确认、主流程动作 | 纯导航跳转用 `Button` 的 `render={<a/>}`，不要 `onClick` 改地址；图标按钮见下一行 | 悬停、聚焦、禁用、加载中（异步动作期间禁用并保留文字） |
-| 图标按钮（`.btn.icon`、`.ghost`） | `Button` `size="icon"` + `lucide-react` 图标 | 行内操作、工具栏、页头；操作按钮默认用图标 | 含义不自明的动作保留文字；不手写 `<svg>` | 必须有 `aria-label` 和 `title`；禁用、`aria-pressed`（开关型） |
-| 文本输入框 | `Input`，配 `Label`、`Field` | 昵称、邀请链接（只读）、令牌（`type="password"`） | 多行文本用 `Textarea`（缺则 `shadcn add textarea`） | 聚焦、出错（`aria-invalid` + 文案）、禁用、只读 |
-| 数值加单位（限额 GB、提醒百分比） | `Input type="number"` + 单位文字放在 `Field` 的描述或后缀 | 有范围的整数或小数 | 离散选项用 `Select` | 越界时出错；`min`/`max` 与服务端校验一致 |
-| 下拉（采集间隔、联系人） | `Select` | 选项固定、4 个以上 | 2 到 3 个互斥选项用 `Tabs` 或单选；不手写 `<select>` | 聚焦、禁用、已选值显示 |
-| 开关（自动登录、识别联系人） | `Switch`，配 `Label` | 立即生效的二选一设置 | 需要提交才生效的用 `Checkbox` | 聚焦、禁用、加载中（保存期间禁用） |
-| 勾选（联系人多选） | `Checkbox`，配 `Label` | 多选列表、同意项 | 立即生效的设置用 `Switch` | 选中、半选、禁用 |
-| 标签页（设置页导航） | `Tabs`（`TabsList`、`TabsTrigger`、`TabsContent`） | 同级内容切换，网址哈希同步 | 步骤流程不用标签页 | 选中、聚焦、角标（红点用 `Badge`） |
-| 对话框（登录、编辑卡片、Telegram 连接） | `Dialog` | 需要填写或多步操作 | 只需确认或取消用 `AlertDialog`；不手写 `role="dialog"` | 打开焦点落入、`Esc` 关闭、关闭后焦点回到触发器、提交中禁用关闭 |
-| 确认框（删除、断开） | `AlertDialog` | 破坏性或不可撤销操作，写清后果 | 可撤销的操作直接执行加 `sonner` 提示 | 默认焦点在取消；确认按钮用危险色 |
-| 提示框（横幅、警示条） | `Alert` | 页面内常驻的状态：未登录、无联系人、结构错误 | 一次性结果用 `sonner` | 对应 `variant`；有操作时带 `Button` |
-| 一次性提示（已复制、已保存） | `sonner`（`toast`） | 短暂的成功或失败反馈 | 需要用户处理的错误用 `Alert` | 失败原因要写出来 |
-| 徽标（状态、版本、红点） | `Badge` | 短状态标签；计数红点 | 不用颜色单独传达含义，要带文字或图标 | 各状态 `variant` |
-| 进度条（用量条） | `Progress`，外层业务组件 `usage-bar.tsx` | 已用占限额比例 | 无确定进度的等待用 `Skeleton` 或图标转圈 | 接近限额、达到限额的颜色加百分比文字 |
-| 表格（概览卡表、联系人、事件） | `Table`（`TableHeader`、`TableRow`、`TableCell` 等） | 同构记录的多列对比 | 少于 2 列的列表用普通列表；不手写 `<table>` | 空、加载（`Skeleton` 行）、出错；数字右对齐 |
-| 卡片/分组（账号分组、设置分组） | `Card`（`CardHeader`、`CardContent`） | 一块相对独立的内容 | 卡片里不再套卡片；纯排版分隔用 `Separator` | 空、加载、出错 |
-| 折叠（账号块、令牌说明） | `Collapsible`（缺则 `shadcn add collapsible`） | 默认收起的次要内容 | 重要内容不折叠；多项互斥用 `Accordion` | 展开/收起、`aria-expanded`、键盘 |
-| 菜单（登录、扫描、更多） | `DropdownMenu`（`DropdownMenuItem`、`DropdownMenuCheckboxItem`、`DropdownMenuSeparator`） | 一个图标收纳 2 个以上相关动作；可勾选项用 `CheckboxItem` | 单个动作直接放按钮；不手写 `role="menu"` | 聚焦、方向键、禁用项、选中 |
-| 折线图（用量统计） | `components/ui/chart`（`ChartContainer`，底层 Recharts）；提示框是同样式的普通 `div`，因为要按悬停的线和键盘位置自行定位 | 多序列随时间的用量 | 不手写 `<svg>` 画图；单个数字用文字；不放图例，靠颜色加线型区分 | 空、加载、悬停折线加粗并提示被悬停的线、日期和当天各线数值，键盘左右键换日期、上下键换折线 |
-| 图标提示 | `icon-tip.tsx` 的 `IconTip` / `IconButton`，底层 `Tooltip` + `Button` | 文案集中于 `lib/tips.ts`，FAQ 共用同一来源 | 保留 `aria-label`；禁用按钮用 `aria-disabled` 拦截动作，仍可聚焦查看原因 | 悬停 300ms、键盘聚焦、Esc 关闭；可进入提示内的 FAQ 链接 |
-| 常见问题 | `faq-page.tsx`：`Table` + `Accordion` | 导航底部问号；图标说明和折叠问答 | `#/faq/<条目>` 展开对应条目；弹窗通过选项页打开 | 方向键与 Enter 使用组件默认键盘交互 |
-| 周期用量进度条（账号头部） | 业务组件 `account-period-bar.tsx`：`Tooltip` + `usage-bar.tsx`（装饰条）；触发器是带 `role=progressbar`、`tabIndex=0` 的 div | 账号本周期已用 ÷ 账号套餐流量（`planGb`，用户填）；没填时回退为各卡限额之和；详情放 tooltip | 不在条上写数字；无本账期读数时不显示 | 悬停、键盘聚焦、触屏点按开关（再点或点外部关闭）、`aria-label` 含用量与剩余天数 |
-| 账号改名弹窗（账号名旁铅笔） | 业务组件 `account-controls.tsx` 的 `AccountName`：`Dialog` + `Field`、`FieldLabel`、`Input`（账号名称；套餐流量 `type="number"`，右侧 GB 单位文字）+ `Button` 取消、保存；触发器 `Button` `ghost` `icon-lg` + lucide `Pencil` | 改账号名称和套餐流量（GB，整数 1–10000，可空） | 不用行内输入框；不写说明文字 | 聚焦落在账号名称、校验错误一行（`FieldError`，`aria-invalid`）且弹窗不关、保存中禁用、`Esc` 关闭、关闭后焦点回到铅笔；名称没改不发送 `name` |
-| 卡告警开关（卡行铃铛） | 业务组件 `card-alert-toggle.tsx`：`Button`（`ghost`、`icon-lg`）+ `Tooltip`，图标 lucide `Bell` / `BellOff` | 每张卡立即生效的开关；开启为绿色铃铛，关闭为灰色划线铃铛且该卡完全静音 | 不加确认框；不放进编辑弹窗 | `aria-pressed`、`aria-label` 告警、tooltip 写当前状态、命中区 36px、保存失败回滚并提示 |
-| 外观菜单（全局顶栏） | 业务组件 `appearance-menu.tsx`：`DropdownMenu` + `DropdownMenuRadioGroup`（`closeOnClick`）+ `Button` `ghost` `icon`，图标 lucide `Monitor` / `Sun` / `Moon` | 全局顶栏标题行右侧，切换颜色模式 | 不放进基本设置；不手写 `<select>` | `aria-label` 外观、当前项 `aria-checked`、键盘方向键、选后立即生效并收起 |
-| 加载占位 | `Skeleton` | 首次加载、无缓存时 | 已有缓存时保留旧数据并显示更新中 | 与真实布局同尺寸，避免跳动 |
+| Primary/secondary buttons (`.btn`, `.btn.primary`) | `Button` (`variant` default / `secondary` / `outline`) | Submit, confirm, main flow actions | For pure navigation use `Button` with `render={<a/>}`, not an `onClick` that changes the URL; icon buttons are on the next row | Hover, focus, disabled, loading (disabled during async actions, keeping its text) |
+| Icon buttons (`.btn.icon`, `.ghost`) | `Button` `size="icon"` + `lucide-react` icon | Inline actions, toolbars, headers; action buttons default to icons | Keep text for actions whose meaning is not obvious; no hand-written `<svg>` | Must have `aria-label` and `title`; disabled, `aria-pressed` (toggle type) |
+| Text inputs | `Input` with `Label`, `Field` | Nickname, invite link (read-only), token (`type="password"`) | Multi-line text uses `Textarea` (`shadcn add textarea` if missing) | Focus, error (`aria-invalid` + message), disabled, read-only |
+| Number with unit (limit in GB, alert percentage) | `Input type="number"` + unit text in the `Field` description or suffix | Integers or decimals with a range | Discrete options use `Select` | Error when out of range; `min`/`max` match server validation |
+| Dropdowns (collection interval, contacts) | `Select` | Fixed options, 4 or more | 2 to 3 mutually exclusive options use `Tabs` or radios; no hand-written `<select>` | Focus, disabled, selected value shown |
+| Switches (auto sign-in, contact detection) | `Switch` with `Label` | Two-way settings that apply immediately | Settings that apply on submit use `Checkbox` | Focus, disabled, loading (disabled while saving) |
+| Checkboxes (multi-select contacts) | `Checkbox` with `Label` | Multi-select lists, consent items | Settings that apply immediately use `Switch` | Checked, indeterminate, disabled |
+| Tabs (settings page navigation) | `Tabs` (`TabsList`, `TabsTrigger`, `TabsContent`) | Switching sibling content, synced with the URL hash | Not for step-by-step flows | Selected, focus, badge (red dot uses `Badge`) |
+| Dialogs (sign-in, edit card, Telegram connection) | `Dialog` | Forms or multi-step operations | Plain confirm/cancel uses `AlertDialog`; no hand-written `role="dialog"` | Focus moves in on open, `Esc` closes, focus returns to the trigger on close, closing disabled while submitting |
+| Confirmations (delete, disconnect) | `AlertDialog` | Destructive or irreversible actions, stating the consequence | Reversible actions run directly with a `sonner` toast | Default focus on Cancel; confirm button uses the destructive color |
+| Notices (banners, warning bars) | `Alert` | Persistent in-page states: signed out, no contacts, structure error | One-off results use `sonner` | Matching `variant`; includes a `Button` when there is an action |
+| One-off toasts (copied, saved) | `sonner` (`toast`) | Brief success or failure feedback | Errors the user must act on use `Alert` | Failure reasons must be stated |
+| Badges (status, version, red dot) | `Badge` | Short status labels; count dots | Never convey meaning by color alone; add text or an icon | `variant` per state |
+| Progress bar (usage bar) | `Progress`, wrapped by the business component `usage-bar.tsx` | Used share of the limit | Indeterminate waits use `Skeleton` or a spinning icon | Colors for near-limit and at-limit plus percentage text |
+| Tables (overview card table, contacts, events) | `Table` (`TableHeader`, `TableRow`, `TableCell` etc.) | Comparing uniform records across columns | Lists with fewer than 2 columns use a plain list; no hand-written `<table>` | Empty, loading (`Skeleton` rows), error; numbers right-aligned |
+| Cards/groups (account groups, settings groups) | `Card` (`CardHeader`, `CardContent`) | A relatively independent block of content | No cards inside cards; pure visual separation uses `Separator` | Empty, loading, error |
+| Collapsibles (account block, token help) | `Collapsible` (`shadcn add collapsible` if missing) | Secondary content collapsed by default | Do not collapse important content; mutually exclusive items use `Accordion` | Expanded/collapsed, `aria-expanded`, keyboard |
+| Menus (sign-in, scan, more) | `DropdownMenu` (`DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuSeparator`) | One icon holding 2 or more related actions; checkable items use `CheckboxItem` | A single action goes directly on a button; no hand-written `role="menu"` | Focus, arrow keys, disabled items, checked |
+| Line chart (usage statistics) | `components/ui/chart` (`ChartContainer`, Recharts underneath); the tooltip is a plain `div` in the same style because it positions itself by the hovered line and keyboard position | Multi-series usage over time | No hand-drawn `<svg>` charts; single numbers use text; no legend, series are distinguished by color plus line style | Empty, loading, hovered line thickens and the tooltip shows that line, the date and each line's value for the day; left/right keys change the date, up/down keys change the line |
+| Icon tooltips | `IconTip` / `IconButton` in `icon-tip.tsx`, built on `Tooltip` + `Button` | Copy is centralized in `lib/tips.ts`, shared with the FAQ | Keep `aria-label`; disabled buttons use `aria-disabled` to block the action while staying focusable to show the reason | 300ms hover delay, keyboard focus, Esc closes; the FAQ link inside the tooltip is reachable |
+| FAQ | `faq-page.tsx`: `Table` + `Accordion` | Question mark at the bottom of the navigation; icon reference and collapsible Q&A | `#/faq/<entry>` expands that entry; the popup opens it through the options page | Arrow keys and Enter use the components' default keyboard behavior |
+| Period usage bar (account header) | Business component `account-period-bar.tsx`: `Tooltip` + `usage-bar.tsx` (decorative bar); the trigger is a div with `role=progressbar` and `tabIndex=0` | Account usage this period ÷ account plan data (`planGb`, entered by the user); falls back to the sum of card limits when unset; details go in the tooltip | No numbers on the bar; hidden when there are no readings this period | Hover, keyboard focus, tap to toggle on touch (tap again or outside to close), `aria-label` includes usage and days left |
+| Account rename dialog (pencil next to the account name) | `AccountName` in the business component `account-controls.tsx`: `Dialog` + `Field`, `FieldLabel`, `Input` (account name; plan data `type="number"` with GB unit text on the right) + `Button` Cancel, Save; trigger `Button` `ghost` `icon-lg` + lucide `Pencil` | Changing the account name and plan data (GB, integer 1–10000, optional) | No inline inputs; no explanatory text | Focus on the account name, one-line validation error (`FieldError`, `aria-invalid`) without closing the dialog, disabled while saving, `Esc` closes, focus returns to the pencil on close; `name` is not sent if unchanged |
+| Card alert toggle (bell on card rows) | Business component `card-alert-toggle.tsx`: `Button` (`ghost`, `icon-lg`) + `Tooltip`, lucide `Bell` / `BellOff` icons | Per-card switch that applies immediately; on is a green bell, off is a grey struck-through bell and the card is fully muted | No confirmation dialog; not in the edit dialog | `aria-pressed`, `aria-label` for alerts, tooltip states the current state, 36px hit area, rolls back with a message if saving fails |
+| Appearance menu (global header) | Business component `appearance-menu.tsx`: `DropdownMenu` + `DropdownMenuRadioGroup` (`closeOnClick`) + `Button` `ghost` `icon`, lucide `Monitor` / `Sun` / `Moon` icons | Right side of the global header title row, switches the color mode | Not in basic settings; no hand-written `<select>` | `aria-label` for appearance, `aria-checked` on the current item, arrow keys, applies immediately and closes on select |
+| Loading placeholder | `Skeleton` | First load with no cache | With a cache, keep the old data and show updating | Same size as the real layout to avoid shifts |
 
-## 通用规则
+## General rules
 
-- 控件的外观用组件的 `variant`、`size` 表达；缺变体就改 `components/ui/` 里的组件，不在页面里用 `className` 覆写外观。
-- 颜色只用 `web/src/app/shell.css` 里的设计变量（见 `DESIGN.md`），不写色值。
-- 页面里没有设计稿对应的元素（说明段落、旧入口）不保留；设计稿没有而实现需要的，登记到 `docs/design/deviations.md`。
+- Express a control's look through the component's `variant` and `size`; if a variant is missing, change the component in `components/ui/` instead of overriding its look with `className` in a page.
+- Use only the design tokens in `web/src/app/shell.css` (see `DESIGN.md`) for color; no literal color values.
+- Do not keep page elements that have no counterpart in the mockups (explanatory paragraphs, old entry points); anything the implementation needs that the mockups lack is recorded in `docs/design/deviations.md`.
 
-## 检查
+## Checks
 
-- `npm run lint`：规则 `no-restricted-syntax`（标记 `[ui-guard]`）拦截上述原生元素；`web/src/components/ui/**` 不受限。
-- 存量违规记在仓库根 `eslint.ui-baseline.json`（文件到违规数）：基线内的文件为警告，数量不许增加，新文件一处都不许有。
-- 清理存量后运行 `npm run lint:baseline -- --update` 收紧基线（只会变少），把更新后的文件一起提交；基线清空后删除文件和相关配置。
-- 例外只在确实无法用组件表达时才有，写进 `docs/design/deviations.md`，不要为通过检查加进基线。
+- `npm run lint`: the `no-restricted-syntax` rule (tagged `[ui-guard]`) blocks the native elements above; `web/src/components/ui/**` is exempt.
+- Existing violations are recorded in `eslint.ui-baseline.json` at the repository root (file to violation count): files in the baseline produce warnings and their counts may not increase; new files may have none.
+- After cleaning up existing violations, run `npm run lint:baseline -- --update` to tighten the baseline (it only shrinks) and commit the updated file; once the baseline is empty, delete the file and its configuration.
+- Exceptions exist only when a component truly cannot express something; record them in `docs/design/deviations.md` rather than adding them to the baseline to pass the check.
 
-## 公开隐私政策
+## Public privacy policy
 
-`/privacy` 使用现有 Card/CardContent 排版，内容仅来源于 `docs/store/privacy.md`。以 `react-markdown` 10.1.0（MIT，React >=18；本项目 React 19.3.0）渲染，不另建组件体系、不启用 HTML 注入。无需登录，375/1280 宽度均可阅读；部署上线前核对运营者、邮箱和实际数据流。
-扩展托管：`ExtensionHostingCard` 复用 `Switch`、`Dialog`、`Button`、已有配对表单；`HostedOverview` 复用 `UsageBar` 和 `DailyChart`，只读展示服务端卡片，不提供本机编辑操作。
+`/privacy` uses the existing Card/CardContent layout, and its content comes only from `docs/store/privacy.md`. It is rendered with `react-markdown` 10.1.0 (MIT, React >=18; this project uses React 19.3.0), without a separate component system and without HTML injection. No sign-in required, readable at 375 and 1280 widths; verify the operator, email and actual data flows before deploying.
+Extension hosting: `ExtensionHostingCard` reuses `Switch`, `Dialog`, `Button` and the existing pairing form; `HostedOverview` reuses `UsageBar` and `DailyChart` to show server cards read-only, with no local editing actions.
 
-## 插件设置页（已认可的 hosted/ext.html）
+## Extension settings page (approved hosted/ext.html)
 
-- 导航复用 `Tabs`，常见问题使用文字 `TabsTrigger`；插件不显示基本设置或托管页。
-- 概览页头由 `PluginToolbar` 复用 `Switch`、`Dialog`、Base UI `RadioGroup` / `Radio`、`Input`、`Label`、`Tooltip`。卡片单选不维护自制键盘或焦点逻辑。
-- 每账号 `AccountRefresh` 复用两个相邻 `Button` 和 `DropdownMenuRadioGroup`。SIM 卡数用 outline `Button` 打开 `ScanDialog`，自动加入开关复用 `Checkbox`。
-- 本轮只实现插件；网站继续原导航与原账号控件。
+- Navigation reuses `Tabs`; FAQ uses a text `TabsTrigger`. The extension shows no basic settings or hosting page.
+- The overview header is `PluginToolbar`, reusing `Switch`, `Dialog`, Base UI `RadioGroup` / `Radio`, `Input`, `Label` and `Tooltip`. Radio cards do not maintain custom keyboard or focus logic.
+- The per-account `AccountRefresh` reuses two adjacent `Button`s and `DropdownMenuRadioGroup`. The SIM card count is an outline `Button` that opens `ScanDialog`; the auto-add switch reuses `Checkbox`.
+- This round implements only the extension; the website keeps its original navigation and account controls.

@@ -1,4 +1,4 @@
-// 收工钩子用：next dev 没有后端，/api 全部用测试夹具的状态应答，页面才不会因 404 被判有问题。
+// For the stop hook: next dev has no backend, so every /api call is answered from the test fixture state; otherwise pages would be flagged for 404s.
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

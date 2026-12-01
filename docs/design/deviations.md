@@ -1,93 +1,96 @@
-# 与设计稿的有意偏离
+# Intentional deviations from the mockups
 
-设计稿在 `docs/design/mockups/extension`。实现和设计稿不一致的地方只能写在这里，每一条要有批准人和原因；没登记的差异都算缺陷。`npm run test:design` 只按设计稿比对，这里的条目不会让它通过，对应元素要从比对清单里去掉。
+The mockups are in `docs/design/mockups/extension`. Differences between the implementation and the mockups may only be recorded here, each with an approver and a reason; any unrecorded difference is a defect. `npm run test:design` compares only against the mockups, so an entry here does not make it pass; remove the corresponding element from its comparison list.
 
-## 当前偏离
+## Current deviations
 
-| 位置 | 设计稿 | 实现 | 原因 | 批准 |
+| Location | Mockup | Implementation | Reason | Approval |
 | --- | --- | --- | --- | --- |
-| 页头右侧 | 「示例数据，非真实账号」 | 无 | 只对原型有意义 | 原型专属 |
-| 左下角「原型控制」 | 有 | 无 | 只对原型有意义 | 原型专属 |
-| 设备图标 | 按示例设备类型 | 按卡名猜测，猜不出用 SIM 图标 | Fi 页面没有设备类型字段 | 已知限制 |
-| 概览联系人下拉 | 原生 `select` | shadcn `Select` 触发器 | 原型不引入组件库；`test:design` 不比对这一项 | 原型专属 |
-| 联系人页主卡删除提示 | 提示带「了解更多」链接到常见问题条目 | 只有提示文字「主卡联系人，先给主卡换联系人」 | 常见问题页由后续任务实现，链接随之补上 | 待常见问题页合并后补 |
-| 联系人页 Telegram 颜色 | 已接通一律绿色 | 已接通且来源为 `verified`（或没有用户名）才绿色；手填、卡名识别的是普通文字色，提示「手动填写，未验证」「来自卡名，未验证」 | 用户要求区分已验证与未验证用户名，不伪造已验证身份 | 用户（任务说明） |
-| 联系人页用户名规则 | 5–32 位字母、数字、下划线 | 同上，另外拒绝纯数字、拒绝与其他联系人重复（服务端） | 纯数字是聊天 ID，状态不会把它当用户名显示；重复会让卡名识别指向不明 | 主代理实现时决定，待用户确认 |
-| 联系人页添加联系人弹窗 | 昵称加负责的卡 | 同左，但控件换成 shadcn 的 Input、Checkbox、Label；弹窗宽度取组件库默认 | 清理手写原生控件；弹窗宽度由 `DialogContent` 决定 | 主代理实现时决定 |
-| 托管卡片问号 | 链接到常见问题「托管」条目 | 只有提示文字，不可点 | 常见问题页由后续任务实现，链接随之补上 | 待常见问题页合并后补 |
-| 连接 Telegram 弹窗，未配对（网页版） | 粘贴 token、BotFather 链接、一行小字 | 同左；读不到剪贴板或 token 被拒后多出一个手动输入框 | 剪贴板权限被拒时没有别的办法填 token | 主代理实现时决定，待用户确认 |
-| 连接 Telegram 弹窗，待确认（网页版） | 主按钮加复制、重新生成图标 | 点过主按钮、链接生成后才出现复制与重新生成图标 | 网页版每次生成链接会产生新邀请，不在打开弹窗时预先生成 | 主代理实现时决定，待用户确认 |
-| 概览副卡行连接列 | 已连接副卡显示绿色插头，可点击断开 | 已连接副卡留空；图标说明与常见问题里去掉断开条目 | 断开功能尚未上线，商店审核会把点了只弹「待实现」的按钮视为功能不全；断开上线后恢复 | 用户（上架准备，2026-11-30） |
-| 连接 Telegram 弹窗，生成链接失败 | 警示图标、「无法生成链接」、刷新图标 | 同左，具体错误原因不再显示 | 按设计稿精简；原因可在浏览器控制台之外的日志中查 | 设计稿 |
-| 联系人页图标提示 | 统一 tooltip 文案表，含「了解更多」 | 联系人页内直接用 shadcn `Tooltip`（延迟 300ms），文案写在组件里 | 统一文案表随常见问题任务落地，届时改为同一来源 | 待统一 tooltip 任务 |
+| Right side of the header | 「示例数据，非真实账号」 (Sample data, not a real account) | None | Only meaningful in the mockup | Mockup only |
+| 「原型控制」 (Mockup controls) at the bottom left | Present | None | Only meaningful in the mockup | Mockup only |
+| Device icons | By sample device type | Guessed from the card name; SIM icon when no guess | The Fi page has no device type field | Known limitation |
+| Overview contact dropdown | Native `select` | shadcn `Select` trigger | The mockup does not include the component library; `test:design` does not compare this item | Mockup only |
+| Primary card delete hint on the contacts page | Hint with a 「了解更多」 (Learn more) link to the FAQ entry | Hint text only: 「主卡联系人，先给主卡换联系人」 (Primary card contact; change the primary card's contact first) | The FAQ page is implemented in a later task, and the link comes with it | Add after the FAQ page merges |
+| Telegram color on the contacts page | Green whenever connected | Green only when connected and the source is `verified` (or there is no username); manually entered or card-name-detected usernames use normal text color with the hints 「手动填写，未验证」 (Entered manually, not verified) and 「来自卡名，未验证」 (From card name, not verified) | The user asked to distinguish verified from unverified usernames without faking a verified identity | User (task description) |
+| Username rules on the contacts page | 5–32 letters, digits, underscores | Same, plus rejecting all-digit values and duplicates of other contacts (server side) | All-digit values are chat IDs, which the state never shows as a username; duplicates would make card-name detection ambiguous | Decided by the lead agent during implementation, pending user confirmation |
+| Add contact dialog on the contacts page | Nickname plus assigned cards | Same, but the controls are shadcn Input, Checkbox and Label; dialog width uses the library default | Removes hand-written native controls; dialog width is set by `DialogContent` | Decided by the lead agent during implementation |
+| Question mark on the hosting card | Links to the FAQ 「托管」 (Hosting) entry | Hint text only, not clickable | The FAQ page is implemented in a later task, and the link comes with it | Add after the FAQ page merges |
+| Connect Telegram dialog, unpaired (web app) | Paste token, BotFather link, one line of small text | Same; an extra manual input appears when the clipboard cannot be read or the token is rejected | Without clipboard permission there is no other way to enter the token | Decided by the lead agent during implementation, pending user confirmation |
+| Connect Telegram dialog, awaiting confirmation (web app) | Primary button plus copy and regenerate icons | The copy and regenerate icons appear only after the primary button is clicked and the link is generated | In the web app every generated link creates a new invite, so it is not pre-generated when the dialog opens | Decided by the lead agent during implementation, pending user confirmation |
+| Connection column on overview secondary card rows | Connected secondary cards show a green plug that disconnects on click | Connected secondary cards are blank; the disconnect entries are removed from the icon reference and FAQ | Disconnect was not released yet, and store review would treat a button that only shows "not implemented" as incomplete functionality; restore once disconnect ships | User (store preparation, 2026-11-30) |
+| Connect Telegram dialog, link generation failed | Warning icon, 「无法生成链接」 (Couldn't generate link), refresh icon | Same; the specific error reason is no longer shown | Trimmed to match the mockup; the reason is available in logs outside the browser console | Mockup |
+| Icon tooltips on the contacts page | Unified tooltip copy table, including 「了解更多」 (Learn more) | The contacts page uses shadcn `Tooltip` directly (300ms delay) with copy in the component | The unified copy table lands with the FAQ task, after which this switches to the same source | Pending the unified tooltip task |
 
-## 设计稿已改、待用户认可后实现
+## Mockup changed, implementation pending user approval
 
-设计稿已按用户意见修改，实现尚未动；用户认可、实现合并后移入「已并入设计稿」。详见 `mockups/extension/CHANGELOG-vs-implementation.md`。
+The mockups were changed per user feedback but the implementation has not; after user approval and the implementation merge, entries move to "Merged into the mockups". See `mockups/extension/CHANGELOG-vs-implementation.md`.
 
-| 位置 | 设计稿 | 当前 main 的实现 | 实现需要改 | 批准 |
+| Location | Mockup | Current implementation on main | Implementation changes needed | Approval |
 | --- | --- | --- | --- | --- |
-| 全站图标悬浮提示与常见问题页 | 每个图标统一 tooltip（≈300ms、可键盘聚焦、Esc 关闭、边缘换边，一句话 ≤ 8 个汉字）；新增 `#/faq`（图标说明表加 11 条可折叠常见问题）；文案单一来源 | 零散的 title 属性，无 FAQ 页 | 新增共用 Tooltip 封装（shadcn Tooltip），所有 IconButton 统一带 tooltip 与 aria-label 并从同一份文案表取字；新增 FAQ 路由与页面（web 与扩展共用组件）；替换现有 title；这是新页面，待用户认可 | 用户（2026-11-26） |
-| 基本设置「托管」（插件部分） | 插件为托管模式（需已连接后台，开启先确认，开启后停本机采集并在概览显示「托管中」，登录检查与扫描置灰） | 网页版开关已实现（见「已并入设计稿」），扩展形态没有托管开关，避免误导 | 插件托管模式是 `docs/hosting.md` 第二阶段（读 `GET /relay/hosting`、停止本机采集）尚未实现，本次只画设计。相关未决问题（`docs/hosting.md` 第 7 节）：1 已由 #67 决定：托管后插件不做本机兜底，与设计稿一致；2 开关放服务器管理页还是插件远程开启（设计稿两边都有开关，插件侧只在已配对后可用）；6 是否支持公共托管服务器（FAQ 里的隐私提示措辞随之定）；4 托管状态是否含每日明细与图表（设计稿插件托管模式下概览沿用现有图表，未定）。确认文案、禁用样式为主代理假设，待用户确认 | 用户（2026-11-26），细节待确认 |
+| Icon hover tooltips and FAQ page across the site | Unified tooltip for every icon (≈300ms, keyboard focusable, Esc closes, flips at edges, one phrase of at most 8 Chinese characters); new `#/faq` (icon reference table plus 11 collapsible FAQs); single source of copy | Scattered title attributes, no FAQ page | Add a shared Tooltip wrapper (shadcn Tooltip); every IconButton gets a tooltip and aria-label from the same copy table; add the FAQ route and page (components shared by web and extension); replace existing titles. This is a new page, pending user approval | User (2026-11-26) |
+| 「托管」 (Hosting) in basic settings (extension part) | The extension has a hosting mode (requires a connected backend, confirms before turning on, stops local collection once on and shows 「托管中」 (Hosted) in the overview, sign-in check and scan greyed out) | The web app switch is implemented (see "Merged into the mockups"); the extension has no hosting switch, to avoid misleading users | The extension hosting mode is phase two of `docs/hosting.md` (read `GET /relay/hosting`, stop local collection), not yet implemented; only the design is drawn this time. Related open questions (section 7 of `docs/hosting.md`): 1 decided in #67: no local fallback in the extension once hosted, matching the mockup; 2 whether the switch lives on the server admin page or is turned on remotely from the extension (the mockup has switches on both sides; the extension side is available only after pairing); 6 whether public hosting servers are supported (the privacy wording in the FAQ follows that decision); 4 whether hosted state includes daily detail and charts (in the mockup the extension hosting mode keeps the existing overview chart; undecided). Confirmation copy and disabled styles are lead agent assumptions, pending user confirmation | User (2026-11-26), details pending |
 
-## 同一 PR 内的设计稿与实现（用户要求）
+## Mockup and implementation in the same PR (user request)
 
-| 位置 | 设计稿 | 实现 | 说明 | 批准 |
+| Location | Mockup | Implementation | Notes | Approval |
 | --- | --- | --- | --- | --- |
-| 概览账号头部周期用量进度条的分母 | 账号套餐流量（用户填，如 100 GB）；没填回退为各卡限额之和 | 同设计稿（`planGb`） | 5 张卡各 10 GB 默认限额之和 50 GB 不是 Google 套餐，套餐是 100 GB | 用户要求（2026-11-26） |
-| 账号改名 | 点铅笔打开弹窗，账号名称加套餐流量（GB，整数 1–10000，可空） | 同设计稿，shadcn `Dialog` + `Field` + `Input type=number`；取代原来的行内输入框 | 设置位置由用户指定；原先行内输入框是手写原生控件，随之移除 | 用户要求（2026-11-26） |
-| 改名弹窗外观 | 480px 宽，无右上角关闭按钮 | shadcn `DialogContent` 默认宽度（约 384px）并带右上角关闭按钮，与卡编辑弹窗一致 | 弹窗宽度与关闭按钮由 `DialogContent` 决定，全站弹窗统一 | 沿用「添加联系人弹窗」同一条理由 |
+| Denominator of the period usage bar in the overview account header | Account plan data (entered by the user, e.g. 100 GB); falls back to the sum of card limits when unset | Same as the mockup (`planGb`) | The sum of the 10 GB default limits of 5 cards is 50 GB, which is not the Google plan; the plan is 100 GB | User request (2026-11-26) |
+| Account rename | Click the pencil to open a dialog with account name plus plan data (GB, integer 1–10000, optional) | Same as the mockup, shadcn `Dialog` + `Field` + `Input type=number`; replaces the former inline input | The location was specified by the user; the former inline input was a hand-written native control and was removed | User request (2026-11-26) |
+| Rename dialog appearance | 480px wide, no close button at the top right | shadcn `DialogContent` default width (about 384px) with a close button at the top right, matching the card edit dialog | Dialog width and close button come from `DialogContent`, uniform across the site | Same reason as the "Add contact dialog" entry |
 
-## 已并入设计稿
+## Merged into the mockups
 
-下列条目原先是「有意偏离」或「在途改动」，现在设计稿与实现一致，不再算偏离。
+These entries were once intentional deviations or in-flight changes; the mockups and implementation now match and they are no longer deviations.
 
-- 外观放全局顶栏（网页版与插件选项页）：标题行右侧图标按钮（显示器、太阳、月亮随当前模式变化），点开 `DropdownMenu` 单选（跟随系统、浅色、深色，各带图标，当前项打勾，选后收起），基本设置没有外观卡片；持久沿用 `googlefi-theme`（网页版 next-themes，插件 `theme.ts`）。
-- 基本设置三张卡：托管（网页版）、告警设置、流量更新间隔；托管开关接 `GET/PUT /api/hosting`，开启后登录状态、最近采集成功、已配对插件数三项。更新间隔的重复说明已删，告警设置一行没有分隔线（保留透明边框占位）。
-- 告警设置 Telegram 一个按钮：纸飞机图标加 @机器人名（未配置时「Telegram」），颜色表示状态，状态文字在提示与 aria-label；已连接时右侧「连接设置」。
-- 概览没有「N 个 Fi 账号 · M 张卡」副标题；提醒条「N 张卡联系人未知」，后果「提醒发不出去」放提示。
-- 页标题 h1 视觉隐藏（用户要求）：内容区顶部没有与导航标签同名的大标题，概览页头操作组靠右。
-- 登录 Google 弹窗与连接 Telegram 弹窗文案精简（四种 Telegram 状态：未配对、待确认、生成链接失败、已连接）。
-- 弹窗（popup）：两条提醒合并成一行图标行；用量条 48px、数字列 74px，副卡行没有钥匙占位；关闭告警的卡名旁划线铃铛；账期缩写 `11/20–12/19`；登录失效、通知失败、采集失败时标题栏右侧是唯一的修复按钮。
-- 概览账号头部方案 A（单行）：折叠箭头、色点、账号名、改名、SIM 图标加卡数、周期用量进度条（悬停、聚焦、触屏点按显示用量与周期）、登录检查、识别联系人、扫描（没有大号账号合计，用户要求 2026-11-26）；窄屏进度条独占第二行。进度只计本账期有读数的卡，账期切换后上个账期的读数不计入进度，那张卡用量显示「—」。
-- 概览卡表联系人下拉宽度随内容；无联系人选项文案「未知」（黄色警示保留）；卡编辑弹窗同步。
-- 概览卡表列固定宽度，多个账号的列上下对齐（`table-fixed`）。
-- 概览卡行最后一列 [铃铛][插头]，铃铛为每卡告警开关：`CardConfig.alertsEnabled`（默认开，旧数据迁移全部为开），关闭后该卡完全静音（不发 Telegram、不弹桌面通知、不进顶部提醒条与「联系人未知」计数、提醒记录不记该卡阈值与限额事件），账号级异常照常；状态为 `ok`，用量读数本身不变。
-- 概览卡表最后一列表头为扳手图标「操作」，居中于 [铃铛][插头]（联系人页同一个扳手仍待 contacts-tab.tsx）。
-- 账号管理并入概览：没有独立的账号管理页，旧账号链接打开概览（38aadfb）。
-- 账号名旁的铅笔，可重命名账号；账号块右侧有删除账号的垃圾桶，删除前确认。
-- 概览卡表窄屏每张卡两行：卡名与连接图标一行，用量文字、百分比与用量条一行；联系人在卡名进入的编辑弹窗里改（#65）。
-- 概览卡表没有「状态」列：正常不显示，无法更新时在卡名旁显示警示图标，接近或达到限额由用量条颜色和百分比表达；已断开的卡不在卡表中显示（2026-12-01 用户要求）。
-- 开始使用的三步清单已取消：登录从概览页头的 + 进入，Telegram 在基本设置的连接弹窗里完成。
-- 概览账号分组头部：登录检查、识别联系人、扫描三个 ghost 图标按钮，状态只着色图标，总用量在最右；页头保留「+」和实心「立即更新」（#56）。
-- 概览主卡行联系人可直接选择，主卡卡名匹配其联系人时显示已识别图标（#55）。
-- 提醒记录页只显示异常、「已恢复」和「新账期开始」，每行 24px 圆形图标、标题一行加副标题、时间在右；服务端新增 `cycle_start`、`notify_blocked` 两种事件，`/api/events` 与页面一致（`feat/events-stats-v2`，说明见 `docs/architecture.md`）。图标悬浮提示暂用 shadcn Tooltip，待统一 Tooltip 封装替换。
-- 「用量统计」折线图：标题改名，没有图例；右上角账号与卡两个下拉（单账号时账号下拉禁用但显示）；悬停折线加粗该线、其余变淡，提示框第一行是被悬停的线，命中区 10px，键盘左右键换日期、上下键换折线；窄屏图高不小于 200px、X 轴 4 个刻度、Y 轴 3 个（`feat/events-stats-v2`）。
-- 流量读数统一两位小数，限额原样、百分比取整（#61）。
-- 卡色 `--sim-5` 由灰蓝改为粉红（浅 #be185d、深 #f9a8d4）（#63）。
-- 联系人页：负责的卡纵向每张一行、居中、可点跳转概览（#60）；未接通联系人的 Telegram 列点击即邀请，操作列只保留删除（#58）。
-- 联系人页改版（`feat/contacts-v2`）：没有卡片内小标题，+ 在表尾行末与操作列同轴，未连接 Telegram 时置灰；昵称与 Telegram 格没有铅笔，操作列表头是扳手、每行 [编辑][删除]，编辑弹窗改昵称与 Telegram 用户名（已验证只读带小锁）；主卡联系人的删除是置灰图标并带提示；Telegram 用户名带来源（`verified` / `manual` / `name`），只有已接通且已验证（或没有用户名）的显示绿色；多个账号时负责的卡前显示账号色点，列为次要文字色，悬停才出现下划线与品牌色。
+- Appearance lives in the global header (web app and extension options page): an icon button on the right of the title row (monitor, sun or moon depending on the current mode) opens a `DropdownMenu` radio group (follow system, light, dark, each with an icon, the current one checked, closes on select); basic settings have no appearance card. Persistence keeps `googlefi-theme` (next-themes in the web app, `theme.ts` in the extension).
+- Basic settings has three cards: hosting (web app), alert settings and data update interval. The hosting switch uses `GET/PUT /api/hosting`, and when on shows sign-in status, last successful collection and number of paired extensions. The duplicate update interval explanation was removed; the alert settings row has no divider (a transparent border keeps the space).
+- Alert settings has one Telegram button: a paper plane icon plus @bot name (「Telegram」 when unconfigured), with color indicating state and the state text in the tooltip and aria-label; when connected, 「连接设置」 (Connection settings) on the right.
+- The overview has no 「N 个 Fi 账号 · M 张卡」 (N Fi accounts · M cards) subtitle; the alert bar says 「N 张卡联系人未知」 (N cards have unknown contacts), with the consequence 「提醒发不出去」 (alerts can't be sent) in the tooltip.
+- The h1 page title is visually hidden (user request): there is no large heading matching the navigation tab at the top of the content area, and the overview header action group is right-aligned.
+- Copy in the Google sign-in dialog and the Connect Telegram dialog was trimmed (four Telegram states: unpaired, awaiting confirmation, link generation failed, connected).
+- Popup: the two alerts merged into one icon row; usage bar 48px, number column 74px, no key placeholder on secondary card rows; a struck-through bell next to cards with alerts off; abbreviated billing period `11/20–12/19`; when sign-in has expired, notifications failed or collection failed, the right side of the title bar holds the single fix button.
+- Overview account header option A (single row): collapse arrow, color dot, account name, rename, SIM icon with card count, period usage bar (hover, focus or tap to show usage and period), sign-in check, contact detection, scan (no large account total, user request 2026-11-26); on narrow screens the bar takes the second row. Progress counts only cards with readings this billing period; after a rollover, last period's readings are excluded and that card's usage shows 「—」.
+- The contact dropdown in the overview card table sizes to its content; the no-contact option reads 「未知」 (Unknown) (the yellow warning stays); the card edit dialog matches.
+- Overview card table columns have fixed widths so columns line up across accounts (`table-fixed`).
+- The last column of overview card rows is [bell][plug]. The bell is the per-card alert switch: `CardConfig.alertsEnabled` (on by default; old data migrates to on). When off, the card is fully muted (no Telegram, no desktop notification, not in the top alert bar or the unknown-contact count, and the alert history records no threshold or limit events for it); account-level errors still apply. The state is `ok` and the usage readings themselves are unchanged.
+- The header of the last overview card table column is a wrench icon 「操作」 (Actions), centered over [bell][plug] (the same wrench on the contacts page is still pending in contacts-tab.tsx).
+- Account management merged into the overview: there is no separate account management page, and old account links open the overview (38aadfb).
+- A pencil next to the account name renames the account; a trash can on the right of the account block deletes it after confirmation.
+- On narrow screens each card in the overview table takes two rows: card name and connection icon on one, usage text, percentage and usage bar on the other; contacts are changed in the edit dialog opened from the card name (#65).
+- The overview card table has no status column: nothing is shown when normal, a warning icon appears next to the card name when it can't be updated, and near or at limit is expressed by the usage bar color and percentage; disconnected cards are not shown in the card table (user request 2026-12-01).
+- The three-step getting-started checklist was removed: sign-in starts from the + in the overview header, and Telegram is completed in the connection dialog in basic settings.
+- Overview account group header: three ghost icon buttons for sign-in check, contact detection and scan, with state shown only by icon color and total usage on the far right; the page header keeps 「+」 and the solid 「立即更新」 (Update now) (#56).
+- Contacts can be selected directly on overview primary card rows; when the primary card name matches its contact, a recognized icon is shown (#55).
+- The alert history page shows only errors, 「已恢复」 (Recovered) and 「新账期开始」 (New billing period), each row with a 24px round icon, a one-line title plus subtitle, and time on the right. The server added two event types, `cycle_start` and `notify_blocked`, and `/api/events` matches the page (`feat/events-stats-v2`; see `docs/architecture.md`). Icon hover tooltips temporarily use shadcn Tooltip until the unified Tooltip wrapper replaces them.
+- 「用量统计」 (Usage statistics) line chart: renamed title, no legend; account and card dropdowns at the top right (with one account, the account dropdown is disabled but shown); hovering a line thickens it and fades the others, the first tooltip row is the hovered line, 10px hit area, left/right keys change the date and up/down keys change the line; on narrow screens the chart is at least 200px tall with 4 X-axis ticks and 3 Y-axis ticks (`feat/events-stats-v2`).
+- Data readings use two decimals throughout; limits are shown as is and percentages are rounded (#61).
+- Card color `--sim-5` changed from grey-blue to pink (light #be185d, dark #f9a8d4) (#63).
+- Contacts page: assigned cards are listed vertically one per row, centered, and link to the overview (#60); clicking the Telegram column of an unconnected contact sends an invite, and the actions column keeps only delete (#58).
+- Contacts page redesign (`feat/contacts-v2`): no small headings inside the card; the + sits at the end of the table's last row aligned with the actions column, greyed out when Telegram is not connected; no pencils on the nickname and Telegram cells; the actions column header is a wrench with [edit][delete] per row; the edit dialog changes the nickname and Telegram username (read-only with a small lock when verified); deleting the primary card's contact is a greyed-out icon with a tooltip; Telegram usernames carry a source (`verified` / `manual` / `name`), and only connected and verified ones (or those without a username) are green; with multiple accounts, assigned cards show the account color dot, the column uses secondary text color, and underline plus brand color appear only on hover.
 
-## 网页版与插件选项页的有意差异
+## Intentional differences between the web app and the extension options page
 
-网页版外壳与插件选项页共用 `web/src/app/shell.css`；`node server/test/web-shell-compare.mjs` 量取两端外壳差异，下列条目之外的差异都算缺陷。
+The web app shell and the extension options page share `web/src/app/shell.css`; `node server/test/web-shell-compare.mjs` measures the shell differences between them, and any difference not listed below is a defect.
 
-| 位置 | 插件选项页 | 网页版 | 原因 | 批准 |
+| Location | Extension options page | Web app | Reason | Approval |
 | --- | --- | --- | --- | --- |
-| 页头右侧 | 无 | 「扫描卡片」图标按钮 | 网页版保留扫描卡片对话框，插件在登录流程里完成 | 项目负责人（本次需求） |
-| 页头品牌旁 | 显示版本号 | 无 | 网页版没有版本来源 | 项目负责人（本次需求） |
-| 「联系人」标签 | 始终显示 | 未启用 Telegram 时隐藏 | 保持网页版原有行为 | 项目负责人（本次需求） |
-| 导航红点（基本设置） | 含本机浏览器检测到的 Telegram 错误 | 只含服务端状态里的 Telegram 错误 | 网页版没有 `/api/browser/status` | 项目负责人（本次需求） |
-| 主题实现 | `extension/src/theme.ts` | `next-themes`，同一个 `googlefi-theme` 存储键 | 网页版静态导出需要在首屏前设置主题，避免闪烁；行为一致：默认跟随系统，选择保存在本地 | 项目负责人（本次需求） |
-| 页面字体栈 | `system-ui, "PingFang SC", STHeiti, sans-serif`（计算值） | `system-ui, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif` | 两端打包出的声明相同（`extension/dist` 的 CSS 里可见），计算值不同的原因未查明（推测与扩展页的字体回退有关，未验证）；首选字体同为 `system-ui`，比对脚本每个场景仍报 1 处 | 已知限制 |
+| Right side of the header | None | 「扫描卡片」 (Scan cards) icon button | The web app keeps the scan cards dialog; the extension does this in the sign-in flow | Project owner (this request) |
+| Next to the header brand | Shows the version number | None | The web app has no version source | Project owner (this request) |
+| 「联系人」 (Contacts) tab | Always shown | Hidden when Telegram is not enabled | Keeps the web app's existing behavior | Project owner (this request) |
+| Navigation red dot (basic settings) | Includes Telegram errors detected by the local browser | Only Telegram errors from the server state | The web app has no `/api/browser/status` | Project owner (this request) |
+| Theme implementation | `extension/src/theme.ts` | `next-themes`, same `googlefi-theme` storage key | The web app's static export must set the theme before first paint to avoid a flash; behavior is the same: follows the system by default, choice saved locally | Project owner (this request) |
+| Page font stack | `system-ui, "PingFang SC", STHeiti, sans-serif` (computed) | `system-ui, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif` | Both bundles declare the same stack (visible in the CSS in `extension/dist`); the cause of the different computed values is unknown (guess: related to font fallback on extension pages, unverified). The first choice is `system-ui` in both, and the comparison script still reports 1 difference per scenario | Known limitation |
 
-## 统一提示与 FAQ
+## Unified tooltips and FAQ
 
-使用现有 Base UI 的 Tooltip、Button、Table 和 Accordion 实现已定稿的提示与 FAQ；未新增依赖。真实界面额外需要扫描卡片、远程登录文字输入、Telegram 用户名来源等提示，文案登记在 `web/src/lib/tips.ts` 的补充键中。托管 FAQ 说明当前网页版已接入、插件模式尚未上线；设计稿同步显示该限制。
+The finalized tooltips and FAQ are implemented with the existing Base UI Tooltip, Button, Table and Accordion; no new dependencies. The real UI also needs tooltips for scanning cards, remote sign-in text input, Telegram username source and so on; that copy is registered in the supplementary keys of `web/src/lib/tips.ts`. The hosting FAQ says the web app is wired up while the extension mode is not yet released; the mockup shows the same limitation.
 
-图标说明表展示常见图标及状态；其他操作按钮提示复用相同字典。已断开的卡不执行恢复；手动断开已接入，每次须核对并确认指定副卡，自动断开尚未上线。
+The icon reference table shows common icons and their states; other action button tooltips reuse the same dictionary. Disconnected cards are not restored; manual disconnect is wired in and requires checking and confirming the specified secondary card each time, while automatic disconnect is not yet released.
 
-2026-11-27 起设计稿 `i18n.js` 的 `TIPS`（含上述补充键、图标说明表 48 行与 13 条问答）与 `web/src/lib/tips.ts` 逐字一致，不再是偏离。
-| 自建服务器登录，字段出错 | 标签颜色不变 | 标签随输入框一起变红 | shadcn `Field` 的默认出错样式 | 主代理实现时决定，待用户确认 |
-| 自建服务器登录，检查中 | 一行「正在检查登录状态…」 | 骨架屏，文字只给读屏软件 | 沿用现有登录卡片的加载样式 | 主代理实现时决定，待用户确认 |
-| 自建服务器页头 | 带边框的外观与退出图标按钮 | 无边框图标按钮，沿用现有页头 | 现有页头已有外观按钮样式，不另做一套 | 主代理实现时决定，待用户确认 |
+Since 2026-11-27 the `TIPS` in the mockup's `i18n.js` (including the supplementary keys above, the 48-row icon reference table and 13 Q&As) match `web/src/lib/tips.ts` word for word and are no longer a deviation.
+
+| Location | Mockup | Implementation | Reason | Approval |
+| --- | --- | --- | --- | --- |
+| Self-hosted server sign-in, field error | Label color unchanged | Label turns red along with the input | Default error style of shadcn `Field` | Decided by the lead agent during implementation, pending user confirmation |
+| Self-hosted server sign-in, checking | One line 「正在检查登录状态…」 (Checking sign-in status…) | Skeleton, with text only for screen readers | Keeps the existing sign-in card loading style | Decided by the lead agent during implementation, pending user confirmation |
+| Self-hosted server header | Bordered appearance and sign-out icon buttons | Borderless icon buttons, keeping the existing header | The existing header already has an appearance button style; no second set | Decided by the lead agent during implementation, pending user confirmation |

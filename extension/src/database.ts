@@ -53,7 +53,7 @@ export class PortableDatabase implements DB {
       this.exec(`SAVEPOINT ${savepoint}`);
       try {
         const result = fn();
-        if (result instanceof Promise) throw new Error("数据库事务不能包含异步操作");
+        if (result instanceof Promise) throw new Error("database transactions cannot contain async operations");
         this.exec(`RELEASE ${savepoint}`);
         return result;
       } catch (err) {

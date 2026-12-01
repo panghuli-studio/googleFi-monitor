@@ -1,12 +1,12 @@
-# Usage Monitor for Google Fi™ 扩展
+# Usage Monitor for Google Fi™ extension
 
-打开弹窗先显示本机已保存的卡片与用量，再在后台检查已有的 Google Fi 会话，并利用这次读取的账户页自动同步卡片和用量，无需再点扫描。遵守各账号的自动扫描开关，已手动删除的卡不会重新加入。已打开的 Fi 账户页可帮助识别非默认账号，无需重复发起登录；没有本机数据时显示明确的检测提示；已有数据时保留卡片和上次更新时间。已知账号的 Fi 页面可以关闭，网络异常时显示重试而不误报退出登录。初次连接非默认账号时，先打开该账号的 Fi 账户页。登录状态异常时打开即重新检查：浏览器已经登录就直接读取并显示，只有确认未登录才提示登录。通知是可选功能，不配置 Telegram 也照常定时采集。
+Opening the popup first shows the cards and usage saved locally, then checks the existing Google Fi session in the background and uses the account page it just read to sync cards and usage automatically, with no extra scan. Each account's auto-scan switch is respected, and manually deleted cards are not added back. An already open Fi account page helps identify non-default accounts without starting another sign-in. With no local data, a clear detection message is shown; with existing data, the cards and the last update time stay visible. Fi pages for known accounts can be closed, and network errors show a retry instead of a false sign-out. When connecting a non-default account for the first time, open that account's Fi account page first. If the sign-in state looks wrong, opening the popup re-checks it: if the browser is already signed in, the data is read and shown, and a sign-in prompt appears only when the account is confirmed signed out. Notifications are optional; scheduled collection runs without Telegram configured.
 
-本机 Chrome 扩展，支持逐卡用量、每日用量图、主副卡联系人、一次性邀请、Telegram 提醒、桌面通知（每张卡、每个账期、每个级别一次，需要 `notifications` 权限）、限额与阈值、事件记录、采集间隔设置。Telegram 连接弹窗仅从基本设置中的“连接设置”打开，默认不弹出，只包含 Telegram 连接内容；账号列表不受配对进度影响。副卡行提供手动断开按钮，二次确认后核对账号与设备并发送一次请求，复查官网确认结果；已断开或结果未知时不能重复发送。主卡行不显示连接图标。自动下线仍未上线。
+A local Chrome extension with per-card usage, a daily usage chart, contacts for primary and secondary cards, one-time invites, Telegram alerts, desktop notifications (once per card, billing period and level; requires the `notifications` permission), limits and thresholds, an event log, and a collection interval setting. The Telegram connection dialog opens only from 「连接设置」 (Connection settings) in the basic settings, never pops up by default, and contains only the Telegram connection; the account list is not affected by pairing progress. Secondary card rows have a manual disconnect button: after confirmation it checks the account and device, sends one request, and re-reads the Fi site to confirm the result; resending is blocked once disconnected or when the result is unknown. Primary card rows show no connection icon. Automatic disconnect is still not released.
 
-## 构建与加载
+## Build and load
 
-要求 Node.js 26 与 Chrome 144 或更新版本。
+Requires Node.js 26 and Chrome 144 or later.
 
 ```bash
 npm ci
@@ -14,19 +14,19 @@ npm --prefix web ci
 npm run build:extension
 ```
 
-在 Chrome 扩展管理页开启开发者模式，加载 `extension/dist/chrome-mv3`（先在仓库根目录运行 `npm run build`）。后续重新构建后，在扩展管理页点击重新加载。`extension-spike/` 是早期采样工具，不能代替本目录的完整监控版本。
+Enable Developer mode on the Chrome extensions page and load `extension/dist/chrome-mv3` (run `npm run build` at the repository root first). After later rebuilds, click reload on the extensions page. `extension-spike/` is an early sampling tool and does not replace the full monitor in this directory.
 
-弹窗里的「连接 Google Fi」打开登录引导，点击前往官网后，在 Google Fi 选择自己的账号并完成登录。插件会检测账户主页，校验成功后自动返回设置页并扫描卡片，不要求用户输入账号序号。要让自己部署的服务器代为采集，在插件概览页打开「托管」，填写服务器地址（公网须 `https`），Chrome 只为这个地址申请访问权限；在打开的服务器网页上登录管理员、核对 4 位代码并确认即可。通知开关只需填写自己的 Telegram 机器人 token。连接到未登记的账号时作为新账号添加（最多 5 个），已登记的账号只更新账号序号。
+「连接 Google Fi」 (Connect Google Fi) in the popup opens the sign-in guide. After clicking through to the Fi site, choose your account in Google Fi and finish signing in. The extension detects the account home page, verifies it, returns to the settings page and scans the cards; users never enter an account index. To have your own server collect for you, turn on 「托管」 (Hosting) on the extension's overview page and enter the server address (`https` required on the public internet); Chrome requests access only to that address. On the server web page that opens, sign in as admin, check the 4-digit code and confirm. The notification switch only needs your own Telegram bot token. Connecting an unregistered account adds it as a new account (up to 5); for a registered account only the account index is updated.
 
-Fi 页面与设置页都可以关闭，Chrome 运行时仍按设定间隔采集；完全退出 Chrome 或设备休眠期间不采集。本机模式下插件用你自己的机器人直接收发 Telegram，需要在 Chrome 运行时才能回复 `/usage`。连接自建服务器后插件停止本机采集，只显示服务器的只读快照。
+Both the Fi page and the settings page can be closed; collection keeps running at the configured interval while Chrome is running. Nothing is collected while Chrome is fully quit or the device is asleep. In local mode the extension sends and receives Telegram messages directly with your own bot, so replies to `/usage` need Chrome to be running. After connecting to a self-hosted server, the extension stops local collection and only shows the server's read-only snapshot.
 
-## 本机数据
+## Local data
 
-联系人、配置、用量历史、机器人 token、连接服务器的凭据与待发送通知保存在扩展自己的 IndexedDB。连接自建服务器时只读取服务器快照；Google 登录凭据留在 Chrome，由请求直接携带，不导出 Cookie。界面不提供配置导出。卸载扩展会删除本机数据；仅重载不会。
+Contacts, settings, usage history, the bot token, server connection credentials and pending notifications are stored in the extension's own IndexedDB. When connected to a self-hosted server it only reads the server snapshot. Google sign-in credentials stay in Chrome and are sent with requests directly; cookies are never exported. The UI offers no settings export. Uninstalling the extension deletes the local data; reloading does not.
 
-外观默认跟随系统，可在页头切换深浅主题。弹窗用于快速查看，页脚“问题反馈”打开 issue 表单。
+Appearance follows the system by default and can be switched between light and dark in the header. The popup is for quick viewing; 「问题反馈」 (Feedback) in the footer opens the issue form.
 
-## 验证
+## Verification
 
 ```bash
 npm run lint
@@ -35,22 +35,22 @@ npm test
 npm run test:extension
 ```
 
-最后一项构建完整扩展，在独立 Chromium 配置中验证实际扩展页面、浏览器重启后的数据恢复、深浅主题、窄屏及无障碍。只使用脱敏样本，不访问真实账号或发送真实 Telegram 消息。截图保存在 `.scratch/extension-visual/`。真实用户 Chrome 登录及采集需要另行现场验证，自动检查不能替代它。
+The last command builds the full extension and, in a separate Chromium profile, checks the real extension pages, data recovery after a browser restart, light and dark themes, narrow screens and accessibility. It uses only anonymized samples, never accesses real accounts or sends real Telegram messages. Screenshots are saved in `.scratch/extension-visual/`. Sign-in and collection in the user's real Chrome must be verified separately on site; automated checks do not replace that.
 
-账期切换回归（独立 Chromium，脱敏四卡样本）：
+Billing period rollover regression (separate Chromium, anonymized four-card sample):
 
 ```bash
 npm run build:extension
 node server/test/extension-rollover-browser.mjs
 ```
 
-验证新账期仅上报一天、摘要包含历史用量、主卡本期无记录时仍能识别登录并自动同步，且只发一次账户页 GET。2026-11-26 已另行在用户 Chrome 验证真实四卡恢复采集。
+Checks that a new billing period reports only one day, the summary includes historical usage, sign-in is still recognized and synced when the primary card has no records this period, and only one GET of the account page is sent. On 2026-11-26 recovery of collection for the real four cards was additionally verified in the user's Chrome.
 
-弹窗加载回归：
+Popup loading regression:
 
 ```bash
 npm run build:extension
 node server/test/popup-refresh-browser.mjs
 ```
 
-弹窗先显示本机已有用量，再后台检查登录并采集；更新期间保留卡片与上次更新时间，失败提供重试。测试将 Fi 响应保持未完成，验证卡片已经出现，不以固定延迟阈值代替行为断言。
+The popup first shows the local usage, then checks sign-in and collects in the background; cards and the last update time stay visible while updating, and failures offer a retry. The test keeps the Fi response pending and checks that the cards are already shown, instead of using a fixed delay threshold as a stand-in for a behavior assertion.

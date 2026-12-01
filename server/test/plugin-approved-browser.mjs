@@ -73,11 +73,11 @@ try {
         await page.getByTestId("daily-chart").waitFor();
         await page.getByTestId("daily-chart").locator("text").first().waitFor();
         const gb = page.getByTestId("daily-chart").locator("text").filter({hasText:"GB"});
-        assert.equal(await gb.locator("tspan").count(),1,"GB 与数值不得分行");
+        assert.equal(await gb.locator("tspan").count(),1,"GB must not wrap away from the value");
         const label = await gb.boundingBox();
         const chart = await page.getByTestId("daily-chart").boundingBox();
         console.log("GB bounds",name,width,JSON.stringify({label,chart}));
-        assert.ok(label.x >= chart.x - 1 && label.x + label.width <= chart.x + chart.width + 1,"GB 刻度完整位于图表内");
+        assert.ok(label.x >= chart.x - 1 && label.x + label.width <= chart.x + chart.width + 1,"GB tick sits fully inside the chart");
         await page.screenshot({path:join(output,`${name}-${width}-${theme}.png`),fullPage:true,animations:"disabled"});
         await page.getByRole("switch", {name:"托管",exact:true}).click();
         const dialog = page.getByRole("dialog");
@@ -85,7 +85,7 @@ try {
         if (width === 1280 && theme === "light") await page.screenshot({path:join(output,`${name}-hosting-dialog.png`),animations:"disabled"});
         await dialog.getByRole("textbox", {name:"服务器地址"}).waitFor();
         assert.equal(await dialog.getByRole("radio").count(), 0);
-        assert.equal(await dialog.getByRole("button", {name:"连接",exact:true}).isDisabled(), true, "没填地址不能连接");
+        assert.equal(await dialog.getByRole("button", {name:"连接",exact:true}).isDisabled(), true, "cannot connect without an address");
         await page.keyboard.press("Escape");
         await page.getByRole("switch", {name:"通知",exact:true}).click();
         assert.equal(await dialog.getByRole("radio").count(),0);
@@ -98,7 +98,7 @@ try {
         await page.keyboard.press("Escape");
         assert.deepEqual(errors,[]);
         await page.close();
-        console.log(`${name} ${width}px ${theme}: 导航、真实间隔、服务器地址输入、通知、密钥清除通过`);
+        console.log(`${name} ${width}px ${theme}: navigation, real interval, server address input, notifications, secret clearing passed`);
       }
       const popup = await browser.newPage();
       await popup.addInitScript(({state}) => { globalThis.browser = { runtime: { id:"approved-ui-test", sendMessage: async () => ({status:200,data:state}) }, tabs:{query:async()=>[]} };globalThis.chrome=globalThis.browser; }, {state});

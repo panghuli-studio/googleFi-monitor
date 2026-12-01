@@ -18,7 +18,7 @@ const KIND = {
   card_removed: { icon: Unplug, tone: "bg-secondary text-muted-foreground", tip: "conn_off" },
 } as const
 
-/** "今天 08:00", "昨天 14:00", "11月23日 02:00" in Beijing time. */
+/** Today / yesterday / month-day label plus HH:mm, in Beijing time. */
 function when(sec: number, nowSec: number) {
   const zone = "Asia/Shanghai"
   const day = (s: number) => new Date(s * 1000).toLocaleDateString("zh-CN", { timeZone: zone })
