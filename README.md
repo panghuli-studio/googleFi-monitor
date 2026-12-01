@@ -2,6 +2,8 @@
 
 A Chrome extension that tracks data usage per SIM on a Google Fi plan and alerts you, or the person using the SIM, through Telegram before a line hits its limit.
 
+[![Watch the 40-second demo on YouTube](docs/store/assets/video-cover.png)](https://youtu.be/DiixagDKUWc)
+
 ![Overview: usage per SIM with limits and contacts](docs/store/assets/en/overview.png)
 
 ![Alert history](docs/store/assets/en/events.png)
