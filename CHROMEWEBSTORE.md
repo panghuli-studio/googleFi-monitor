@@ -102,20 +102,20 @@ Minimum Chrome 144. For store visibility and regions, see "Publisher decisions b
 
 ## Developer Info
 
-The store publisher display name is `panghuli-studio`, with the public contact email `googlefi@panghuli.tech` (see "Publisher contact"). For visibility and regions, see "Publisher decisions before submission".
+The store publisher display name is `panghuli-studio`, with the public contact email `googlefi@panghuli.tech` (see "Publisher contact"). Homepage: https://googlefi.panghuli.tech ; privacy policy: https://googlefi.panghuli.tech/privacy ; promo video: https://youtu.be/DiixagDKUWc For visibility and regions, see "Publisher decisions before submission".
 
 ## Version History
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.1.0 | 2026-11-29 | Local monitoring, contacts, alerts and Telegram; can connect to a self-hosted server (pairing confirmed on the web page, read-only snapshot, offline cache); the extension package contains no server address | Local development, unpublished |
+| 0.1.0 | 2026-12-01 | Local monitoring, contacts, alerts and Telegram (/usage, /daily, opt-in /remind payment reminder); can connect to a self-hosted server (pairing confirmed on the web page, read-only snapshot, offline cache); English and Chinese interface; the extension package contains no server address | Ready for first submission |
 | 0.0.1 | 2026-11-25 | Standalone sampling and diagnostic tool | Historical diagnostic version |
 
 ## Review Notes
 
 The extension runs only bundled local code. `wasm-unsafe-eval` is used only to run the local SQLite WebAssembly; plain eval, remote code and inline scripts are not allowed. The Fi page does not need to stay open; browser exit, sleep or network outages delay local collection, and once connected to a server, the server does the collection.
 
-On 2026-11-26 the anonymized four-SIM billing period rollover was verified in a separate Chromium, and recovery of collection for the real four SIMs was confirmed in the user's Chrome. The real Telegram flow and integration with a real self-hosted server still need verification; collection verification does not replace that step. Reviewer instructions are in `docs/store/reviewer-instructions.md`.
+The publisher accepted the release in their own Chrome on 2026-12-01: the new name and install ID, connecting a self-hosted server with the per-host permission prompt, the real Telegram flow, a real-account Google Fi sign-in on the self-hosted page, and the language switch. Reviewer instructions, to paste into the dashboard, are in `docs/store/reviewer-instructions.md`.
 
 ## Basis for the data use disclosure
 
@@ -136,13 +136,11 @@ All three certifications (not sold to third parties, not used for purposes unrel
 | Item | Notes |
 |---|---|
 | Visibility | Recommend Unlisted for the first submission, with automatic publishing after approval turned off |
-| Review test account | Needs an active Google Fi subscription; do not provide a personal account |
+| Review test account | None provided: Fi needs a paid US subscription. The reviewer instructions link a recorded walkthrough; if review is rejected as untestable, revisit |
 
 ## Remaining work before submission
 
-- Acceptance in an actually installed Chrome, including the server address permission prompt.
-- Rebuild and package from the final merged commit: `npm --workspace extension run zip`.
-- Sign in to the developer dashboard, upload, fill in the permission justifications and data disclosure, and submit for review; uploading and submitting are done by the publisher personally.
+- Sign in to the developer dashboard, upload the package built from the final merged commit (`npm --workspace extension run zip`), fill in the listing, permission justifications and data disclosure from this file, paste the reviewer instructions, set visibility to Unlisted, and submit. Uploading and submitting are done by the publisher.
 
 Official references: [Publish](https://developer.chrome.com/docs/webstore/publish), [Review process](https://developer.chrome.com/docs/webstore/review-process), [Branding guidelines](https://developer.chrome.com/docs/webstore/branding), [User data policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
 

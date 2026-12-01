@@ -1,19 +1,24 @@
-# Store reviewer instructions (draft)
+# Store reviewer instructions
 
-The product monitors Google Fi data usage and sends alerts through Telegram. The extension works on its own or connected to a server the user deploys. Google Fi and Telegram are third-party services; the extension is provided by an independent developer.
+Paste the "Notes for the reviewer" block below into the developer dashboard's test instructions field.
 
-## Test requirements
+## Notes for the reviewer
 
-Reading usage requires an active Google Fi subscription. If the publisher provides a test account, it goes only in the restricted field of the store dashboard, never in the repository or public docs.
+Usage Monitor for Google Fi™ shows the data usage of each SIM on a Google Fi plan and sends alerts through the user's own Telegram bot. It is made by an independent developer and is not affiliated with Google.
 
-## Features
+**Test account.** Reading usage requires an active, paid US Google Fi subscription, so we cannot provide a test account. A 67-second walkthrough of every feature, recorded with sample data, is here: https://googlefi.panghuli.tech/assets/video/review-en.mp4
 
-The UI is currently in Chinese; labels are quoted below with English glosses.
+**What you can check without a Fi account.** Install the extension, click the toolbar icon, and open the settings page from the popup. The tabs are Overview, Contacts, Alert log and FAQ. Without a Fi session the popup offers "Connect Google Fi", which opens fi.google.com/account in a normal tab; nothing is clicked or submitted on that page. The interface follows the browser language (English or Chinese) and can be switched from the language button at the top of the settings page.
 
-1. Click the toolbar icon to open the popup, then open the settings page: 概览 (Overview), 联系人 (Contacts), 提醒记录 (Alert history), 常见问题 (FAQ).
-2. Local mode: follow the guide to sign in on the Google Fi site. The extension reads the account session in the current Chrome profile and shows accounts and SIMs. Click a SIM name to edit its limit and alert thresholds.
-3. Notifications: in Overview, turn on 「通知」 (Notifications) and enter your own Telegram bot token.
-4. Connecting to a self-hosted server (optional): in Overview, turn on 「托管」 (Hosting) and enter the server address. Chrome requests access only to that host. Check the 4-digit code on the server's web page and confirm. Once on, the extension stops local collection and only shows the server's read-only snapshot.
-5. `optional_host_permissions` is declared as `https://*/*` and `http://*/*` because the user chooses the server address; none is granted at install time.
-6. All scripts and the SQLite WebAssembly are bundled; there is no remote code.
-7. Automatic disconnect is not released yet. Manually disconnecting a data-only SIM requires confirmation and really stops service on that SIM; main SIMs have no disconnect action. Please use your own test SIM; cancelling the confirmation sends no request.
+**With a Fi account.**
+1. Sign in to Google Fi in Chrome, then choose Connect Google Fi in the popup. The extension reads that one account page with the existing sign-in and lists the SIMs.
+2. On Overview, set a limit, an alert level and a contact for each SIM.
+3. Optional alerts: turn on Notifications and enter a bot token from @BotFather. Contacts join through one-time invite links. In Telegram they can send /usage or /daily, and data-only SIM contacts can send /remind on to get a payment reminder three days before the billing cycle ends.
+4. Optional self-hosted server: turn on Hosting and enter the server address. Chrome then asks for access to that one host only; the extension shows a 4-digit code to confirm on the server's page.
+
+**Permissions and code.**
+- `optional_host_permissions` is `https://*/*` and `http://*/*` because the user types the server address; nothing is granted at install time.
+- All scripts and the SQLite WebAssembly are bundled. There is no remote code; `wasm-unsafe-eval` only runs the bundled SQLite.
+- Disconnecting a data-only SIM is manual, asks for confirmation and really stops service on that SIM; main SIMs cannot be disconnected. Please use your own test SIM, or cancel the confirmation, which sends no request.
+
+Privacy policy: https://googlefi.panghuli.tech/privacy · Contact: googlefi@panghuli.tech
