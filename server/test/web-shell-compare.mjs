@@ -62,7 +62,7 @@ const measure = (probes) => {
 
 const dir = await mkdtemp(join(tmpdir(), "googlefi-shell-"));
 const context = await chromium.launchPersistentContext(dir, {
-  channel: "chromium", headless: true, reducedMotion: "reduce",
+  locale: "zh-CN", channel: "chromium", headless: true, reducedMotion: "reduce",
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
 const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");

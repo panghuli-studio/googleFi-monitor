@@ -71,7 +71,7 @@ function vnc(socket, keys) {
 
 const browser = await chromium.launch({ headless: true });
 try {
-  const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+  const context = await browser.newContext({ locale: "zh-CN", permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.route("**/auth/status", (route) => route.fulfill({ json: { authenticated: true } }));

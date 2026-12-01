@@ -1,3 +1,4 @@
+import i18next from "i18next"
 import { toast } from "sonner"
 
 import { api, saveConfig, type AppState, type BusinessConfig, type CardConfig, type CardView } from "@/lib/api"
@@ -11,10 +12,11 @@ export async function removeCard(state: AppState, card: CardView, onChanged: () 
   try {
     await saveConfig(state, (cfg) => { cfg.cards = cfg.cards.filter((c) => c.id !== card.id) })
     onChanged()
-    toast(`已删除「${card.displayName}」`, {
+    toast(i18next.t("card.removed", { name: card.displayName }), {
       duration: 5000,
       action: {
-        label: "撤销",
+        label: i18next.t("common.undo"),
+
         onClick: async () => {
           try {
             const current = await api<{ version: number; config: BusinessConfig }>("/api/config/export")

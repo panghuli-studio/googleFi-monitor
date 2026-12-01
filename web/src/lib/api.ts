@@ -1,3 +1,4 @@
+import i18next from "i18next"
 import useSWR from "swr"
 
 export type Role = "main" | "data_only"
@@ -156,9 +157,12 @@ export interface ScanResult {
 
 export class ApiError extends Error {
   fields?: Record<string, string>
-  constructor(message: string, fields?: Record<string, string>) {
+  /** HTTP status when known, so callers branch on it rather than on the (translated) message. */
+  status?: number
+  constructor(message: string, fields?: Record<string, string>, status?: number) {
     super(message)
     this.fields = fields
+    this.status = status
   }
 }
 
@@ -182,7 +186,8 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `请求失败（HTTP ${res.status}）`, (data as { fields?: Record<string, string> }).fields)
+  if (!res.ok) throw new ApiError((data as { error?: string }).error ?? i18next.t("api.httpError", { status: res.status }), (data as { fields?: Record<string, string> }).fields, res.status)
+
   return data as T
 }
 
@@ -235,20 +240,24 @@ export async function saveConfig(s: AppState, mutate: (cfg: BusinessConfig) => v
 const SHANGHAI = "Asia/Shanghai"
 const FI_TZ = "America/Los_Angeles"
 
+/** The Intl locale for the interface language; time zones stay fixed whatever the language. */
+export const intlLocale = () => (i18next.language === "en" ? "en-US" : "zh-CN")
+
 export function fmtTime(sec: number | null | undefined) {
   if (!sec) return "—"
-  return new Date(sec * 1000).toLocaleString("zh-CN", { timeZone: SHANGHAI, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+  return new Date(sec * 1000).toLocaleString(intlLocale(), { timeZone: SHANGHAI, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
 }
 
 export function fmtDay(sec: number) {
-  return new Date(sec * 1000).toLocaleDateString("zh-CN", { timeZone: FI_TZ, month: "long", day: "numeric" })
+  return new Date(sec * 1000).toLocaleDateString(intlLocale(), { timeZone: FI_TZ, month: "long", day: "numeric" })
 }
 
 export function fmtAgo(sec: number | null, now: number) {
-  if (!sec) return "从未"
+  if (!sec) return i18next.t("ago.never")
   const d = now - sec
-  if (d < 60) return "刚刚"
-  if (d < 3600) return `${Math.floor(d / 60)} 分钟前`
-  if (d < 86400) return `${Math.floor(d / 3600)} 小时前`
-  return `${Math.floor(d / 86400)} 天前`
+  if (d < 60) return i18next.t("ago.now")
+  if (d < 3600) return i18next.t("ago.minutes", { count: Math.floor(d / 60) })
+  if (d < 86400) return i18next.t("ago.hours", { count: Math.floor(d / 3600) })
+  return i18next.t("ago.days", { count: Math.floor(d / 86400) })
 }
+

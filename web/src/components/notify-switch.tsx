@@ -13,8 +13,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { api, type AppState } from "@/lib/api"
+import { useTranslation } from "@/lib/i18n"
 
-const TITLE = { on: "开启通知", off: "关闭通知", settings: "通知设置" }
 
 /**
  * The notification switch, bot chip and dialogs shared by the extension and the self-hosted web page.
@@ -30,7 +30,9 @@ export function NotifySwitch({ state, refresh, telegramError, openRequest = 0, o
   canManage: boolean
   setEnabled: (enabled: boolean) => Promise<unknown>
 }) {
-  const [dialog, setDialog] = useState<keyof typeof TITLE | null>(null)
+  const { t } = useTranslation()
+  const [dialog, setDialog] = useState<"on" | "off" | "settings" | null>(null)
+
   const [token, setToken] = useState("")
   const [busy, setBusy] = useState(false)
   const main = state.contacts.find((contact) => contact.isMain)
@@ -63,14 +65,14 @@ export function NotifySwitch({ state, refresh, telegramError, openRequest = 0, o
   }
   const test = () =>
     void api("/api/telegram/test", { method: "POST", body: { contactKey: main?.key } }).then(
-      () => toast.success("测试消息已提交发送"),
+      () => toast.success(t("contacts.testQueued")),
       (error) => toast.error(error instanceof Error ? error.message : String(error)),
     )
   return (
     <div className="flex items-center gap-2">
       <Label className="flex items-center gap-2 text-[0.8125rem] font-normal">
-        <IconTip id={on ? "notify_on" : "notify_off"} label="通知" render={<Switch checked={on} onCheckedChange={() => setDialog(on ? "off" : "on")} />} />
-        通知
+        <IconTip id={on ? "notify_on" : "notify_off"} label={t("notify.label")} render={<Switch checked={on} onCheckedChange={() => setDialog(on ? "off" : "on")} />} />
+        {t("notify.label")}
       </Label>
       {on && (
         <IconTip
@@ -86,21 +88,21 @@ export function NotifySwitch({ state, refresh, telegramError, openRequest = 0, o
           }
         >
           <Send className="size-4" />
-          {state.telegram.botUsername ? `@${state.telegram.botUsername}` : "连接机器人"}
+          {state.telegram.botUsername ? `@${state.telegram.botUsername}` : t("notify.connectBot")}
         </IconTip>
       )}
       <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) close() }}>
         <DialogContent showCloseButton={dialog === "settings"} className="rounded-[20px] sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{TITLE[dialog ?? "on"]}</DialogTitle>
-            <DialogDescription className="sr-only">配置 Telegram 通知</DialogDescription>
+            <DialogTitle>{t(`notify.title.${dialog ?? "on"}`)}</DialogTitle>
+            <DialogDescription className="sr-only">{t("notify.description")}</DialogDescription>
           </DialogHeader>
           {dialog === "off" ? (
             <>
-              <p className="text-sm text-muted-foreground">不再发送任何 Telegram 提醒，联系人和设置都保留。</p>
+              <p className="text-sm text-muted-foreground">{t("notify.offBody")}</p>
               <DialogFooter>
-                <Button variant="outline" onClick={close}>取消</Button>
-                <Button disabled={!canManage || busy} onClick={() => void save()}>关闭通知</Button>
+                <Button variant="outline" onClick={close}>{t("common.cancel")}</Button>
+                <Button disabled={!canManage || busy} onClick={() => void save()}>{t("notify.turnOff")}</Button>
               </DialogFooter>
             </>
           ) : dialog === "settings" ? (
@@ -108,14 +110,15 @@ export function NotifySwitch({ state, refresh, telegramError, openRequest = 0, o
           ) : (
             <>
               <Field>
-                <FieldLabel htmlFor="bot-token">机器人 token</FieldLabel>
+                <FieldLabel htmlFor="bot-token">{t("telegram.token")}</FieldLabel>
                 <Input id="bot-token" type="password" placeholder="123456:ABC…" spellCheck={false} autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
-                <a className="text-sm text-primary underline" href="https://t.me/BotFather" target="_blank" rel="noreferrer">在 BotFather 创建 ↗</a>
+                <a className="text-sm text-primary underline" href="https://t.me/BotFather" target="_blank" rel="noreferrer">{t("notify.createInBotFather")} ↗</a>
               </Field>
-              <p className="text-sm text-muted-foreground">开启后，用量达到提醒阈值或限额时，通过这个机器人通知联系人。</p>
+              <p className="text-sm text-muted-foreground">{t("notify.cost")}</p>
               <DialogFooter>
-                <Button variant="outline" onClick={close}>取消</Button>
-                <Button disabled={!canManage || busy || (!token.trim() && !state.telegram.configured)} onClick={() => void save()}>开启</Button>
+                <Button variant="outline" onClick={close}>{t("common.cancel")}</Button>
+                <Button disabled={!canManage || busy || (!token.trim() && !state.telegram.configured)} onClick={() => void save()}>{t("notify.turnOn")}</Button>
+
               </DialogFooter>
             </>
           )}

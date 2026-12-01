@@ -1,9 +1,10 @@
+import i18next from "i18next"
+
 import type { AccountView, AppState, CardView, ContactView } from "@/lib/api"
 
 export type Level = "ok" | "warn" | "bad"
 
 export const levelOf = (c: CardView): Level => (c.status === "action" ? "bad" : c.status === "warning" ? "warn" : "ok")
-export const LEVEL_TEXT: Record<Level, string> = { ok: "正常", warn: "接近限额", bad: "已达限额" }
 const SEVERITY: Record<Level, number> = { ok: 0, warn: 1, bad: 2 }
 
 /** Low usage alone is not "all clear": a broken login or an unread card has no usage level at all. */
@@ -21,7 +22,7 @@ export const bySeverity = (cards: CardView[]) =>
 export const accountName = (state: AppState, account: AccountView) => {
   if (account.name) return account.name
   const i = state.accounts.findIndex((a) => a.id === account.id)
-  return i <= 0 ? "我的 Fi" : `Fi 账号 ${i + 1}`
+  return i <= 0 ? i18next.t("account.defaultFirst") : i18next.t("account.defaultOther", { n: i + 1 })
 }
 
 export const accountCards = (state: AppState, account: AccountView) => state.cards.filter((c) => c.accountId === account.id)

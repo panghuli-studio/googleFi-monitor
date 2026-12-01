@@ -8,9 +8,11 @@ import { UsageBar } from "@/components/usage-bar"
 import type { AccountView, CardView } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 import { cycleRange, daysLeft, periodUsage } from "@/lib/usage-view"
+import { useTranslation } from "@/lib/i18n"
 
 /** The cycle's used share of the account's plan size (or of its combined card limits when no plan is set); details in a tooltip (hover, focus, or a tap on touch screens). */
 export function AccountPeriodBar({ account, cards, now }: { account: AccountView; cards: CardView[]; now: number }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const touch = useRef(false)
   const trigger = useRef<HTMLDivElement>(null)
@@ -47,7 +49,7 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.min(Math.round(percent), 100)}
-          aria-label={`周期用量 ${formatGb(used)} / ${limit} GB，${Math.round(percent)}%，剩余 ${left} 天`}
+          aria-label={t("period.aria", { used: formatGb(used), limit, percent: Math.round(percent), count: left })}
           data-testid="period-bar"
           className="w-full cursor-default rounded-md py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:w-50"
           onPointerDown={(e) => { touch.current = e.pointerType === "touch" }}
@@ -62,7 +64,8 @@ export function AccountPeriodBar({ account, cards, now }: { account: AccountView
             {range}
             <span aria-hidden>·</span>
             <Hourglass className="size-3.5" aria-hidden />
-            {left} 天
+            {t("period.days", { count: left })}
+
           </span>
         </span>
       }

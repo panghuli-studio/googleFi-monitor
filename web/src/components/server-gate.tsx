@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { IconButton } from "@/components/icon-tip"
 import { LoginCard } from "@/components/login-card"
+import i18next from "i18next"
+import { useTranslation } from "@/lib/i18n"
 
 interface ServerAuth { authenticated: boolean }
 
@@ -19,7 +21,7 @@ const RETRY_SECONDS = 60
 async function loadAuth(): Promise<ServerAuth | null> {
   const response = await fetch("/auth/status", { credentials: "same-origin", signal: AbortSignal.timeout(15_000) })
   if (response.status === 404) return null
-  if (!response.ok) throw new Error("无法检查登录状态")
+  if (!response.ok) throw new Error(i18next.t("login.checkFailed"))
   return response.json()
 }
 
@@ -32,12 +34,13 @@ async function post(path: string, body: unknown) {
 }
 
 export function ServerGate({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation()
   const { data, error, mutate } = useServerAuth()
   if (data === null || data?.authenticated) return children
   return <main className="flex min-h-dvh flex-col items-center justify-center p-4">
     <LoginCard>
-      {error ? <><Notice>无法检查登录状态</Notice><Button variant="outline" size="lg" className="w-full" onClick={() => void mutate()}>重试</Button></>
-        : !data ? <div role="status"><Skeleton className="h-24 w-full" /><span className="sr-only">正在检查登录状态</span></div>
+      {error ? <><Notice>{t("login.checkFailed")}</Notice><Button variant="outline" size="lg" className="w-full" onClick={() => void mutate()}>{t("common.retry")}</Button></>
+        : !data ? <div role="status"><Skeleton className="h-24 w-full" /><span className="sr-only">{t("login.checking")}</span></div>
         : <SignInForm onDone={() => void mutate()} />}
     </LoginCard>
   </main>
@@ -56,6 +59,7 @@ function TextField({ id, label, error, ...props }: React.ComponentProps<typeof I
 }
 
 function SignInForm({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
   const [limited, setLimited] = useState(false)
   const [wrong, setWrong] = useState(false)
@@ -77,20 +81,21 @@ function SignInForm({ onDone }: { onDone: () => void }) {
       if (result.ok) return onDone()
       if (result.status === 429) setLimited(true)
       else if (result.status === 401) setWrong(true)
-      else setNotice(result.error ?? "登录失败")
-    } catch { setNotice("无法连接服务") }
+      else setNotice(result.error ?? t("login.failed"))
+    } catch { setNotice(t("page.unreachable")) }
     finally { setBusy(false) }
   }
   return <form className="grid gap-3" noValidate onSubmit={(e) => void submit(e)}>
-    {limited && <p role="alert" className="lmsg warn"><AlertTriangle aria-hidden className="size-4" />尝试次数过多，请 1 分钟后再试</p>}
+    {limited && <p role="alert" className="lmsg warn"><AlertTriangle aria-hidden className="size-4" />{t("login.limited")}</p>}
     {notice && <Notice>{notice}</Notice>}
-    <TextField id="password" label="管理员密码" type="password" autoComplete="current-password" error={wrong ? "密码错误" : undefined} />
-    <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || limited}>登录</Button>
-    <p className="text-sm text-muted-foreground">密码在部署时设定，忘记了请到服务器上查看。</p>
+    <TextField id="password" label={t("login.password")} type="password" autoComplete="current-password" error={wrong ? t("login.wrong") : undefined} />
+    <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || limited}>{t("login.submit")}</Button>
+    <p className="text-sm text-muted-foreground">{t("login.hint")}</p>
   </form>
 }
 
 export function ServerSignOut() {
+  const { t } = useTranslation()
   const { data } = useServerAuth()
   const [busy, setBusy] = useState(false)
   if (!data?.authenticated) return null
@@ -99,7 +104,8 @@ export function ServerSignOut() {
     try {
       if (!(await post("/api/auth/sign-out", {})).ok) throw new Error()
       location.reload()
-    } catch { toast.error("退出失败，请重试") }
+    } catch { toast.error(t("login.signOutFailed")) }
+
     finally { setBusy(false) }
   }
   return <IconButton tip="server_signout" size="icon" icon={<LogOut />} disabled={busy} onClick={() => void signOut()} />

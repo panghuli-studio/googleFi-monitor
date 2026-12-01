@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "cn"
 import { api, type AppState, type ContactView, type Invite } from "@/lib/api"
 import { accountName, connectedHandle, telegramIdOf, type GoTo } from "@/lib/usage-view"
+import { useTranslation } from "@/lib/i18n"
 
 async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> {
   try {
@@ -43,6 +44,7 @@ function cardRefs(state: AppState, contact: ContactView) {
 const UNVERIFIED_TIP: Record<string, "tg_manual" | "tg_name"> = { manual: "tg_manual", name: "tg_name" }
 
 export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh: () => void; goTo: GoTo }) {
+  const { t } = useTranslation()
   const [adding, setAdding] = useState(false)
   const [inviting, setInviting] = useState<string | null>(null)
   const [editing, setEditing] = useState<ContactView | null>(null)
@@ -59,18 +61,18 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
   }
   const test = async (c: ContactView) => {
     const result = await run(() => api<{ queued?: boolean }>("/api/telegram/test", { method: "POST", body: { contactKey: c.key } }))
-    if (result) toast.success(result.queued ? "测试消息已提交发送" : "测试消息已发送")
+    if (result) toast.success(result.queued ? t("contacts.testQueued") : t("contacts.testSent"))
   }
   const remove = async (c: ContactView) => { if (await run(() => api(`/api/contacts/${c.key}`, { method: "DELETE" }))) refresh() }
 
   return (
     <>
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col rounded-[20px] bg-card p-6 max-md:p-3" aria-label="联系人">
+        <section className="flex flex-col rounded-[20px] bg-card p-6 max-md:p-3" aria-label={t("nav.contacts")}>
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2">昵称</TableHead>
+                <TableHead className="h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2">{t("contacts.name")}</TableHead>
                 <TableHead className="h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2">Telegram</TableHead>
                 <TableHead className="hidden h-auto px-3 py-2 text-center text-[0.8125rem] text-muted-foreground md:table-cell"><IconTip id="th_sim"><CardSim className="size-4" /></IconTip></TableHead>
                 <TableHead className="h-auto w-px px-3 py-2 text-center text-[0.8125rem] text-muted-foreground max-md:px-2"><IconTip id="th_wrench"><Wrench className="size-4" /></IconTip></TableHead>
@@ -86,10 +88,10 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     <TableCell className="p-3 max-md:px-2"><span className="block max-w-36 truncate font-semibold">{c.name}</span></TableCell>
                     <TableCell className="p-3 max-md:px-2">
                       {c.connected ? (
-                        <IconTip id={source ? UNVERIFIED_TIP[source] : "tg_ok"} render={<Button type="button" variant="ghost" size="sm" className={cn("-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-medium hover:bg-transparent hover:underline", !note && "text-(--ok) hover:text-(--ok)")} aria-label={`${handle ? `@${handle}，` : ""}发测试消息给 ${c.name}`} onClick={() => void test(c)} />}>{handle ? `@${handle}` : "—"}</IconTip>
+                        <IconTip id={source ? UNVERIFIED_TIP[source] : "tg_ok"} render={<Button type="button" variant="ghost" size="sm" className={cn("-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-medium hover:bg-transparent hover:underline", !note && "text-(--ok) hover:text-(--ok)")} aria-label={`${handle ? `@${handle}${t("common.comma")}` : ""}${t("contacts.testLabel", { name: c.name })}`} onClick={() => void test(c)} />}>{handle ? `@${handle}` : "—"}</IconTip>
                       ) : (
                         <span className="inline-flex items-center gap-1">
-                          <IconTip id={c.isMain ? "tg_confirm_me" : c.invitePending ? "tg_reinvite" : "tg_invite"} render={<Button type="button" variant="ghost" size="sm" className="-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-normal hover:bg-transparent hover:underline" aria-label={`${c.telegramUsername ? `@${c.telegramUsername}，` : ""}${c.isMain ? "确认本人身份" : `邀请 ${c.name}`}`} disabled={inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))} />}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</IconTip>
+                          <IconTip id={c.isMain ? "tg_confirm_me" : c.invitePending ? "tg_reinvite" : "tg_invite"} render={<Button type="button" variant="ghost" size="sm" className="-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-normal hover:bg-transparent hover:underline" aria-label={`${c.telegramUsername ? `@${c.telegramUsername}${t("common.comma")}` : ""}${c.isMain ? t("contacts.confirmMe") : t("contacts.inviteLabel", { name: c.name })}`} disabled={inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))} />}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</IconTip>
                           {c.invitePending && (
                             <IconTip id="pend" className="text-(--warn)"><Hourglass className="size-4" /></IconTip>
                           )}
@@ -99,7 +101,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     <TableCell className="hidden p-3 md:table-cell">
                       <div className="flex flex-col items-center gap-0.5">
                         {cardRefs(state, c).map((r) => (
-                          <Button key={r.id} type="button" variant="ghost" size="sm" className="h-auto max-w-56 min-w-0 gap-1.5 rounded-md px-1 py-0.5 font-normal text-muted-foreground hover:bg-transparent hover:text-(--brand-text) hover:underline" aria-label={`查看 ${r.label}`} title={r.label} onClick={() => goTo("overview", { cardId: r.id })}>
+                          <Button key={r.id} type="button" variant="ghost" size="sm" className="h-auto max-w-56 min-w-0 gap-1.5 rounded-md px-1 py-0.5 font-normal text-muted-foreground hover:bg-transparent hover:text-(--brand-text) hover:underline" aria-label={t("contacts.viewCard", { name: r.label })} title={r.label} onClick={() => goTo("overview", { cardId: r.id })}>
                             {manyAccounts && <span title={r.accountTitle} aria-hidden className="text-[0.625rem] leading-none" style={{ color: `var(--acct-${(r.accountIndex % 5) + 1})` }}>●</span>}
                             <span className="truncate">{r.name}</span>
                           </Button>
@@ -108,10 +110,10 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     </TableCell>
                     <TableCell className="w-px p-3 max-md:px-2">
                       <div className="flex items-center justify-end">
-                        <IconButton label={`编辑 ${c.name}`} tip="edit" icon={<Pencil className="size-[18px]" />} onClick={() => setEditing(c)} />
+                        <IconButton label={t("common.editName", { name: c.name })} tip="edit" icon={<Pencil className="size-[18px]" />} onClick={() => setEditing(c)} />
                         {c.isMain
-                          ? <IconButton label={`删除 ${c.name}（主卡联系人，先给主卡换联系人）`} tip="del_main" icon={<Trash2 className="size-[18px]" />} disabled />
-                          : <IconButton label={`删除 ${c.name}`} tip="del" icon={<Trash2 className="size-[18px]" />} danger onClick={() => void remove(c)} />}
+                          ? <IconButton label={t("contacts.deleteMain", { name: c.name })} tip="del_main" icon={<Trash2 className="size-[18px]" />} disabled />
+                          : <IconButton label={t("common.deleteName", { name: c.name })} tip="del" icon={<Trash2 className="size-[18px]" />} danger onClick={() => void remove(c)} />}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -121,7 +123,8 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
           </Table>
           {listed.length === 0 && <div className="flex justify-center px-4 py-12 text-muted-foreground"><IconTip id="empty_contacts"><User className="size-10" /></IconTip></div>}
           <div data-testid="add-row" className="flex justify-end border-t px-3 pt-2 max-md:px-2">
-            <IconButton outline label="添加联系人" tip="add_contact" icon={<Plus className="size-[18px]" />} onClick={() => setAdding(true)} />
+            <IconButton outline label={t("contacts.add")}
+ tip="add_contact" icon={<Plus className="size-[18px]" />} onClick={() => setAdding(true)} />
           </div>
         </section>
         <AddContactDialog open={adding} onOpenChange={setAdding} state={state} onSaved={(inv) => { refresh(); setInvite(inv) }} />
@@ -147,6 +150,7 @@ function AddContactDialog({ open, onOpenChange, state, onSaved }: {
 }
 
 function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => void; onSaved: (invite: PendingInvite | null) => void }) {
+  const { t } = useTranslation()
   const [name, setName] = useState("")
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -165,13 +169,13 @@ function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => 
 
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
-      <DialogHeader><DialogTitle>添加联系人</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>{t("contacts.add")}</DialogTitle></DialogHeader>
       <Field>
-        <FieldLabel htmlFor="contact-name">昵称</FieldLabel>
+        <FieldLabel htmlFor="contact-name">{t("contacts.name")}</FieldLabel>
         <Input id="contact-name" required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-        <legend className="p-0 text-[0.8125rem] text-muted-foreground">负责的卡</legend>
+        <legend className="p-0 text-[0.8125rem] text-muted-foreground">{t("contacts.cards")}</legend>
         <div className="flex flex-col rounded-[14px] border">
           {dataCards.map((c) => (
             <Label key={c.id} className="flex items-center gap-3 border-t px-4 py-3 first:border-t-0">
@@ -182,12 +186,12 @@ function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => 
               </span>
             </Label>
           ))}
-          {dataCards.length === 0 && <p className="px-4 py-3 text-[0.8125rem] text-muted-foreground">没有副卡</p>}
+          {dataCards.length === 0 && <p className="px-4 py-3 text-[0.8125rem] text-muted-foreground">{t("contacts.noDataSims")}</p>}
         </div>
       </fieldset>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>取消</Button>
-        <Button type="submit" disabled={busy || !name.trim()}>添加并生成邀请链接</Button>
+        <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
+        <Button type="submit" disabled={busy || !name.trim()}>{t("contacts.addSubmit")}</Button>
       </DialogFooter>
     </form>
   )
@@ -199,6 +203,7 @@ type PendingInvite = { name: string; link: string; username: string | null }
 const chatDraftUrl = (username: string, text: string) => `https://t.me/${username}?text=${encodeURIComponent(text)}`
 
 function InviteDialog({ invite, onClose }: { invite: PendingInvite | null; onClose: () => void }) {
+  const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     if (!invite) return
@@ -206,7 +211,7 @@ function InviteDialog({ invite, onClose }: { invite: PendingInvite | null; onClo
       await navigator.clipboard.writeText(invite.link)
       setCopied(true)
     } catch {
-      toast.error("无法复制，请手动选中链接")
+      toast.error(t("contacts.copyFailed"))
     }
   }
   return (
@@ -214,13 +219,14 @@ function InviteDialog({ invite, onClose }: { invite: PendingInvite | null; onClo
       <DialogContent>
         {invite && (
           <div className="flex flex-col gap-4">
-            <DialogHeader><DialogTitle>邀请 {invite.name}</DialogTitle></DialogHeader>
-            <p className="text-muted-foreground">把链接发给对方，对方点「开始」后自动接通。24 小时内有效，仅限一次。</p>
+            <DialogHeader><DialogTitle>{t("contacts.inviteLabel", { name: invite.name })}</DialogTitle></DialogHeader>
+            <p className="text-muted-foreground">{t("contacts.inviteBody")}</p>
             <div className="flex items-center gap-3">
-              <Input readOnly value={invite.link} aria-label="邀请链接" className="grow" onFocus={(e) => e.currentTarget.select()} />
+              <Input readOnly value={invite.link} aria-label={t("contacts.inviteLink")} className="grow" onFocus={(e) => e.currentTarget.select()} />
               {invite.username
-                ? <IconButton outline label={`在 Telegram 里发给 @${invite.username}`} tip="send_invite" icon={<Send className="size-[18px]" />} onClick={() => { window.open(chatDraftUrl(invite.username!, invite.link), "_blank", "noopener,noreferrer"); onClose() }} />
-                : <IconButton outline label="复制" tip={copied ? "copied" : "copy"} icon={copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />} onClick={() => void copy()} />}
+                ? <IconButton outline label={t("contacts.sendInTelegram", { username: invite.username })} tip="send_invite" icon={<Send className="size-[18px]" />} onClick={() => { window.open(chatDraftUrl(invite.username!, invite.link), "_blank", "noopener,noreferrer"); onClose() }} />
+                : <IconButton outline label={t("common.copy")}
+ tip={copied ? "copied" : "copy"} icon={copied ? <Check className="size-[18px]" /> : <Copy className="size-[18px]" />} onClick={() => void copy()} />}
             </div>
           </div>
         )}

@@ -21,17 +21,14 @@ import { ScanDialog } from "@/components/scan-dialog"
 import { api, useAppState, type AppState, type ScanResult } from "@/lib/api"
 import type { CardFocus, GoTo } from "@/lib/usage-view"
 import { LanguageControl } from "@/components/language-menu"
+import { useTranslation } from "@/lib/i18n"
+
 import { Appearance } from "./appearance"
 import { useHashTab } from "./hash-tab"
 
 const LOAD_TIMEOUT_MS = 15_000
 
-const sections = [
-  { id: "overview", title: "概览" },
-  { id: "contacts", title: "联系人" },
-  { id: "events", title: "提醒记录" },
-  { id: "faq", title: "常见问题" },
-]
+const sections = [{ id: "overview" }, { id: "contacts" }, { id: "events" }, { id: "faq" }] as const
 
 /** The dot on a nav item: Google login expired or a card unavailable (overview). */
 const needsAttention = (id: string, state: AppState) =>
@@ -46,6 +43,8 @@ export default function Page() {
 }
 
 function Dashboard() {
+  // Subscribing here re-renders the whole page when the language changes.
+  const { t } = useTranslation()
   const { data: state, error, mutate } = useAppState()
   const [tab, selectTab] = useHashTab()
   const [focus, setFocus] = useState<CardFocus | null>(null)
@@ -93,8 +92,8 @@ function Dashboard() {
   const collect = async () => {
     try {
       const r = await api<{ ok: boolean; error?: string; cards?: number }>("/api/collect", { method: "POST" })
-      if (r.ok) toast.success(`采集完成，读到 ${r.cards} 张卡`)
-      else toast.error(`采集失败：${r.error}`)
+      if (r.ok) toast.success(t("toast.collected", { count: r.cards ?? 0 }))
+      else toast.error(t("toast.collectFailed", { error: r.error }))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
@@ -105,7 +104,7 @@ function Dashboard() {
   const visible = sections.filter((s) => s.id !== "contacts" || !state || state.telegram.enabled)
   const pairId = /^\/pair\?id=([a-f0-9]{48})$/.exec(tab)?.[1]
   const current = visible.find((s) => s.id === tab) ?? visible[0]
-  const failure = error ? error.message : stalled ? "加载超时" : null
+  const failure = error ? error.message : stalled ? t("page.loadTimeout") : null
 
   return (
     <>
@@ -124,29 +123,29 @@ function Dashboard() {
       </header>
       <Tabs orientation="vertical" value={pairId ? "" : current.id} onValueChange={(value) => selectTab(String(value))} className="options-layout">
         <aside className="options-aside">
-          <TabsList aria-label="监控设置导航" className="options-nav">
-            {visible.map(({ id, title }) => <TabsTrigger key={id} value={id}>{title}{state && needsAttention(id, state) && <span role="img" aria-label="需要处理" className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
+          <TabsList aria-label={t("nav.label")} className="options-nav">
+            {visible.map(({ id }) => <TabsTrigger key={id} value={id}>{t(`nav.${id}`)}{state && needsAttention(id, state) && <span role="img" aria-label={t("nav.attention")} className="ml-auto size-2 rounded-full bg-(--bad)" />}</TabsTrigger>)}
           </TabsList>
         </aside>
         <main className="options-content">
           {state && state.telegram.enabled && !state.telegram.configured && state.pendingNotifications > 0 && (
             <Alert className="mb-6">
-              <AlertTitle>有 {state.pendingNotifications} 条通知待发送</AlertTitle>
-              <AlertDescription>还没有填写 Telegram bot token，通知会一直保留到填写后再发送。</AlertDescription>
+              <AlertTitle>{t("page.pending.title", { count: state.pendingNotifications })}</AlertTitle>
+              <AlertDescription>{t("page.pending.body")}</AlertDescription>
             </Alert>
           )}
-          {!pairId && <h1 className="sr-only">{current.title}</h1>}
+          {!pairId && <h1 className="sr-only">{t(`nav.${current.id}`)}</h1>}
           {pairId ? (
             <PairPage key={pairId} id={pairId} />
           ) : !state ? (
             <div role="status">
               {failure ? (
                 <Alert variant="destructive">
-                  <AlertTitle>无法连接服务</AlertTitle>
-                  <AlertDescription>{failure}<Button variant="outline" onClick={retry}>重试</Button></AlertDescription>
+                  <AlertTitle>{t("page.unreachable")}</AlertTitle>
+                  <AlertDescription>{failure}<Button variant="outline" onClick={retry}>{t("common.retry")}</Button></AlertDescription>
                 </Alert>
               ) : (
-                <><Skeleton className="mb-4 h-28 w-full" /><Skeleton className="h-64 w-full" /><span className="sr-only">正在加载</span></>
+                <><Skeleton className="mb-4 h-28 w-full" /><Skeleton className="h-64 w-full" /><span className="sr-only">{t("common.loading")}</span></>
               )}
             </div>
           ) : (

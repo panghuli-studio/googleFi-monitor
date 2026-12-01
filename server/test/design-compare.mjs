@@ -100,7 +100,7 @@ const SCREENS = [
 ];
 
 const launch = (dir) => chromium.launchPersistentContext(dir, {
-  channel: "chromium", headless: true, reducedMotion: "reduce",
+  locale: "zh-CN", channel: "chromium", headless: true, reducedMotion: "reduce",
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
 

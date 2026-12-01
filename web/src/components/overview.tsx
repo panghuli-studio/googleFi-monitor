@@ -19,7 +19,8 @@ import { UsageBar } from "@/components/usage-bar"
 import { cn } from "cn"
 import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
-import { accountName, bySeverity, listedCards, cardsWithoutContact, LEVEL_TEXT, levelOf, type CardFocus, type GoTo, isAllClear } from "@/lib/usage-view"
+import { accountName, bySeverity, listedCards, cardsWithoutContact, levelOf, type CardFocus, type GoTo, isAllClear } from "@/lib/usage-view"
+import { useTranslation } from "@/lib/i18n"
 
 const CHIP: Record<string, string> = {
   ok: "bg-(--ok-bg) text-(--ok)",
@@ -37,6 +38,7 @@ function Chip({ tone, title, children }: { tone: keyof typeof CHIP; title?: stri
 }
 
 function ContactSelect({ state, card, refresh }: { state: AppState; card: CardView; refresh: () => void }) {
+  const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
   const [chosen, setChosen] = useState<{ value: string; from: string | null } | null>(null)
   const isMain = card.role === "main"
@@ -44,7 +46,7 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
   const items = [...state.contacts]
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
     .map((c) => ({ value: c.key, label: c.name, disabled: isMain && !c.connected && c.key !== card.contact }))
-  if (!isMain) items.push({ value: "", label: "未知", disabled: false })
+  if (!isMain) items.push({ value: "", label: t("card.noContact"), disabled: false })
   // Keep the chosen value after saving until a refresh brings the new card.contact, so the old one does not flash back.
   const value = chosen && chosen.from === card.contact ? chosen.value : card.contact ?? ""
   const change = async (v: string | null) => {
@@ -66,11 +68,11 @@ function ContactSelect({ state, card, refresh }: { state: AppState; card: CardVi
   }
   return (
     <Select items={items} value={value} disabled={saving} onValueChange={(v) => void change(v)}>
-      <SelectTrigger size="sm" aria-label={`联系人 ${card.displayName}`} aria-busy={saving} className={cn(value === "" && "border-(--warn) bg-(--warn-bg) text-(--warn)")}>
+      <SelectTrigger size="sm" aria-label={t("overview.contactFor", { name: card.displayName })} aria-busy={saving} className={cn(value === "" && "border-(--warn) bg-(--warn-bg) text-(--warn)")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {items.map((c) => <SelectItem key={c.value} value={c.value} disabled={c.disabled} title={c.disabled ? "需先接通 Telegram" : undefined} className="data-disabled:pointer-events-auto">{c.label}</SelectItem>)}
+        {items.map((c) => <SelectItem key={c.value} value={c.value} disabled={c.disabled} title={c.disabled ? t("overview.needTelegram") : undefined} className="data-disabled:pointer-events-auto">{c.label}</SelectItem>)}
       </SelectContent>
     </Select>
   )
@@ -98,6 +100,7 @@ export function Overview({ state, goTo, focus, collect, refresh, addAccount, too
   /** Replaces the sign-in button of the empty page. */
   empty?: React.ReactNode
 }) {
+  const { t } = useTranslation()
   const [edit, setEdit] = useState<CardView | null>(null)
   const [chartAccount, setChartAccount] = useState<string | null>(null)
   const accounts = state.accounts
@@ -114,17 +117,17 @@ export function Overview({ state, goTo, focus, collect, refresh, addAccount, too
         <div key={i.key} role="alert" className="flex items-center gap-2 rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem]">
           <span aria-hidden className="text-(--bad)">!</span>
           <span className="grow"><b>{i.title}</b> · {i.detail}</span>
-          {signIn && i.type === "login" && <Button size="sm" className="shrink-0" onClick={signIn}>重新登录</Button>}
+          {signIn && i.type === "login" && <Button size="sm" className="shrink-0" onClick={signIn}>{t("account.relogin")}</Button>}
         </div>
       ))}
       {(worst || allClear || noContact.length > 0) && (
-        <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-6" aria-label="状态">
-          {worst && <Chip tone={levelOf(worst)}>▲ {worst.displayName} 已用 {Math.round(worst.percent ?? 0)}%，{LEVEL_TEXT[levelOf(worst)]}</Chip>}
-          {!worst && allClear && <Chip tone="ok">✓ 一切正常</Chip>}
+        <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-6" aria-label={t("overview.status")}>
+          {worst && <Chip tone={levelOf(worst)}>▲ {t(`overview.worst.${levelOf(worst) === "bad" ? "bad" : "warn"}`, { name: worst.displayName, percent: Math.round(worst.percent ?? 0) })}</Chip>}
+          {!worst && allClear && <Chip tone="ok">✓ {t("overview.allClear")}</Chip>}
           {noContact.length > 0 && (
             <Chip tone="warn">
-              <IconTip id="no_contact" label={null} render={<span tabIndex={0} />}>{noContact.length} 张卡联系人未知</IconTip>
-              <IconButton tip="go_add" label="去添加" size="icon-xs" className="size-5 text-(--brand-text)" icon={<Plus />} onClick={() => goTo("contacts")} />
+              <IconTip id="no_contact" label={null} render={<span tabIndex={0} />}>{t("overview.noContact", { count: noContact.length })}</IconTip>
+              <IconButton tip="go_add" label={t("overview.goAdd")} size="icon-xs" className="size-5 text-(--brand-text)" icon={<Plus />} onClick={() => goTo("contacts")} />
             </Chip>
           )}
         </section>
@@ -132,8 +135,8 @@ export function Overview({ state, goTo, focus, collect, refresh, addAccount, too
 
       {accounts.length === 0 && (
         <section className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-4 py-12 text-center">
-          <h2 className="text-lg font-semibold">还没有用量数据</h2>
-          {empty !== undefined ? empty : signIn && <Button onClick={signIn}>登录 Google Fi</Button>}
+          <h2 className="text-lg font-semibold">{t("overview.empty")}</h2>
+          {empty !== undefined ? empty : signIn && <Button onClick={signIn}>{t("overview.signIn")}</Button>}
         </section>
       )}
 
@@ -158,6 +161,7 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
   relogin: () => void
   rescan: () => void
 }) {
+  const { t } = useTranslation()
   const [expanded, setExpanded] = useState(true)
   const tableId = useId()
   const cards = listedCards(state, account)
@@ -198,7 +202,7 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
             {bySeverity(cards).map((c) => (
               <tr key={c.id} id={`card-${c.id}`} data-focused={flashed === c.id || undefined} className="border-b last:border-b-0 data-focused:bg-secondary max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-2 max-md:px-1 max-md:py-3">
                 <td className="min-w-0 whitespace-nowrap p-3 font-semibold max-md:col-start-1 max-md:row-start-1 max-md:p-0">
-                  <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={`编辑 ${c.displayName}`} onClick={() => onEdit(c)}>
+                  <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={t("common.editName", { name: c.displayName })} onClick={() => onEdit(c)}>
                     <CardName card={c} index={state.cards.indexOf(c)} />
                   </button>
                   {c.status === "unavailable" && <IconTip id="unavail" className="ml-2 align-middle text-(--warn)"><TriangleAlert className="size-[18px]" /></IconTip>}
@@ -209,7 +213,8 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
                     <span className="whitespace-nowrap">{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span>
                     <span className="whitespace-nowrap text-muted-foreground">{c.percent === null ? "" : `${Math.round(c.percent)}%`}</span>
                   </div>
-                  <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={`${c.displayName}（${c.warningPercent}% 时提醒）`} />
+                  <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={t("card.barLabel", { name: c.displayName, percent: c.warningPercent })}
+ />
                   {c.status === "unavailable" && c.statusReason && <p className="mt-1 text-xs text-muted-foreground">{c.statusReason}</p>}
                 </td>
                 {state.telegram.enabled && (

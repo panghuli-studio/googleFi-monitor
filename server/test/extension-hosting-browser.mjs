@@ -31,7 +31,7 @@ const profile = await mkdtemp(join(tmpdir(), "fi-hosting-browser-"));
 const output = resolve(".scratch/hosting");
 await mkdir(output, { recursive: true });
 const extension = resolve("extension/dist/chrome-mv3");
-const launch = () => chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, reducedMotion: "reduce", args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
+const launch = () => chromium.launchPersistentContext(profile, { locale: "zh-CN", channel: "chromium", headless: true, reducedMotion: "reduce", args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
 let renderedState;
 let context = await launch();
 try {
@@ -188,7 +188,7 @@ const staticServer = createServer(async (req, res) => {
 await new Promise((resolve) => staticServer.listen(0, "127.0.0.1", resolve));
 const second = await firefox.launch({ headless: true });
 try {
-  const firefoxContext = await second.newContext({ reducedMotion: "reduce" });
+  const firefoxContext = await second.newContext({ locale: "zh-CN", reducedMotion: "reduce" });
   const page = await firefoxContext.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

@@ -51,7 +51,7 @@ const browser = await chromium.launch({ channel: "chromium", headless: true });
 const output = resolve(".scratch/shell-hosting");
 await mkdir(output, { recursive: true });
 const open = async (colorScheme, viewport = { width: 1280, height: 900 }) => {
-  const context = await browser.newContext({ viewport, colorScheme, reducedMotion: "reduce" });
+  const context = await browser.newContext({ locale: "zh-CN", viewport, colorScheme, reducedMotion: "reduce" });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   await page.route("**/*", (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
