@@ -129,3 +129,27 @@ test("bot replies follow the saved language", () => {
   assert.equal(handleMessage(db, "1002", "/disconnect x"), "You can't use /disconnect.");
   assert.match(handleMessage(db, "1001", "/help"), /^Commands:\n\/usage show usage of all SIMs/);
 });
+
+test("API errors the pages show follow the saved language", async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createApp } = await import("../src/api.ts");
+  const { createMetrics } = await import("../src/metrics.ts");
+  const { Service } = await import("../src/service.ts");
+  const db = configuredDb();
+  const svc = new Service({ db, dataDir: mkdtempSync(join(tmpdir(), "gf-i18n-")), fetcher: fakeFetcher([withUsage({})]), sender: { send: async () => {} } });
+  try {
+    const app = createApp(svc, svc.login, createMetrics(db), "/nonexistent");
+    const call = async (method: string, path: string, body?: unknown) =>
+      (await (await app.request(path, { method, headers: { "content-type": "application/json", host: "gf.local" }, body: body === undefined ? undefined : JSON.stringify(body) })).json()) as { error?: string };
+    assert.equal((await call("PUT", "/api/notify", {})).error, "enabled 必须是布尔值");
+    assert.equal((await call("PUT", "/api/accounts/nope", {})).error, "账号不存在");
+    language(db, "en");
+    assert.equal((await call("PUT", "/api/notify", {})).error, "enabled must be a boolean");
+    assert.equal((await call("PUT", "/api/accounts/nope", {})).error, "Account doesn't exist");
+    assert.equal((await call("POST", "/api/contacts", { name: " ", cardIds: [] })).error, "Name can't be empty");
+  } finally {
+    svc.stop();
+  }
+});
