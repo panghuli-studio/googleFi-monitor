@@ -121,6 +121,10 @@ To reach it from other machines, put it behind HTTPS (reverse proxy or tunnel, w
 
 Bug reports and ideas go through the [issue forms](https://github.com/panghuli-studio/googleFi-monitor/issues/new/choose). Never include cookies, passwords, bot tokens, phone numbers or SIM identifiers. Report vulnerabilities privately through [GitHub security advisories](https://github.com/panghuli-studio/googleFi-monitor/security/advisories/new).
 
+## Support
+
+The extension is free and every feature is available to everyone. If it saves you a surprise overage, you can [buy me a coffee on Ko-fi](https://ko-fi.com/phenix3443).
+
 ## License
 
 [PolyForm Noncommercial License 1.0.0](LICENSE): free for noncommercial use, keeping the license and the `Required Notice` line; commercial use needs separate permission. Not an OSI-approved open source license.
