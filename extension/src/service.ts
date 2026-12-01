@@ -1,5 +1,6 @@
 import { RealFiClient, type FiCardActionClient } from "../../server/src/card-actions.ts";
 import { Mutex } from "async-mutex";
+import { GrammyError } from "grammy";
 import type { ApiService } from "../../server/src/api-core.ts";
 import { collectAccount, collectRound, type PageFetcher } from "../../server/src/collector.ts";
 import { closeIncident, eventText, openIncident, reevaluateAll } from "../../server/src/events.ts";
@@ -24,6 +25,27 @@ export interface MonitorHost {
   openFi(authuser: number): Promise<void>;
   /** Shows a desktop notification; `id` makes repeats replace each other. */
   notify?(id: string, title: string, message: string): Promise<void>;
+  /**
+   * Resets the service worker idle timer. A host that provides it gets a continuous Telegram long poll; without it a
+   * worker could be stopped mid-request, so replies wait for the `monitor:telegram` alarm.
+   */
+  keepAlive?(): Promise<void>;
+}
+
+/** Below Chrome's 30 s idle and fetch-response limits for extension service workers. */
+export const TELEGRAM_LONG_POLL_SECONDS = 25;
+const KEEP_ALIVE_MS = 20_000;
+/** An empty poll that returns sooner than this (a proxy or a server ignoring `timeout`) must not become a tight loop. */
+const MIN_POLL_GAP_MS = 1_000;
+const MAX_BACKOFF_SECONDS = 300;
+
+function pause(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    const done = () => { clearTimeout(timer); signal.removeEventListener("abort", done); resolve(); };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done);
+  });
 }
 
 const browserState = { cookies: [], origins: [] };
@@ -93,7 +115,7 @@ export class BrowserMonitor implements ApiService {
       return { cards: parsed.cards.length, collectionOk: result.ok };
     });
     await this.schedule();
-    void this.telegramTask(() => this.telegram.sync());
+    void this.telegramTask(async () => { await this.telegram.sync(); });
     return { ok: true, ...verified };
   }
 
@@ -153,10 +175,83 @@ export class BrowserMonitor implements ApiService {
       for (const name of previous) if (!names.includes(name)) await this.host.clearAlarm(name);
       setSetting(this.db, "browser_collect_alarms", JSON.stringify(names));
       await this.host.alarm("monitor:maintenance", 0.5);
-      if (this.localActive() && telegramEnabled(this.db) && this.telegram.state().configured) await this.host.alarm("monitor:telegram", 0.5);
-      else await this.host.clearAlarm("monitor:telegram");
+      if (this.telegramWanted()) {
+        await this.host.alarm("monitor:telegram", 0.5);
+        this.startTelegramLoop();
+      } else {
+        await this.host.clearAlarm("monitor:telegram");
+        this.stopTelegramLoop();
+      }
       await this.host.persist();
     });
+  }
+
+  private telegramWanted() { return this.localActive() && telegramEnabled(this.db) && this.telegram.state().configured; }
+
+  private telegramLoop: { stop: AbortController; wake: () => void } | null = null;
+
+  /** True while the continuous poll runs; tests and the toolbar read it, nothing persists it. */
+  telegramPolling() { return this.telegramLoop !== null; }
+
+  private startTelegramLoop() {
+    if (this.telegramLoop || !this.host.keepAlive || !this.telegramWanted()) return;
+    const loop = { stop: new AbortController(), wake: () => {} };
+    this.telegramLoop = loop;
+    void this.runTelegramLoop(loop).finally(() => { if (this.telegramLoop === loop) this.telegramLoop = null; });
+  }
+
+  private stopTelegramLoop() {
+    this.telegramLoop?.stop.abort();
+    this.telegramLoop = null;
+  }
+
+  private backoff(): { failures: number; until: number } {
+    return JSON.parse(getSetting(this.db, "telegram_backoff") ?? '{"failures":0,"until":0}') as { failures: number; until: number };
+  }
+
+  /** The loop resumes from the persisted backoff after the worker restarts, so an outage is not retried every 30 s. */
+  private async recordTelegramResult(error?: unknown) {
+    if (error === undefined) {
+      if (getSetting(this.db, "telegram_backoff") === null && getSetting(this.db, "telegram_error") === null) return;
+      setSetting(this.db, "telegram_backoff", null);
+      setSetting(this.db, "telegram_error", null);
+    } else {
+      const failures = this.backoff().failures + 1;
+      const retryAfter = error instanceof GrammyError ? error.parameters.retry_after ?? 0 : 0;
+      const delay = Math.max(retryAfter, Math.min(2 ** failures, MAX_BACKOFF_SECONDS));
+      setSetting(this.db, "telegram_backoff", JSON.stringify({ failures, until: Date.now() + delay * 1000 }));
+      setSetting(this.db, "telegram_error", telegramErrorText(error, languageOf(this.db)));
+    }
+    await this.host.persist();
+  }
+
+  private async runTelegramLoop(loop: { stop: AbortController; wake: () => void }) {
+    const signal = loop.stop.signal;
+    const keepAlive = setInterval(() => { void this.host.keepAlive?.().catch(() => undefined); }, KEEP_ALIVE_MS);
+    try {
+      while (!signal.aborted && this.telegramWanted()) {
+        const wait = this.backoff().until - Date.now();
+        if (wait > 0) {
+          const woken = new AbortController();
+          loop.wake = () => woken.abort();
+          await pause(wait, AbortSignal.any([signal, woken.signal]));
+          continue;
+        }
+        const started = Date.now();
+        let received: number;
+        try {
+          received = await this.telegram.sync({ wait: TELEGRAM_LONG_POLL_SECONDS, signal });
+        } catch (error) {
+          if (signal.aborted) return;
+          await this.recordTelegramResult(error);
+          continue;
+        }
+        await this.recordTelegramResult();
+        if (!received) await pause(MIN_POLL_GAP_MS - (Date.now() - started), signal);
+      }
+    } finally {
+      clearInterval(keepAlive);
+    }
   }
 
   async flush() {
@@ -188,11 +283,31 @@ export class BrowserMonitor implements ApiService {
     }
   }
 
-  async tokenChanged() { await this.schedule(); }
+  async tokenChanged() {
+    if (getSetting(this.db, "telegram_backoff") !== null) {
+      setSetting(this.db, "telegram_backoff", null);
+      await this.host.persist();
+    }
+    // A poll still held with the previous token would make the new one wait for its timeout.
+    this.stopTelegramLoop();
+    await this.schedule();
+  }
 
+  /** An explicit poll: it runs even during a backoff, and a success ends the backoff at once. */
   async pollNow() {
     if (!this.localActive()) return;
-    await this.telegramTask(() => this.telegram.sync(), true);
+    await this.telegramTask(async () => { await this.telegram.sync(); }, true);
+    if (getSetting(this.db, "telegram_backoff") !== null) {
+      setSetting(this.db, "telegram_backoff", null);
+      this.telegramLoop?.wake();
+    }
+    await this.schedule();
+    await this.flush();
+  }
+
+  /** The `monitor:telegram` alarm: restarts a long poll lost with a stopped worker, or polls once on a host without one. */
+  async telegramAlarm() {
+    if (!this.host.keepAlive) return this.pollNow();
     await this.schedule();
     await this.flush();
   }
@@ -202,8 +317,9 @@ export class BrowserMonitor implements ApiService {
   /** Every state poll asks for this, so overlapping calls share one request: queued 15 s timeouts would pile up. */
   async syncTelegram() {
     if (this.hosting.enabled()) return;
+    if (this.host.keepAlive) return this.startTelegramLoop();
     this.telegramSyncing ??= (async () => {
-      await this.telegramTask(() => this.telegram.sync());
+      await this.telegramTask(async () => { await this.telegram.sync(); });
       await this.schedule();
     })().finally(() => { this.telegramSyncing = null; });
     return this.telegramSyncing;

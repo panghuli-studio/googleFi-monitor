@@ -28,14 +28,15 @@ export class DirectTelegram implements TelegramBridge {
   private readonly persist: () => Promise<void>;
   private readonly active: () => boolean;
   private readonly lock: Mutex;
-  private readonly api: (token: string) => Api;
+  private readonly polling = new Mutex();
+  private readonly api: (token: string, timeoutSeconds?: number) => Api;
 
   constructor(db: DB, persist: () => Promise<void>, active: () => boolean, lock: Mutex, request?: typeof fetch) {
     this.db = db;
     this.persist = persist;
     this.active = active;
     this.lock = lock;
-    this.api = (token) => new Api(token, { timeoutSeconds: 15, ...(request ? { fetch: request } : {}) });
+    this.api = (token, timeoutSeconds = 15) => new Api(token, { timeoutSeconds, ...(request ? { fetch: request } : {}) });
     this.sender = { send: async (token, chatId, text) => {
       if (!this.active() || !telegramEnabled(db)) throw new DeliveryError("cancelled", tr(db, "extension.localStopped"));
       if (!token || token !== getSetting(db, "telegram_token")) throw new DeliveryError("cancelled", tr(db, "extension.botChanged"));
@@ -86,33 +87,43 @@ export class DirectTelegram implements TelegramBridge {
 
   private token() { return this.active() && telegramEnabled(this.db) ? getSetting(this.db, "telegram_token") : null; }
 
-  async sync() {
-    await this.lock.runExclusive(async () => {
+  /**
+   * `wait` is the long-poll timeout in seconds. A call without it never queues behind a running poll: Telegram allows
+   * one getUpdates consumer per token, and the running poll delivers the same updates.
+   * The poll itself runs outside the monitor lock so a held request never blocks collection.
+   */
+  async sync({ wait = 0, signal }: { wait?: number; signal?: AbortSignal } = {}): Promise<number> {
+    if (!wait && this.polling.isLocked()) return 0;
+    return this.polling.runExclusive(async () => {
       const token = this.token();
-      if (!token) return;
-      const api = this.api(token);
-      const updates = await api.getUpdates({ offset: Number(getSetting(this.db, "telegram_offset") ?? 0), timeout: 0, limit: 100, allowed_updates: ["message"] });
-      if (this.token() !== token) return;
-      const groups = new Set<number>();
-      this.db.transaction(() => {
-        let offset = Number(getSetting(this.db, "telegram_offset") ?? 0);
-        for (const update of updates) {
-          if (update.update_id < offset) continue;
-          const message = update.message;
-          if (message?.chat.type === "group" || message?.chat.type === "supergroup") groups.add(message.chat.id);
-          if (message?.chat.type === "private" && message.text && !this.db.prepare("SELECT 1 FROM telegram_replies WHERE update_id = ?").get(update.update_id)) {
-            const reply = handleIncomingMessage(this.db, String(message.chat.id), message.text, now(), message.from?.username);
-            this.db.prepare("INSERT INTO telegram_replies (update_id, chat_id, text, command_text) VALUES (?, ?, ?, ?)").run(update.update_id, String(message.chat.id), reply, message.text);
+      if (!token) return 0;
+      // Chrome stops an extension service worker whose fetch response takes over 30 s, so the request gives up first.
+      const updates = await this.api(token, wait ? wait + 4 : undefined).getUpdates({ offset: Number(getSetting(this.db, "telegram_offset") ?? 0), timeout: wait, limit: 100, allowed_updates: ["message"] }, signal as Parameters<Api["getUpdates"]>[1]);
+      await this.lock.runExclusive(async () => {
+        if (this.token() !== token) return;
+        const api = this.api(token);
+        const groups = new Set<number>();
+        this.db.transaction(() => {
+          let offset = Number(getSetting(this.db, "telegram_offset") ?? 0);
+          for (const update of updates) {
+            if (update.update_id < offset) continue;
+            const message = update.message;
+            if (message?.chat.type === "group" || message?.chat.type === "supergroup") groups.add(message.chat.id);
+            if (message?.chat.type === "private" && message.text && !this.db.prepare("SELECT 1 FROM telegram_replies WHERE update_id = ?").get(update.update_id)) {
+              const reply = handleIncomingMessage(this.db, String(message.chat.id), message.text, now(), message.from?.username);
+              this.db.prepare("INSERT INTO telegram_replies (update_id, chat_id, text, command_text) VALUES (?, ?, ?, ?)").run(update.update_id, String(message.chat.id), reply, message.text);
+            }
+            offset = update.update_id + 1;
           }
-          offset = update.update_id + 1;
-        }
-        setSetting(this.db, "telegram_offset", String(offset));
-      })();
-      // Telegram acknowledges the offset on the next poll; persist bindings and replies first.
-      await this.persist();
-      for (const chat of groups) await api.leaveChat(chat);
-      await this.flushReplies(api);
-      await this.commands(api);
+          setSetting(this.db, "telegram_offset", String(offset));
+        })();
+        // Telegram acknowledges the offset on the next poll; persist bindings and replies first.
+        await this.persist();
+        for (const chat of groups) await api.leaveChat(chat);
+        await this.flushReplies(api);
+        await this.commands(api);
+      });
+      return updates.length;
     });
   }
 

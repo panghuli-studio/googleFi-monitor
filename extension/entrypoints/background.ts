@@ -44,6 +44,8 @@ async function initialize() {
       await browser.notifications.create(id, { type: "basic", iconUrl: browser.runtime.getURL("/icon/128.png"), title, message });
     },
     async openFi(authuser) { await browser.tabs.create({ url: `https://fi.google.com/account?authuser=${authuser}` }); },
+    // Any extension API call resets the worker's idle timer (Chrome 110+); this one needs no permission.
+    async keepAlive() { await browser.runtime.getPlatformInfo(); },
   }, { environment: buildEnvironment });
   const login: LoginController = {
     current: () => null,
@@ -178,7 +180,7 @@ export default defineBackground(() => {
     if (name === "monitor:collect") await svc.collectAutomatic();
     if (name.startsWith("monitor:collect:")) await svc.collectAutomatic(decodeURIComponent(name.slice("monitor:collect:".length)));
     if (name === "monitor:maintenance") await svc.maintain();
-    if (name === "monitor:telegram") { try { await svc.pollNow(); } catch { /* pollNow persists an actionable Telegram error for the UI. */ } }
+    if (name === "monitor:telegram") { try { await svc.telegramAlarm(); } catch { /* The poll persists an actionable Telegram error for the UI. */ } }
     await updateBadge(svc);
   });
 });
