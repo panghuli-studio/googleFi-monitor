@@ -10,7 +10,7 @@ const html = await readFile(new URL("./fixtures/account-rollover-2026-11.html", 
 const profile = await mkdtemp(join(tmpdir(), "fi-rollover-"));
 const extension = resolve("extension/dist/chrome-mv3");
 const context = await chromium.launchPersistentContext(profile, {
-  channel: "chromium", headless: true,
+  locale: "zh-CN", channel: "chromium", headless: true,
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
 try {

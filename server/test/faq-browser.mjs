@@ -42,7 +42,7 @@ const profile = await mkdtemp(join(tmpdir(), "fi-faq-"));
 const extension = resolve("extension/dist/chrome-mv3");
 const output = resolve(".scratch/faq");
 await mkdir(output, { recursive: true });
-const launch = () => chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, hasTouch: true, reducedMotion: "reduce", args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
+const launch = () => chromium.launchPersistentContext(profile, { locale: "zh-CN", channel: "chromium", headless: true, hasTouch: true, reducedMotion: "reduce", args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
 let context = await launch();
 try {
   let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");

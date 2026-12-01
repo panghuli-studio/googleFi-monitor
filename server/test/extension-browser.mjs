@@ -37,7 +37,7 @@ await mkdir(output, { recursive: true });
 const profile = await mkdtemp(join(tmpdir(), "googlefi-extension-test-"));
 const extension = resolve("extension/dist/chrome-mv3");
 const launch = (profilePath = profile) => chromium.launchPersistentContext(profilePath, {
-  channel: "chromium", headless: true, reducedMotion: "reduce", hasTouch: true,
+  locale: "zh-CN", channel: "chromium", headless: true, reducedMotion: "reduce", hasTouch: true,
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
 const source = configuredDb();

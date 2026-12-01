@@ -33,7 +33,7 @@ async function start(client, { pages }) {
 const browser = await (process.env.DISCONNECT_BROWSER === "firefox" ? firefox.launch({ headless: true }) : chromium.launch({ channel: "chromium", headless: true }));
 const external = [];
 async function open(env, { colorScheme = "light", viewport = { width: 1280, height: 900 } } = {}) {
-  const context = await browser.newContext({ viewport, colorScheme, reducedMotion: "reduce" });
+  const context = await browser.newContext({ locale: "zh-CN", viewport, colorScheme, reducedMotion: "reduce" });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const calls = [];
