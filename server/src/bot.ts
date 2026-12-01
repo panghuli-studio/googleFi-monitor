@@ -4,6 +4,7 @@ import type { DB } from "./db.ts";
 import { languageOf, msg, render, tr } from "./i18n.ts";
 import type { Language } from "./locale.ts";
 import { latestSample } from "./events.ts";
+import { REMINDER_DAYS } from "./payment-reminder.ts";
 import { formatGb, percentOf } from "./rules.ts";
 import { deriveAdmin, getSetting, listCards, now, setSetting, type CardRow } from "./store.ts";
 import { handleRelayMessage, refreshRelayUsername } from "./relay.ts";
@@ -95,8 +96,8 @@ export function splitMessage(text: string, limit = 4000): string[] {
 }
 
 function helpText(language: Language, role: Role): string {
-  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", "bot.helpDisconnect", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpHelp"];
-  return lines.map((code) => render(language, msg(code))).join("\n");
+  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", "bot.helpDisconnect", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpRemind", "bot.helpHelp"];
+  return lines.map((code) => render(language, msg(code, { days: REMINDER_DAYS }))).join("\n");
 }
 
 export type Command = { command: string; description: string };
@@ -110,6 +111,7 @@ export function commandsFor(role: Role["kind"], language: Language = "zh"): Comm
     { command: "daily", description: t(role === "main" ? "bot.menuDailyAll" : "bot.menuDailyMine") },
   ];
   if (role === "main") cmds.push({ command: "disconnect", description: t("bot.menuDisconnect") });
+  else cmds.push({ command: "remind", description: t("bot.menuRemind") });
   cmds.push({ command: "help", description: t("bot.menuHelp") });
   return cmds;
 }
@@ -133,6 +135,22 @@ export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: strin
   }
   const before = JSON.parse(getSetting(db, "bot_command_chats") ?? "[]") as string[];
   return { set, reset: before.filter((c) => !set.has(c)) };
+}
+
+/** `/remind on|off` for the chat's contacts that hold a data-only SIM; no argument reports the state. */
+function remindReply(db: DB, chatId: string, role: Role, arg: string | undefined): string {
+  if (role.kind === "main") return tr(db, "bot.remindMainHolder");
+  const keys = (db.prepare(
+    "SELECT DISTINCT ct.key FROM contacts ct JOIN cards c ON c.contact = ct.key AND c.role = 'data_only' WHERE ct.chat_id = ?",
+  ).all(chatId) as { key: string }[]).map((r) => r.key);
+  if (!keys.length) return tr(db, "bot.remindNoCard");
+  const setTo = (on: number) => { for (const key of keys) db.prepare("UPDATE contacts SET payment_reminder = ? WHERE key = ?").run(on, key); };
+  const option = arg?.toLowerCase();
+  if (option === "on") { setTo(1); return tr(db, "bot.remindOn", { days: REMINDER_DAYS }); }
+  if (option === "off") { setTo(0); return tr(db, "bot.remindOff"); }
+  if (option) return tr(db, "bot.remindUsage");
+  const on = keys.some((key) => (db.prepare("SELECT payment_reminder FROM contacts WHERE key = ?").get(key) as { payment_reminder: number }).payment_reminder === 1);
+  return on ? tr(db, "bot.remindIsOn", { days: REMINDER_DAYS }) : tr(db, "bot.remindIsOff");
 }
 
 const START_REPLY: Record<"invalid" | "expired" | "used" | "wrong_account", string> = {
@@ -161,6 +179,8 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
       return dailyText(db, role.cardIds);
     case "/disconnect":
       return tr(db, role.kind === "main" ? "bot.disconnectNotReleased" : "bot.noPermission");
+    case "/remind":
+      return remindReply(db, chatId, role, args[0]);
     default:
       return helpText(languageOf(db), role);
   }
@@ -169,6 +189,8 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
 export function handleIncomingMessage(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null): string {
   refreshTelegramUsername(db, chatId, username);
   refreshRelayUsername(db, chatId, username);
+  // Relay contacts cannot subscribe, so a chat that is also a local contact only answers for its local SIMs.
+  if (/^\/remind(?:@\w+)?(?:\s|$)/i.test(text.trim()) && roleOf(db, chatId).kind !== "none") return handleMessage(db, chatId, text, nowSec, username);
   const remote = handleRelayMessage(db, chatId, text, nowSec, username);
   if (remote === null) return handleMessage(db, chatId, text, nowSec, username);
   if (!/^\/(?:usage|daily)(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;

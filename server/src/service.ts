@@ -10,6 +10,7 @@ import { closeIncident, openIncident, reevaluateAll } from "./events.ts";
 import { fetchAccountPage, type StorageState } from "./fetcher.ts";
 import { BotRunner } from "./bot.ts";
 import { flushRelayMessages } from "./relay.ts";
+import { queuePaymentReminders } from "./payment-reminder.ts";
 import { LoginSession } from "./login.ts";
 import { purgeExpiredHistory } from "./retention.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
@@ -143,6 +144,11 @@ export class Service {
           checkStaleness(this.db);
         } catch (err) {
           console.error("Stale check failed", err);
+        }
+        try {
+          queuePaymentReminders(this.db);
+        } catch (err) {
+          console.error("Payment reminder check failed", err);
         }
         // Rides this timer; its own try/catch keeps a failed purge from touching staleness checks or collection.
         if (Date.now() - this.lastPurge >= 24 * 3600_000) {

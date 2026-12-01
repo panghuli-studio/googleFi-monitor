@@ -5,6 +5,7 @@ import { collectAccount, collectRound, type PageFetcher } from "../../server/src
 import { closeIncident, eventText, openIncident, reevaluateAll } from "../../server/src/events.ts";
 import { languageOf, localizedError, msg } from "../../server/src/i18n.ts";
 import { flushOutbox, type Sender } from "../../server/src/notifier.ts";
+import { queuePaymentReminders } from "../../server/src/payment-reminder.ts";
 import { LoginRequiredError, parseAccountIdentity } from "../../server/src/parser.ts";
 import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "../../server/src/account-schedule.ts";
 import { getSetting, telegramEnabled, listAccounts, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
@@ -231,6 +232,7 @@ export class BrowserMonitor implements ApiService {
     await this.exclusive(async () => {
       if (this.hosting.enabled()) return;
       reevaluateAll(this.db);
+      queuePaymentReminders(this.db);
       const active = new Set(listAccounts(this.db).filter((account) => accountReadiness(this.db, account).ready || accountIntervalMinutes(this.db, account) === null).map((account) => account.id));
       const cards = listCards(this.db).filter((card) => active.has(card.accountId));
       for (const accountId of new Set(cards.map((c) => c.accountId))) {

@@ -206,6 +206,7 @@ export function handleRelayMessage(db: DB, chatId: string, text: string, at = no
   if (!rows.length) return null;
   if (cmd === "/disconnect") return tr(db, "bot.disconnectNotReleased");
   if (cmd === "/daily") return tr(db, "relay.dailyUnavailable");
+  if (cmd === "/remind") return tr(db, "relay.remindUnavailable");
   if (cmd !== "/usage") return tr(db, "relay.help");
   return [...new Set(rows.map((row) => row.usage_text))].join("\n\n");
 }

@@ -194,7 +194,8 @@ export function redeemInvite(db: DB, token: string, chatId: string, nowSec = now
     const tgId = verifiedTelegramUsername(username);
     if (!isIntendedAccount(db, row.contact_key, chatId, tgId)) return { ok: false, reason: "wrong_account" };
     db.prepare("UPDATE invites SET used_at = ? WHERE token_hash = ?").run(nowSec, hashToken(token));
-    db.prepare("UPDATE contacts SET chat_id = ?, connected_at = ? WHERE key = ?").run(chatId, nowSec, row.contact_key);
+    // The opt-in belongs to the chat that sent /remind, not to whoever redeems the contact's next invite.
+    db.prepare("UPDATE contacts SET payment_reminder = CASE WHEN chat_id IS ? THEN payment_reminder ELSE 0 END, chat_id = ?, connected_at = ? WHERE key = ?").run(chatId, chatId, nowSec, row.contact_key);
     if (tgId) db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'verified' WHERE key = ?").run(tgId, row.contact_key);
     closeIncident(db, "notify_failed", row.contact_key, msg("detail.reconnected", { name: contact.name }));
     return { ok: true, contactKey: row.contact_key, name: contact.name };

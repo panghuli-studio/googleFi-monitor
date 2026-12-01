@@ -168,7 +168,13 @@ Bot replies are user-facing and still in Chinese; they are quoted with English g
 | `/usage` | All SIMs: usage / limit, percentage, billing period (from the latest sample) | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/daily` | All SIMs: one line per day of the latest sample's cycle up to the day it was read, zero days included (from `day_starts` / `device_daily`), then the total against the limit | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/disconnect <card>` | Always replies 「下线功能尚未上线」 (Disconnect is not available yet) | Replies with no permission | Replies 「请使用邀请链接」 (Please use the invite link) |
+| `/remind [on\|off]` | Replies that the main SIM holder gets no payment reminders | Turns payment reminders on or off for their data-only SIMs; no argument shows the state (off by default) | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/help` and other messages | Lists available commands | Lists available commands | Replies 「请使用邀请链接」 (Please use the invite link) |
+
+### Payment reminders
+
+- A contact opts in with `/remind on` (`contacts.payment_reminder`, off by default); only a connected chat whose contact holds a data-only SIM can, and the main SIM holder never gets one. A SIM Fi reports as disconnected gets none (it does once reconnected, if still within the window); a SIM with alerts turned off still gets one. Config saves keep the flag; when a different chat redeems the contact's invite it is cleared, so a new person must opt in again. Relay contacts of standalone extensions cannot subscribe.
+- `queuePaymentReminders` (`server/src/payment-reminder.ts`) runs on the server's 60-second timer and in the extension's `maintain`. From the Pacific calendar day three days before the cycle's last day (the end date `/usage` shows, from the latest sample's `cycle_end`) until the cycle ends, it records a `payment_reminder` event per data-only SIM with dedup key `payment:<card>:<cycle_start>` and queues one outbox message (`outbox.payment_reminder`, code + params: SIM name, end date, usage so far, no amount) to the SIM's subscribed contact. The unique dedup key makes it once per SIM and cycle across restarts. While notifications are off nothing is recorded, so the reminder still goes out if they are turned back on before the cycle ends. A queued reminder is cancelled when the contact unsubscribes before it is sent. The event kind is not in `EVENT_KINDS`, so it does not appear in the reminder log or as a desktop notification.
 
 ### Message language
 
