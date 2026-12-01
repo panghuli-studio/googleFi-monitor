@@ -83,7 +83,7 @@ export class BrowserMonitor implements ApiService {
     };
     this.telegram = new DirectTelegram(db, () => host.persist(), () => this.localActive(), this.lock, deps.telegramFetch);
     this.connection = new TelegramRelay(db, () => host.persist());
-    this.hosting = new BrowserHosting(db, this.connection, () => host.persist());
+    this.hosting = new BrowserHosting(db, this.connection, () => host.persist(), () => this.schedule());
     this.sender = deps.sender ?? this.telegram.sender;
   }
 

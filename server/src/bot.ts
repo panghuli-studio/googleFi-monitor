@@ -1,4 +1,4 @@
-import { Bot } from "grammy";
+import { Bot, type ApiClientOptions } from "grammy";
 import { redeemInvite, refreshTelegramUsername } from "./contacts.ts";
 import type { DB } from "./db.ts";
 import { languageOf, msg, render, tr } from "./i18n.ts";
@@ -205,18 +205,23 @@ export class BotRunner {
   private bot: Bot | null = null;
   private token: string | null = null;
   private retry: NodeJS.Timeout | null = null;
+  private lastUpdate = 0;
   private readonly db: DB;
+  private readonly client?: ApiClientOptions;
 
-  constructor(db: DB) {
+  constructor(db: DB, client?: ApiClientOptions) {
     this.db = db;
+    this.client = client;
   }
 
   async restart(token: string | null) {
     if (token === this.token && this.bot) return;
     await this.stop();
+    if (token !== this.token) this.lastUpdate = 0;
     this.token = token;
     if (!token) return;
-    const bot = new Bot(token);
+    const bot = new Bot(token, { client: this.client });
+    bot.use((ctx, next) => { this.lastUpdate = ctx.update.update_id; return next(); });
     bot.on("message", async (ctx, next) => {
       // A group chat_id bound by an invite would leak usage to every member, so the bot only talks in private chats.
       if (ctx.chat.type === "private") return next();
@@ -253,6 +258,16 @@ export class BotRunner {
     } catch (err) {
       console.error("Failed to sync the Telegram command menu", err instanceof Error ? err.message : err);
     }
+  }
+
+  /**
+   * Stops polling for good and returns the offset the next consumer of this bot starts from (0 when nothing was received).
+   * grammY's stop acknowledges every update it began handling, so the next consumer neither misses nor repeats one.
+   */
+  async release() {
+    await this.stop();
+    this.token = null;
+    return this.lastUpdate ? this.lastUpdate + 1 : 0;
   }
 
   async stop() {

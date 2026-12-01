@@ -5,13 +5,13 @@ import { mountDevicePairing } from "./device-pair.ts";
 import { createApi, type ApiService, type Metrics, type LoginController } from "./api-core.ts";
 import { hostingEnabled, setHostingEnabled } from "./hosting.ts";
 import { tr } from "./i18n.ts";
-import { createRelayApi, issueRelayPairing } from "./relay.ts";
+import { createRelayApi, issueRelayPairing, type RelayOptions } from "./relay.ts";
 export { buildState, type CardStatus, type LoginController } from "./api-core.ts";
 
 // The static export only writes privacy.html; the store needs the privacy policy at /privacy without a suffix.
 const serveWeb = (root: string) => serveStatic({ root, rewriteRequestPath: (path) => /^\/privacy\/?$/.test(path) ? "/privacy.html" : path });
 
-export function createApp(svc: ApiService, login: LoginController, metrics: Metrics, staticRoot: string, opts: { ops?: boolean; auth?: Auth } = {}) {
+export function createApp(svc: ApiService, login: LoginController, metrics: Metrics, staticRoot: string, opts: { ops?: boolean; auth?: Auth; telegramApi?: RelayOptions["telegramApi"] } = {}) {
   const app = createApi(svc, login, metrics, opts);
   app.post("/api/telegram/relay/pairing", (c) => {
     const origin = c.req.header("origin");
@@ -35,7 +35,12 @@ export function createApp(svc: ApiService, login: LoginController, metrics: Metr
     return c.json({ enabled: body.enabled });
   });
   if (opts.auth) mountDevicePairing(app, svc.db, opts.auth, () => svc.bot.syncCommands());
-  app.route("/relay", createRelayApi(svc.db, () => svc.bot.syncCommands()));
+  app.route("/relay", createRelayApi(svc.db, {
+    onClientRevoked: () => svc.bot.syncCommands(),
+    onTelegramAdopted: () => { svc.tokenChanged(); void svc.bot.syncCommands(); },
+    releaseBot: async () => (await svc.bot.release?.()) ?? 0,
+    telegramApi: opts.telegramApi,
+  }));
   app.use("/*", serveWeb(staticRoot));
   return opts.auth ? protect(app, opts.auth, svc.db) : app;
 }

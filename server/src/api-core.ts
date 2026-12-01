@@ -59,7 +59,7 @@ export interface TelegramBridge {
   invite(key: string): Promise<{ contactKey: string; link: string; expiresAt: number }>;
 }
 
-export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { cardActions?: FiCardActionClient; bot: Pick<Service["bot"], "syncCommands">; telegram?: TelegramBridge };
+export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { cardActions?: FiCardActionClient; bot: Pick<Service["bot"], "syncCommands"> & Partial<Pick<Service["bot"], "release">>; telegram?: TelegramBridge };
 
 /** One account's current billing cycle and its per-day usage, one column per card. Accounts have different cycles, so never mix them. */
 export function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
