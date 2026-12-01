@@ -1,23 +1,23 @@
-# 开发约定
+# Development conventions
 
-- 服务端：`server/`，Node.js 26（LTS）直接运行 TypeScript（类型擦除），不经编译。只写可擦除语法（不用 `enum`、参数属性、`namespace`），相对导入带 `.ts` 后缀。`npm run typecheck` 只做类型检查。
-- 前端：`web/`，Next.js 16 静态导出 + Tailwind v4 + shadcn（Base UI 底座）。界面组件一律用 shadcn 组件，缺的用 `npx shadcn add` 加，不手写；原型元素到组件的对照见 `docs/design/COMPONENTS.md`，界面改动的三步流程见 `docs/design/README.md`，`npm run lint` 会拦手写原生控件和 `<svg>`（存量基线 `eslint.ui-baseline.json` 只许变少）。改 Next 代码前先读 `web/node_modules/next/dist/docs/` 里的相关文档，见 `web/AGENTS.md`。静态导出不能开 `cacheComponents` / `partialPrefetching`。
-- 通用能力用成熟库（HTTP：Hono；SQLite：better-sqlite3；指标：prom-client；Telegram：grammY；浏览器：Playwright；锁：async-mutex / proper-lockfile）。
-- 测试：`node:test`，放 `server/test/`。解析器只用 `server/test/fixtures/` 里脱敏过的样本；真实账户页含个人信息，不进仓库。新增夹具前替换姓名、设备标识、SIM ID、邮箱、手机号、账号标识。
-- 手动 Disconnect 仅对明确确认的副卡开放：核对账号和设备身份，使用当次官网页面的动作凭据，操作前后各读取一次；结果未知不重复发送。主卡拒绝，自动断开尚未上线。
-- 采集每个账号只对 `https://fi.google.com/account` 发一次 GET（带该账号的 `authuser`），拦掉页面的其他请求；普通采集不点击、不提交表单。明确确认的手动副卡断开走独立受控路径。
-- 日志和页面不输出 Cookie、bot token、完整 SIM ID、手机号。
-- 提交前：`npm run lint && npm run typecheck && npm test && npm run build`。
-- 注释只写“为什么”和不写就会被改错的约束。
-- 语言：代码和代码注释只用英文（界面给用户看的文字不受此限）；Issue、PR 与 issue 模板用中英双语。
+- Server: `server/`, Node.js 26 (LTS) runs TypeScript directly (type stripping), no compile step. Use only erasable syntax (no `enum`, parameter properties, or `namespace`); relative imports carry the `.ts` suffix. `npm run typecheck` only type-checks.
+- Frontend: `web/`, Next.js 16 static export + Tailwind v4 + shadcn (Base UI). All UI components come from shadcn; add missing ones with `npx shadcn add`, never hand-write them. The mapping from mockup elements to components is in `docs/design/COMPONENTS.md`, the three-step flow for UI changes is in `docs/design/README.md`, and `npm run lint` blocks hand-written native controls and `<svg>` (the existing baseline `eslint.ui-baseline.json` may only shrink). Before changing Next code, read the relevant docs in `web/node_modules/next/dist/docs/`; see `web/AGENTS.md`. Static export cannot enable `cacheComponents` / `partialPrefetching`.
+- Use mature libraries for common capabilities (HTTP: Hono; SQLite: better-sqlite3; metrics: prom-client; Telegram: grammY; browser: Playwright; locks: async-mutex / proper-lockfile).
+- Tests: `node:test`, in `server/test/`. Parsers use only the redacted samples in `server/test/fixtures/`; real account pages contain personal data and never enter the repo. Before adding a fixture, replace names, device identifiers, SIM IDs, emails, phone numbers, and account identifiers.
+- Manual Disconnect is only available for explicitly confirmed secondary cards: verify account and device identity, use the action credentials from the current Fi page, and read the state once before and once after. If the result is unknown, do not resend. Primary cards are refused; automatic disconnect is not shipped yet.
+- Collection sends exactly one GET per account to `https://fi.google.com/account` (with that account's `authuser`) and blocks every other request from the page; regular collection never clicks or submits forms. Explicitly confirmed manual secondary-card disconnect goes through a separate, controlled path.
+- Logs and pages never output cookies, bot tokens, full SIM IDs, or phone numbers.
+- Before committing: `npm run lint && npm run typecheck && npm test && npm run build`.
+- Comments only state "why" and constraints that would otherwise be broken.
+- Language: code, code comments, docs, and issue/PR templates are English only (user-facing UI text is exempt); Issues and PRs are written in Chinese and English.
 
-## Chrome 扩展本地构建与验收
+## Local Chrome extension build and acceptance
 
-每次交付扩展改动，按顺序完成：
+For every extension change you deliver, do the following in order:
 
-1. 在 Chrome 的 `chrome://extensions` → Usage Monitor for Google Fi™（改名前装的版本显示为旧名 Google Fi Monitor）→ 详情中读取“加载来源”，确认实际加载目录的绝对路径；工作树的 `extension/dist/chrome-mv3` 只是构建输出，不能据此推定 Chrome 正在使用它。
-2. 从本次改动所在的工作树构建，命令以该工作树的 `package.json` 为准。构建输出与 Chrome 加载目录不同时，用构建同步脚本备份旧运行包、同步到已核对的加载目录，并逐文件校验一致；保留原安装 ID 和浏览器数据，不靠卸载重装更新。
-3. 在扩展管理页重新加载原扩展，再打开或刷新设置页；在用户实际使用的 Chrome 中确认本次新增入口或行为已出现，并核对现有配置仍在。
-4. 完成上述验证后才告知用户可以验收。独立浏览器测试通过、构建成功或版本号相同，均不能代替实际安装的验证。无法访问用户 Chrome 时，明确说明尚未验证及具体阻塞，不宣称用户已加载新版。
+1. In Chrome's `chrome://extensions` → Usage Monitor for Google Fi™ (versions installed before the rename show the old name Google Fi Monitor) → Details, read "Loaded from" to confirm the absolute path of the directory actually loaded. The worktree's `extension/dist/chrome-mv3` is only build output; do not assume Chrome is using it.
+2. Build from the worktree that holds the change, using that worktree's `package.json` commands. If the build output differs from Chrome's load directory, use the build sync script to back up the old bundle, sync to the verified load directory, and verify every file matches. Keep the original install ID and browser data; never update by uninstalling and reinstalling.
+3. Reload the original extension on the extensions page, then open or refresh the options page. In the Chrome the user actually uses, confirm the new entry point or behavior appears and that existing settings are still there.
+4. Only after these checks tell the user it is ready for acceptance. Passing standalone browser tests, a successful build, or a matching version number never replace verifying the actual install. If you cannot access the user's Chrome, say explicitly that it is unverified and what blocks it; do not claim the user has loaded the new version.
 
-本地构建、同步与验收不代表授权上传商店、送审、上架或部署后台；发布仍须按用户明确授权执行。
+Local build, sync, and acceptance do not authorize uploading to the store, submitting for review, publishing, or deploying a server; publishing still requires the user's explicit authorization.

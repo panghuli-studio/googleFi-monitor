@@ -1,36 +1,36 @@
-# Usage Monitor for Google Fi™ 隐私政策
+# Usage Monitor for Google Fi™ Privacy Policy
 
-最后更新：2026-11-30
+Last updated: 2026-11-30
 
-Usage Monitor for Google Fi™ 是一个用于监控 Google Fi 各张卡流量用量的 Chrome 扩展，可以单独使用，也可以连接你自己部署的服务器。
+Usage Monitor for Google Fi™ is a Chrome extension that monitors data usage for each card on your Google Fi account. It works on its own or connected to a server you deploy yourself.
 
-**开发者不运营任何服务器，不接收、存储或查看你的任何数据。**
+**The developer runs no servers and does not receive, store, or view any of your data.**
 
-## 扩展处理哪些数据
+## What data the extension handles
 
-- Google Fi 账户页内容：账号标识、卡片名称、设备标识、账期和流量用量。原始页面只在解析时处理，不保存。
-- 你填写的设置：限额、提醒阈值、联系人昵称、Telegram 用户名与聊天标识、你的机器人 token。
-- 连接自己的服务器时：服务器地址与配对凭据，以及服务器返回的用量快照。
+- Google Fi account page content: account identifier, card names, device identifiers, billing period, and data usage. The raw page is processed only while parsing and is not saved.
+- Settings you enter: limits, alert thresholds, contact nicknames, Telegram usernames and chat identifiers, and your bot token.
+- When connected to your own server: the server address and pairing credentials, plus the usage snapshots the server returns.
 
-扩展用你在 Chrome 里已有的 Google 登录读取账户页，不读取、不导出、不保存 Google 密码或 Cookie。
+The extension reads the account page using the Google sign-in you already have in Chrome. It does not read, export, or save your Google password or cookies.
 
-## 数据存在哪里
+## Where data is stored
 
-- 扩展的数据保存在你浏览器的本地数据库（IndexedDB）中。
-- 如果你部署了服务器，服务器的数据保存在你自己的机器上，包括你在服务器内浏览器登录得到的 Google 会话。该会话能访问你的整个 Google 账号，请妥善保护你的服务器和备份。
+- The extension's data is stored in your browser's local database (IndexedDB).
+- If you deploy a server, its data is stored on your own machine, including the Google session obtained when you sign in through the server's browser. That session can access your entire Google account, so protect your server and its backups.
 
-## 数据发给谁
+## Who data is sent to
 
-- Google（`fi.google.com`）：读取你自己的账户页。
-- Telegram（`api.telegram.org`）：仅在你开启通知后，用你的机器人发送提醒、接收邀请与用量查询。消息内容包含卡片名称和用量。
-- 你填写的服务器地址：仅在你开启「托管」并在服务器上确认后。
+- Google (`fi.google.com`): to read your own account page.
+- Telegram (`api.telegram.org`): only after you turn on notifications, to send alerts, receive invitations, and answer usage queries through your bot. Messages contain card names and usage.
+- The server address you enter: only after you turn on Hosting and confirm it on the server.
 
-没有广告、分析、画像或向其他第三方提供数据的代码。数据不出售，不用于与流量监控无关的目的，不用于信用评估或借贷。
+There is no code for ads, analytics, profiling, or sharing data with other third parties. Data is not sold, not used for purposes unrelated to usage monitoring, and not used for creditworthiness or lending.
 
-## 保存期限与删除
+## Retention and deletion
 
-用量历史与提醒记录保留 12 个月后自动清理（服务器端）。其余数据保留到你删除为止：卸载扩展会删除扩展里的数据；删除服务器的数据目录会删除服务器上的数据。Telegram 中的消息由你和联系人在 Telegram 里自行管理。
+Usage history and alert records are deleted automatically after 12 months (on the server). Other data is kept until you delete it: uninstalling the extension deletes the extension's data, and deleting the server's data directory deletes the server's data. Telegram messages are managed by you and your contacts in Telegram.
 
-## 联系与政策变更
+## Contact and policy changes
 
-问题请通过项目的 GitHub issue 提出，或发邮件到 [googlefi@panghuli.tech](mailto:googlefi@panghuli.tech)。请不要在公开 issue 里附带账号、号码、Cookie 或 token。政策变更会更新本页日期。
+Ask questions through the project's GitHub issues, or email [googlefi@panghuli.tech](mailto:googlefi@panghuli.tech). Do not include account details, phone numbers, cookies, or tokens in public issues. Changes to this policy update the date on this page.
