@@ -1,6 +1,7 @@
 import type { DB } from "./db.ts";
 import { isStale } from "./rules.ts";
-import { deriveAdmins, getSetting, listAccounts, loadConfig, MULTIPLE_MAINS, UNBOUND_ACCOUNT, validateConfig, type AccountRow, type CardRow } from "./store.ts";
+import { tr } from "./i18n.ts";
+import { deriveAdmins, getSetting, hasMultipleMains, listAccounts, loadConfig, UNBOUND_ACCOUNT, validateConfig, type AccountRow, type CardRow } from "./store.ts";
 
 export const ACCOUNT_COLLECTION_INTERVALS = [15, 30, 60, 360] as const;
 
@@ -11,16 +12,16 @@ export function accountIntervalMinutes(db: DB, account: AccountRow): number | nu
 
 export function accountReadiness(db: DB, account: AccountRow) {
   const missing: string[] = [];
-  if (!getSetting(db, "storage_state")) missing.push("尚未登录 Google");
-  if (account.id === UNBOUND_ACCOUNT) missing.push("尚未扫描卡片（账号未绑定）");
+  if (!getSetting(db, "storage_state")) missing.push(tr(db, "readiness.notSignedIn"));
+  if (account.id === UNBOUND_ACCOUNT) missing.push(tr(db, "readiness.unbound"));
   const config = loadConfig(db);
   const cards = config.cards.filter((card) => card.accountId === account.id);
-  if (!cards.length) missing.push("没有卡");
+  if (!cards.length) missing.push(tr(db, "readiness.noCards"));
   const keys = new Set(cards.flatMap((card) => card.contact ? [card.contact] : []));
   const scoped = { ...config, cards, contacts: config.contacts.filter((contact) => keys.has(contact.key)), adminContacts: deriveAdmins(cards) };
   const errors = validateConfig(scoped);
-  if (errors.adminContact === MULTIPLE_MAINS) missing.push(MULTIPLE_MAINS);
-  if (Object.keys(errors).some((key) => key !== "adminContact" && !key.endsWith(".contact"))) missing.push("配置存在无效字段");
+  if (hasMultipleMains(scoped)) missing.push(tr(db, "readiness.multipleMains"));
+  if (Object.keys(errors).some((key) => key !== "adminContact" && !key.endsWith(".contact"))) missing.push(tr(db, "readiness.invalidConfig"));
   return { ready: missing.length === 0, missing };
 }
 
