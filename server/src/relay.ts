@@ -9,6 +9,7 @@ import { INVITE_TTL_SECONDS, verifiedTelegramUsername, type Invite } from "./con
 import { classifyError, telegramSender, type Sender } from "./notifier.ts";
 import { hostingEnabled, hostingStatus } from "./hosting.ts";
 import { parseLocale } from "./locale.ts";
+import { localizedError, tr } from "./i18n.ts";
 import { writeLocale } from "./locale-store.ts";
 import { getSetting, now } from "./store.ts";
 import type { RelayContactSnapshot, RelayPairing, RelayState } from "./relay-protocol.ts";
@@ -16,12 +17,11 @@ import type { RelayContactSnapshot, RelayPairing, RelayState } from "./relay-pro
 const hash = (text: string) => bytesToHex(sha256(new TextEncoder().encode(text)));
 const secret = (size = 24) => randomBytes(size).toBase64({ alphabet: "base64url", omitPadding: true });
 const PAIRING_TTL = 10 * 60;
-const INVALID_INVITE = "连接链接无效或已过期，请回到插件重新连接。";
 const deliveryLocks = new WeakMap<DB, Mutex>();
 
 function botUsername(db: DB): string {
   const name = getSetting(db, "telegram_bot_username");
-  if (!name || !getSetting(db, "telegram_token")) throw new Error("请先在后台设置 Telegram 机器人");
+  if (!name || !getSetting(db, "telegram_token")) throw localizedError(db, "relay.botFirst");
   return name;
 }
 
@@ -66,21 +66,21 @@ function snapshot(body: unknown): RelayContactSnapshot[] | null {
 
 export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   const app = new Hono<{ Variables: { clientId: string } }>();
-  app.use("*", bodyLimit({ maxSize: 400_000, onError: (c) => c.json({ error: "同步内容过大" }, 413) }));
+  app.use("*", bodyLimit({ maxSize: 400_000, onError: (c) => c.json({ error: tr(db, "relay.tooLarge") }, 413) }));
   app.use("*", cors({ origin: (origin) => /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : null, allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type", "X-Googlefi-Environment"], maxAge: 600 }));
-  app.onError(() => new Response(JSON.stringify({ error: "Telegram 后台暂时不可用" }), { status: 503, headers: { "Content-Type": "application/json" } }));
+  app.onError(() => new Response(JSON.stringify({ error: tr(db, "relay.unavailable") }), { status: 503, headers: { "Content-Type": "application/json" } }));
   app.use("*", async (c, next) => {
     if (c.req.path.endsWith("/pair")) return next();
     const authorization = c.req.header("authorization") ?? "";
     const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     const client = token ? db.prepare("SELECT id FROM relay_clients WHERE token_hash = ?").get(hash(token)) as { id: string } | undefined : undefined;
-    if (!client) return c.json({ error: "连接凭据无效，请重新配对后台" }, 401);
+    if (!client) return c.json({ error: tr(db, "relay.badCredentials") }, 401);
     c.set("clientId", client.id);
     await next();
   });
   app.post("/pair", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
-    if (!isObject(body) || !exactKeys(body, ["code", "name"]) || !str(body.code, 100) || !str(body.name, 80)) return c.json({ error: "配对码或插件名称不正确" }, 400);
+    if (!isObject(body) || !exactKeys(body, ["code", "name"]) || !str(body.code, 100) || !str(body.name, 80)) return c.json({ error: tr(db, "relay.badPairing") }, 400);
     const bot = botUsername(db);
     const paired = db.transaction(() => {
       const code = db.prepare("SELECT expires_at, used_at FROM relay_pairings WHERE code_hash = ?").get(hash(body.code as string)) as { expires_at: number; used_at: number | null } | undefined;
@@ -88,13 +88,13 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
       db.prepare("UPDATE relay_pairings SET used_at = ? WHERE code_hash = ?").run(now(), hash(body.code as string));
       return { ...createRelayClient(db, body.name as string), botUsername: bot };
     })();
-    return paired ? c.json(paired) : c.json({ error: "配对码无效、已使用或已过期，请重新生成" }, 400);
+    return paired ? c.json(paired) : c.json({ error: tr(db, "relay.pairingInvalid") }, 400);
   });
   app.get("/state", (c) => c.json(relayState(db, c.get("clientId"))));
-  app.get("/hosting", (c) => hostingEnabled(db) ? c.json(hostingStatus(db)) : c.json({ error: "托管状态未开启" }, 404));
+  app.get("/hosting", (c) => hostingEnabled(db) ? c.json(hostingStatus(db)) : c.json({ error: tr(db, "relay.hostingOff") }, 404));
   app.put("/client/hosting", async (c) => {
     const body = await c.req.json().catch(() => null);
-    if (body?.enabled !== true || !hostingEnabled(db)) return c.json({ error: "请先在网页版开启托管" }, 409);
+    if (body?.enabled !== true || !hostingEnabled(db)) return c.json({ error: tr(db, "relay.enableHostingOnWeb") }, 409);
     const id = c.get("clientId");
     db.transaction(() => {
       db.prepare("UPDATE relay_clients SET hosting = 1 WHERE id = ?").run(id);
@@ -105,9 +105,9 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   // Only a hosting extension speaks for this server's user; a relay-only client renders its own messages.
   app.put("/locale", async (c) => {
     const row = db.prepare("SELECT hosting FROM relay_clients WHERE id = ?").get(c.get("clientId")) as { hosting: number } | undefined;
-    if (!row?.hosting) return c.json({ error: "请先在插件里开启托管" }, 409);
+    if (!row?.hosting) return c.json({ error: tr(db, "relay.enableHostingInExtension") }, 409);
     const locale = parseLocale(await c.req.json().catch(() => null));
-    if (!locale) return c.json({ error: "语言设置不正确" }, 400);
+    if (!locale) return c.json({ error: tr(db, "error.badLocale") }, 400);
     writeLocale(db, locale);
     return c.json(locale);
   });
@@ -118,7 +118,7 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   });
   app.put("/snapshot", async (c) => {
     const contacts = snapshot(await c.req.json().catch(() => null));
-    if (!contacts) return c.json({ error: "联系人摘要格式不正确，不能包含登录信息或设备标识" }, 400);
+    if (!contacts) return c.json({ error: tr(db, "relay.badSnapshot") }, 400);
     const id = c.get("clientId");
     db.transaction(() => {
       db.prepare("UPDATE relay_clients SET hosting = 0 WHERE id = ?").run(id);
@@ -137,9 +137,9 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   });
   app.post("/invites", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
-    if (!isObject(body) || !exactKeys(body, ["contactKey"]) || !str(body.contactKey, 100)) return c.json({ error: "联系人格式不正确" }, 400);
+    if (!isObject(body) || !exactKeys(body, ["contactKey"]) || !str(body.contactKey, 100)) return c.json({ error: tr(db, "relay.badContact") }, 400);
     const id = c.get("clientId");
-    if (!db.prepare("SELECT 1 FROM relay_contacts WHERE client_id = ? AND contact_key = ?").get(id, body.contactKey)) return c.json({ error: "联系人不存在，请先同步插件" }, 404);
+    if (!db.prepare("SELECT 1 FROM relay_contacts WHERE client_id = ? AND contact_key = ?").get(id, body.contactKey)) return c.json({ error: tr(db, "relay.contactMissing") }, 404);
     const token = `r_${secret(18)}`, expiresAt = now() + INVITE_TTL_SECONDS;
     const name = botUsername(db);
     db.transaction(() => {
@@ -151,22 +151,22 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   });
   app.post("/messages", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
-    if (!isObject(body) || !exactKeys(body, ["contactKey", "text", "dedupKey"]) || !str(body.contactKey, 100) || !str(body.text, 4096) || !str(body.dedupKey, 200)) return c.json({ error: "通知格式不正确" }, 400);
+    if (!isObject(body) || !exactKeys(body, ["contactKey", "text", "dedupKey"]) || !str(body.contactKey, 100) || !str(body.text, 4096) || !str(body.dedupKey, 200)) return c.json({ error: tr(db, "relay.badMessage") }, 400);
     const id = c.get("clientId");
-    if ((db.prepare("SELECT hosting FROM relay_clients WHERE id = ?").get(id) as { hosting: number }).hosting) return c.json({ error: "托管客户端已停止本机告警" }, 409);
+    if ((db.prepare("SELECT hosting FROM relay_clients WHERE id = ?").get(id) as { hosting: number }).hosting) return c.json({ error: tr(db, "relay.hostingStopsAlerts") }, 409);
     const contact = db.prepare("SELECT chat_id, scope_key FROM relay_contacts WHERE client_id = ? AND contact_key = ?").get(id, body.contactKey) as { chat_id: string | null; scope_key: string } | undefined;
-    if (!contact?.chat_id) return c.json({ error: "联系人尚未连接 Telegram" }, 409);
+    if (!contact?.chat_id) return c.json({ error: tr(db, "relay.contactNotConnected") }, 409);
     const prior = db.prepare("SELECT contact_key, text, status FROM relay_messages WHERE client_id = ? AND dedup_key = ?").get(id, body.dedupKey) as { contact_key: string; text: string; status: string } | undefined;
-    if (prior && (prior.contact_key !== body.contactKey || prior.text !== body.text)) return c.json({ error: "通知标识冲突" }, 409);
+    if (prior && (prior.contact_key !== body.contactKey || prior.text !== body.text)) return c.json({ error: tr(db, "relay.dedupConflict") }, 409);
     if (!prior) db.prepare("INSERT INTO relay_messages (client_id, contact_key, chat_id, scope_key, dedup_key, text, next_attempt_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, body.contactKey, contact.chat_id, contact.scope_key, body.dedupKey, body.text, now());
     const status = prior?.status ?? "queued";
     return c.json({ ok: status === "queued" || status === "sent", status });
   });
   app.get("/messages", (c) => {
     const key = c.req.query("dedupKey");
-    if (!str(key, 200)) return c.json({ error: "通知标识不正确" }, 400);
+    if (!str(key, 200)) return c.json({ error: tr(db, "relay.badDedup") }, 400);
     const row = db.prepare("SELECT status FROM relay_messages WHERE client_id = ? AND dedup_key = ?").get(c.get("clientId"), key) as { status: string } | undefined;
-    return row ? c.json(row) : c.json({ error: "通知不存在" }, 404);
+    return row ? c.json(row) : c.json({ error: tr(db, "relay.messageMissing") }, 404);
   });
   return app;
 }
@@ -178,10 +178,10 @@ export function handleRelayMessage(db: DB, chatId: string, text: string, at = no
     return db.transaction(() => {
       const invite = db.prepare(`SELECT i.client_id, i.contact_key, i.expires_at, i.used_at, c.name
         FROM relay_invites i JOIN relay_contacts c ON c.client_id=i.client_id AND c.contact_key=i.contact_key WHERE i.token_hash = ?`).get(hash(arg)) as { client_id: string; contact_key: string; expires_at: number; used_at: number | null; name: string } | undefined;
-      if (!invite || invite.used_at !== null || invite.expires_at <= at) return INVALID_INVITE;
+      if (!invite || invite.used_at !== null || invite.expires_at <= at) return tr(db, "relay.invalidInvite");
       db.prepare("UPDATE relay_invites SET used_at = ? WHERE token_hash = ?").run(at, hash(arg));
       db.prepare("UPDATE relay_contacts SET chat_id = ?, connected_at = ?, telegram_username = ? WHERE client_id = ? AND contact_key = ?").run(chatId, at, verifiedTelegramUsername(username), invite.client_id, invite.contact_key);
-      return `已连接「${invite.name}」，插件的流量通知会发到这里。\n/usage 查看用量\n/help 查看帮助`;
+      return tr(db, "relay.connected", { name: invite.name });
     })();
   }
   // A web invite must still be redeemed by the web contact store.
@@ -189,8 +189,8 @@ export function handleRelayMessage(db: DB, chatId: string, text: string, at = no
   const rows = db.prepare(`SELECT c.usage_text
     FROM relay_contacts c JOIN relay_clients p ON p.id=c.client_id WHERE c.chat_id = ? AND p.hosting = 0 ORDER BY p.id, c.contact_key`).all(chatId) as { usage_text: string }[];
   if (!rows.length) return null;
-  if (cmd === "/disconnect") return "下线功能尚未上线。";
-  if (cmd !== "/usage") return "可用命令：\n/usage 查看已关联来源的用量\n/help 显示本帮助";
+  if (cmd === "/disconnect") return tr(db, "bot.disconnectNotReleased");
+  if (cmd !== "/usage") return tr(db, "relay.help");
   return [...new Set(rows.map((row) => row.usage_text))].join("\n\n");
 }
 

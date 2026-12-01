@@ -4,6 +4,7 @@ import type { Auth } from "./auth.ts";
 import type { DB } from "./db.ts";
 import { setHostingEnabled } from "./hosting.ts";
 import { PairError, PairRequests } from "./pair-requests.ts";
+import { languageOf, render } from "./i18n.ts";
 import { createRelayClient } from "./relay.ts";
 
 /**
@@ -13,7 +14,7 @@ import { createRelayClient } from "./relay.ts";
 export function mountDevicePairing(app: Hono, db: DB, auth: Auth, onPaired: () => Promise<void>) {
   const pairs = new PairRequests();
   const fail = (c: Context, error: unknown) => {
-    if (error instanceof PairError) return c.json({ error: error.message }, error.status);
+    if (error instanceof PairError) return c.json({ error: render(languageOf(db), error.detail) }, error.status);
     throw error;
   };
   const extensionCors = cors({ origin: (origin) => (/^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : null), allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type"], maxAge: 600 });

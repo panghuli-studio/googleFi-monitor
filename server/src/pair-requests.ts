@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { msg, render, type Message } from "./i18n.ts";
 
 const TTL_MS = 10 * 60_000;
 const MAX_PENDING = 200;
@@ -18,7 +19,9 @@ interface PairRequest {
 
 export class PairError extends Error {
   readonly status: 400 | 403 | 404 | 409 | 410 | 429;
-  constructor(status: 400 | 403 | 404 | 409 | 410 | 429, message: string) { super(message); this.status = status; }
+  readonly detail: Message;
+  // No database here: routes render `detail` in the saved language; `message` is English for logs.
+  constructor(status: 400 | 403 | 404 | 409 | 410 | 429, code: string) { const detail = msg(code); super(render("en", detail)); this.status = status; this.detail = detail; }
 }
 
 /** Short-lived, in-memory requests: a restart only makes the plugin ask again. */
@@ -32,9 +35,9 @@ export class PairRequests {
   }
 
   start(label: unknown) {
-    if (typeof label !== "string" || !label.trim() || label.length > 80 || [...label].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) throw new PairError(400, "请输入 1–80 字的设备名称");
+    if (typeof label !== "string" || !label.trim() || label.length > 80 || [...label].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) throw new PairError(400, "pair.badLabel");
     this.sweep();
-    if (this.requests.size >= MAX_PENDING) throw new PairError(429, "连接请求过多，请稍后重试");
+    if (this.requests.size >= MAX_PENDING) throw new PairError(429, "pair.tooMany");
     const used = new Set([...this.requests.values()].map((r) => r.code));
     let code = String(randomInt(1000, 10000));
     while (used.has(code)) code = String(randomInt(1000, 10000));
@@ -48,7 +51,7 @@ export class PairRequests {
   /** The browser reads a request first; the first reader's session owns it. */
   read(id: string, session: string) {
     const r = this.find(id);
-    if (r.owner && r.owner !== session) throw new PairError(403, "连接请求属于另一个登录会话");
+    if (r.owner && r.owner !== session) throw new PairError(403, "pair.otherSession");
     if (r.expiresAt <= this.clock()) return { ...this.view(r), status: "expired" as const };
     r.owner ??= session;
     return this.view(r);
@@ -57,10 +60,10 @@ export class PairRequests {
   /** Returns the request once the user has confirmed; `credential` is created by the caller only after this passes. */
   begin(id: string, session: string, body: { code?: unknown; confirmed?: unknown } | null, approve: boolean) {
     const r = this.find(id);
-    if (r.expiresAt <= this.clock()) throw new PairError(410, "连接请求已过期");
-    if (r.owner !== session) throw new PairError(r.owner ? 403 : 409, r.owner ? "连接请求属于另一个登录会话" : "请先读取并核对连接请求");
-    if (body?.code !== r.code || (approve && body?.confirmed !== true)) throw new PairError(400, "请先核对插件显示的代码并明确确认连接");
-    if (r.status !== "pending") throw new PairError(409, "连接请求已处理");
+    if (r.expiresAt <= this.clock()) throw new PairError(410, "pair.expired");
+    if (r.owner !== session) throw new PairError(r.owner ? 403 : 409, r.owner ? "pair.otherSession" : "pair.readFirst");
+    if (body?.code !== r.code || (approve && body?.confirmed !== true)) throw new PairError(400, "pair.confirmCode");
+    if (r.status !== "pending") throw new PairError(409, "pair.handled");
     return r;
   }
 
@@ -70,7 +73,7 @@ export class PairRequests {
   /** Plugin polling with the device secret; an approved credential is handed out once. */
   poll(id: string, secret: string) {
     const r = this.requests.get(id);
-    if (!r || !timingSafeEqual(r.secretHash, hash(secret))) throw new PairError(404, "连接请求无效或已过期");
+    if (!r || !timingSafeEqual(r.secretHash, hash(secret))) throw new PairError(404, "pair.invalid");
     if (r.expiresAt <= this.clock()) { this.requests.delete(id); return { status: "expired" as const }; }
     if (r.status === "pending") return { status: "pending" as const, intervalSeconds: 5 };
     this.requests.delete(id);
@@ -79,7 +82,7 @@ export class PairRequests {
 
   private find(id: string) {
     const r = /^[a-f0-9]{48}$/.test(id) ? this.requests.get(id) : undefined;
-    if (!r) throw new PairError(404, "连接请求不存在或已处理");
+    if (!r) throw new PairError(404, "pair.missing");
     return r;
   }
 

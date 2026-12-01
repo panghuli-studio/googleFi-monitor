@@ -4,6 +4,7 @@ import type { Auth } from "./auth.ts";
 import { mountDevicePairing } from "./device-pair.ts";
 import { createApi, type ApiService, type Metrics, type LoginController } from "./api-core.ts";
 import { hostingEnabled, setHostingEnabled } from "./hosting.ts";
+import { tr } from "./i18n.ts";
 import { createRelayApi, issueRelayPairing } from "./relay.ts";
 export { buildState, type CardStatus, type LoginController } from "./api-core.ts";
 
@@ -14,14 +15,14 @@ export function createApp(svc: ApiService, login: LoginController, metrics: Metr
   const app = createApi(svc, login, metrics, opts);
   app.post("/api/telegram/relay/pairing", (c) => {
     const origin = c.req.header("origin");
-    if (!origin || !/^https?:\/\//.test(origin) || new URL(origin).host !== c.req.header("host")) return c.json({ error: "请在后台管理页面生成配对码" }, 403);
+    if (!origin || !/^https?:\/\//.test(origin) || new URL(origin).host !== c.req.header("host")) return c.json({ error: tr(svc.db, "error.pairOnAdmin") }, 403);
     try { return c.json(issueRelayPairing(svc.db)); }
-    catch { return c.json({ error: "请先在后台设置 Telegram 机器人" }, 409); }
+    catch { return c.json({ error: tr(svc.db, "error.botFirst") }, 409); }
   });
   app.get("/api/telegram/relay/clients", (c) => c.json(svc.db.prepare("SELECT id, name, last_synced_at AS lastSyncedAt FROM relay_clients ORDER BY name, id").all()));
   app.delete("/api/telegram/relay/clients/:id", (c) => {
     const origin = c.req.header("origin");
-    if (!origin || !/^https?:\/\//.test(origin) || new URL(origin).host !== c.req.header("host")) return c.json({ error: "请在后台管理页面解除配对" }, 403);
+    if (!origin || !/^https?:\/\//.test(origin) || new URL(origin).host !== c.req.header("host")) return c.json({ error: tr(svc.db, "error.unpairOnAdmin") }, 403);
     svc.db.prepare("DELETE FROM relay_clients WHERE id = ?").run(c.req.param("id"));
     void svc.bot.syncCommands();
     return c.json({ ok: true });
@@ -29,38 +30,38 @@ export function createApp(svc: ApiService, login: LoginController, metrics: Metr
   app.get("/api/hosting", (c) => c.json({ enabled: hostingEnabled(svc.db) }));
   app.put("/api/hosting", async (c) => {
     const body = await c.req.json().catch(() => null) as { enabled?: unknown } | null;
-    if (typeof body?.enabled !== "boolean") return c.json({ error: "enabled 必须是布尔值" }, 400);
+    if (typeof body?.enabled !== "boolean") return c.json({ error: tr(svc.db, "error.enabledBoolean") }, 400);
     setHostingEnabled(svc.db, body.enabled);
     return c.json({ enabled: body.enabled });
   });
   if (opts.auth) mountDevicePairing(app, svc.db, opts.auth, () => svc.bot.syncCommands());
   app.route("/relay", createRelayApi(svc.db, () => svc.bot.syncCommands()));
   app.use("/*", serveWeb(staticRoot));
-  return opts.auth ? protect(app, opts.auth) : app;
+  return opts.auth ? protect(app, opts.auth, svc.db) : app;
 }
 
 // Behind a reverse proxy every client shares one address, so the sign-in rate limit becomes global.
 const clientIp = (c: Context) => (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress ?? "127.0.0.1";
 
 /** `/relay/*` keeps its own pairing credentials and `/healthz` stays open for probes. */
-function protect(app: Hono, auth: Auth) {
+function protect(app: Hono, auth: Auth, db: ApiService["db"]) {
   const outer = new Hono();
   const sameOrigin = (c: Context) => c.req.header("origin") === auth.origin;
-  const crossSite = { error: `跨站请求被拒绝；请用 PUBLIC_URL 配置的地址访问：${auth.origin}` };
+  const crossSite = () => ({ error: tr(db, "error.crossSiteOrigin", { origin: auth.origin }) });
   outer.get("/auth/status", async (c) => c.json(await auth.status(c.req.raw.headers)));
   outer.post("/auth/login", async (c) => {
-    if (!sameOrigin(c)) return c.json(crossSite, 403);
+    if (!sameOrigin(c)) return c.json(crossSite(), 403);
     const body = await c.req.json().catch(() => null) as { password?: unknown } | null;
-    if (typeof body?.password !== "string") return c.json({ error: "请输入密码" }, 400);
+    if (typeof body?.password !== "string") return c.json({ error: tr(db, "error.password") }, 400);
     return auth.login(c.req.raw, body.password, clientIp(c));
   });
   outer.post("/api/auth/sign-out", (c) => auth.signOut(c.req.raw, clientIp(c)));
-  outer.all("/api/auth/*", (c) => c.json({ error: "此登录方式不可用" }, 404));
+  outer.all("/api/auth/*", (c) => c.json({ error: tr(db, "error.signInUnavailable") }, 404));
   const guard = async (c: Context, next: () => Promise<void>) => {
     if (c.req.path.startsWith("/api/auth/")) return next();
     const session = await auth.session(c.req.raw.headers);
-    if (!session) return c.json({ error: "请先登录" }, 401);
-    if (c.req.method !== "GET" && c.req.method !== "HEAD" && !sameOrigin(c)) return c.json(crossSite, 403);
+    if (!session) return c.json({ error: tr(db, "error.signInFirst") }, 401);
+    if (c.req.method !== "GET" && c.req.method !== "HEAD" && !sameOrigin(c)) return c.json(crossSite(), 403);
     await next();
     for (const cookie of session.setCookies) c.header("set-cookie", cookie, { append: true });
   };
