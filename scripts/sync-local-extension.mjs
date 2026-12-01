@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
+import { manifestName } from "./manifest-name.mjs";
 
 const { values, positionals } = parseArgs({ options: { environment: { type: "string", default: "test" } }, allowPositionals: true });
 if (!["test", "production"].includes(values.environment)) throw new Error("environment must be test or production");
@@ -10,12 +11,11 @@ const source = resolve(import.meta.dirname, values.environment === "production" 
 const target = positionals[0];
 if (!target || positionals.length !== 1 || !target.startsWith("/")) throw new Error("Usage: node scripts/sync-local-extension.mjs [--environment test|production] <absolute path of the directory Chrome actually loads>");
 const readManifest = (dir) => JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
-const current = readManifest(target);
 const built = readManifest(source);
-const NAMES = ["Usage Monitor for Google Fi™", "Usage Monitor for Google Fi™（测试）"];
+const NAMES = ["Usage Monitor for Google Fi™", "Usage Monitor for Google Fi™ (Test)", "Usage Monitor for Google Fi™（测试）"];
 // Installs made before the rename still carry the old name; accept it so the update lands in place and keeps the install ID and data.
 const LEGACY_NAMES = ["Google Fi Monitor", "Google Fi Monitor（测试）"];
-if (![...NAMES, ...LEGACY_NAMES].includes(current.name) || !NAMES.includes(built.name) || built.manifest_version !== 3) throw new Error("Target or build is not the Usage Monitor for Google Fi™ extension; stopped");
+if (![...NAMES, ...LEGACY_NAMES].includes(manifestName(target)) || !NAMES.includes(manifestName(source)) || built.manifest_version !== 3) throw new Error("Target or build is not the Usage Monitor for Google Fi™ extension; stopped");
 const profile = JSON.parse(readFileSync(join(source, "hosting-environment.json"), "utf8"));
 const targetMetadata = join(target, "hosting-environment.json");
 const targetEnvironment = existsSync(targetMetadata) ? JSON.parse(readFileSync(targetMetadata, "utf8")).environment : "test";

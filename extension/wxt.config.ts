@@ -20,8 +20,10 @@ export default defineConfig({
     "@/locales": resolve(import.meta.dirname, "../web/src/locales"),
   },
   manifest: ({ mode }) => ({
-    name: profileFor(mode).environment === "test" ? "Usage Monitor for Google Fi™（测试）" : "Usage Monitor for Google Fi™",
-    description: "监控 Google Fi 用量，可连接你自己的服务器，管理联系人和 Telegram 告警。",
+    // Name and description come from public/_locales; Chrome picks the browser's language and falls back to English.
+    default_locale: "en",
+    name: profileFor(mode).environment === "test" ? "__MSG_extNameTest__" : "__MSG_extName__",
+    description: "__MSG_extDescription__",
     minimum_chrome_version: "144",
     permissions: ["alarms", "notifications"],
     host_permissions: ["https://fi.google.com/*", "https://api.telegram.org/*"],
