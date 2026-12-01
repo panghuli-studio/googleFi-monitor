@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { Mutex } from "async-mutex";
+import { Api } from "grammy";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import type { DB } from "./db.ts";
@@ -11,7 +12,8 @@ import { hostingEnabled, hostingStatus } from "./hosting.ts";
 import { parseLocale } from "./locale.ts";
 import { localizedError, tr } from "./i18n.ts";
 import { writeLocale } from "./locale-store.ts";
-import { getSetting, now } from "./store.ts";
+import { ConfigError, getSetting, now } from "./store.ts";
+import { applyHandover, handoverConflict, parseHandover, sameBot } from "./telegram-handover.ts";
 import type { RelayContactSnapshot, RelayPairing, RelayState } from "./relay-protocol.ts";
 
 const hash = (text: string) => bytesToHex(sha256(new TextEncoder().encode(text)));
@@ -64,7 +66,14 @@ function snapshot(body: unknown): RelayContactSnapshot[] | null {
   return body.contacts as RelayContactSnapshot[];
 }
 
-export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
+export interface RelayOptions {
+  onClientRevoked?: () => Promise<void>;
+  /** Restarts the server bot after a hosting extension handed over its token. */
+  onTelegramAdopted?: () => void;
+  telegramApi?: (token: string) => Pick<Api, "getMe" | "getUpdates">;
+}
+
+export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, telegramApi = (token) => new Api(token) }: RelayOptions = {}) {
   const app = new Hono<{ Variables: { clientId: string } }>();
   app.use("*", bodyLimit({ maxSize: 400_000, onError: (c) => c.json({ error: tr(db, "relay.tooLarge") }, 413) }));
   app.use("*", cors({ origin: (origin) => /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : null, allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type", "X-Googlefi-Environment"], maxAge: 600 }));
@@ -101,6 +110,41 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
       db.prepare("UPDATE relay_messages SET status = 'cancelled' WHERE client_id = ? AND status = 'queued'").run(id);
     })();
     return c.json({ ok: true });
+  });
+  // Only an extension that already switched to hosting may hand its bot to this server: then nothing else polls it there.
+  app.put("/client/telegram", async (c) => {
+    const row = db.prepare("SELECT hosting FROM relay_clients WHERE id = ?").get(c.get("clientId")) as { hosting: number } | undefined;
+    if (!row?.hosting || !hostingEnabled(db)) return c.json({ error: tr(db, "relay.enableHostingInExtension") }, 409);
+    const handover = parseHandover(await c.req.json().catch(() => null));
+    if (!handover) return c.json({ error: tr(db, "relay.badHandover") }, 400);
+    const conflict = handoverConflict(db, handover);
+    if (conflict) return c.json({ error: tr(db, conflict) }, 409);
+    let username = getSetting(db, "telegram_bot_username") ?? "";
+    // The server's own poll would be cut off by a second getUpdates, so the bot is only contacted when it is new here.
+    if (!sameBot(db, handover)) {
+      try {
+        const api = telegramApi(handover.token);
+        username = (await api.getMe()).username ?? "";
+        if (!username) throw new Error("bot without username");
+        // Acknowledges what the extension already answered; Telegram would otherwise deliver it to this server again.
+        if (handover.offset) await api.getUpdates({ offset: handover.offset, timeout: 0, limit: 1 });
+      } catch {
+        return c.json({ error: tr(db, "relay.handoverBotFailed") }, 502);
+      }
+    }
+    try {
+      const conflictNow = db.transaction(() => {
+        const late = handoverConflict(db, handover);
+        if (!late) applyHandover(db, handover, username);
+        return late;
+      })();
+      if (conflictNow) return c.json({ error: tr(db, conflictNow) }, 409);
+    } catch (error) {
+      if (error instanceof ConfigError) return c.json({ error: error.message }, 400);
+      throw error;
+    }
+    onTelegramAdopted?.();
+    return c.json({ ok: true, botUsername: username });
   });
   // Only a hosting extension speaks for this server's user; a relay-only client renders its own messages.
   app.put("/locale", async (c) => {
