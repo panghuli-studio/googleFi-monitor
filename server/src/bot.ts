@@ -1,12 +1,12 @@
 import { Bot } from "grammy";
-import { redeemInvite } from "./contacts.ts";
+import { redeemInvite, refreshTelegramUsername } from "./contacts.ts";
 import type { DB } from "./db.ts";
 import { languageOf, msg, render, tr } from "./i18n.ts";
 import type { Language } from "./locale.ts";
 import { latestSample } from "./events.ts";
 import { formatGb, percentOf } from "./rules.ts";
 import { deriveAdmin, getSetting, listCards, now, setSetting } from "./store.ts";
-import { handleRelayMessage } from "./relay.ts";
+import { handleRelayMessage, refreshRelayUsername } from "./relay.ts";
 
 
 type Role = { kind: "main"; cardIds: Set<string> } | { kind: "contact"; cardIds: Set<string> } | { kind: "none" };
@@ -113,6 +113,8 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
 }
 
 export function handleIncomingMessage(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null): string {
+  refreshTelegramUsername(db, chatId, username);
+  refreshRelayUsername(db, chatId, username);
   const remote = handleRelayMessage(db, chatId, text, nowSec, username);
   if (remote === null) return handleMessage(db, chatId, text, nowSec, username);
   if (!/^\/usage(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;

@@ -79,7 +79,7 @@ function EditForm({ contact, onClose, onSaved }: { contact: ContactView; onClose
             onBlur={() => setTouched(true)}
           />
           {verified && (
-            <IconTip id="tg_verified" label={t("contacts.verified")} className="text-muted-foreground"><Lock className="size-4" /></IconTip>
+            <IconTip id="tg_verified" className="text-muted-foreground"><Lock className="size-4" /></IconTip>
           )}
         </div>
         {touched && bad && <FieldError id="contact-tg-error">{t("contacts.tgHint")}</FieldError>
