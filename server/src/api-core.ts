@@ -5,11 +5,13 @@ import { Hono } from "hono";
 import type { DB } from "./db.ts";
 import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
 import { mainDeviceReplacement, readAccount, saveStorageState, isCollecting } from "./collector.ts";
-import { closeIncident, EVENT_KINDS, latestSample, openIncidents, reevaluateAll } from "./events.ts";
+import { closeIncident, EVENT_KINDS, eventText, latestSample, openIncidents, reevaluateAll } from "./events.ts";
+import { errorMessage, languageOf, msg, render, tr } from "./i18n.ts";
+import type { Language } from "./locale.ts";
 import { parseLocale } from "./locale.ts";
 import { readLocale, writeLocale } from "./locale-store.ts";
 import type { LoginSession } from "./login.ts";
-import { ContactError, TELEGRAM_USERNAME_HINT, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
+import { ContactError, telegramUsernameHint, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
 import { sendTestMessage, verifyToken } from "./notifier.ts";
 import { formatGb, levelFor, percentOf } from "./rules.ts";
 import type { Service } from "./service.ts";
@@ -86,12 +88,12 @@ export function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
 }
 
 /** Why a card shows "无法更新", so the page can say it instead of only showing the label. */
-function unavailableReason(x: { hasLogin: boolean; previousCycle: boolean; stale: boolean; lastError: string | null; staleHours: number }): string {
-  if (x.hasLogin) return "Google 登录失效或账号不符";
-  if (x.lastError) return `最近一次读取失败：${x.lastError}`;
-  if (x.previousCycle) return "最近的读数属于已结束的账期";
-  if (x.stale) return `超过 ${Math.round(x.staleHours)} 小时没有成功读取`;
-  return "没有可用的读数";
+function unavailableReason(language: Language, x: { hasLogin: boolean; previousCycle: boolean; stale: boolean; lastError: string | null; staleHours: number }): string {
+  if (x.hasLogin) return render(language, msg("status.login"));
+  if (x.lastError) return render(language, msg("status.lastError", { error: x.lastError }));
+  if (x.previousCycle) return render(language, msg("status.previousCycle"));
+  if (x.stale) return render(language, msg("status.stale", { hours: Math.round(x.staleHours) }));
+  return render(language, msg("status.noData"));
 }
 
 export function buildState(svc: ApiService) {
@@ -129,7 +131,7 @@ export function buildState(svc: ApiService) {
       stale,
       lastSuccessAt: st?.last_success_at ?? null,
       lastError: st?.last_ok === 0 ? st.last_error : null,
-      statusReason: status !== "unavailable" ? null : unavailableReason({ hasLogin: brokenAccounts.has(card.accountId), previousCycle: Boolean(s && !current), stale, lastError: st?.last_ok === 0 ? st.last_error : null, staleHours: cfg.intervalHours * 2 + cfg.timeoutMinutes / 60 }),
+      statusReason: status !== "unavailable" ? null : unavailableReason(languageOf(db), { hasLogin: brokenAccounts.has(card.accountId), previousCycle: Boolean(s && !current), stale, lastError: st?.last_ok === 0 ? st.last_error : null, staleHours: cfg.intervalHours * 2 + cfg.timeoutMinutes / 60 }),
     };
   });
 
@@ -208,10 +210,6 @@ async function body<T>(c: { req: { json(): Promise<unknown> } }): Promise<T> {
   }
 }
 
-function errorMessage(err: unknown) {
-  return err instanceof Error ? err.message : String(err);
-}
-
 export interface Metrics { contentType: string; render(): Promise<string> }
 
 /** `/healthz` and `/metrics` on their own listener, so the port behind the Ingress never serves them. */
@@ -225,13 +223,15 @@ export function createOpsApp(metrics: Metrics) {
 export function createApi(svc: ApiService, login: LoginController, metrics: Metrics, opts: { ops?: boolean } = {}) {
   const db = svc.db;
   const app = new Hono();
+  const t = (code: string, params?: Parameters<typeof tr>[2]) => tr(db, code, params);
+  const errorText = (err: unknown) => render(languageOf(db), errorMessage(err));
 
   // Writes must come from this site: blocks cross-site form posts and fetches from other pages.
   app.use("/api/*", async (c, next) => {
     if (c.req.method !== "GET" && c.req.method !== "HEAD") {
       const origin = c.req.header("origin");
       const host = c.req.header("host");
-      if (origin && (!host || new URL(origin).host !== host)) return c.json({ error: "跨站请求被拒绝" }, 403);
+      if (origin && (!host || new URL(origin).host !== host)) return c.json({ error: t("error.crossSite") }, 403);
     }
     await next();
   });
@@ -244,12 +244,13 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     const limit = Math.min(Number(c.req.query("limit") ?? 200) || 200, 1000);
     const rows = db
       .prepare(
-        `SELECT e.id, e.created_at AS createdAt, e.kind, e.card_id AS cardId, e.level, e.title, e.detail, e.config_version AS configVersion,
+        `SELECT e.id, e.created_at AS createdAt, e.kind, e.card_id AS cardId, e.level, e.title, e.detail, e.code, e.params, e.config_version AS configVersion,
            (SELECT GROUP_CONCAT(o.status) FROM outbox o WHERE o.event_id = e.id) AS deliveries
          FROM events e WHERE e.kind IN (${EVENT_KINDS.map(() => "?").join(", ")}) ORDER BY e.id DESC LIMIT ?`,
       )
-      .all(...EVENT_KINDS, limit);
-    return c.json(rows);
+      .all(...EVENT_KINDS, limit) as { code: string | null; params: string | null; title: string; detail: string }[];
+    const language = languageOf(db);
+    return c.json(rows.map(({ code, params, ...row }) => ({ ...row, ...eventText(language, { code, params, title: row.title, detail: row.detail }) })));
   });
 
   app.get("/api/config/versions", (c) =>
@@ -259,7 +260,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     const row = db.prepare("SELECT id, created_at AS createdAt, summary, snapshot FROM config_versions WHERE id = ?").get(Number(c.req.param("id"))) as
       | { snapshot: string }
       | undefined;
-    return row ? c.json({ ...row, snapshot: JSON.parse(row.snapshot) }) : c.json({ error: "版本不存在" }, 404);
+    return row ? c.json({ ...row, snapshot: JSON.parse(row.snapshot) }) : c.json({ error: t("error.versionMissing") }, 404);
   });
   app.get("/api/config/export", (c) => c.json({ version: currentVersion(db), config: loadConfig(db) }));
 
@@ -285,7 +286,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
 
   app.post("/api/scan", async (c) => {
     const state = svc.loginStorageState();
-    if (!state) return c.json({ error: "请先登录 Google" }, 400);
+    if (!state) return c.json({ error: t("error.googleFirst") }, 400);
     const requested = (await c.req.json().catch(() => ({}))) as { authuser?: unknown };
     const authuser = Number.isInteger(requested.authuser) && (requested.authuser as number) >= 0 ? (requested.authuser as number) : undefined;
     try {
@@ -295,9 +296,9 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
       const bound = hasAccount(db, result.parsed.accountId) ? result.parsed.accountId : null;
       if (bound) {
         setLoginOk(db, true, bound);
-        closeIncident(db, "login", bound, "账户页已能正常读取。");
+        closeIncident(db, "login", bound, msg("detail.loginRead"));
       } else if (listAccounts(db).length >= MAX_ACCOUNTS && !hasAccount(db, UNBOUND_ACCOUNT)) {
-        return c.json({ error: `最多监控 ${MAX_ACCOUNTS} 个账号` }, 409);
+        return c.json({ error: t("config.maxAccounts", { max: MAX_ACCOUNTS }) }, 409);
       }
       const known = new Map(listCards(db).filter((x) => x.accountId === result.parsed.accountId).map((x) => [x.fiDeviceId, x]));
       const replacement = mainDeviceReplacement(db, bound, result.parsed);
@@ -316,7 +317,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
         })),
       });
     } catch (err) {
-      return c.json({ error: errorMessage(err) }, 502);
+      return c.json({ error: errorText(err) }, 502);
     }
   });
 
@@ -348,13 +349,13 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   /** Per-account settings: name, plan size (planGb), and switches for auto-adding scanned cards, reading `tg-<id or username>` from card names, opening the login page on expiry. */
   app.put("/api/accounts/:id", async (c) => {
     const id = c.req.param("id");
-    if (!hasAccount(db, id)) return c.json({ error: "账号不存在" }, 404);
+    if (!hasAccount(db, id)) return c.json({ error: t("error.accountMissing") }, 404);
     const b = await body<{ autoScan?: boolean; detectContacts?: boolean; openLogin?: boolean; name?: string; planGb?: unknown; collectIntervalMinutes?: unknown }>(c);
     const clearsPlan = b.planGb === null || b.planGb === "";
     if ("planGb" in b && !clearsPlan && !(Number.isInteger(b.planGb) && (b.planGb as number) >= 1 && (b.planGb as number) <= 10000)) {
-      return c.json({ error: "套餐流量需为 1–10000 的整数 GB，留空则不设置" }, 400);
+      return c.json({ error: t("error.planGb") }, 400);
     }
-    if ("collectIntervalMinutes" in b && b.collectIntervalMinutes !== null && !(typeof b.collectIntervalMinutes === "number" && ACCOUNT_COLLECTION_INTERVALS.includes(b.collectIntervalMinutes as 15))) return c.json({ error: "自动更新间隔需为关闭、15 分钟、30 分钟、1 小时或 6 小时" }, 400);
+    if ("collectIntervalMinutes" in b && b.collectIntervalMinutes !== null && !(typeof b.collectIntervalMinutes === "number" && ACCOUNT_COLLECTION_INTERVALS.includes(b.collectIntervalMinutes as 15))) return c.json({ error: t("error.interval") }, 400);
     if ("collectIntervalMinutes" in b) db.prepare("UPDATE accounts SET collect_interval_minutes = ? WHERE id = ?").run(b.collectIntervalMinutes === null ? 0 : b.collectIntervalMinutes, id);
     if ("planGb" in b) db.prepare("UPDATE accounts SET plan_gb = ? WHERE id = ?").run(clearsPlan ? null : b.planGb, id);
     if (typeof b.name === "string") {
@@ -371,40 +372,40 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
 
   app.post("/api/accounts/:id/link-contacts", async (c) => {
     const id = c.req.param("id");
-    if (!hasAccount(db, id) || id === UNBOUND_ACCOUNT) return c.json({ error: "账号不存在" }, 404);
+    if (!hasAccount(db, id) || id === UNBOUND_ACCOUNT) return c.json({ error: t("error.accountMissing") }, 404);
     const { cardId } = await c.req.json().catch(() => ({})) as { cardId?: unknown };
     linkContactsFromNames(db, id, typeof cardId === "string" ? cardId : undefined);
     return c.json({ ok: true });
   });
 
   app.post("/api/ignored/:fiDeviceId/restore", (c) =>
-    restoreIgnored(db, c.req.param("fiDeviceId")) ? c.json({ ok: true }) : c.json({ error: "没有这条忽略记录" }, 404));
+    restoreIgnored(db, c.req.param("fiDeviceId")) ? c.json({ ok: true }) : c.json({ error: t("error.ignoredMissing") }, 404));
 
   app.delete("/api/accounts/:id", async (c) => {
     const removed = await svc.exclusive(async () => deleteAccount(db, c.req.param("id")));
-    if (!removed) return c.json({ error: "账号不存在" }, 404);
+    if (!removed) return c.json({ error: t("error.accountMissing") }, 404);
     await svc.schedule();
     return c.json({ ok: true });
   });
 
   app.post("/api/accounts/:id/collect", async (c) => {
     const id = c.req.param("id");
-    if (!hasAccount(db, id) || id === UNBOUND_ACCOUNT) return c.json({ error: "账号不存在" }, 404);
+    if (!hasAccount(db, id) || id === UNBOUND_ACCOUNT) return c.json({ error: t("error.accountMissing") }, 404);
     try { return c.json(await svc.collectNow(id)); }
-    catch (error) { return c.json({ error: errorMessage(error) }, 500); }
+    catch (error) { return c.json({ error: errorText(error) }, 500); }
   });
 
   app.post("/api/collect", async (c) => {
     try {
       return c.json(await svc.collectNow());
     } catch (err) {
-      return c.json({ error: errorMessage(err) }, 500);
+      return c.json({ error: errorText(err) }, 500);
     }
   });
 
   app.put("/api/telegram/enabled", async (c) => {
     const b = await body<{ enabled: boolean }>(c);
-    if (typeof b.enabled !== "boolean") return c.json({ error: "enabled 必须为布尔值" }, 400);
+    if (typeof b.enabled !== "boolean") return c.json({ error: t("error.enabledBoolean") }, 400);
     await svc.exclusive(async () => { setSetting(db, "telegram_enabled", b.enabled ? "1" : "0"); });
     await svc.tokenChanged();
     await svc.schedule();
@@ -412,16 +413,16 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   });
 
   // An explicitly disabled Telegram integration must not create or change chat bindings.
-  app.use("/api/telegram/*", async (c, next) => (telegramEnabled(db) || (c.req.path === "/api/telegram/token" && svc.telegram?.configure) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
-  app.use("/api/contacts/*", async (c, next) => (c.req.method === "GET" || telegramEnabled(db) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
-  app.post("/api/contacts", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: "Telegram 已停用" }, 409)));
+  app.use("/api/telegram/*", async (c, next) => (telegramEnabled(db) || (c.req.path === "/api/telegram/token" && svc.telegram?.configure) ? next() : c.json({ error: t("error.telegramOff") }, 409)));
+  app.use("/api/contacts/*", async (c, next) => (c.req.method === "GET" || telegramEnabled(db) ? next() : c.json({ error: t("error.telegramOff") }, 409)));
+  app.post("/api/contacts", async (c, next) => (telegramEnabled(db) ? next() : c.json({ error: t("error.telegramOff") }, 409)));
 
   app.put("/api/telegram/token", async (c) => {
-    if (svc.telegram && !svc.telegram.configure) return c.json({ error: "请连接网页版后台，机器人密钥由后台管理" }, 409);
+    if (svc.telegram && !svc.telegram.configure) return c.json({ error: t("error.tokenManaged") }, 409);
     const b = await body<{ token: string }>(c);
     // Pasted tokens can carry whitespace and invisible characters that Telegram rejects.
     const token = (b.token ?? "").replace(/[\s\u200b-\u200f\u2060\ufeff]/g, "");
-    if (!/^\d+:[\w-]{20,}$/.test(token)) return c.json({ error: "token 格式不对，应形如 123456:ABC…" }, 400);
+    if (!/^\d+:[\w-]{20,}$/.test(token)) return c.json({ error: t("error.tokenFormat") }, 400);
     try {
       if (svc.telegram?.configure) {
         const result = await svc.telegram.configure(token);
@@ -435,7 +436,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
       void svc.flush();
       return c.json({ botUsername: me.username, last4: token.slice(-4) });
     } catch (err) {
-      return c.json({ error: `getMe 校验失败：${errorMessage(err)}` }, 400);
+      return c.json({ error: t("error.getMe", { reason: errorText(err) }) }, 400);
     }
   });
 
@@ -452,14 +453,14 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     }
   };
   const inviteBody = (inv: ReturnType<typeof issueInvite>) => {
-    if (!inv.link) throw new ContactError("请先设置 Telegram bot token");
+    if (!inv.link) throw new ContactError(t("contacts.botFirst"));
     return { contactKey: inv.contactKey, link: inv.link, expiresAt: inv.expiresAt };
   };
 
   app.post("/api/contacts/main/invite", (c) =>
     contactRoute(c, () => {
       if (svc.telegram) return svc.telegram.invite(ensureMainContact(db));
-      if (!getSetting(db, "telegram_bot_username")) throw new ContactError("请先设置 Telegram bot token");
+      if (!getSetting(db, "telegram_bot_username")) throw new ContactError(t("contacts.botFirst"));
       return inviteBody(issueInvite(db, ensureMainContact(db)));
     }),
   );
@@ -476,7 +477,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   app.put("/api/contacts/:key", async (c) => {
     const b = await body<{ name: string; cardIds?: string[]; telegramUsername?: unknown }>(c);
     return contactRoute(c, () => {
-      if (b.telegramUsername !== undefined && typeof b.telegramUsername !== "string") throw new ContactError(TELEGRAM_USERNAME_HINT);
+      if (b.telegramUsername !== undefined && typeof b.telegramUsername !== "string") throw new ContactError(telegramUsernameHint(db));
       updateContact(db, c.req.param("key"), String(b.name ?? ""), b.cardIds, b.telegramUsername);
     });
   });
@@ -489,26 +490,26 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
       const result = await sendTestMessage(db, b.contactKey, svc.sender);
       return c.json({ ok: true, ...result });
     } catch (err) {
-      return c.json({ error: errorMessage(err) }, 400);
+      return c.json({ error: errorText(err) }, 400);
     }
   });
 
   app.put("/api/locale", async (c) => {
     const locale = parseLocale(await body<unknown>(c));
-    if (!locale) return c.json({ error: "语言设置不正确" }, 400);
+    if (!locale) return c.json({ error: t("error.badLocale") }, 400);
     writeLocale(db, locale);
     return c.json(locale);
   });
 
   app.put("/api/notify", async (c) => {
     const b = await body<{ enabled?: unknown } | null>(c);
-    if (typeof b?.enabled !== "boolean") return c.json({ error: "enabled 必须是布尔值" }, 400);
+    if (typeof b?.enabled !== "boolean") return c.json({ error: t("error.enabledBoolean") }, 400);
     setSetting(db, "notify_enabled", b.enabled ? "1" : "0");
     if (b.enabled) void svc.flush();
     return c.json({ enabled: b.enabled });
   });
 
-  app.put("/api/auto-disconnect", (c) => c.json({ error: "自动下线功能尚未上线" }, 409));
+  app.put("/api/auto-disconnect", (c) => c.json({ error: t("error.autoDisconnect") }, 409));
   app.post("/api/cards/:id/disconnect", async (c) => {
     const b = await body<{ confirm?: unknown }>(c);
     const reply = await disconnectCard(svc, c.req.param("id"), b.confirm);
@@ -520,7 +521,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
       const s = await login.start();
       return c.json({ id: s.id, wsPath: "/api/login/vnc" });
     } catch (err) {
-      return c.json({ error: `无法启动登录浏览器：${errorMessage(err)}` }, 500);
+      return c.json({ error: t("error.loginBrowser", { reason: errorText(err) }) }, 500);
     }
   });
   app.get("/api/login/status", async (c) => c.json({ signedIn: (await login.current()?.signedIn()) ?? false }));
@@ -529,7 +530,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
       await login.finish();
       return c.json({ ok: true });
     } catch (err) {
-      return c.json({ error: errorMessage(err) }, 400);
+      return c.json({ error: errorText(err) }, 400);
     }
   });
   app.post("/api/login/cancel", async (c) => {
@@ -539,7 +540,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
 
   app.onError((err, c) => {
     console.error(err);
-    return c.json({ error: errorMessage(err) }, 500);
+    return c.json({ error: errorText(err) }, 500);
   });
 
   return app;

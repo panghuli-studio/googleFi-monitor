@@ -1,6 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import type { DB } from "./db.ts";
+import { msg, tr } from "./i18n.ts";
 import { closeIncident } from "./events.ts";
 import { currentVersion, getSetting, loadConfig, now, saveConfig, type BusinessConfig } from "./store.ts";
 
@@ -34,7 +35,7 @@ export interface Invite {
 /** Replaces any earlier invite of the contact; the token itself is only returned here, the database keeps its hash. */
 export function issueInvite(db: DB, contactKey: string, nowSec = now()): Invite {
   const exists = db.prepare("SELECT 1 FROM contacts WHERE key = ?").get(contactKey);
-  if (!exists) throw new ContactError("联系人不存在");
+  if (!exists) throw new ContactError(tr(db, "contacts.notFound"));
   const token = randomBytes(18).toBase64({ alphabet: "base64url", omitPadding: true });
   const expiresAt = nowSec + INVITE_TTL_SECONDS;
   db.transaction(() => {
@@ -57,42 +58,42 @@ export function inviteStatus(db: DB, contactKey: string, nowSec = now()): { pend
 export function ensureMainContact(db: DB): string {
   const cfg = loadConfig(db);
   const mains = cfg.cards.filter((c) => c.role === "main");
-  if (!mains.length) throw new ContactError("请先扫描卡片");
+  if (!mains.length) throw new ContactError(tr(db, "contacts.scanFirst"));
   // One person usually administers every account: reuse a main card's contact before creating a new one.
   const existing = mains.find((c) => c.contact)?.contact ?? null;
   if (existing && mains.every((c) => c.contact)) return existing;
   const key = existing ?? newKey(cfg, "main");
   save(db, (c) => {
-    if (!existing) c.contacts.push({ key, name: "主卡联系人", chatId: null });
+    if (!existing) c.contacts.push({ key, name: tr(db, "contacts.mainContactName"), chatId: null });
     for (const card of c.cards) if (card.role === "main" && !card.contact) card.contact = key;
   });
   return key;
 }
 
-function assignCards(cfg: BusinessConfig, key: string, cardIds: string[]) {
+function assignCards(db: DB, cfg: BusinessConfig, key: string, cardIds: string[]) {
   const wanted = new Set(cardIds);
   for (const card of cfg.cards) {
     if (card.role !== "data_only") {
-      if (wanted.has(card.id)) throw new ContactError("主卡的联系人通过主卡邀请设置");
+      if (wanted.has(card.id)) throw new ContactError(tr(db, "contacts.mainViaInvite"));
       continue;
     }
     if (wanted.has(card.id)) card.contact = key;
     else if (card.contact === key) card.contact = null;
   }
-  for (const id of wanted) if (!cfg.cards.some((c) => c.id === id)) throw new ContactError(`卡 ${id} 不存在`);
+  for (const id of wanted) if (!cfg.cards.some((c) => c.id === id)) throw new ContactError(tr(db, "contacts.cardMissing", { id }));
 }
 
 export function createContact(db: DB, name: string, cardIds: string[]): string {
-  if (!name.trim()) throw new ContactError("名称不能为空");
+  if (!name.trim()) throw new ContactError(tr(db, "contacts.nameEmpty"));
   const key = newKey(loadConfig(db), "contact");
   save(db, (cfg) => {
     cfg.contacts.push({ key, name: name.trim(), chatId: null });
-    assignCards(cfg, key, cardIds);
+    assignCards(db, cfg, key, cardIds);
   });
   return key;
 }
 
-export const TELEGRAM_USERNAME_HINT = "用户名需为 5–32 位字母、数字或下划线";
+export const telegramUsernameHint = (db: DB) => tr(db, "contacts.usernameHint");
 
 /**
  * Sets the username a user typed. It only labels the contact (chat binding, and so who may act, still comes from the
@@ -104,26 +105,26 @@ function setManualTelegramUsername(db: DB, key: string, raw: string) {
   const name = raw.replace(/[@\s]/g, "").toLowerCase();
   if (row.tg_source === "verified") {
     if (name === row.tg_id) return;
-    throw new ContactError("用户名已由 Telegram 验证，不能修改");
+    throw new ContactError(tr(db, "contacts.usernameVerified"));
   }
   if (!name) {
     db.prepare("UPDATE contacts SET tg_id = NULL, tg_source = NULL WHERE key = ?").run(key);
     return;
   }
   // All-digit ids are chat ids, which the state never shows as a username.
-  if (!/^[a-z0-9_]{5,32}$/.test(name) || /^\d+$/.test(name)) throw new ContactError(TELEGRAM_USERNAME_HINT);
-  if (db.prepare("SELECT 1 FROM contacts WHERE tg_id = ? AND key <> ?").get(name, key)) throw new ContactError("该用户名已属于另一个联系人");
+  if (!/^[a-z0-9_]{5,32}$/.test(name) || /^\d+$/.test(name)) throw new ContactError(telegramUsernameHint(db));
+  if (db.prepare("SELECT 1 FROM contacts WHERE tg_id = ? AND key <> ?").get(name, key)) throw new ContactError(tr(db, "contacts.usernameTaken"));
   db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'manual' WHERE key = ?").run(name, key);
 }
 
 export function updateContact(db: DB, key: string, name: string, cardIds: string[] | undefined, telegramUsername?: string) {
-  if (!name.trim()) throw new ContactError("名称不能为空");
+  if (!name.trim()) throw new ContactError(tr(db, "contacts.nameEmpty"));
   db.transaction(() => {
     save(db, (cfg) => {
       const c = cfg.contacts.find((x) => x.key === key);
-      if (!c) throw new ContactError("联系人不存在");
+      if (!c) throw new ContactError(tr(db, "contacts.notFound"));
       c.name = name.trim();
-      if (cardIds) assignCards(cfg, key, cardIds);
+      if (cardIds) assignCards(db, cfg, key, cardIds);
     });
     if (telegramUsername !== undefined) setManualTelegramUsername(db, key, telegramUsername);
   })();
@@ -131,8 +132,8 @@ export function updateContact(db: DB, key: string, name: string, cardIds: string
 
 export function deleteContact(db: DB, key: string) {
   save(db, (cfg) => {
-    if (!cfg.contacts.some((x) => x.key === key)) throw new ContactError("联系人不存在");
-    if (cfg.cards.some((c) => c.role === "main" && c.contact === key)) throw new ContactError("主卡联系人不能删除");
+    if (!cfg.contacts.some((x) => x.key === key)) throw new ContactError(tr(db, "contacts.notFound"));
+    if (cfg.cards.some((c) => c.role === "main" && c.contact === key)) throw new ContactError(tr(db, "contacts.mainUndeletable"));
     cfg.contacts = cfg.contacts.filter((x) => x.key !== key);
     for (const card of cfg.cards) if (card.contact === key) card.contact = null;
   });
@@ -176,7 +177,7 @@ export function redeemInvite(db: DB, token: string, chatId: string, nowSec = now
     db.prepare("UPDATE invites SET used_at = ? WHERE token_hash = ?").run(nowSec, hashToken(token));
     db.prepare("UPDATE contacts SET chat_id = ?, connected_at = ? WHERE key = ?").run(chatId, nowSec, row.contact_key);
     if (tgId) db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'verified' WHERE key = ?").run(tgId, row.contact_key);
-    closeIncident(db, "notify_failed", row.contact_key, `${contact.name} 已通过邀请链接重新接通。`);
+    closeIncident(db, "notify_failed", row.contact_key, msg("detail.reconnected", { name: contact.name }));
     return { ok: true, contactKey: row.contact_key, name: contact.name };
   })();
 }

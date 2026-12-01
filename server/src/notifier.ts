@@ -1,6 +1,7 @@
 import { Api, GrammyError, HttpError } from "grammy";
 import type { DB } from "./db.ts";
-import { closeIncident, isIncidentOpen, openIncident } from "./events.ts";
+import { closeIncident, isIncidentOpen, openIncident, outboxText } from "./events.ts";
+import { errorMessage, languageOf, LocalizedError, localizedError, msg, render, tr } from "./i18n.ts";
 import { adminContact, allAdminContacts, getSetting, now, notifyEnabled } from "./store.ts";
 
 export interface Sender {
@@ -10,7 +11,8 @@ export interface Sender {
 
 export const telegramSender: Sender = {
   async send(token, chatId, text) {
-    if (!token) throw new Error("尚未填写 Telegram bot token");
+    // No database here: the error carries its message so callers render it in the saved language.
+    if (!token) throw new LocalizedError("en", msg("error.noBotToken"));
     await new Api(token).sendMessage(chatId, text);
   },
 };
@@ -43,6 +45,8 @@ interface OutboxRow {
   target_kind: "contact" | "admin";
   contact_key: string;
   text: string;
+  code: string | null;
+  params: string | null;
   attempts: number;
   incident_key: string | null;
   card_id: string | null;
@@ -67,7 +71,7 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
   if ((!token && sender.requiresToken !== false) || !notifyEnabled(db)) return 0;
   const rows = db
     .prepare(
-      `SELECT o.id, o.event_id, o.target_kind, o.contact_key, o.text, o.attempts, e.incident_key, e.card_id, COALESCE(i.account_id, card.account_id) AS account_id
+      `SELECT o.id, o.event_id, o.target_kind, o.contact_key, o.text, o.code, o.params, o.attempts, e.incident_key, e.card_id, COALESCE(i.account_id, card.account_id) AS account_id
        FROM outbox o JOIN events e ON e.id = o.event_id
        LEFT JOIN incidents i ON i.key = e.incident_key
        LEFT JOIN cards card ON card.id = e.card_id
@@ -77,44 +81,47 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
   let sent = 0;
   for (const row of rows) {
     if (!stillValid(db, row)) {
-      db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '接收目标已变更' WHERE id = ?").run(row.id);
+      db.prepare("UPDATE outbox SET status = 'cancelled', last_error = ? WHERE id = ?").run(tr(db, "outboxError.targetChanged"), row.id);
       continue;
     }
     const contact = db.prepare("SELECT name, chat_id FROM contacts WHERE key = ?").get(row.contact_key) as { name: string; chat_id: string | null } | undefined;
     if (!contact) {
-      db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '联系人已删除' WHERE id = ?").run(row.id);
+      db.prepare("UPDATE outbox SET status = 'cancelled', last_error = ? WHERE id = ?").run(tr(db, "outboxError.contactDeleted"), row.id);
       continue;
     }
     if (!contact.chat_id) {
-      db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '联系人未接通 Telegram' WHERE id = ?").run(row.id);
+      db.prepare("UPDATE outbox SET status = 'cancelled', last_error = ? WHERE id = ?").run(tr(db, "outboxError.contactNotConnected"), row.id);
       continue;
     }
     try {
       await persist?.();
-      const result = await sender.send(token, contact.chat_id, row.text, `outbox:${row.id}`, row.contact_key);
+      const text = outboxText(languageOf(db), row);
+      const result = await sender.send(token, contact.chat_id, text, `outbox:${row.id}`, row.contact_key);
       if (result === "queued") {
-        db.prepare("UPDATE outbox SET next_attempt_at = ?, last_error = NULL WHERE id = ?").run(nowSec + 30, row.id);
+        // The relay matches retries by dedup key and text, so a queued message keeps the wording it was first sent with.
+        db.prepare("UPDATE outbox SET next_attempt_at = ?, last_error = NULL, text = ?, code = NULL, params = NULL WHERE id = ?").run(nowSec + 30, text, row.id);
         continue;
       }
       db.prepare("UPDATE outbox SET status = 'sent', sent_at = ?, attempts = attempts + 1, last_error = NULL WHERE id = ?").run(now(), row.id);
       sent++;
     } catch (err) {
       const kind = classifyError(err);
-      const msg = err instanceof Error ? err.message : String(err);
+      const reason = errorMessage(err);
+      const lastError = render(languageOf(db), reason);
       if (kind === "permanent") {
         db.transaction(() => {
           const status = err instanceof DeliveryError ? err.status : "failed";
-          db.prepare("UPDATE outbox SET status = ?, attempts = attempts + 1, last_error = ? WHERE id = ?").run(status, msg, row.id);
+          db.prepare("UPDATE outbox SET status = ?, attempts = attempts + 1, last_error = ? WHERE id = ?").run(status, lastError, row.id);
           if (status === "cancelled") return;
           const isAdmin = allAdminContacts(db).includes(row.contact_key);
-          openIncident(db, "notify_failed", row.contact_key, `发给 ${contact.name} 的 Telegram 消息被拒绝：${msg}。可能对方屏蔽了机器人；请在联系人页重新生成邀请链接让对方再次点开。`, {
+          openIncident(db, "notify_failed", row.contact_key, msg("detail.notifyRejected", { name: contact.name, reason }), {
             notifyAdmin: !isAdmin,
           });
         })();
       } else {
         db.prepare("UPDATE outbox SET attempts = attempts + 1, next_attempt_at = ?, last_error = ? WHERE id = ?").run(
           nowSec + backoffSeconds(row.attempts),
-          msg,
+          lastError,
           row.id,
         );
       }
@@ -127,18 +134,18 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
 /** A successful test message ends a "notification permanently failed" incident for that contact. */
 export async function sendTestMessage(db: DB, contactKey: string, sender: Sender = telegramSender) {
   const token = getSetting(db, "telegram_token");
-  if (!token && sender.requiresToken !== false) throw new Error("尚未连接 Telegram");
+  if (!token && sender.requiresToken !== false) throw localizedError(db, "error.telegramNotConnected");
   const contact = db.prepare("SELECT name, chat_id FROM contacts WHERE key = ?").get(contactKey) as { name: string; chat_id: string | null } | undefined;
-  if (!contact) throw new Error("联系人不存在");
-  if (!contact.chat_id) throw new Error("联系人尚未通过邀请链接接通");
-  const result = await sender.send(token, contact.chat_id, `Google Fi 流量监控：这是一条测试消息，发给 ${contact.name}。`, undefined, contactKey);
+  if (!contact) throw localizedError(db, "error.contactMissing");
+  if (!contact.chat_id) throw localizedError(db, "error.contactNotInvited");
+  const result = await sender.send(token, contact.chat_id, tr(db, "outbox.test", { name: contact.name }), undefined, contactKey);
   if (result === "queued") return { queued: true };
-  closeIncident(db, "notify_failed", contactKey, `发给 ${contact.name} 的测试消息已送达。`);
+  closeIncident(db, "notify_failed", contactKey, msg("detail.testDelivered", { name: contact.name }));
   return { queued: false };
 }
 
 export async function verifyToken(token: string): Promise<{ username: string }> {
   const me = await new Api(token).getMe();
-  if (!me.username) throw new Error("Telegram 未返回机器人用户名");
+  if (!me.username) throw new LocalizedError("en", msg("error.noBotUsername"));
   return { username: me.username };
 }
