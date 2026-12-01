@@ -1,4 +1,4 @@
-import { APP_VERSION, FEEDBACK_URL } from "@/lib/links";
+import { FEEDBACK_URL } from "@/lib/links";
 import { useCallback, useState } from "react";
 import { browser } from "wxt/browser";
 import { BellOff, Info, LoaderCircle, Plus, RefreshCw, Send, Settings, ShieldAlert, TriangleAlert } from "lucide-react";
@@ -15,6 +15,7 @@ import { formatGb } from "@/lib/format-gb";
 import { accountCards, accountName, bySeverity, cardsWithoutContact, cycleRange, levelOf, listedCards, totalGb } from "@/lib/usage-view";
 import { CHECKING_TEXT, confirmedState, isRechecking, needsLogin, useFiCheck, type FiPhase } from "./fi-check";
 import { useTheme } from "./theme";
+import { VersionLabel } from "./version-label";
 
 const openOptions = (hash = "") => void browser.tabs.create({ url: `${browser.runtime.getURL("/options.html")}${hash}` });
 
@@ -142,7 +143,7 @@ export function Popup() {
     </>}
     <footer className="-mx-4 -mb-3.5 mt-2 grid grid-cols-[1fr_auto_1fr] items-center rounded-b-[20px] border-t bg-secondary px-4 py-2.5 text-[0.8125rem]">
       <IconButton tip="open_overview" label="打开概览" size="icon-sm" className="justify-self-start" icon={<Settings />} onClick={() => void openOverview()} />
-      <span className="text-muted-foreground">V {APP_VERSION}{state?.environment ? ` · ${state.environment.label}` : ""}</span>
+      <span className="text-muted-foreground"><VersionLabel environment={state?.environment} prefix="V " /></span>
       <a className="justify-self-end inline-flex min-h-7 items-center hover:underline" href={FEEDBACK_URL} target="_blank" rel="noreferrer">问题反馈</a>
     </footer>
   </main></FaqLinkContext.Provider>;

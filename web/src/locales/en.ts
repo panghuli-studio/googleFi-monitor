@@ -7,6 +7,9 @@ const en: Messages = {
     zh: "中文",
     en: "English",
   },
+  environment: {
+    test: "Test",
+  },
   tips: {
     lang_auto: "Language: match browser",
     lang_zh: "Language: 中文",

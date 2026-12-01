@@ -17,7 +17,7 @@ import { ContactsTab } from "@/components/contacts-tab";
 import { EventsTab } from "@/components/events-tab";
 import { ScanDialog } from "@/components/scan-dialog";
 import { PluginToolbar } from "./plugin-toolbar";
-import { APP_VERSION } from "@/lib/links";
+import { VersionLabel } from "./version-label";
 import { isFaqHash } from "@/lib/faq-route";
 import { api, useAppState, type AppState, type ScanResult } from "@/lib/api";
 import type { CardFocus, GoTo } from "@/lib/usage-view";
@@ -156,7 +156,7 @@ export function Options() {
             ◉
           </span>
           <strong className="text-lg">Usage Monitor for Google Fi™</strong>
-          <span className="text-[0.8125rem] text-muted-foreground">{APP_VERSION}{state?.environment ? ` · ${state.environment.label}` : ""}</span>
+          <span className="text-[0.8125rem] text-muted-foreground"><VersionLabel environment={state?.environment} /></span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <LanguageControl saved={state?.locale} />
