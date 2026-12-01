@@ -1,13 +1,22 @@
-<h1 align="center">Usage Monitor for Google Fi™</h1>
+<!-- studio-header:start -->
+<div align="center">
 
-<p align="center">A Chrome extension that tracks data usage per SIM on a Google Fi plan and alerts you, or the person using the SIM, through Telegram before a line hits its limit.</p>
+<a href="https://github.com/panghuli-studio"><img src="https://avatars.githubusercontent.com/u/314172019?v=4" alt="googleFi-monitor" width="88" height="88"></a>
 
-<p align="center">
-  <a href="https://github.com/panghuli-studio/googleFi-monitor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/panghuli-studio/googleFi-monitor/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue"></a>
-  <a href="https://googlefi.panghuli.tech"><img alt="Website" src="https://img.shields.io/badge/website-googlefi.panghuli.tech-c2185b"></a>
-  <a href="https://ko-fi.com/phenix3443"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=ko-fi&logoColor=white"></a>
-</p>
+# googleFi-monitor
+
+**Chrome extension that tracks Google Fi data usage per SIM and sends Telegram alerts before a line hits its limit; optional self-hosted server.**
+
+<a href="#overview">Overview</a> · <a href="#quick-start">Quick start</a> · <a href="#development">Development</a> · <a href="https://github.com/panghuli-studio/googleFi-monitor/issues">Issues</a> · <a href="#support">Support</a>
+
+<a href="https://github.com/panghuli-studio/googleFi-monitor/actions/workflows/ci.yml"><img src="https://github.com/panghuli-studio/googleFi-monitor/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+
+</div>
+<!-- studio-header:end -->
+
+<a id="overview"></a>
+
+## Overview
 
 [![Watch the 40-second demo on YouTube](docs/store/assets/video-cover.png)](https://youtu.be/DiixagDKUWc)
 
@@ -18,7 +27,10 @@
 > [!IMPORTANT]
 > This project is not affiliated with Google. Google Fi is a trademark of Google LLC.
 
-## Using it
+<a id="using-it"></a>
+<a id="quick-start"></a>
+
+## Quick start
 
 ### Install
 
@@ -72,7 +84,10 @@ If you run a server, the Google session saved on it is a normal web sign-in that
 
 Full policy: <https://googlefi.panghuli.tech/privacy> ([source](docs/store/privacy.md)).
 
-## For developers
+<a id="for-developers"></a>
+<a id="development"></a>
+
+## Development
 
 Server: Node.js 26 running TypeScript directly, Hono, better-sqlite3, grammY, Playwright, Better Auth. Web: Next.js static export, Tailwind, shadcn (Base UI). Extension: WXT, React, sql.js. Conventions are in [AGENTS.md](AGENTS.md); all docs are indexed in [docs/README.md](docs/README.md).
 
@@ -128,9 +143,22 @@ To reach it from other machines, put it behind HTTPS (reverse proxy or tunnel, w
 
 Bug reports and ideas go through the [issue forms](https://github.com/panghuli-studio/googleFi-monitor/issues/new/choose). Never include cookies, passwords, bot tokens, phone numbers or SIM identifiers. Report vulnerabilities privately through [GitHub security advisories](https://github.com/panghuli-studio/googleFi-monitor/security/advisories/new).
 
+<a id="support"></a>
+
 ## Support
 
 The extension is free and every feature is available to everyone. If it saves you a surprise overage, you can [buy me a coffee on Ko-fi](https://ko-fi.com/phenix3443).
+
+<!-- studio-support:start -->
+<div align="center">
+
+<a href="https://github.com/sponsors/panghuli-studio"><img src="https://img.shields.io/badge/GitHub-Sponsors-30363d?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=EA4AAA" alt="GitHub Sponsors" height="28"></a>
+<a href="https://paypal.me/phenix3443"><img src="https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&amp;logo=paypal&amp;logoColor=white" alt="PayPal" height="28"></a>
+<a href="https://panghuli-studio.github.io/.github/sponsor/?open=wechat"><img src="https://img.shields.io/badge/WeChat-07C160?style=for-the-badge&amp;logo=wechat&amp;logoColor=white" alt="WeChat Pay" height="28"></a>
+<a href="https://panghuli-studio.github.io/.github/sponsor/?open=alipay"><img src="https://img.shields.io/badge/Alipay-1677FF?style=for-the-badge&amp;logo=alipay&amp;logoColor=white" alt="Alipay" height="28"></a>
+
+</div>
+<!-- studio-support:end -->
 
 ## License
 

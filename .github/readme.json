@@ -1,0 +1,19 @@
+{
+  "title": "googleFi-monitor",
+  "description": "Chrome extension that tracks Google Fi data usage per SIM and sends Telegram alerts before a line hits its limit; optional self-hosted server.",
+  "navigation": {
+    "Overview": "#overview",
+    "Quick start": "#quick-start",
+    "Development": "#development",
+    "Issues": "https://github.com/panghuli-studio/googleFi-monitor/issues",
+    "Support": "#support"
+  },
+  "private": false,
+  "badges": [
+    {
+      "label": "CI",
+      "image": "https://github.com/panghuli-studio/googleFi-monitor/actions/workflows/ci.yml/badge.svg?branch=main",
+      "url": "https://github.com/panghuli-studio/googleFi-monitor/actions/workflows/ci.yml"
+    }
+  ]
+}
