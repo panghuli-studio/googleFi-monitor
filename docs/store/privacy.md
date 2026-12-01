@@ -23,7 +23,7 @@ The extension reads the account page using the Google sign-in you already have i
 
 - Google (`fi.google.com`): to read your own account page.
 - Telegram (`api.telegram.org`): only after you turn on notifications, to send alerts, receive invitations, and answer usage queries through your bot. Messages contain SIM names and usage.
-- The server address you enter: only after you turn on Hosting and confirm it on the server. If you set up your own bot, turning on Hosting also sends that server your bot token, your contacts (nicknames, Telegram usernames, chat identifiers, payment reminder choice) and each SIM's limit, threshold and contact, so your server answers your bot and your contacts don't need new invitations. Turning Hosting off sends nothing back.
+- The server address you enter: only after you turn on Hosting and confirm it on the server. If you set up your own bot, turning on Hosting also sends that server your bot token, your contacts (nicknames, Telegram usernames, chat identifiers, payment reminder choice) and each SIM's limit, threshold and contact, so your server answers your bot and your contacts don't need new invitations. Turning Hosting off asks your server to give the bot back: it returns your contacts, their chat identifiers and settings (never the token) and stops using the bot.
 
 There is no code for ads, analytics, profiling, or sharing data with other third parties. Data is not sold, not used for purposes unrelated to usage monitoring, and not used for creditworthiness or lending.
 
