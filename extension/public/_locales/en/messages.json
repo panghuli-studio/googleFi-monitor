@@ -1,5 +1,5 @@
 {
   "extName": { "message": "Usage Monitor for Google Fi™", "description": "Extension name in the Chrome Web Store and on chrome://extensions." },
   "extNameTest": { "message": "Usage Monitor for Google Fi™ (Test)", "description": "Name of the test build, installed side by side with the published one." },
-  "extDescription": { "message": "Monitor Google Fi data usage per SIM, connect your own server, and manage contacts and Telegram alerts.", "description": "Short description; Chrome allows at most 132 characters." }
+  "extDescription": { "message": "Track Google Fi data usage per SIM and get alerts.", "description": "Short description; Chrome allows at most 132 characters." }
 }

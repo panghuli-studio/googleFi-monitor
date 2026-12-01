@@ -13,8 +13,8 @@ const icon = `data:image/png;base64,${(await readFile(join(root, "extension/publ
 // Chrome Web Store branding: the full product name carries ™ and the tiles show no Google logo or Google-style artwork.
 const NAME = "Usage Monitor for Google Fi™";
 const LANGS = {
-  zh: { html: "zh-CN", tagline: "逐卡盯住 <b>Google Fi</b> 流量，到阈值时用 <b>Telegram</b> 通知", bars: ["主卡", "副卡 A", "副卡 B"] },
-  en: { html: "en", tagline: "Per-SIM <b>Google Fi</b> usage with <b>Telegram</b> alerts", bars: ["Main", "SIM A", "SIM B"] },
+  zh: { html: "zh-CN", tagline: "监控 <b>Google Fi</b> 用量，及时提醒", bars: ["主卡", "副卡 A", "副卡 B"] },
+  en: { html: "en", tagline: "Track <b>Google Fi</b> data usage and get alerts", bars: ["Main", "SIM A", "SIM B"] },
 };
 const { values: args } = parseArgs({ options: { lang: { type: "string", default: "all" } } });
 const langs = args.lang === "all" ? Object.keys(LANGS) : [args.lang];
