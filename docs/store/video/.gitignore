@@ -1,0 +1,5 @@
+# Recorded footage and rendered videos are build outputs; only the script and composition sources are tracked.
+footage/
+renders/
+.thumbnails/
+.hyperframes/
