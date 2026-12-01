@@ -2,7 +2,7 @@
   const D = window.DATA;
   const pct = (c) => Math.round((c.used / c.limit) * 100);
   const level = (c) => (c.alerts === false ? "ok" : pct(c) >= 100 ? "bad" : pct(c) >= c.warn ? "warn" : "ok");
-  const levelText = (c) => ({ ok: "正常", warn: "接近限额", bad: "已达限额" })[level(c)];
+  const levelText = (c) => t("level." + level(c));
   const PATHS = {
     refresh: ["M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5"],
     link: ["M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71", "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"],
@@ -46,6 +46,7 @@
     wrench: ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"],
     sun: ["M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
     moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
+    languages: ["m5 8 6 6", "m4 14 6-6 2-3", "M2 5h12", "M7 2h1", "m22 22-5-10-5 10", "M14 18h6"],
     monitor: ["M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M8 21h8", "M12 17v4"],
     belloff: ["M10.268 21a2 2 0 0 0 3.464 0", "M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742", "m2 2 20 20", "M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05"],
     server: ["M4 2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z", "M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z", "M6 6h.01", "M6 18h.01"],
@@ -61,7 +62,7 @@
   const th = (icon, label, attrs = "", unit = "", lead = false) => `<th ${attrs}><span class="thi" data-tip-id="th_${icon}">${lead ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("keyround")}</span>` : ""}${ic(icon)}${unit ? `<span aria-hidden="true">${unit}</span>` : ""}<span class="sr">${label}</span></span></th>`;
   const simN = (c) => (D.cards.indexOf(c) % 6) + 1;
   const cardByName = (n) => D.cards.find((c) => c.name === n);
-  const cname = (c, slot = true) => `<span class="cardname" style="--sim:var(--sim-${simN(c)})">${c.role === "main" ? `<span class="keyicon" role="img" aria-label="主卡" data-tip-id="main">${ic("keyround")}</span>` : slot ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("keyround")}</span>` : ""}${ic(c.kind ?? "sim")}<span class="t">${esc(c.name)}</span></span>`;
+  const cname = (c, slot = true) => `<span class="cardname" style="--sim:var(--sim-${simN(c)})">${c.role === "main" ? `<span class="keyicon" role="img" aria-label="${t("card.main")}" data-tip-id="main">${ic("keyround")}</span>` : slot ? `<span class="keyicon" aria-hidden="true" style="visibility:hidden">${ic("keyround")}</span>` : ""}${ic(c.kind ?? "sim")}<span class="t">${esc(c.name)}</span></span>`;
   const cchips = (names) => `<span class="chips">${names.map((n) => { const c = cardByName(n); if (!c) return esc(n); const a = D.accounts.find((x) => x.id === c.acct); return `<span class="chip">${esc(a.name)} · ${esc(c.name)}</span>`; }).join("")}</span>`;
   const contactOf = (c) => D.contacts.find((x) => x.key === c.contact) ?? null;
   const meOk = () => S.get("setup") === "done";
@@ -72,7 +73,7 @@
   const cards = (acct) => D.cards.filter((c) => vis().includes(c.acct) && !D.removed.includes(c.id) && (!acct || c.acct === acct));
   const total = (acct) => cards(acct).reduce((s, c) => s + c.used, 0).toFixed(2);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const cardBar = (c) => `<div class="bar ${level(c) === "ok" ? "" : level(c)}" role="progressbar" aria-valuenow="${Math.min(pct(c), 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(c.name)}（${t("card.warnAt", { w: c.warn })}）"><i style="width:${Math.min(pct(c), 100)}%;--warn:${c.warn}%;background-size:${Math.min(pct(c), 100) > 0 ? 10000 / Math.min(pct(c), 100) : 100}% 100%"></i><b class="tick" style="left:${c.warn}%" aria-hidden="true"></b></div>`;
+  const cardBar = (c) => `<div class="bar ${level(c) === "ok" ? "" : level(c)}" role="progressbar" aria-valuenow="${Math.min(pct(c), 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(c.name)}${t("p.paren", { x: t("card.warnAt", { w: c.warn }) })}"><i style="width:${Math.min(pct(c), 100)}%;--warn:${c.warn}%;background-size:${Math.min(pct(c), 100) > 0 ? 10000 / Math.min(pct(c), 100) : 100}% 100%"></i><b class="tick" style="left:${c.warn}%" aria-hidden="true"></b></div>`;
   const sev = (c) => ({ ok: 0, warn: 1, bad: 2 })[level(c)];
   const sorted = (acct) => cards(acct).filter((c) => !c.disconnected).sort((a, b) => sev(b) - sev(a) || b.used / b.limit - a.used / a.limit);
   const noContact = () => cards().filter((c) => c.role === "data" && !c.disconnected && !c.contact && c.alerts !== false);
@@ -84,7 +85,7 @@
     return bad ? { text: String(bad), cls: "bad" } : warn ? { text: String(warn), cls: "warn" } : null;
   };
   const health = () => S.get("health");
-  // 弹窗只显示标题和警示图标；设置页显示「!」、标题与详情（同 popup.tsx 与 overview.tsx）
+  // The popup shows only the title and a warning icon; the options page shows "!", title and detail (as in popup.tsx and overview.tsx).
   const healthBanner = (pop = false) => {
     const h = health();
     if (!S.running() || h === "ok" || rechecking()) return "";
@@ -110,6 +111,7 @@
       sel(["clip", "剪贴板里有 token"], [["on", "有"], ["off", "没有"]]) +
       sel(["accts", "Fi 账号数量"], [["1", "1 个"], ["2", "2 个"]]) +
       sel(["theme", "颜色模式"], [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]]) +
+      sel(["lang", "语言 Language"], [["auto", "跟随浏览器"], ["zh", "中文"], ["en", "English"]]) +
       `<span class="muted">${t("demo")}</span>`;
     document.body.append(el);
     const sync = () => el.querySelectorAll("select").forEach((s) => { s.value = S.get(s.dataset.k); });
@@ -117,7 +119,7 @@
     document.addEventListener("proto:state", sync); sync();
   }
 
-  // 模拟：登录往返、Telegram 接通都是自动完成的
+  // Simulation: the sign-in round trip and Telegram connection complete by themselves.
   let timer;
   const later = (ms, fn) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
   const flow = {

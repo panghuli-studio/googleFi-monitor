@@ -1,5 +1,5 @@
-// 统一的图标悬浮提示：文案全部来自 i18n.js 的 TIPS，不用浏览器原生 title。
-// 悬停约 300ms 或键盘聚焦出现，Esc 关闭，视口边缘自动换边；触屏没有悬停，靠 FAQ 页的图标说明。
+// Shared icon tooltips: all text comes from TIPS in i18n.js (via tipOf), never the native title.
+// Shown after ~300ms hover or on keyboard focus, closed with Esc, flips at viewport edges; touch has no hover and relies on the FAQ icon table.
 (() => {
   const T = window.TIPS, ic = window.P.ic;
   const CAND = "button.btn.icon, a.btn.icon, a.link, .thi, .meta, .rec, .warnic, .alertoff, .pend, .connoff, .keyicon, .badge.evb, .selic, .ghead .acct-dot, .selwrap .acct-dot, .strip .ico, .sevic, .footicon, [data-tip-id]";
@@ -26,7 +26,7 @@
   }
   function annotate(root = document.body) {
     for (const el of root.querySelectorAll(CAND)) {
-      const id = resolve(el), item = id && T.items[id];
+      const id = resolve(el), item = id && tipOf(id);
       if (!item) { el.dataset.tipMiss = "1"; continue; }
       delete el.dataset.tipMiss;
       const text = fill(item.tip, el.dataset.tipV);

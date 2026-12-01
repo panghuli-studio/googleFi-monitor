@@ -14,7 +14,11 @@
 <section class="stack"><h2>2. Chrome 桌面通知</h2><p class="muted">给你自己看的。同一张卡、同一账期、同一级别只弹一次，不会每次更新都弹。</p>
 <div class="notif"><span class="brand-icon" aria-hidden="true">◉</span><div><b>iPad 已用 91%</b><p class="sm muted">9.10 / 10 GB，接近限额。联系人 2 还没接通，暂时送不到。</p><p class="sm muted">Google Fi Monitor</p></div></div>
 <div class="notif"><span class="brand-icon" aria-hidden="true" style="background:var(--bad-solid)">▲</span><div><b>iPad 已达限额</b><p class="sm muted">10.00 / 10 GB。Disconnect 尚未上线，目前只发通知。</p><p class="sm muted">Google Fi Monitor</p></div></div>
-<div class="notif"><span class="brand-icon" aria-hidden="true" style="background:var(--bad-solid)">!</span><div><b>Google Fi 登录已失效</b><p class="sm muted">点击重新登录，已有数据不会丢。</p><p class="sm muted">Google Fi Monitor</p></div></div></section>
+<div class="notif"><span class="brand-icon" aria-hidden="true" style="background:var(--bad-solid)">!</span><div><b>Google Fi 登录已失效</b><p class="sm muted">点击重新登录，已有数据不会丢。</p><p class="sm muted">Google Fi Monitor</p></div></div>
+<p class="muted">With the interface language set to English:</p>
+<div class="notif" lang="en"><span class="brand-icon" aria-hidden="true">◉</span><div><b>iPad at 91%</b><p class="sm muted">9.10 / 10 GB, close to its limit. Contact 2 isn't connected yet, so they won't get it.</p><p class="sm muted">Google Fi Monitor</p></div></div>
+<div class="notif" lang="en"><span class="brand-icon" aria-hidden="true" style="background:var(--bad-solid)">▲</span><div><b>iPad reached its limit</b><p class="sm muted">10.00 / 10 GB. Disconnect isn't available yet; this is a notification only.</p><p class="sm muted">Google Fi Monitor</p></div></div>
+<div class="notif" lang="en"><span class="brand-icon" aria-hidden="true" style="background:var(--bad-solid)">!</span><div><b>Google Fi sign-in expired</b><p class="sm muted">Click to sign in again. Your data is kept.</p><p class="sm muted">Google Fi Monitor</p></div></div></section>
 
 <section class="stack"><h2>3. Telegram 消息（发给卡的联系人）</h2><p class="muted">由扩展直接调用你的机器人发送，不经过任何服务器。示例文案，最终以代码里现有的消息模板为准。</p>
 <div class="tg"><b>▲ iPad 接近限额</b>
@@ -22,7 +26,14 @@
 账期到 12月19日 结束</div>
 <div class="tg"><b>▲ iPad 已达限额</b>
 本账期已用 10.00 / 10 GB
-管理员已收到抄送</div></section>
+管理员已收到抄送</div>
+<p class="muted">Messages use the interface language (the header Language menu; with Match browser, zh* gets Chinese and everything else English). When hosted, the server sends them in the language synced to it. English:</p>
+<div class="tg" lang="en"><b>▲ iPad is close to its limit</b>
+Used 9.10 / 10 GB this cycle (91%)
+Cycle ends Dec 19</div>
+<div class="tg" lang="en"><b>▲ iPad reached its limit</b>
+Used 10.00 / 10 GB this cycle
+The admin has been copied</div></section>
 
 <section class="stack"><h2>4. 规则</h2>
 <table><tr><th>规则</th><th>来源</th></tr>

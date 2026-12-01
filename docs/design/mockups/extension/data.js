@@ -1,8 +1,8 @@
-// 虚构的示例数据。主账号 5 张卡（主卡 1）；第二个 Fi 账号用 ?set=accts:2 打开。
-// 账号的 plan 是用户填的套餐流量（GB，整数 1–10000，可空）：我的 Fi 填了 100，家人 Fi 没填（进度条回退为各卡限额之和）。
-// 含接近限额、没有读数、联系人未知、已识别（卡名带 tg-用户名）、联系人已接通/待确认/未邀请的情形。
-// 卡的 alerts 字段缺省为开；只有 Apple Watch 演示关闭态
-// Galaxy S21 已断开（disconnected）：不在概览卡表和弹窗中出现，本账期断开前的用量仍计入账号合计与周期用量
+// Made-up sample data. The main account has 5 cards (1 main card); open the second Fi account with ?set=accts:2.
+// An account's plan is the plan data the user entered (GB, integer 1–10000, optional): the first account has 100, the second has none (its bar falls back to the sum of card limits).
+// Covers near-limit, no reading, unknown contact, matched (card name has tg-username), and contacts that are connected / pending / not invited.
+// A card's alerts field defaults to on; only Apple Watch shows the off state.
+// Galaxy S21 is disconnected: hidden from the overview table and the popup, but its usage before the disconnect still counts toward the account total and cycle usage.
 window.DATA = {
   accounts: [
     { id: "a1", name: "我的 Fi", plan: 100, recog: true, auto: true, autologin: false, cycle: { range: "11月20日 – 12月19日", daysLeft: 24, start: [11, 20], days: 30, elapsed: 7 } },
@@ -19,9 +19,9 @@ window.DATA = {
     { id: "e", acct: "a2", name: "Pixel Watch", kind: "watch", role: "data", autoDisc: true, used: 1.2, limit: 10, warn: 90, contact: "c1" }
   ],
   removed: [],
-  // 扫描结果里的新卡：确认后加入对应账号
+  // New cards found by a scan; confirming adds them to that account.
   scanNew: { a1: { id: "n1", acct: "a1", name: "Galaxy Tab", kind: "tablet", role: "data", autoDisc: true, used: 0.3, limit: 10, warn: 90, contact: null } },
-  // 每张卡每天的用量（GB，两位小数），之和等于卡的已用量；账期天数与已过天数见 cycle，未来的日子没有数据
+  // Daily usage per card (GB, 2 decimals) summing to the card's used amount; cycle length and elapsed days are in cycle, future days have no data.
   daily: {
     main: [0.12, 0.2, 0.08, 0.31, 0.18, 0.22, 0.14],
     a: [0.35, 0.62, 0.28, 0.71, 0.44, 0.55, 0.45],
@@ -33,14 +33,14 @@ window.DATA = {
     m2: [0.21, 0.45, 0.3, 0.52, 0.38, 0.27, 0.41, 0.33, 0.48, 0.29, 0.36, 0.44, 0.31, 0.39, 0.42, 0.28, 0.46, 0.25, 0.25],
     e: [0.04, 0.09, 0.05, 0.12, 0.07, 0.06, 0.08, 0.05, 0.1, 0.04, 0.07, 0.09, 0.06, 0.08, 0.06, 0.03, 0.04, 0.03, 0.04]
   },
-  // tg 是 Telegram 用户名，tgSrc 为 verified（接通时由 bot 记录）或 manual（用户手填，未验证）；connected 表示对方已点「开始」，pending 表示邀请链接已发出
+  // tg is the Telegram username; tgSrc is verified (recorded by the bot on connect) or manual (typed by the user, unverified). connected means they tapped Start; pending means an invite link was sent.
   contacts: [
     { key: "me", name: "我", tg: "phenix_me", tgSrc: "verified", isMain: true, connected: true, pending: false },
     { key: "c1", name: "alice_fi", tg: "alice_fi", tgSrc: "verified", connected: true, pending: false },
     { key: "c2", name: "我妈", tg: null, connected: false, pending: true },
     { key: "c3", name: "小王", tg: "xiaowang_88", tgSrc: "manual", connected: false, pending: false }
   ],
-  // 记异常（达到提醒阈值/限额、登录失效、采集失败或过期、通知发送失败、提醒发不出去）及其「已恢复」，外加用户明确保留的例外：账期切换、卡在 Google Fi 中被移除（信息行，断开图标）；其余正常的用量记录不记
+  // Logs problems (alert level or limit reached, sign-in expired, collection failed or stale, notification failed, alert undeliverable) and their recovery, plus two exceptions the user kept: cycle change and a card removed in Google Fi (info row, unplug icon). Normal usage readings are not logged.
   events: [
     { t: "今天 08:00", level: "warn", title: "iPad 达到提醒阈值", detail: "9.10 / 10 GB（91%）" },
     { t: "今天 08:00", level: "warn", title: "提醒发不出去", detail: "Moto G 联系人未知" },

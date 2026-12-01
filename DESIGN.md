@@ -77,3 +77,14 @@ Mockup `docs/design/mockups/selfhost/fi-login.html`. Self-hosted web app: on fir
 2026-11-30: manual disconnect was added at the user's explicit request. It reuses the existing UI and components; the new states and confirmation copy are in `docs/design/pages/card-disconnect.md`. Not yet verified with a real disconnect request. Automatic disconnect remains unavailable.
 
 2026-12-01, at the user's request: disconnected cards (manually disconnected, or found removed or deactivated in Google Fi during collection) are not shown in the overview card table, the popup or the hosted read-only list, and an account's card count only counts the cards shown. Cards, contacts and usage history in the database are not deleted. Account total usage and the billing period usage bar still include the disconnected card's readings for the current period, because data used before the disconnect still counts toward the Fi account's current billing period.
+
+## Language
+
+2026-12-01 proposal, pending developer approval. Mockups: `docs/design/mockups/hosted/ext.html` (extension options), `extension/options.html?set=host:web` (web), `extension/popup.html`, `selfhost/login.html?state=home`; preview English with `?set=lang:en` (`?lang=en` on `selfhost/login.html`) or a browser set to English.
+
+- Default follows the browser: a `zh*` UI language gets Chinese, anything else English. The extension popup and options page, the web app, desktop notifications and Telegram messages all use the chosen language. When hosting is on, the server sends Telegram messages in the language synced from the extension or the web app.
+- The switch is a header icon menu (lucide `Languages`) left of Appearance, on both the extension options page and the web header, since they share one header. Items: Match browser (default), 中文, English, as a radio group with the current item checked. Language names are always written in their own language so someone stuck in the wrong one can find theirs.
+- "Match browser" stays as an item for the same reason Appearance keeps "Match system": the default is a real state the user can see and return to after trying a manual choice.
+- No switch in the popup (it has no settings) or on the web sign-in page (it follows the last choice cached in that browser, else the browser language).
+- English terms: 卡 = SIM, 主卡 = Main SIM, 副卡 = data-only SIM, 账期 = billing cycle, 托管 = Hosting, 提醒记录 = Alert log, 联系人 = Contacts. Brand names (Google Fi, Telegram, BotFather) are not translated.
+- Copy lives in per-language catalogs with the same keys; strings are never assembled from fragments of one language (punctuation and plurals come from the catalog).

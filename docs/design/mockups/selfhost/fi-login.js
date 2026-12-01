@@ -3,7 +3,7 @@
 const FI_STATES = { first: "首次打开", closed: "关掉弹窗后", expired: "打开时已失效", relogin: "重新登录", detected: "检测到已登录", done: "自动完成", failed: "画面断开" };
 const fiQuery = new URLSearchParams(location.search);
 const fi = fiQuery.get("fi") in FI_STATES ? fiQuery.get("fi") : "first";
-const fiTheme = (fiQuery.get("set") ?? "").match(/theme:(light|dark)/)?.[1];
+const fiSet = ["theme", "lang"].map((k) => (fiQuery.get("set") ?? "").match(new RegExp(`${k}:\\w+`))?.[0]).filter(Boolean).join(",");
 const empty = ["first", "closed"].includes(fi);
 S.set({ host: "web", setup: empty ? "fresh" : "done", health: ["expired", "relogin"].includes(fi) ? "login" : "ok" });
 
@@ -11,13 +11,13 @@ const baseRender = render;
 window.render = function () {
   baseRender();
   const strip = S.get("health") === "login" && app.querySelector("#main .strip.bad");
-  if (strip) strip.insertAdjacentHTML("beforeend", '<button type="button" class="btn primary fi-relogin" data-fi="open">重新登录</button>');
-  if (!S.running()) app.querySelector("#main .group.empty")?.insertAdjacentHTML("beforeend", '<button type="button" class="btn primary" style="width:fit-content;margin:var(--s4) auto 0" data-fi="open">登录 Google Fi</button>');
+  if (strip) strip.insertAdjacentHTML("beforeend", `<button type="button" class="btn primary fi-relogin" data-fi="open">${t("fi.relogin")}</button>`);
+  if (!S.running()) app.querySelector("#main .group.empty")?.insertAdjacentHTML("beforeend", `<button type="button" class="btn primary" style="width:fit-content;margin:var(--s4) auto 0" data-fi="open">${t("pop.fresh.cta")}</button>`);
 };
 
 function fiDialog(phase = "waiting") {
-  const screen = phase === "failed" ? `<div class="remote" role="alert">连接已断开</div>` : `<div class="remote" role="img" aria-label="${t("login.dlg.screen")}">${t("login.dlg.screen")}</div>`;
-  const status = phase === "detected" ? '<span class="spin"></span>已登录，正在读取卡片…' : phase === "failed" ? "" : '登录成功后自动完成 <button type="button" class="link sm" data-fi="success">（原型：模拟登录成功）</button>';
+  const screen = phase === "failed" ? `<div class="remote" role="alert">${t("fi.lost")}</div>` : `<div class="remote" role="img" aria-label="${t("login.dlg.screen")}">${t("login.dlg.screen")}</div>`;
+  const status = phase === "detected" ? `<span class="spin"></span>${t("fi.reading")}` : phase === "failed" ? "" : `${t("fi.auto")} <button type="button" class="link sm" data-fi="success">${t("fi.demo")}</button>`;
   const busy = phase === "detected" ? "disabled" : "";
   const d = openDialog(`<form method="dialog" class="stack"><h2>${t("login.dlg.t")}</h2>${screen}<p class="fi-status" role="status">${status}</p><div class="row" style="justify-content:flex-end"><button class="btn icon" value="cancel" aria-label="${t("cancel")}" ${busy}>${ic("x")}</button><button type="button" class="btn icon primary" data-fi="success" aria-label="${t("login.dlg.done")}" ${busy || (phase === "failed" ? "disabled" : "")}>${ic("check")}</button></div></form>`, null, { cls: "w896" });
   d.addEventListener("click", (e) => { if (e.target.closest('[data-fi="success"]')) { d.close(); fiDetected(); } });
@@ -36,7 +36,7 @@ document.addEventListener("proto:state", () => window.render());
 window.addEventListener("hashchange", () => window.render());
 
 document.getElementById("states").innerHTML = Object.entries(FI_STATES)
-  .map(([id, name]) => `<a href="?fi=${id}${fiTheme ? `&set=theme:${fiTheme}` : ""}#/usage" ${id === fi ? 'aria-current="page"' : ""}>${name}</a>`).join("");
+  .map(([id, name]) => `<a href="?fi=${id}${fiSet ? `&set=${fiSet}` : ""}#/usage" ${id === fi ? 'aria-current="page"' : ""}>${name}</a>`).join("");
 location.hash ||= "#/usage";
 window.render();
 if (["first", "relogin"].includes(fi)) fiDialog();

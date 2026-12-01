@@ -1,7 +1,7 @@
-// 所有界面文案只写在这里。示例数据里的名字和数字是虚构的。
+// All Chinese UI copy lives here. Names and numbers in the sample data are made up.
 window.I = {
   app: "Google Fi Monitor",
-  // 状态文案
+  // Status copy
   "pop.sub.fresh": "还没有连接 Google Fi",
   "pop.sub.setup": "设置还没有完成",
   "pop.unreadable": "没读到 Google Fi 用量",
@@ -19,18 +19,18 @@ window.I = {
   "pop.relogin": "重新登录 Google Fi",
   "pop.fixtg": "检查 Telegram",
   "pop.retry": "重试",
-  // 健康提醒
+  // Health notices
   "h.login.t": "Google Fi 登录已失效",
   "h.login.b": "",
   "h.collect.t": "最近 2 次更新失败",
   "h.collect.b": "显示的是 6 小时前的数据",
   "h.telegram.t": "Telegram 连不上",
   "h.telegram.b": "",
-  // 弹窗与概览的异常横幅：标题取服务端事件标题，详情为示例
+  // Problem banner in the popup and overview: the title is the server's event title, the detail is an example
   "inc.login": "Google 登录失效", "inc.login.d": "Fi 账户页需要登录。所有卡暂停更新，请在管理页面重新登录 Google。",
   "inc.collect": "采集过期", "inc.collect.d": "超过 6 小时没有读数",
   "inc.telegram": "通知永久失败", "inc.telegram.d": "Telegram 未接通",
-  // 页面
+  // Pages
   "nav.usage": "概览", "nav.contacts": "联系人", "nav.events": "提醒记录", "nav.settings": "基本设置",
   "usage.title": "概览",
   "usage.cycle": "本账期 {range} · 还剩 {n} 天",
@@ -63,7 +63,7 @@ window.I = {
   "contacts.notifyNone": "接通前收不到提醒；用量达到限额时仍会抄送给你",
   "events.title": "提醒记录",
   "events.empty": "没有异常记录",
-  // 设置：开始使用
+  // Settings: getting started
   "set.title": "基本设置",
   "set.s1": "连接 Google Fi",
   "set.s2": "监控的卡",
@@ -74,7 +74,7 @@ window.I = {
   "set.s3.done": "已连接到 @{bot}。",
   "set.s3.test": "发送测试消息",
   "set.s3.replace": "更换机器人",
-  // 设置：运行状态
+  // Settings: running state
   "set.alerts": "告警设置",
   "set.status.fixed": "需要处理",
   "set.collect": "流量更新间隔",
@@ -82,7 +82,7 @@ window.I = {
   "set.theme.system": "跟随系统", "set.theme.light": "浅色", "set.theme.dark": "深色",
   "set.save": "保存",
   "set.saved": "已保存",
-  // 新增
+  // Added later
   "pop.checking": "正在检查 Google Fi 登录状态…",
   "pop.alert.t": "{name} 已用 {p}%",
   "pop.alert.sent": "已通知 {who}",
@@ -218,7 +218,7 @@ window.I = {
   "toast.collectFail": "采集失败，显示的是 6 小时前的数据",
   "toast.collected": "采集完成，读到 {n} 张卡",
   "inv.link": "邀请链接",
-  // 通用
+  // Shared
   "demo": "示例数据，非真实账号",
   "cancel": "取消", "close": "关闭", "copy": "复制链接", "copied": "已复制",
   "ago.now": "刚刚", "ago.min": "{n} 分钟前", "ago.hour": "{n} 小时前",
@@ -228,14 +228,58 @@ window.I = {
   "add.cards": "负责的卡",
   "add.submit": "添加并生成邀请链接"
 };
-window.t = (k, p = {}) => (window.I[k] ?? `⟨${k}⟩`).replace(/\{(\w+)\}/g, (_, x) => p[x] ?? "");
+// English lives in i18n-en.js (I_EN, TIPS_EN, FAQ_EN) with the same keys; a missing key renders as ⟨key⟩ so gaps show up in screenshots.
+// lang "auto" follows the browser: zh* gets Chinese, everything else English.
+window.I_EN = {};
+window.LANG = () => {
+  const v = window.S?.get("lang") ?? "auto";
+  return v === "auto" ? (/^zh\b/i.test(navigator.language) ? "zh" : "en") : v;
+};
+// English has singular forms under "<key>.one", picked when n is 1.
+window.t = (k, p = {}) => { const d = LANG() === "en" ? window.I_EN : window.I; return ((Number(p.n) === 1 && d[k + ".one"]) || d[k] || `⟨${k}⟩`).replace(/\{(\w+)\}/g, (_, x) => p[x] ?? ""); };
+Object.assign(window.I, {
+  "lang": "语言",
+  "lang.auto": "跟随浏览器",
+  "lang.zh": "中文",
+  "lang.en": "English",
+  "logout": "退出登录",
+  "nav.main": "主导航",
+  "status": "状态",
+  "usage.addAcct": "添加 Fi 账号",
+  "pop.feedback": "问题反馈",
+  "pop.toolbar": "Chrome 工具栏",
+  "pop.cardTitle": "{name}：限额 {limit} GB，{w}% 提醒",
+  "card.main": "主卡",
+  "level.ok": "正常", "level.warn": "接近限额", "level.bad": "已达限额",
+  "web.host.on.b": "在插件里打开「托管」，填这台服务器的地址，再回到这里确认。",
+  "web.host.url": "服务器地址",
+  "web.host.demo": "（原型：模拟插件连接成功）",
+  "web.host.off.t": "关闭托管？",
+  "web.host.off.b": "已连接的插件会停在最后一次的数据。",
+  "web.host.dev1": "办公室电脑", "web.host.dev2": "家里电脑",
+  "web.host.unpair": "断开",
+  "web.host.off.go": "关闭托管",
+  "ext.login.b": "我们会打开 Google Fi 官网。登录完成后，自动带你回到这里读取卡片。",
+  "ext.login.1": "打开 Google Fi 官网",
+  "ext.login.2": "选择你的 Fi 账号并完成登录",
+  "ext.login.3": "自动返回插件，确认要监控的卡片",
+  "ext.login.go": "前往 Google Fi 登录",
+  "card.remove.t": "删除 {name}？",
+  "fi.relogin": "重新登录",
+  "fi.lost": "连接已断开",
+  "fi.reading": "已登录，正在读取卡片…",
+  "fi.auto": "登录成功后自动完成",
+  "fi.demo": "（原型：模拟登录成功）",
+  // Punctuation differs between the two languages; use these when concatenating strings.
+  "p.c": "，", "p.k": "：", "p.s": "。", "p.paren": "（{x}）"
+});
 window.applyI18n = (root = document) => {
   root.querySelectorAll("[data-i18n]").forEach((e) => { e.textContent = t(e.dataset.i18n); });
   root.querySelectorAll("[data-i18n-aria-label]").forEach((e) => e.setAttribute("aria-label", t(e.dataset.i18nAriaLabel)));
   root.querySelectorAll("[data-i18n-placeholder]").forEach((e) => e.setAttribute("placeholder", t(e.dataset.i18nPlaceholder)));
 };
 
-/* 图标提示与「常见问题」的唯一文案来源：tooltip、图标说明表、aria-label 共用。
+/* Single source for icon tooltips and the FAQ: tooltip, icon table and aria-label share it.
    items：id → { icon（说明表里显示的图标）, tip（悬浮提示，一句话，尽量 ≤ 8 个汉字）, desc（说明表里的一句话）, faq（可选，tooltip 末尾「了解更多」指向的条目） } */
 window.TIPS = {
   items: {
@@ -265,6 +309,9 @@ window.TIPS = {
     theme_system: { icon: "monitor", tip: "外观：跟随系统", desc: "浅色、深色或跟随系统" },
     theme_light: { icon: "sun", tip: "外观：浅色", desc: "浅色、深色或跟随系统" },
     theme_dark: { icon: "moon", tip: "外观：深色", desc: "浅色、深色或跟随系统" },
+    lang_auto: { icon: "languages", tip: "语言：跟随浏览器", desc: "跟随浏览器、中文或 English", faq: "lang" },
+    lang_zh: { icon: "languages", tip: "语言：中文", desc: "跟随浏览器、中文或 English", faq: "lang" },
+    lang_en: { icon: "languages", tip: "语言：English", desc: "跟随浏览器、中文或 English", faq: "lang" },
     alert_on: { icon: "bell", tip: "告警已开启，点击关闭", desc: "这张卡会发提醒，点击关闭", faq: "alert" },
     alert_off: { icon: "belloff", tip: "告警已关闭，点击开启", desc: "这张卡不再发提醒，点击开启", faq: "alert" },
     conn_on: { icon: "plug", tip: "已连接，点击断开", desc: "副卡已连接，点击断开（待实现）", faq: "disc" },
@@ -339,8 +386,8 @@ window.TIPS = {
     tg_reinvite: { icon: "send", tip: "点击重新邀请", desc: "邀请还没人点开始，重新发一次", faq: "tgcolor" },
     tg_confirm_me: { icon: "send", tip: "去确认本人身份", desc: "去基本设置在 Telegram 里确认", faq: "tgcolor" }
   },
-  // 说明表里按此顺序列出
-  doc: ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "cards_n", "login_ok", "login_bad", "rec_on", "scan_on", "update", "add_acct", "theme_system", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards", "type_text"],
+  // Order of the icon table
+  doc: ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "cards_n", "login_ok", "login_bad", "rec_on", "scan_on", "update", "add_acct", "theme_system", "lang_auto", "alert_on", "alert_off", "conn_on", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards", "type_text"],
   faq: [
     { id: "alert", q: "关闭告警会怎样？", a: "这张卡不再发提醒：不发 Telegram，不进顶部提醒条，提醒记录也不记。登录失效、采集失败这类账号级异常不受影响。" },
     { id: "rec", q: "识别联系人怎么识别？", a: "卡名含 tg-用户名 时，自动匹配或添加同名联系人。卡名在 Google Fi 里改，这里不能改。" },
@@ -353,6 +400,7 @@ window.TIPS = {
     { id: "hosting", q: "什么是托管？", a: "托管是让你自己部署的服务器定时采集，不开 Chrome 也能持续更新。目前可在网页版开启；插件连接后台、停止本机采集的模式还未上线。" },
     { id: "hostone", q: "为什么同一账号只能一个采集端？", a: "两端各自采集会重复通知、数据口径不一致，还可能互相影响登录。插件托管模式尚未上线，目前不要让插件和服务器同时采集同一账号。" },
     { id: "hostpriv", q: "用别人的服务器要注意什么？", a: "用量摘要和联系人昵称会发到该服务器，托管时它还保管 Google 登录态。建议自建，或只连接信任的服务器。" },
+    { id: "lang", q: "Telegram 提醒用什么语言？", a: "和界面用同一种语言。选「跟随浏览器」时，浏览器是中文就用中文，其他一律英文。" },
     { id: "delmain", q: "为什么有的联系人不能删？", a: "主卡联系人同时是管理员。先在概览把主卡的联系人换成别人，再删除原来的联系人。" },
     { id: "tgsrc", q: "手动填写和已验证的用户名有什么区别？", a: "已验证：对方点开始时由机器人记录。手动填写：未验证，只作备注，接通后以机器人记录为准。" }
   ]
@@ -378,3 +426,33 @@ Object.assign(window.I, {
   "tip.delmain": "主卡联系人，先给主卡换联系人",
   "tip.scanCards": "扫描卡片"
 });
+
+// Icons and FAQ links stay in TIPS; only the wording is looked up per language.
+window.TIPS_EN = {};
+window.FAQ_EN = {};
+window.tipOf = (id) => {
+  const x = window.TIPS.items[id];
+  if (!x || LANG() !== "en") return x;
+  const en = window.TIPS_EN[id];
+  return { ...x, tip: en?.[0] ?? `⟨${id}⟩`, desc: en?.[1] ?? `⟨${id}⟩` };
+};
+window.faqList = () => window.TIPS.faq.map((f) => {
+  if (LANG() !== "en") return f;
+  const en = window.FAQ_EN[f.id];
+  return { ...f, q: en?.[0] ?? `⟨${f.id}⟩`, a: en?.[1] ?? `⟨${f.id}⟩` };
+});
+
+// Sample data is swapped in place so renames and other prototype edits keep working in either language.
+window.localizeData = () => {
+  const D = window.DATA, EN = window.DATA_EN;
+  if (!D || !EN) return;
+  D.zh ??= {
+    accounts: Object.fromEntries(D.accounts.map((a) => [a.id, { name: a.name, range: a.cycle.range }])),
+    contacts: Object.fromEntries(D.contacts.map((c) => [c.key, c.name])),
+    events: D.events.map(({ t, title, detail }) => ({ t, title, detail }))
+  };
+  const src = LANG() === "en" ? EN : D.zh;
+  D.accounts.forEach((a) => { const x = src.accounts[a.id]; if (x) { a.name = x.name; a.cycle.range = x.range; } });
+  D.contacts.forEach((c) => { if (src.contacts[c.key]) c.name = src.contacts[c.key]; else if (D.zh.contacts[c.key]) c.name = D.zh.contacts[c.key]; });
+  D.events.forEach((e, i) => { if (src.events[i]) Object.assign(e, src.events[i]); });
+};

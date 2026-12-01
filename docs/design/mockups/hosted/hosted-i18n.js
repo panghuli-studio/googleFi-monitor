@@ -1,4 +1,4 @@
-// 托管网站与插件托管卡片新增的文案、图标与提示。沿用插件原型的 t()、TIPS 和 ic()，只追加不改原有条目。
+// Copy, icons and tips added for the hosted site and the extension's hosting card. Reuses t(), TIPS and ic() from the extension prototype; only adds entries.
 Object.assign(window.I, {
   "hd.site.tag": "Google Fi 用量提醒",
   "hd.site.ts": "人机验证（Turnstile）",
@@ -112,7 +112,112 @@ window.TIPS.faq.push(
   { id: "server", q: "开启托管需要什么？", a: "需要一台你自己部署的服务器。在插件里填它的地址并在网页上确认后，由它采集用量，Chrome 关着也照常采集。服务器会保存你的 Google 登录态，它能访问整个 Google 账号，请保护好这台服务器和它的数据。" }
 );
 
-// 原型的 ic() 只认自己的图标表，新增图标按同样的格式写在这里
+// English for the entries above.
+Object.assign(window.I_EN, {
+  "hd.site.tag": "Google Fi usage alerts",
+  "hd.site.ts": "Human check (Turnstile)",
+  "hd.gate.t": "Security check",
+  "hd.gate.wait": "Checking, one moment…",
+  "hd.gate.fail": "The check didn't pass",
+  "hd.site.ts.wait": "Checking…",
+  "hd.site.ts.ok": "Passed",
+  "hd.site.ts.fail": "Check failed",
+  "hd.site.google": "Sign in with Google",
+  "hd.site.denied": "This Google account hasn't been given access",
+  "hd.site.error": "Sign-in didn't finish",
+  "hd.site.expired": "Sign-in expired, sign in again",
+  "hd.site.unconf": "This server isn't set up yet",
+  "hd.site.ext": "Install the Chrome extension",
+  "hd.site.src": "Source and self-hosting",
+  "hd.site.switch": "Use another account",
+  "hd.site.retry": "Retry",
+  "nav.admin": "Members",
+  "nav.hosting": "Hosting",
+  "hd.fi.login": "Sign in to Google Fi",
+  "hd.acct.add": "Add Fi account",
+  "hd.hosting.on": "Hosting",
+  "hd.hosting.exts": "{n} extensions connected", "hd.hosting.exts.one": "{n} extension connected",
+  "hd.env.test": "Test environment",
+  "hd.me": "My account",
+  "hd.logout": "Sign out",
+  "hd.bot.title": "Telegram bot",
+  "hd.bot.official": "Official bot",
+  "hd.bot.custom": "My bot",
+  "hd.bot.switch.t": "Switch to {to}?",
+  "hd.bot.switch.b": "Every contact must be invited again, and unsent alerts are cancelled.",
+  "hd.bot.switch.go": "Switch",
+  "hd.ext.title": "Connected extensions",
+  "hd.ext.none": "No extensions connected. Turn on hosting from the extension's Hosting page.",
+  "hd.ext.seen": "Last connected {t}",
+  "hd.ext.self": "This browser",
+  "hd.ext.unpair.t": "Disconnect {name}?",
+  "hd.ext.unpair.b": "This extension goes back to collecting on its own; turn hosting on again in the extension to use it.",
+  "hd.ext.unpair.go": "Disconnect",
+  "hd.pair.title": "Connect the Chrome extension?",
+  "hd.pair.code": "Code shown in the extension",
+  "hd.pair.b": "This server then collects usage, and usage and contacts stay in sync with the extension both ways.",
+  "hd.pair.no": "Decline",
+  "hd.pair.yes": "Connect",
+  "hd.pair.done": "Extension connected",
+  "hd.pair.expired": "The request expired. Turn hosting on again in the extension",
+  "hd.admin.title": "Members",
+  "hd.admin.email": "Email",
+  "hd.admin.add": "Add member",
+  "hd.admin.bad": "That email doesn't look right",
+  "hd.admin.dup": "Already on the list",
+  "hd.admin.del.t": "Remove {email}?",
+  "hd.admin.del.b": "They're signed out right away and this server stops collecting and alerting for them.",
+  "hd.admin.del.go": "Remove",
+  "hd.admin.added": "Added {email}",
+  "hd.host.title": "Hosting",
+  "hd.host.on.t": "Turn on hosting",
+  "hd.host.url": "Server address",
+  "hd.host.urlBad": "Use an https:// address; local network addresses may use http://",
+  "hd.host.unreachable": "Can't reach this address",
+  "hd.host.denied": "Allow access to this address to connect",
+  "hd.host.notServer": "This isn't a Google Fi Monitor server, or it's too old",
+  "hd.host.cost": "This server then collects, and the extension becomes view-only.",
+  "hd.sync.at": "Synced {t}",
+  "hd.offline.t": "Can't reach the server; changes are paused",
+  "hd.host.connect": "Connect",
+  "hd.host.waiting": "In the page that opened, click “Connect” if the code matches",
+  "hd.host.reopen": "Open the page again",
+  "hd.host.change": "Change server",
+  "hd.host.off.t": "Turn off hosting?",
+  "hd.host.off.b": "The extension collects on its own again. Server data isn't deleted.",
+  "hd.host.off.go": "Turn off hosting",
+  "hd.host.ok": "Hosting on"
+});
+Object.assign(window.TIPS_EN, {
+  hd_account: ["My account", "The signed-in Google account and sign-out"],
+  hd_env: ["Test environment", "This is the test environment; its data is separate from production"],
+  hd_ext_unpair: ["Disconnect", "Disconnect this extension; it goes back to local mode"],
+  hd_ext_sync: ["Last connected {n}", "When this extension last reached the server"],
+  hd_m_ok: ["Fi sign-in OK", "This member's Google Fi sign-in is valid"],
+  hd_m_bad: ["Fi sign-in expired", "This member needs to sign in to Google Fi again"],
+  hd_m_none: ["Not signed in to Fi", "This member hasn't signed in to Google Fi"],
+  hd_m_last: ["Last collected {n}", "When collection last succeeded"],
+  hd_m_env: ["Set at deploy time, can't be removed here", "An admin from the deploy config"],
+  hd_m_self: ["You, can't be removed", "This is you"],
+  hd_m_del: ["Remove", "Remove this member"],
+  hd_m_admin: ["Admin", "Can manage members"],
+  hd_m_cards: ["{n} SIMs", "SIMs this member monitors"],
+  hd_m_bot: ["{n}", "The bot this member uses"],
+  hd_site_ok: ["Server OK · synced {n}, click to open the site", "The server is online and data comes from it"],
+  hd_site_off: ["Can't reach the server · synced {n}, changes paused", "While unreachable, the last data is shown and can't be changed"],
+  hd_site_login: ["Server's Fi sign-in expired, click to sign in", "Sign in to Google Fi again on the site"],
+  hd_site_gone: ["Connection removed, click to reconnect", "The server removed this extension"],
+  hd_change: ["Change server", "Connect to a different server"],
+  hd_synced: ["Synced {n}", "When the extension last synced with the server"],
+  hd_web_hosting: ["Collected by this site, click to see connected extensions", "The site is the hosting server; usage is collected here"],
+  hd_locked: ["Can't reach the server; changes are paused", "Only the last data is shown until the server is back"],
+  hd_gh: ["Source and self-hosting", "Open-source repository; you can run your own server"],
+  hd_chrome: ["Install the Chrome extension", "The extension also works on its own without hosting"],
+  hd_ts: ["Human check", "Pass the check before signing in"]
+});
+window.FAQ_EN.server = ["What do I need to turn on hosting?", "A server you run yourself. Enter its address in the extension and confirm on its web page; it then collects usage even with Chrome closed. The server keeps your Google sign-in, which can access your whole Google account, so protect the server and its data."];
+
+// The prototype's ic() only knows its own icon table; new icons go here in the same format.
 window.HIC = (() => {
   const P = {
     external: ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
@@ -123,7 +228,7 @@ window.HIC = (() => {
   return (n) => `<svg class="i-${n}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n].map((d) => `<path d="${d}"/>`).join("")}</svg>`;
 })();
 
-// 原型状态补充键：?set= 里可直接写，原型控制面板里也能切
+// Extra prototype state keys: settable via ?set= and from the prototype controls.
 window.hostedState = (defaults) => {
   const q = new URLSearchParams(location.search).get("set") ?? "";
   const got = Object.fromEntries(q.split(",").filter(Boolean).map((kv) => kv.split(":")));
@@ -142,7 +247,7 @@ window.addControls = (rows, drop = []) => {
   document.addEventListener("proto:state", sync); sync();
 };
 
-// 「添加另一个 Fi 账号」只有加号看不懂，改成带文字的按钮（用户 2026-11-27）
+// A bare plus didn't read as "add another Fi account", so it became a labeled button (user, 2026-11-27).
 window.labelAddAccount = () => app.querySelectorAll('#main > .row.between [data-act="add-acct"]').forEach((b) => {
   b.classList.remove("icon"); b.removeAttribute("title"); b.insertAdjacentHTML("beforeend", `<span>${t("hd.acct.add")}</span>`);
 });
