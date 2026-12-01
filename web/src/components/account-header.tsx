@@ -9,6 +9,7 @@ import { AccountPeriodBar } from "@/components/account-period-bar"
 import { IconButton, IconTip } from "@/components/icon-tip"
 import { cn } from "cn"
 import { type AccountView, type AppState } from "@/lib/api"
+import { useTranslation } from "@/lib/i18n"
 import { accountCards, accountName, listedCards } from "@/lib/usage-view"
 
 export function AccountHeader({ state, account, index, expanded, tableId, onToggle, refresh, relogin, rescan }: {
@@ -22,15 +23,17 @@ export function AccountHeader({ state, account, index, expanded, tableId, onTogg
   relogin: () => void
   rescan: () => void
 }) {
+  const { t } = useTranslation()
   const shown = listedCards(state, account)
   const name = accountName(state, account)
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1 md:grid-cols-[auto_minmax(0,1fr)_auto]">
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 text-lg max-md:gap-1">
-        <IconButton tip={expanded ? "fold_open" : "fold_shut"} label={`${expanded ? "折叠" : "展开"} ${name}`} aria-expanded={expanded} aria-controls={tableId} className="text-muted-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted" icon={<ChevronDown className={cn("size-[18px]", !expanded && "-rotate-90")} />} onClick={onToggle} />
+        <IconButton tip={expanded ? "fold_open" : "fold_shut"} label={t(expanded ? "account.collapse" : "account.expand", { name })} aria-expanded={expanded} aria-controls={tableId} className="text-muted-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted" icon={<ChevronDown className={cn("size-[18px]", !expanded && "-rotate-90")} />} onClick={onToggle} />
         <IconTip id="acct" label={name} className="shrink-0"><span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: `var(--acct-${(index % 5) + 1})` }} /></IconTip>
         <AccountName state={state} account={account} refresh={refresh} />
-        <Button variant="outline" size="sm" className="rounded-full px-2 text-[0.8125rem]" aria-label={`扫描 ${name} 的 ${shown.length} 张卡`} onClick={rescan}><CardSim className="size-3.5" aria-hidden />{shown.length}</Button>
+        <Button variant="outline" size="sm" className="rounded-full px-2 text-[0.8125rem]" aria-label={t("account.scan", { name, count: shown.length })}
+ onClick={rescan}><CardSim className="size-3.5" aria-hidden />{shown.length}</Button>
       </div>
       <div className="row-start-2 md:col-start-2 md:row-start-1">
         <AccountPeriodBar account={account} cards={accountCards(state, account)} now={state.now} />

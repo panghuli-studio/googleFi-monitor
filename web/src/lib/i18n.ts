@@ -8,8 +8,10 @@ import en from "@/locales/en"
 import zh from "@/locales/zh"
 
 export type { Language, Locale, LocalePreference }
-// Extension code imports react-i18next through here, so it shares the instance bundled with web/src.
+// Extension code imports i18next and react-i18next through here, so it shares the instance bundled with web/src.
 export { useTranslation } from "react-i18next"
+export { i18next as i18n }
+
 
 declare module "i18next" {
   interface CustomTypeOptions { resources: { translation: typeof zh } }

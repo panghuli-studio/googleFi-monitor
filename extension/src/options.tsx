@@ -1,4 +1,5 @@
-import { CHECKING_TEXT, confirmedState, needsLogin, useFiCheck, type FiPhase } from "./fi-check";
+import { confirmedState, needsLogin, useFiCheck, type FiPhase } from "./fi-check";
+import { useTranslation } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import useSWR from "swr";
 import { LoaderCircle } from "lucide-react";
@@ -24,12 +25,7 @@ import type { CardFocus, GoTo } from "@/lib/usage-view";
 import { BrowserLogin } from "./login-dialog";
 import { useTheme } from "./theme";
 
-const sections = [
-  { id: "overview", title: "概览", description: "" },
-  { id: "contacts", title: "联系人", description: "" },
-  { id: "events", title: "提醒记录", description: "" },
-  { id: "faq", title: "常见问题", description: "" },
-];
+const sections = [{ id: "overview" }, { id: "contacts" }, { id: "events" }, { id: "faq" }] as const;
 
 function sectionFromHash() {
   if (isFaqHash(location.hash)) return "faq";
@@ -60,16 +56,21 @@ const needsAttention = (
       : false;
 
 function FiEmpty({ phase, error, retry, signIn }: { phase: FiPhase; error: string | null; retry: () => void; signIn: () => void }) {
-  if (phase === "checking") return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />{CHECKING_TEXT}</p>;
+  const { t } = useTranslation();
+  if (phase === "checking") return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />{t("fi.checking")}</p>;
   if (phase === "error") return <>
-    <p className="text-sm" title={error ?? undefined}>没读到 Google Fi 用量</p>
+    <p className="text-sm" title={error ?? undefined}>{t("popup.unreadable")}</p>
     <span className="sr-only">{error}</span>
-    <Button onClick={retry}>重试</Button>
+    <Button onClick={retry}>{t("common.retry")}</Button>
   </>;
-  return phase === "signedOut" ? <Button onClick={signIn}>登录 Google Fi</Button> : null;
+  return phase === "signedOut" ? <Button onClick={signIn}>{t("overview.signIn")}</Button> : null;
 }
 
 export function Options() {
+  // Subscribing here re-renders the whole page when the language changes.
+  const { t } = useTranslation();
+  useEffect(() => { document.title = `Usage Monitor for Google Fi™ · ${t("options.title")}`; }, [t]);
+
   const { data: state, error, mutate } = useAppState();
   const { data: browserStatus } = useSWR(
     "/api/browser/status",
@@ -77,7 +78,7 @@ export function Options() {
     { refreshInterval: 5000 },
   );
   const [theme, setTheme] = useTheme();
-  const [tab, setTab] = useState(() => sectionFromHash() ?? "overview");
+  const [tab, setTab] = useState<string>(() => sectionFromHash() ?? "overview");
   const [notificationRequest, setNotificationRequest] = useState(() =>
     ["#connect", "#settings"].includes(location.hash) ? 1 : 0,
   );
@@ -132,8 +133,8 @@ export function Options() {
         "/api/collect",
         { method: "POST" },
       );
-      if (result.ok) toast.success(`采集完成，读到 ${result.cards} 张卡`);
-      else toast.error(result.error ?? "采集失败");
+      if (result.ok) toast.success(t("toast.collected", { count: result.cards ?? 0 }));
+      else toast.error(result.error ?? t("popup.collectFailed"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -170,15 +171,15 @@ export function Options() {
         className="options-layout"
       >
         <aside className="options-aside">
-          <TabsList aria-label="监控设置导航" className="options-nav">
-            {sections.map(({ id, title }) => (
+          <TabsList aria-label={t("nav.label")} className="options-nav">
+            {sections.map(({ id }) => (
               <TabsTrigger key={id} value={id}>
-                {title}
+                {t(`nav.${id}`)}
                 {state &&
                   needsAttention(id, state, browserStatus?.telegramError) && (
                     <span
                       role="img"
-                      aria-label="需要处理"
+                      aria-label={t("nav.attention")}
                       className="ml-auto size-2 rounded-full bg-(--bad)"
                     />
                   )}
@@ -187,16 +188,16 @@ export function Options() {
           </TabsList>
         </aside>
         <main className="options-content">
-          <h1 className="sr-only">{current.title}</h1>
+          <h1 className="sr-only">{t(`nav.${current.id}`)}</h1>
           {!state ? (
             <div role="status">
               {error ? (
                 <Alert variant="destructive">
-                  <AlertTitle>无法读取本机监控数据</AlertTitle>
+                  <AlertTitle>{t("options.localUnreadable")}</AlertTitle>
                   <AlertDescription>
                     {error.message}
                     <Button variant="outline" onClick={refresh}>
-                      重试
+                      {t("common.retry")}
                     </Button>
                   </AlertDescription>
                 </Alert>
@@ -204,7 +205,7 @@ export function Options() {
                 <>
                   <Skeleton className="mb-4 h-28 w-full" />
                   <Skeleton className="h-64 w-full" />
-                  <span className="sr-only">正在加载</span>
+                  <span className="sr-only">{t("common.loading")}</span>
                 </>
               )}
             </div>
@@ -246,10 +247,11 @@ export function Options() {
                 )}
               </TabsContent>
               <TabsContent value="contacts">
-                {state.hosting?.enabled ? <p>托管中的联系人请在网页版后台管理。</p> : <ContactsTab state={state} refresh={refresh} goTo={goTo} />}
+                {state.hosting?.enabled ? <p>{t("options.hostedContacts")}</p> : <ContactsTab state={state} refresh={refresh} goTo={goTo} />}
               </TabsContent>
               <TabsContent value="events">
-                {state.hosting?.enabled ? <p>托管中的提醒记录请在网页版后台查看。</p> : <EventsTab state={state} />}
+                {state.hosting?.enabled ? <p>{t("options.hostedEvents")}</p>
+ : <EventsTab state={state} />}
               </TabsContent>
 
               <TabsContent value="faq">

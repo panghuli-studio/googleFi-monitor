@@ -17,6 +17,7 @@ import {
 import { NotifySwitch } from "@/components/notify-switch";
 import { IconButton, IconTip } from "@/components/icon-tip";
 import { api, ApiError, type AppState } from "@/lib/api";
+import { useTranslation } from "@/lib/i18n";
 
 interface PairRequest {
   code: string;
@@ -40,6 +41,7 @@ export function PluginToolbar({
   telegramError?: string | null;
   addAccount: () => void;
 }) {
+  const { t } = useTranslation();
   const [dialog, setDialog] = useState<"hosting" | "hostingOff" | null>(null);
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
@@ -66,10 +68,10 @@ export function PluginToolbar({
         }
         setPair(null);
         if (result.status === "approved") {
-          toast.success("托管已开启");
+          toast.success(t("hosting.on"));
           setDialog(null);
           refresh();
-        } else setPairError(result.status === "denied" ? "已在网页上拒绝这次连接" : "连接请求已过期，请重新连接");
+        } else setPairError(result.status === "denied" ? t("hosting.pairDenied") : t("hosting.pairExpired"));
       } catch (error) {
         if (stopped) return;
         setPair(null);
@@ -125,7 +127,7 @@ export function PluginToolbar({
           <Label className="flex items-center gap-2 text-[0.8125rem] font-normal">
             <IconTip
               id={hosted ? "host_sw_on" : "host_sw_off"}
-              label="托管"
+              label={t("hosting.label")}
               render={
                 <Switch
                   checked={hosted}
@@ -133,7 +135,7 @@ export function PluginToolbar({
                 />
               }
             />
-            托管
+            {t("hosting.label")}
           </Label>
           {hosted && backendUrl && (
             <div className="flex items-center gap-1">
@@ -168,7 +170,7 @@ export function PluginToolbar({
             onClick={addAccount}
           >
             <Plus />
-            添加 Fi 账号
+            {t("toolbar.addAccount")}
           </Button>
         )}
       </div>
@@ -184,19 +186,19 @@ export function PluginToolbar({
         >
           <DialogHeader>
             <DialogTitle>
-              {dialog === "hostingOff" ? "关闭托管？" : hosted ? "更换服务器" : "开启托管"}
+              {dialog === "hostingOff" ? t("hosting.offTitle") : hosted ? t("hosting.change") : t("hosting.onTitle")}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              连接你的服务器
+              {t("hosting.connectYours")}
             </DialogDescription>
           </DialogHeader>
           {dialog === "hosting" ? (
             pair ? (
               <>
                 <div className="flex flex-col gap-1">
-                  <span className="text-sm text-muted-foreground">插件上显示的代码</span>
+                  <span className="text-sm text-muted-foreground">{t("pair.codeLabel")}</span>
                   <span
-                    aria-label={`核对码 ${pair.code}`}
+                    aria-label={t("hosting.codeAria", { code: pair.code })}
                     className="font-mono text-3xl font-semibold tracking-[0.3em]"
                   >
                     {pair.code}
@@ -207,7 +209,7 @@ export function PluginToolbar({
                   className="flex items-center gap-2 text-sm text-muted-foreground"
                 >
                   <LoaderCircle className="size-4 animate-spin" />
-                  在打开的网页里点「连接」，代码一致即可
+                  {t("hosting.waiting")}
                 </p>
                 <DialogFooter className="sm:justify-between">
                   <a
@@ -216,10 +218,10 @@ export function PluginToolbar({
                     target="_blank"
                     rel="noreferrer"
                   >
-                    重新打开网页
+                    {t("hosting.reopen")}
                   </a>
                   <Button variant="outline" onClick={closeDialog}>
-                    取消
+                    {t("common.cancel")}
                   </Button>
                 </DialogFooter>
               </>
@@ -233,7 +235,7 @@ export function PluginToolbar({
                 }}
               >
                 <Field data-invalid={Boolean(pairError) || undefined}>
-                  <FieldLabel htmlFor="server-address">服务器地址</FieldLabel>
+                  <FieldLabel htmlFor="server-address">{t("hosting.address")}</FieldLabel>
                   <Input
                     id="server-address"
                     type="url"
@@ -251,14 +253,14 @@ export function PluginToolbar({
                   {pairError && <FieldError id="server-address-error">{pairError}</FieldError>}
                 </Field>
                 <p className="text-sm text-muted-foreground">
-                  开启后由这台服务器采集，插件只能查看。
+                  {t("hosting.cost")}
                 </p>
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={closeDialog}>
-                    取消
+                    {t("common.cancel")}
                   </Button>
                   <Button type="submit" disabled={busy || !address.trim()}>
-                    连接
+                    {t("pair.approve")}
                   </Button>
                 </DialogFooter>
               </form>
@@ -266,14 +268,14 @@ export function PluginToolbar({
           ) : dialog === "hostingOff" ? (
             <>
               <p className="text-sm text-muted-foreground">
-                插件恢复本机采集，服务器的数据不会删除。
+                {t("hosting.extOffBody")}
               </p>
               <DialogFooter>
                 <Button variant="outline" onClick={closeDialog}>
-                  取消
+                  {t("common.cancel")}
                 </Button>
                 <Button disabled={busy} onClick={() => void leaveHosting()}>
-                  关闭托管
+                  {t("hosting.turnOff")}
                 </Button>
               </DialogFooter>
             </>

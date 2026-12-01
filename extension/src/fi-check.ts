@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { i18n } from "@/lib/i18n";
 import { api, type AppState } from "@/lib/api";
 
-export const CHECKING_TEXT = "正在检查 Google Fi 登录状态…";
+
 export type FiPhase = "checking" | "ok" | "signedOut" | "error";
 
 /** Asks the background whether this browser is signed in to Google Fi; it reads the cards when it is. */
@@ -17,7 +18,9 @@ export function useFiCheck(refresh: () => Promise<unknown>) {
         const { connected } = await api<{ connected: boolean }>("/api/browser/detect", { method: "POST" });
         next = { phase: connected ? "ok" : "signedOut", error: null };
       } catch (error) {
-        next = { phase: "error", error: error instanceof Error ? error.message : "无法更新 Google Fi 用量" };
+        next = { phase: "error", error: error instanceof Error ? error.message : i18n.t("fi.updateFailed")
+
+ };
       }
       // A failed check keeps what is on screen; refreshing would stack a second retry next to this one.
       if (active && next.phase !== "error") await refresh();

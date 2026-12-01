@@ -3,7 +3,9 @@
 import { Check, TriangleAlert, Unplug } from "lucide-react"
 
 import { IconTip } from "@/components/icon-tip"
-import { useEvents, type AppState, type EventRow } from "@/lib/api"
+import i18next from "i18next"
+import { intlLocale, useEvents, type AppState, type EventRow } from "@/lib/api"
+import { useTranslation } from "@/lib/i18n"
 import { cn } from "cn"
 
 /** Same kinds as the server's EVENT_KINDS; each maps to the icon and the one-line meaning shown on hover. */
@@ -22,10 +24,10 @@ const KIND = {
 function when(sec: number, nowSec: number) {
   const zone = "Asia/Shanghai"
   const day = (s: number) => new Date(s * 1000).toLocaleDateString("zh-CN", { timeZone: zone })
-  const time = new Date(sec * 1000).toLocaleTimeString("zh-CN", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false })
-  if (day(sec) === day(nowSec)) return `今天 ${time}`
-  if (day(sec) === day(nowSec - 86400)) return `昨天 ${time}`
-  return `${new Date(sec * 1000).toLocaleDateString("zh-CN", { timeZone: zone, month: "long", day: "numeric" })} ${time}`
+  const time = new Date(sec * 1000).toLocaleTimeString(intlLocale(), { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false })
+  if (day(sec) === day(nowSec)) return i18next.t("events.today", { time })
+  if (day(sec) === day(nowSec - 86400)) return i18next.t("events.yesterday", { time })
+  return `${new Date(sec * 1000).toLocaleDateString(intlLocale(), { timeZone: zone, month: "long", day: "numeric" })} ${time}`
 }
 
 function deliveryNote(d: string | null) {
@@ -33,18 +35,20 @@ function deliveryNote(d: string | null) {
   const parts = d.split(",")
   const count = (s: string) => parts.filter((p) => p === s).length
   const out: string[] = []
-  if (count("pending")) out.push(`待发送 ${count("pending")}`)
-  if (count("failed")) out.push(`发送失败 ${count("failed")}`)
-  return out.length ? ` · ${out.join("，")}` : ""
+  if (count("pending")) out.push(i18next.t("events.pending", { n: count("pending") }))
+  if (count("failed")) out.push(i18next.t("events.failed", { n: count("failed") }))
+  return out.length ? ` · ${out.join(i18next.t("common.comma"))}` : ""
 }
 
 export function EventsTab({ state }: { state: AppState }) {
+  const { t } = useTranslation()
   const { data } = useEvents()
   const rows: EventRow[] = (data ?? []).filter((e) => e.kind in KIND)
   return (
-    <section className="rounded-[20px] bg-card p-6" aria-label="提醒记录">
+    <section className="rounded-[20px] bg-card p-6" aria-label={t("nav.events")}>
       {data && rows.length === 0 ? (
-        <p className="py-12 text-center text-muted-foreground">没有异常记录</p>
+        <p className="py-12 text-center text-muted-foreground">{t("events.empty")}</p>
+
       ) : (
         <ul className="m-0 list-none p-0">
           {rows.map((e) => {

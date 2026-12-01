@@ -24,13 +24,13 @@ Base radius 14px; content groups in the main popup 20px. Body text uses the syst
 ## Components and interaction
 
 - Reuse the existing shadcn / Base UI buttons, dialogs, inputs, selects, tabs and tables, keeping their focus management and keyboard behavior.
-- The popup shows only connection status, billing period usage, each card and the collect action; full configuration lives on the settings page.
-- The settings page has usage overview, contacts, event log and basic settings. Fi accounts and cards are managed in the overview; click a card name to edit its limit, alert thresholds and contacts. The Telegram dialog in basic settings shows only the connection, without Fi accounts, card lists or step counters.
+- The popup shows only connection status, billing period usage, each SIM and the collect action; full configuration lives on the settings page.
+- The settings page has usage overview, contacts, event log and basic settings. Fi accounts and SIMs are managed in the overview; click a SIM name to edit its limit, alert thresholds and contacts. The Telegram dialog in basic settings shows only the connection, without Fi accounts, SIM lists or step counters.
 - Light/dark mode follows the system by default; settings allow choosing light, dark or system explicitly, and the preference syncs across tabs.
 - Unconfigured, loading, error and busy states must show the real state; no fictional contacts, usage or success messages.
-- When a new card has no raw usage records and the page explicitly shows zero, show zero; non-zero gaps still report a structure error.
+- When a new SIM has no raw usage records and the page explicitly shows zero, show zero; non-zero gaps still report a structure error.
 - Never show cookies, the bot secret, full SIM IDs or phone numbers.
-- Dialogs keep the shadcn default look: 384px wide (scan results 672px, Google sign-in 896px), 16px padding, 16px title, a light footer bar with a divider, and a close button at the top right. Confirmations such as delete and disconnect use AlertDialog without a close button; destructive buttons are red text on a light red background; the delete-card confirmation stacks on top of the edit-card dialog. Form controls and buttons are 32px high (28px for selects inside tables), 14px font size.
+- Dialogs keep the shadcn default look: 384px wide (scan results 672px, Google sign-in 896px), 16px padding, 16px title, a light footer bar with a divider, and a close button at the top right. Confirmations such as delete and disconnect use AlertDialog without a close button; destructive buttons are red text on a light red background; the delete-SIM confirmation stacks on top of the edit-SIM dialog. Form controls and buttons are 32px high (28px for selects inside tables), 14px font size.
 
 ## Technical decisions
 
@@ -42,7 +42,7 @@ The sign-in flow does not require users to understand authuser: sign in on the F
 
 ## Popup loading feedback
 
-The popup reads the locally saved data first, then verifies Google Fi asynchronously and refreshes the cards. While refreshing, the cards and the last update time stay visible and the title shows that it is updating; on network failure the last usage is kept and a retry is offered. On first use with no cache a clear detection message is shown, and sign-in is suggested only after confirming the user is signed out. The refresh icon respects the reduced motion preference.
+The popup reads the locally saved data first, then verifies Google Fi asynchronously and refreshes the SIMs. While refreshing, the SIMs and the last update time stay visible and the title shows that it is updating; on network failure the last usage is kept and a retry is offered. On first use with no cache a clear detection message is shown, and sign-in is suggested only after confirming the user is signed out. The refresh icon respects the reduced motion preference.
 
 ## Icon tooltips and FAQ
 
@@ -50,11 +50,11 @@ Icon tooltips appear after a uniform 300ms delay, immediately on keyboard focus,
 
 ### Extension hosting
 
-Basic settings reuse the mockup's hosting switch and confirmation dialog, off by default. When on, the overview and popup show read-only server cards, per-card collection time, sync status and the existing daily chart; management links point to the web app. Local and hosted data are never mixed. Offline, the cache is kept and an error is shown; turning hosting off is always possible.
+Basic settings reuse the mockup's hosting switch and confirmation dialog, off by default. When on, the overview and popup show read-only server SIMs, per-SIM collection time, sync status and the existing daily chart; management links point to the web app. Local and hosted data are never mixed. Offline, the cache is kept and an error is shown; turning hosting off is always possible.
 
 ## Extension settings page design reference
 
-On 2026-11-27 the user approved `docs/design/mockups/hosted/ext.html` (`c4d6718`) and its actual interaction. The extension uses four text navigation items: 概览 (Overview), 联系人 (Contacts), 提醒记录 (Alert history), 常见问题 (FAQ). Hosting and notifications sit in the overview header; choosing the backend and the bot uses radio cards in a dialog. The account's card count handles scanning; the right side of the account handles sign-in, contact detection and refresh interval. The popup's hosting layout is still to be confirmed; no popup hosting layout is added this time.
+On 2026-11-27 the user approved `docs/design/mockups/hosted/ext.html` (`c4d6718`) and its actual interaction. The extension uses four text navigation items: 概览 (Overview), 联系人 (Contacts), 提醒记录 (Alert history), 常见问题 (FAQ). Hosting and notifications sit in the overview header; choosing the backend and the bot uses radio cards in a dialog. The account's SIM count handles scanning; the right side of the account handles sign-in, contact detection and refresh interval. The popup's hosting layout is still to be confirmed; no popup hosting layout is added this time.
 
 ## Self-hosted server sign-in
 
@@ -66,17 +66,17 @@ Mockup `docs/design/mockups/hosted/ext.html`. There is no official backend: turn
 
 ## Web app and extension parity
 
-The header (name, version, appearance), navigation (Overview, Contacts, Alert history, FAQ, all text) and the overview toolbar (status, notification switch and bot on the left; 「添加 Fi 账号」 (Add Fi account) on the right) are the same in both. In both, the overview toolbar has the 「托管」 (Hosting) switch, the 「通知」 (Notifications) switch and the bot; Hosting is not a separate navigation item. The only visible difference is the extra sign-out in the web app header. The web app's Hosting switch: when on, it shows this server's address for the extension to enter; when turning it off, the confirmation dialog lists the connected extensions, which can be disconnected one by one. The web app header no longer has a scan cards button (use the scan icon on the account row). The popup footer centers the version number; 「问题反馈」 (Feedback) on the right opens a GitHub issue. Approved on 2026-11-30.
+The header (name, version, appearance), navigation (Overview, Contacts, Alert history, FAQ, all text) and the overview toolbar (status, notification switch and bot on the left; 「添加 Fi 账号」 (Add Fi account) on the right) are the same in both. In both, the overview toolbar has the 「托管」 (Hosting) switch, the 「通知」 (Notifications) switch and the bot; Hosting is not a separate navigation item. The only visible difference is the extra sign-out in the web app header. The web app's Hosting switch: when on, it shows this server's address for the extension to enter; when turning it off, the confirmation dialog lists the connected extensions, which can be disconnected one by one. The web app header no longer has a scan SIMs button (use the scan icon on the account row). The popup footer centers the version number; 「问题反馈」 (Feedback) on the right opens a GitHub issue. Approved on 2026-11-30.
 
 ## Guided Google Fi sign-in
 
 Mockup `docs/design/mockups/selfhost/fi-login.html`. Self-hosted web app: on first open with no accounts, the sign-in dialog opens automatically; once closed it does not reopen in that tab. When an account expires, the error notice offers 「重新登录」 (Sign in again) instead of opening automatically. When the dialog detects a successful sign-in it saves, closes and collects automatically; the manual done button stays as a fallback. Approved on 2026-11-30.
 
-## Manually disconnecting a secondary card
+## Manually disconnecting a data-only SIM
 
 2026-11-30: manual disconnect was added at the user's explicit request. It reuses the existing UI and components; the new states and confirmation copy are in `docs/design/pages/card-disconnect.md`. Not yet verified with a real disconnect request. Automatic disconnect remains unavailable.
 
-2026-12-01, at the user's request: disconnected cards (manually disconnected, or found removed or deactivated in Google Fi during collection) are not shown in the overview card table, the popup or the hosted read-only list, and an account's card count only counts the cards shown. Cards, contacts and usage history in the database are not deleted. Account total usage and the billing period usage bar still include the disconnected card's readings for the current period, because data used before the disconnect still counts toward the Fi account's current billing period.
+2026-12-01, at the user's request: disconnected SIMs (manually disconnected, or found removed or deactivated in Google Fi during collection) are not shown in the overview SIM table, the popup or the hosted read-only list, and an account's SIM count only counts the SIMs shown. SIMs, contacts and usage history in the database are not deleted. Account total usage and the billing period usage bar still include the disconnected SIM's readings for the current period, because data used before the disconnect still counts toward the Fi account's current billing period.
 
 ## Language
 
@@ -90,3 +90,4 @@ Approved 2026-12-01 (#180). Mockups: `docs/design/mockups/hosted/ext.html` (exte
 - Copy lives in per-language catalogs with the same keys; strings are never assembled from fragments of one language (punctuation and plurals come from the catalog).
 - Storage: the server's `settings` table keeps `locale_preference` (`auto | zh | en`) and `locale_language` (the language a browser resolved, which Telegram messages use; Chinese until a client reports one). The web app and the extension save through `PUT /api/locale`; a hosting extension also sends it to its server with `PUT /relay/locale` and retries after the next sync if the server was unreachable. Each browser caches the preference in `localStorage` (`googlefi-locale`) so pages open in the right language before the API answers; the saved value wins when they differ.
 - Copy lives in `web/src/locales/{zh,en}.ts` (i18next + react-i18next); the `Messages` type makes a missing or extra English key a type error.
+- All interface copy of the web app, the options page and the popup lives in the catalogs, including icon tips and the FAQ. Dates and times use the language's format (`zh-CN` / `en-US`) but keep their fixed time zones (Beijing time for collection times, Fi's Pacific time for billing days). Server-rendered text (events, Telegram messages, API errors) follows the saved language on the server side.

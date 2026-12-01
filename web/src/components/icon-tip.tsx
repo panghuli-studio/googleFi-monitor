@@ -15,8 +15,7 @@ export const FaqLinkContext = createContext<((faq: FaqId) => void) | null>(null)
 export const faqHref = (faq: FaqId) => `#/faq/${faq}`
 
 export function tipText(id: TipId, v?: string | number) {
-  const text = (i18next.getResource(i18next.language, "translation", `tips.${id}`) as string | undefined) ?? TIP_ITEMS[id].tip
-  return text.replace("{n}", v === undefined ? "" : String(v))
+  return i18next.t(`tips.${id}.tip`, { n: v === undefined ? "" : String(v) })
 }
 
 function FaqMore({ faq }: { faq: FaqId }) {
@@ -24,7 +23,7 @@ function FaqMore({ faq }: { faq: FaqId }) {
   return (
     <a
       href={faqHref(faq)}
-      aria-label="了解更多"
+      aria-label={i18next.t("faq.more")}
       data-faq-link={faq}
       className="-mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-full opacity-80 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-background/70"
       onClick={open ? (e) => { e.preventDefault(); open(faq) } : undefined}

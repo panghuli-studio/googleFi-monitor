@@ -74,7 +74,7 @@ jobs:
       - name: Browser scripts
         run: |
           status=0
-          for f in environment extension extension-hosting account-inline faq faq-web direct-telegram account-refresh telegram-owner-confirm telegram-status-actions popup-refresh web-shell login-paste card-disconnect hide-disconnected language; do
+          for f in environment extension extension-hosting account-inline faq faq-web direct-telegram account-refresh telegram-owner-confirm telegram-status-actions popup-refresh web-shell login-paste card-disconnect hide-disconnected language i18n; do
             echo "::group::$f"
             node "server/test/$f-browser.mjs" || { echo "::error::$f-browser.mjs failed"; status=1; }
             echo "::endgroup::"
