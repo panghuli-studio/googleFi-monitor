@@ -48,9 +48,18 @@ function Dashboard() {
   const { data: state, error, mutate } = useAppState()
   const [tab, selectTab] = useHashTab()
   const [focus, setFocus] = useState<CardFocus | null>(null)
-  // ContactsTab is shared with the extension, whose "settings" page the web no longer has; the bot chip on the overview replaces it.
+  // ContactsTab is shared with the extension, whose "settings" page the web no longer has; like the extension's overview,
+  // "settings" opens the bot dialog of the overview toolbar, where the main SIM's contact confirms it is them.
+  const [botRequest, setBotRequest] = useState(0)
+  // The overview panel remounts when its tab comes back; a request left over would reopen the dialog then.
+  const [shownTab, setShownTab] = useState(tab)
+  if (tab !== shownTab) {
+    setShownTab(tab)
+    if (shownTab === "overview") setBotRequest(0)
+  }
   const goTo: GoTo = (id, opts) => {
     selectTab(id === "settings" ? "overview" : id)
+    if (id === "settings") setBotRequest((value) => value + 1)
     if (opts?.cardId) setFocus({ cardId: opts.cardId, nonce: Date.now() })
   }
   const [loginOpen, setLoginOpen] = useState(false)
@@ -158,7 +167,7 @@ function Dashboard() {
                   focus={focus}
                   collect={() => void collect()}
                   addAccount={() => setLoginOpen(true)}
-                  toolbar={<WebToolbar state={state} refresh={refresh} addAccount={() => setLoginOpen(true)} />}
+                  toolbar={<WebToolbar state={state} refresh={refresh} botRequest={botRequest} addAccount={() => setLoginOpen(true)} />}
                   scanAccount={(accountId) => void scan(accountId)}
                   signIn={() => setLoginOpen(true)}
                 />
