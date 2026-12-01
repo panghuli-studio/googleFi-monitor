@@ -6,8 +6,9 @@ WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
-# web/src/lib/api.ts imports this type from the server tree; without it the type check fails.
+# web/src/lib imports these types from the server tree; without them the type check fails. Both files import nothing.
 COPY server/src/hosting-protocol.ts /app/server/src/hosting-protocol.ts
+COPY server/src/locale.ts /app/server/src/locale.ts
 COPY docs/store/privacy.md /app/docs/store/privacy.md
 RUN npm run build
 

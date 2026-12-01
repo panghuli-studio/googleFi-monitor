@@ -10,7 +10,7 @@ import { registerAccount } from "../src/store.ts";
 
 const profile = await mkdtemp(join(tmpdir(), "fi-two-environments-"));
 const paths = [resolve("extension/dist/chrome-mv3"), resolve("extension/dist/production/chrome-mv3")];
-const launch = () => chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, args: [`--disable-extensions-except=${paths.join(",")}`, `--load-extension=${paths.join(",")}`] });
+const launch = () => chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, locale: "zh-CN", args: [`--disable-extensions-except=${paths.join(",")}`, `--load-extension=${paths.join(",")}`] });
 let context = await launch();
 try {
   while (context.serviceWorkers().length < 2) await context.waitForEvent("serviceworker", { timeout: 10_000 });
@@ -48,7 +48,19 @@ try {
     const response = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
     assert.equal(response.data.environment.environment, environment);
     assert.deepEqual(response.data.accounts.map((a) => a.name), [environment === "test" ? "测试账号" : "生产账号"]);
-    await page.locator("header").getByText(`· ${environment === "test" ? "测试环境" : "生产环境"}`).waitFor();
+    // Only test builds carry an environment tag next to the version; production shows the version alone, as in the mockup.
+    const header = page.locator("header").first();
+    await header.getByText(/^\d+\.\d+\.\d+/).waitFor();
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${id}/popup.html`);
+    const footer = popup.locator("footer").first();
+    await footer.getByText(/^V \d/).waitFor();
+    for (const [where, locator] of [["options header", header], ["popup footer", footer]]) {
+      const text = await locator.innerText();
+      if (environment === "test") assert.match(text, /· 测试环境/, `${where} of the test build shows the tag`);
+      else assert.doesNotMatch(text, /环境|· /, `${where} of the production build shows only the version`);
+    }
+    await popup.close();
   }
   console.log("Test and production extensions installed side by side: distinct install IDs, separate databases and environment labels passed");
 } finally {

@@ -58,7 +58,7 @@ function themeMenu() {
 // Language names are shown in their own language so people can find theirs from either UI.
 function langMenu() {
   const cur = S.get("lang");
-  const items = ["auto", "zh", "en"].map((v) => mradio("lang-set", "", cur === v, t("lang." + v), v)).join("");
+  const items = ["auto", "zh", "en"].map((v) => `<button role="menuitemradio" aria-checked="${cur === v}" data-act="lang-set" data-v="${v}" class="mi noic"><span>${t("lang." + v)}</span>${cur === v ? ic("check").replace("<svg ", '<svg data-ck="1" ') : ""}</button>`).join("");
   return menu("tone-off langbtn", "languages", t("lang"), items, "lang_" + cur);
 }
 function recMark(c, a) {
