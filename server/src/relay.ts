@@ -8,6 +8,8 @@ import type { DB } from "./db.ts";
 import { INVITE_TTL_SECONDS, verifiedTelegramUsername, type Invite } from "./contacts.ts";
 import { classifyError, telegramSender, type Sender } from "./notifier.ts";
 import { hostingEnabled, hostingStatus } from "./hosting.ts";
+import { parseLocale } from "./locale.ts";
+import { writeLocale } from "./locale-store.ts";
 import { getSetting, now } from "./store.ts";
 import type { RelayContactSnapshot, RelayPairing, RelayState } from "./relay-protocol.ts";
 
@@ -99,6 +101,15 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
       db.prepare("UPDATE relay_messages SET status = 'cancelled' WHERE client_id = ? AND status = 'queued'").run(id);
     })();
     return c.json({ ok: true });
+  });
+  // Only a hosting extension speaks for this server's user; a relay-only client renders its own messages.
+  app.put("/locale", async (c) => {
+    const row = db.prepare("SELECT hosting FROM relay_clients WHERE id = ?").get(c.get("clientId")) as { hosting: number } | undefined;
+    if (!row?.hosting) return c.json({ error: "请先在插件里开启托管" }, 409);
+    const locale = parseLocale(await c.req.json().catch(() => null));
+    if (!locale) return c.json({ error: "语言设置不正确" }, 400);
+    writeLocale(db, locale);
+    return c.json(locale);
   });
   app.delete("/client", (c) => {
     db.prepare("DELETE FROM relay_clients WHERE id = ?").run(c.get("clientId"));

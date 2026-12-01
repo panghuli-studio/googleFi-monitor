@@ -17,6 +17,7 @@ export default defineConfig({
   alias: {
     "@/components": resolve(import.meta.dirname, "../web/src/components"),
     "@/lib": resolve(import.meta.dirname, "../web/src/lib"),
+    "@/locales": resolve(import.meta.dirname, "../web/src/locales"),
   },
   manifest: ({ mode }) => ({
     name: profileFor(mode).environment === "test" ? "Usage Monitor for Google Fi™（测试）" : "Usage Monitor for Google Fi™",

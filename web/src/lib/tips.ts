@@ -14,6 +14,7 @@ export const FAQ_ENTRIES = [
   { id: "hosting", q: "什么是托管？", a: "托管是让你自己部署的服务器定时采集，Chrome 关着也照常更新。在插件里填服务器地址，并在打开的网页上确认。插件只显示服务器数据，本机停止采集；离线时保留缓存，关闭托管可恢复本机采集。服务器会保存你的 Google 登录态，它能访问整个 Google 账号，请保护好这台服务器和它的数据。" },
   { id: "hostone", q: "为什么同一账号只能一个采集端？", a: "两端各自采集会重复通知、数据口径不一致，还可能互相影响登录。插件托管模式尚未上线，目前不要让插件和服务器同时采集同一账号。" },
   { id: "hostpriv", q: "用别人的服务器要注意什么？", a: "用量摘要和联系人昵称会发到该服务器，托管时它还保管 Google 登录态。建议自建，或只连接信任的服务器。" },
+  { id: "lang", q: "Telegram 提醒用什么语言？", a: "和界面用同一种语言。选「跟随浏览器」时，浏览器是中文就用中文，其他一律英文。" },
   { id: "delmain", q: "为什么有的联系人不能删？", a: "主卡联系人同时是管理员。先在概览把主卡的联系人换成别人，再删除原来的联系人。" },
   { id: "tgsrc", q: "手动填写和已验证的用户名有什么区别？", a: "已验证：对方点开始时由机器人记录。手动填写：未验证，只作备注，接通后以机器人记录为准。" },
 ] as const
@@ -41,6 +42,9 @@ export const TIP_ITEMS = {
   theme_system: { icon: "monitor", tip: "外观：跟随系统", desc: "浅色、深色或跟随系统" },
   theme_light: { icon: "sun", tip: "外观：浅色", desc: "浅色、深色或跟随系统" },
   theme_dark: { icon: "moon", tip: "外观：深色", desc: "浅色、深色或跟随系统" },
+  lang_auto: { icon: "languages", tip: "语言：跟随浏览器", desc: "跟随浏览器、中文或 English", faq: "lang" },
+  lang_zh: { icon: "languages", tip: "语言：中文", desc: "跟随浏览器、中文或 English", faq: "lang" },
+  lang_en: { icon: "languages", tip: "语言：English", desc: "跟随浏览器、中文或 English", faq: "lang" },
   alert_on: { icon: "bell", tip: "告警已开启，点击关闭", desc: "这张卡会发提醒，点击关闭", faq: "alert" },
   alert_off: { icon: "belloff", tip: "告警已关闭，点击开启", desc: "这张卡不再发提醒，点击开启", faq: "alert" },
   conn_on: { icon: "plug", tip: "已连接，点击断开", desc: "副卡已连接，点击断开" },
@@ -121,4 +125,4 @@ export const TIP_ITEMS = {
 export type TipId = keyof typeof TIP_ITEMS
 
 /** The legend lists icons in this order. */
-export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "acct_del", "add_acct", "theme_system", "alert_on", "alert_off", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]
+export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "acct_del", "add_acct", "theme_system", "lang_auto", "alert_on", "alert_off", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]

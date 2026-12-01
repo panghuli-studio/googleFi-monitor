@@ -165,6 +165,12 @@ try {
     assert.equal(await accountSelect.count(), 1, "account select shows even with a single account");
     assert.equal(await accountSelect.isDisabled(), true, "account select is disabled with a single account");
     assert.equal(await stats.getByRole("combobox", { name: "卡", exact: true }).isEnabled(), true);
+    const overlap = await page.evaluate(() => {
+      const header = document.querySelector("header");
+      const firstButton = header.querySelector("button").getBoundingClientRect().left;
+      return Math.max(...[...header.querySelector("div").children].map((el) => el.getBoundingClientRect().right)) - firstButton;
+    });
+    assert.ok(overlap <= 0, `the product name and version must not run under the header buttons at 375px (overlap ${overlap}px)`);
     for (const name of [/^概览/, /^联系人/, /^提醒记录/]) {
       await page.getByRole("tab", { name }).click();
       await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
