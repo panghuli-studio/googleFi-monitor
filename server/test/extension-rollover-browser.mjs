@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { URL } from "node:url";
 import { chromium } from "playwright";
+import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 
 const html = await readFile(new URL("./fixtures/account-rollover-2026-11.html", import.meta.url), "utf8");
 const profile = await mkdtemp(join(tmpdir(), "fi-rollover-"));
@@ -16,9 +17,13 @@ const context = await chromium.launchPersistentContext(profile, {
 try {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
+  // Opening a page starts a Fi sign-in check; it must finish offline first, or the popup's check below joins that
+  // in-flight one (started without any Fi tab) and never reads the fixture.
+  await cutOffFi(worker);
   const options = await context.newPage();
   await options.goto(`chrome-extension://${id}/options.html`);
   await options.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
+  await settleFiCheck(options);
   await options.close();
   await worker.evaluate((html) => {
     const original = globalThis.fetch;

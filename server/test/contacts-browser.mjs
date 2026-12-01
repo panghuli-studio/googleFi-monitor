@@ -181,7 +181,9 @@ try {
   assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1).body, { name: "新昵称", telegramUsername: "new_name1" });
   await rowOf("新昵称").getByRole("button", { name: /邀请 新昵称$/ }).getByText("@new_name1", { exact: true }).waitFor();
   await rowOf("新昵称").getByRole("button", { name: /邀请 新昵称$/ }).hover();
-  await page.getByText("点击发送邀请（手动填写，未验证）", { exact: true }).first().waitFor({ state: "visible" });
+  // Icon tips come from one dictionary entry per state (since the unified tooltips), so an unconnected contact's
+  // invite tip no longer appends the username source; the source shows once they are connected (tg_manual).
+  await page.getByText("点击发送邀请", { exact: true }).first().waitFor({ state: "visible" });
   await page.mouse.move(0, 0);
 
   // The dialog stays open when the server rejects the change.
@@ -203,7 +205,7 @@ try {
   assert.equal(await dialog.locator("svg.lucide-lock").count(), 1, "shows a lock");
   await page.screenshot({ path: join(output, "contacts-edit-verified-1280.png") });
   await dialog.getByRole("img", { name: "已由 Telegram 验证" }).hover();
-  await page.getByText("已由 Telegram 验证", { exact: true }).last().waitFor({ state: "visible" });
+  await page.getByText("已验证，不可改", { exact: true }).last().waitFor({ state: "visible" });
   await dialog.getByRole("textbox", { name: "昵称", exact: true }).fill("已验证改名");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
@@ -261,18 +263,18 @@ try {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // Telegram not connected: + is dimmed and the tip asks to connect first.
+  // Telegram not connected yet: contacts can still be added (#151), so + stays enabled and opens the dialog.
   state = structuredClone(state);
   state.contacts.find((c) => c.isMain).connected = false;
   await openContacts();
   const add = panel().getByRole("button", { name: "添加联系人", exact: true });
-  assert.equal(await add.getAttribute("aria-disabled"), "true");
-  const reqs = requests.length;
-  await add.click({ force: true });
-  assert.equal(await page.getByRole("dialog").count(), 0, "clicking while dimmed opens no dialog");
-  assert.equal(requests.length, reqs);
-  await tipOf(add, "先连接 Telegram");
-  await page.screenshot({ path: join(output, "contacts-blocked-1280.png"), fullPage: true });
+  assert.equal(await add.getAttribute("aria-disabled"), null);
+  await tipOf(add, "添加联系人");
+  await add.click();
+  await page.getByRole("dialog").getByRole("heading", { name: "添加联系人" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.screenshot({ path: join(output, "contacts-unconnected-1280.png"), fullPage: true });
   await axe("Telegram not connected");
 
   // Empty state: only the add row and the empty-state icon remain.

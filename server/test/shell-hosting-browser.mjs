@@ -1,5 +1,6 @@
 /* global console, document, getComputedStyle, innerWidth, localStorage, structuredClone */
-// Global top-bar appearance menu, settings hosting card, alert strip copy, and every state of the login and Telegram connect dialogs (web build, static export + mocked API).
+// Web build (static export + mocked API): the top-bar appearance menu, the hosting switch in the overview toolbar,
+// alert strip copy, the sign-in dialog, the notification dialogs opened from the switch and the bot chip, and page titles.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -35,7 +36,13 @@ app.put("/api/hosting", async (c) => {
   hosting = body.enabled;
   return c.json({ enabled: hosting });
 });
-app.get("/api/telegram/relay/clients", (c) => c.json([{ id: "a", name: "插件 A", lastSyncedAt: 1 }, { id: "b", name: "插件 B", lastSyncedAt: 2 }]));
+let clients = [{ id: "a", name: "插件 A", lastSyncedAt: 1 }, { id: "b", name: "插件 B", lastSyncedAt: 2 }];
+app.get("/api/telegram/relay/clients", (c) => c.json(clients));
+app.delete("/api/telegram/relay/clients/:id", (c) => {
+  requests.push({ method: "DELETE", path: c.req.path });
+  clients = clients.filter((x) => x.id !== c.req.param("id"));
+  return c.json({ ok: true });
+});
 app.post("/api/contacts/main/invite", (c) => {
   requests.push({ method: "POST", path: c.req.path });
   return c.json({ contactKey: "admin", link: "https://t.me/fixture_bot?start=fixture", expiresAt: Math.floor(Date.now() / 1000) + 86400 });
@@ -57,19 +64,17 @@ const open = async (colorScheme, viewport = { width: 1280, height: 900 }) => {
   await page.route("**/*", (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   return { context, page };
 };
-const settings = async (page) => {
-  await page.goto(origin);
-  await page.getByRole("tab", { name: /^基本设置/ }).click();
-  await page.getByRole("heading", { level: 1, name: "基本设置" }).waitFor();
-};
 const noOverflow = (page) => page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
-const switchOn = (page, value) => page.waitForFunction((v) => document.querySelector("[role=switch]")?.getAttribute("aria-checked") === v, value);
+const overview = async (page) => {
+  await page.goto(origin);
+  await page.getByRole("tab", { name: /^概览/ }).waitFor();
+};
 
 try {
-  // 1. Top-bar appearance menu: available on every page, switches theme at once and persists
+  // 1. Top-bar appearance menu: on the right of the top bar on every page, switches the theme at once and persists
   {
     const { context, page } = await open("light");
-    await page.goto(origin);
+    await overview(page);
     const header = page.locator("header").first();
     const trigger = header.getByRole("button", { name: "外观", exact: true });
     await trigger.waitFor();
@@ -87,83 +92,77 @@ try {
     await header.getByRole("button", { name: "外观", exact: true }).click();
     assert.equal(await page.getByRole("menuitemradio", { name: "深色" }).getAttribute("aria-checked"), "true", "dark is still selected after reload");
     await page.keyboard.press("Escape");
-    for (const tab of [/^联系人/, /^提醒记录/, /^基本设置/]) {
+    for (const tab of [/^联系人/, /^提醒记录/, /^常见问题/]) {
       await page.getByRole("tab", { name: tab }).click();
       assert.equal(await header.getByRole("button", { name: "外观", exact: true }).count(), 1, "every page's top bar has the appearance button");
     }
-    await page.getByRole("heading", { level: 1, name: "基本设置" }).waitFor();
-    assert.equal(await page.getByRole("heading", { name: "外观", exact: true }).count(), 0, "settings has no appearance card");
-    assert.equal(await page.getByRole("combobox", { name: "颜色模式" }).count(), 0);
+    assert.equal(await page.getByRole("combobox", { name: "颜色模式" }).count(), 0, "no separate appearance control in the content");
     await context.close();
   }
 
-  // 2. Hosting card: only the switch when off; turning on calls /api/hosting and shows three status items
+  // 2. Hosting switch in the overview toolbar: off shows this server's address to enter in the extension (turning it on
+  //    happens by approving an extension); on lists the connected extensions, each can be disconnected, and turning off asks first
   for (const scheme of ["light", "dark"]) {
     const { context, page } = await open(scheme);
     hosting = false;
+    clients = [{ id: "a", name: "插件 A", lastSyncedAt: 1 }, { id: "b", name: "插件 B", lastSyncedAt: 2 }];
     requests.length = 0;
-    await settings(page);
-    const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "托管", exact: true }) });
-    const toggle = card.getByRole("switch", { name: "托管" });
+    await overview(page);
+    const toggle = page.getByRole("switch", { name: "托管", exact: true });
     await toggle.waitFor();
     assert.equal(await toggle.getAttribute("aria-checked"), "false", "off by default");
-    assert.equal(await card.getByRole("button", { name: /Google 登录/ }).count(), 0, "no status row when off");
-    const headings = await page.getByRole("tabpanel").getByRole("heading", { level: 2 }).allTextContents();
-    assert.deepEqual(headings.slice(0, 3), ["托管", "告警设置", "流量更新间隔"], "order of the three cards");
-    await page.screenshot({ path: join(output, `hosting-off-${scheme}.png`), fullPage: true });
     await toggle.click();
-    await switchOn(page, "true");
-    assert.deepEqual(requests.filter((r) => r.method === "PUT"), [{ method: "PUT", path: "/api/hosting", body: { enabled: true } }]);
-    const shield = card.getByRole("button", { name: /Google 登录/ });
-    await shield.waitFor();
-    assert.match(await shield.getAttribute("aria-label"), /已登录/);
-    await card.getByRole("img", { name: /最近采集成功.*2 分钟前/ }).waitFor();
-    await card.getByRole("img", { name: /已配对插件 2 个/ }).waitFor();
-    assert.equal((await card.getByRole("img", { name: /已配对插件/ }).textContent()).trim(), "2");
-    await page.screenshot({ path: join(output, `hosting-on-${scheme}.png`), fullPage: true });
-    if (scheme === "light") await runAxe(page, "hosting on accessibility check");
-    await page.reload();
-    await page.getByRole("tab", { name: /^基本设置/ }).click();
-    await page.getByRole("switch", { name: "托管" }).waitFor();
-    assert.equal(await page.getByRole("switch", { name: "托管" }).getAttribute("aria-checked"), "true", "state after reload comes from the server");
-    // Login expired: the shield turns red and clicking opens the login dialog
-    state = structuredClone(state);
-    state.accounts[0].loginOk = false;
-    await page.reload();
-    await page.getByRole("tab", { name: /^基本设置/ }).click();
-    await page.getByRole("button", { name: /Google 登录.*失效/ }).click();
-    await page.getByRole("dialog").getByRole("heading", { name: "登录 Google", exact: true }).waitFor();
-    state.accounts[0].loginOk = true;
+    let dialog = page.getByRole("dialog");
+    await dialog.getByRole("heading", { name: "开启托管", exact: true }).waitFor();
+    assert.equal(await dialog.getByRole("textbox", { name: "服务器地址" }).inputValue(), origin, "shows this server's own address");
+    await dialog.getByRole("button", { name: "复制地址", exact: true }).waitFor();
+    await page.screenshot({ path: join(output, `hosting-off-${scheme}.png`) });
+    if (scheme === "light") await runAxe(page, "hosting off dialog accessibility check");
+    await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(requests.filter((r) => r.method === "PUT"), [], "the switch alone never turns hosting on");
+
+    hosting = true;
+    await overview(page);
+    await page.getByRole("switch", { name: "托管", exact: true }).waitFor();
+    await page.waitForFunction(() => [...document.querySelectorAll("[role=switch]")].find((el) => el.getAttribute("aria-label") === "托管")?.getAttribute("aria-checked") === "true");
+    await page.getByRole("switch", { name: "托管", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("heading", { name: "关闭托管？", exact: true }).waitFor();
+    await dialog.getByText("插件 A", { exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "断开连接 插件 A", exact: true }).click();
+    await dialog.getByText("插件 A", { exact: true }).waitFor({ state: "detached" });
+    assert.deepEqual(requests.filter((r) => r.method === "DELETE"), [{ method: "DELETE", path: "/api/telegram/relay/clients/a" }]);
+    await dialog.getByText("插件 B", { exact: true }).waitFor();
+    await page.screenshot({ path: join(output, `hosting-on-${scheme}.png`) });
+    await dialog.getByRole("button", { name: "关闭托管", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(requests.filter((r) => r.method === "PUT"), [{ method: "PUT", path: "/api/hosting", body: { enabled: false } }]);
+    await page.waitForFunction(() => [...document.querySelectorAll("[role=switch]")].find((el) => el.getAttribute("aria-label") === "托管")?.getAttribute("aria-checked") === "false");
     await context.close();
-    const second = await open(scheme);
-    await settings(second.page);
-    await second.page.getByRole("switch", { name: "托管" }).click();
-    await switchOn(second.page, "false");
-    assert.deepEqual(requests.at(-1).body, { enabled: false });
-    assert.equal(await second.page.getByRole("img", { name: /已配对插件/ }).count(), 0, "status row disappears after turning off");
-    await second.context.close();
   }
 
-  // 3. 375px: top-bar appearance button and hosting card do not overflow
+  // 3. 375px: top bar and overview toolbar do not overflow
   {
     const { context, page } = await open("light", { width: 375, height: 812 });
     hosting = true;
-    await settings(page);
+    await overview(page);
     await page.locator("header").first().getByRole("button", { name: "外观", exact: true }).waitFor();
+    await page.getByRole("switch", { name: "托管", exact: true }).waitFor();
     await noOverflow(page);
-    await page.screenshot({ path: join(output, "settings-375.png"), fullPage: true });
-    await runAxe(page, "375px hosting accessibility check");
+    await page.screenshot({ path: join(output, "overview-375.png"), fullPage: true });
+    await runAxe(page, "375px overview accessibility check");
     await context.close();
   }
 
-  // 4. Alert strip copy
+  // 4. Alert strip copy: the count is on the strip, the consequence only in its tip
   {
     const { context, page } = await open("light");
     state = structuredClone(state);
     const card = state.cards.find((c) => c.role === "data_only");
     card.contact = null;
     card.alertsEnabled = true;
-    await page.goto(origin);
+    await overview(page);
     await page.getByText("1 张卡联系人未知", { exact: true }).waitFor();
     assert.equal(await page.getByText(/提醒发不出去/).count(), 0, "consequence copy is not on the strip");
     await page.getByText("1 张卡联系人未知", { exact: true }).focus();
@@ -171,15 +170,14 @@ try {
     await context.close();
   }
 
-  // 5. Google login dialog: only the title, the screen, and the Cancel and Done icon buttons
+  // 5. Google sign-in dialog from 「添加 Fi 账号」: only the title, the screen, and the Cancel and Done icon buttons
   {
     const { context, page } = await open("light");
-    await page.goto(origin);
-    await page.getByRole("button", { name: "添加另一个 Fi 账号", exact: true }).click();
+    await overview(page);
+    await page.getByRole("button", { name: "添加 Fi 账号", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("heading", { name: "登录 Google", exact: true }).waitFor();
     assert.equal(await dialog.locator("[data-slot=dialog-description]").count(), 0, "no description text");
-    assert.equal(await dialog.getByText(/像平时一样登录/).count(), 0);
     for (const name of ["取消", "登录完成"]) assert.equal((await dialog.getByRole("button", { name, exact: true }).textContent()).trim(), "", "buttons are icon-only");
     assert.equal(await dialog.getByRole("textbox").count(), 0, "no separate input; paste straight into the screen");
     await page.screenshot({ path: join(output, "login-dialog.png") });
@@ -187,67 +185,72 @@ try {
     await context.close();
   }
 
-  // 6. Telegram connect dialog states
-  const tgDialog = async (page) => {
-    await settings(page);
-    await page.getByRole("button", { name: /(^|，)连接设置$/ }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByRole("heading", { name: "连接 Telegram", exact: true }).waitFor();
-    return dialog;
-  };
+  // 6. Notification dialogs: turning notifications on asks for a bot token; the bot chip opens the Telegram connect states
   {
     const { context, page } = await open("light");
     state = structuredClone(state);
-    state.telegram.configured = false;
-    state.telegram.botUsername = null;
+    state.telegram = { ...state.telegram, configured: false, botUsername: null };
     main().connected = false;
-    const dialog = await tgDialog(page);
-    await dialog.getByRole("button", { name: "粘贴 token", exact: true }).waitFor();
+    await overview(page);
+    const toggle = page.getByRole("switch", { name: "通知", exact: true });
+    assert.equal(await toggle.getAttribute("aria-checked"), "false", "off without a bot");
+    await toggle.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("heading", { name: "开启通知", exact: true }).waitFor();
+    await dialog.getByLabel("机器人 token").waitFor();
     await dialog.getByRole("link", { name: /BotFather/ }).waitFor();
-    assert.equal(await dialog.locator("p").count(), 1, "only one line of small text");
-    await page.screenshot({ path: join(output, "tg-token.png") });
-    await runAxe(page, "Telegram unpaired dialog accessibility check");
+    assert.equal(await dialog.getByRole("button", { name: "开启", exact: true }).isDisabled(), true, "nothing to save without a token");
+    await page.screenshot({ path: join(output, "notify-on.png") });
+    await runAxe(page, "notifications on dialog accessibility check");
     await context.close();
   }
   {
     const { context, page } = await open("light");
     state = structuredClone(state);
-    state.telegram.configured = true;
-    state.telegram.botUsername = "fixture_bot";
+    state.telegram = { ...state.telegram, configured: true, botUsername: "fixture_bot", error: null };
     main().connected = false;
     main().invitePending = true;
-    const dialog = await tgDialog(page);
+    requests.length = 0;
+    await overview(page);
+    await page.getByRole("button", { name: "@fixture_bot", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("heading", { name: "通知设置", exact: true }).waitFor();
     await dialog.getByRole("button", { name: "前往 Telegram 确认", exact: true }).click();
     await dialog.getByRole("button", { name: "复制链接", exact: true }).waitFor();
     await dialog.getByRole("button", { name: "重新生成链接", exact: true }).waitFor();
     assert.equal(await dialog.getByText("点“开始”", { exact: true }).count(), 1);
-    assert.equal(await dialog.locator("p").count(), 1);
+    assert.deepEqual(requests.filter((r) => r.method === "POST"), [{ method: "POST", path: "/api/contacts/main/invite" }]);
     await page.mouse.move(0, 0);
     await page.screenshot({ path: join(output, "tg-pending.png") });
     await runAxe(page, "Telegram pending dialog accessibility check");
     await context.close();
   }
   {
+    // Connected but the last send failed: the chip opens the settings instead of sending a test
     const { context, page } = await open("dark");
     state = structuredClone(state);
+    state.telegram = { ...state.telegram, configured: true, botUsername: "fixture_bot", error: "Telegram 连不上" };
     main().connected = true;
     main().invitePending = false;
-    const dialog = await tgDialog(page);
+    await overview(page);
+    await page.getByRole("button", { name: "@fixture_bot", exact: true }).click();
+    const dialog = page.getByRole("dialog");
     await dialog.getByText("@fixture_bot", { exact: true }).waitFor();
     await dialog.getByRole("button", { name: "发送测试消息", exact: true }).waitFor();
     await dialog.getByRole("button", { name: "更换机器人", exact: true }).waitFor();
-    assert.equal(await dialog.locator("p").count(), 1);
     await page.screenshot({ path: join(output, "tg-connected-dark.png") });
     await context.close();
   }
-  // 7. Page titles are document structure only: exactly one visually hidden h1 per page, no visible heading repeating the nav label, no title placeholder at the top of the content
+  // 7. Page titles are document structure only: exactly one visually hidden h1 per page, no visible heading repeating the nav label,
+  //    no title placeholder at the top of the content (FAQ is left out: its 「常见问题」 section heading matches the mockup)
   for (const [width, height] of [[1280, 900], [375, 812]]) {
     const { context, page } = await open("light", { width, height });
     hosting = true;
     state = structuredClone(state);
+    state.telegram = { ...state.telegram, error: null };
     for (const a of state.accounts) a.loginOk = true;
-    await page.goto(origin);
-    for (const label of ["概览", "联系人", "提醒记录", "基本设置"]) {
+    await overview(page);
+    for (const label of ["概览", "联系人", "提醒记录"]) {
       await page.getByRole("tab", { name: new RegExp(`^${label}`) }).click();
       await page.getByRole("tabpanel", { name: label, exact: true }).waitFor();
       await page.waitForFunction(() => !document.querySelector("main [role=tabpanel][inert]"));
@@ -269,7 +272,7 @@ try {
     }
     await context.close();
   }
-  console.log("Shell and hosting passed: top-bar appearance menu and persistence, no appearance card in settings, hosting switch and status row, alert strip copy, login and Telegram dialog states, 375px and accessibility.");
+  console.log("Shell and hosting passed: top-bar appearance menu and persistence, toolbar hosting switch and its dialogs, alert strip copy, sign-in dialog, notification and Telegram dialog states, page titles, 375px and accessibility.");
 } finally {
   await browser.close();
   server.closeAllConnections();
