@@ -312,6 +312,8 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE outbox ADD COLUMN code TEXT;
   ALTER TABLE outbox ADD COLUMN params TEXT;
   ALTER TABLE incidents ADD COLUMN detail_message TEXT;`,
+  // Set only by the contact through the bot's /remind; off until they opt in.
+  `ALTER TABLE contacts ADD COLUMN payment_reminder INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 

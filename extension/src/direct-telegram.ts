@@ -147,9 +147,11 @@ export class DirectTelegram implements TelegramBridge {
     for (const row of rows) {
       if (!this.token()) return;
       const start = /^\/start(?:@\w+)?(?:\s|$)/i.test(row.command_text.trim());
+      // Replaying /remind on a retry could undo a later /remind; it already ran when received.
+      const ran = start || /^\/remind(?:@\w+)?(?:\s|$)/i.test(row.command_text.trim());
       let text = row.text;
-      if (!start) text = handleIncomingMessage(this.db, row.chat_id, row.command_text);
-      else if (isConnectedReply(text) && !this.db.prepare("SELECT 1 FROM contacts WHERE chat_id = ?").get(row.chat_id)) {
+      if (!ran) text = handleIncomingMessage(this.db, row.chat_id, row.command_text);
+      else if (start && isConnectedReply(text) && !this.db.prepare("SELECT 1 FROM contacts WHERE chat_id = ?").get(row.chat_id)) {
         this.db.prepare("UPDATE telegram_replies SET sent = 2 WHERE update_id = ?").run(row.update_id);
         await this.persist();
         continue;

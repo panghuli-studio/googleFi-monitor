@@ -114,7 +114,7 @@ test("command menu depends on role", async () => {
   const { commandsFor } = await import("../src/bot.ts");
   assert.deepEqual(commandsFor("none"), []);
   assert.deepEqual(commandsFor("main").map((c) => c.command), ["usage", "daily", "disconnect", "help"]);
-  assert.deepEqual(commandsFor("contact").map((c) => c.command), ["usage", "daily", "help"]);
+  assert.deepEqual(commandsFor("contact").map((c) => c.command), ["usage", "daily", "remind", "help"]);
 });
 
 test("command plan gives each bound chat its menu and resets chats that lost access", async () => {
@@ -123,7 +123,7 @@ test("command plan gives each bound chat its menu and resets chats that lost acc
   setSetting(db, "bot_command_chats", JSON.stringify(["1001", "4242"]));
   const plan = commandPlan(db);
   assert.deepEqual(plan.set.get("1001")!.map((c) => c.command), ["usage", "daily", "disconnect", "help"]);
-  assert.deepEqual(plan.set.get("1002")!.map((c) => c.command), ["usage", "daily", "help"]);
+  assert.deepEqual(plan.set.get("1002")!.map((c) => c.command), ["usage", "daily", "remind", "help"]);
   assert.deepEqual(plan.reset, ["4242"]);
 });
 

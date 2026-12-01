@@ -104,5 +104,5 @@ test("relay-only chats are told daily usage is not shared, and their menu leaves
   db.prepare("INSERT INTO relay_contacts (client_id, contact_key, name, is_main, scope_key, usage_text, chat_id, connected_at) VALUES ('p', 'k', '朋友', 0, '', '插件副卡：0.04 / 10 GB', '2001', 1)").run();
   assert.equal(handleIncomingMessage(db, "2001", "/daily"), "插件来源只同步用量摘要，暂不支持查看每日用量。");
   assert.deepEqual(commandPlan(db).set.get("2001")!.map((c) => c.command), ["usage", "help"]);
-  assert.deepEqual(commandPlan(db).set.get("1002")!.map((c) => c.command), ["usage", "daily", "help"]);
+  assert.deepEqual(commandPlan(db).set.get("1002")!.map((c) => c.command), ["usage", "daily", "remind", "help"]);
 });

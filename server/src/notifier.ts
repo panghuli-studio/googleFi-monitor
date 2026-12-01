@@ -2,6 +2,7 @@ import { Api, GrammyError, HttpError } from "grammy";
 import type { DB } from "./db.ts";
 import { closeIncident, isIncidentOpen, openIncident, outboxText } from "./events.ts";
 import { errorMessage, languageOf, LocalizedError, localizedError, msg, render, tr } from "./i18n.ts";
+import { REMINDER_CODE } from "./payment-reminder.ts";
 import { adminContact, allAdminContacts, getSetting, now, notifyEnabled } from "./store.ts";
 
 export interface Sender {
@@ -62,6 +63,7 @@ function stillValid(db: DB, row: OutboxRow): boolean {
     if (!card || card.contact !== row.contact_key) return false;
   }
   if (row.incident_key?.startsWith("unconfigured:") && !isIncidentOpen(db, row.incident_key)) return false;
+  if (row.code === REMINDER_CODE && !db.prepare("SELECT 1 FROM contacts WHERE key = ? AND payment_reminder = 1").get(row.contact_key)) return false;
   return true;
 }
 
