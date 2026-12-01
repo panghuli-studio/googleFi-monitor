@@ -1,6 +1,7 @@
 import { Mutex } from "async-mutex";
 import type { DB } from "../../server/src/db.ts";
 import type { HostingStatus, BrowserHostingState } from "../../server/src/hosting-protocol.ts";
+import { readLocale } from "../../server/src/locale.ts";
 import { getSetting, now, setSetting } from "../../server/src/store.ts";
 import type { TelegramRelay } from "./telegram-relay.ts";
 
@@ -42,6 +43,7 @@ export class BrowserHosting {
         setSetting(this.db, "browser_hosting_synced_at", String(now()));
         setSetting(this.db, "browser_hosting_error", null);
         await this.persist();
+        if (getSetting(this.db, "locale_push_pending")) await this.pushLocale();
         return data;
       } catch (error) {
         if (connection === this.connection()) setSetting(this.db, "browser_hosting_error", error instanceof TypeError ? "无法连接托管服务器，仍显示上次同步的数据" : error instanceof Error ? error.message : "同步失败");
@@ -51,6 +53,19 @@ export class BrowserHosting {
     });
   }
 
+  /**
+   * While hosting, the server sends the Telegram messages, so it needs the language chosen here.
+   * A failed push (offline, or a server too old to know the route) stays pending and is retried after the next sync.
+   */
+  async pushLocale() {
+    setSetting(this.db, "locale_push_pending", "1");
+    try {
+      await this.relay.call("/relay/locale", { method: "PUT", body: readLocale(this.db) });
+      setSetting(this.db, "locale_push_pending", null);
+    } catch { /* Retried by sync(). */ }
+    await this.persist();
+  }
+
   async setEnabled(on: boolean) {
     const previous = this.enabled();
     setSetting(this.db, "browser_hosting_enabled", on ? "1" : null);
@@ -58,6 +73,7 @@ export class BrowserHosting {
       try {
         await this.sync();
         await this.relay.pauseForHosting();
+        await this.pushLocale();
       } catch (error) {
         setSetting(this.db, "browser_hosting_enabled", previous ? "1" : null);
         await this.persist();

@@ -6,6 +6,7 @@ import type { DB } from "./db.ts";
 import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
 import { mainDeviceReplacement, readAccount, saveStorageState, isCollecting } from "./collector.ts";
 import { closeIncident, EVENT_KINDS, latestSample, openIncidents, reevaluateAll } from "./events.ts";
+import { parseLocale, readLocale, writeLocale } from "./locale.ts";
 import type { LoginSession } from "./login.ts";
 import { ContactError, TELEGRAM_USERNAME_HINT, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
 import { sendTestMessage, verifyToken } from "./notifier.ts";
@@ -194,6 +195,7 @@ export function buildState(svc: ApiService) {
     daily,
     defaults: DEFAULTS,
     loginSession: svc.loginSession ? { active: true, startedAt: svc.loginSession.startedAt } : { active: false },
+    locale: readLocale(db),
   };
 }
 
@@ -488,6 +490,13 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     } catch (err) {
       return c.json({ error: errorMessage(err) }, 400);
     }
+  });
+
+  app.put("/api/locale", async (c) => {
+    const locale = parseLocale(await body<unknown>(c));
+    if (!locale) return c.json({ error: "语言设置不正确" }, 400);
+    writeLocale(db, locale);
+    return c.json(locale);
   });
 
   app.put("/api/notify", async (c) => {
