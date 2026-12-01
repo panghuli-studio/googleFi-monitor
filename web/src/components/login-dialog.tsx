@@ -8,6 +8,7 @@ import { IconButton } from "@/components/icon-tip"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { api } from "@/lib/api"
+import { useTranslation } from "@/lib/i18n"
 import type RFBType from "@novnc/novnc"
 
 type Phase = "starting" | "ready" | "finishing" | "error"
@@ -22,6 +23,7 @@ export function LoginDialog({ open, onOpenChange, onDone }: { open: boolean; onO
 }
 
 function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation()
   const screen = useRef<HTMLDivElement>(null)
   const rfb = useRef<RFBType | null>(null)
   const [phase, setPhase] = useState<Phase>("starting")
@@ -95,7 +97,7 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
     setPhase("finishing")
     try {
       await api("/api/login/finish", { method: "POST" })
-      toast.success("登录成功，登录态已保存并校验通过")
+      toast.success(t("remoteLogin.done"))
       onDone()
       onClose()
     } catch (e) {
@@ -117,24 +119,25 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   return (
     <DialogContent showCloseButton={false} className="sm:max-w-4xl">
       <DialogHeader>
-        <DialogTitle>登录 Google</DialogTitle>
+        <DialogTitle>{t("remoteLogin.title")}</DialogTitle>
       </DialogHeader>
       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border bg-muted">
         <div ref={screen} className="absolute inset-0" onKeyDownCapture={keepPasteShortcut} onPaste={paste} />
-        {phase === "starting" && <p role="status" className="absolute inset-0 flex items-center justify-center text-muted-foreground"><LoaderCircle className="size-6 animate-spin" /><span className="sr-only">正在启动浏览器</span></p>}
+        {phase === "starting" && <p role="status" className="absolute inset-0 flex items-center justify-center text-muted-foreground"><LoaderCircle className="size-6 animate-spin" /><span className="sr-only">{t("remoteLogin.starting")}</span></p>}
         {phase === "error" && (
-          <p role="alert" className="absolute inset-0 flex items-center justify-center gap-2 p-6 text-center text-sm text-(--bad)"><TriangleAlert className="size-4 shrink-0" />{error ?? "连接已断开"}</p>
+          <p role="alert" className="absolute inset-0 flex items-center justify-center gap-2 p-6 text-center text-sm text-(--bad)"><TriangleAlert className="size-4 shrink-0" />{error ?? t("remoteLogin.lost")}</p>
         )}
       </div>
       {phase === "finishing" && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle aria-hidden className="size-4 animate-spin" />已登录，正在读取卡片…</p>
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle aria-hidden className="size-4 animate-spin" />{t("remoteLogin.reading")}</p>
       )}
       {remoteCopy && (
-        <Input aria-label="远程浏览器里复制的文字" readOnly value={remoteCopy} onFocus={(e) => e.target.select()} />
+        <Input aria-label={t("remoteLogin.copied")} readOnly value={remoteCopy} onFocus={(e) => e.target.select()} />
       )}
       <div className="flex justify-end gap-2">
-        <IconButton tip="close" label="取消" variant="outline" icon={<X />} onClick={cancel} />
-        <IconButton tip="login_done" label="登录完成" variant="default" disabled={phase !== "ready"} aria-busy={phase === "finishing"} icon={phase === "finishing" ? <LoaderCircle className="animate-spin" /> : <Check />} onClick={finish} />
+        <IconButton tip="close" label={t("common.cancel")} variant="outline" icon={<X />} onClick={cancel} />
+        <IconButton tip="login_done" label={t("remoteLogin.finish")}
+ variant="default" disabled={phase !== "ready"} aria-busy={phase === "finishing"} icon={phase === "finishing" ? <LoaderCircle className="animate-spin" /> : <Check />} onClick={finish} />
       </div>
     </DialogContent>
   )

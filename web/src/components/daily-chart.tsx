@@ -10,6 +10,7 @@ import { cn } from "cn"
 import { isExtensionRuntime, type AccountView, type AppState } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 import { accountCards, accountName } from "@/lib/usage-view"
+import { useTranslation } from "@/lib/i18n"
 
 const TOTAL = "total"
 const ALL = "all"
@@ -72,6 +73,7 @@ function niceMax(max: number, intervals: number) {
 
 /** Hover or keyboard focus on a line makes it bold and dims the rest; the tooltip lists the hovered line first. */
 export function DailyChart({ state, account, accounts, onPick }: { state: AppState; account: AccountView; accounts: AccountView[]; onPick: (id: string) => void }) {
+  const { t } = useTranslation()
   const [pickedCard, setPickedCard] = useState<{ accountId: string; cardId: string }>({ accountId: account.id, cardId: ALL })
   const [active, setActive] = useState<Active | null>(null)
   const [width, setWidth] = useState(0)
@@ -93,7 +95,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
   }
   const series: Series[] =
     cardId === ALL
-      ? [{ key: TOTAL, label: "全部卡合计", color: "var(--foreground)", dash: "", width: 3 }, ...cards.map((c) => cardSeries(c, 1.75))]
+      ? [{ key: TOTAL, label: t("chart.total"), color: "var(--foreground)", dash: "", width: 3 }, ...cards.map((c) => cardSeries(c, 1.75))]
       : cards.filter((c) => c.id === cardId).map((c) => cardSeries(c, 2.5))
   const config: ChartConfig = Object.fromEntries(series.map((s) => [s.key, { label: s.label, color: s.color }]))
   const rows: Row[] = account.daily.map((row) => {
@@ -116,7 +118,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
   const lastDay = dataDays[dataDays.length - 1]
   const peakKey = series[0]?.key
   const peakDay = dataDays.reduce<number | null>((best, i) => (best === null || (valueAt(peakKey, i) ?? 0) > (valueAt(peakKey, best) ?? 0) ? i : best), null)
-  const summary = peakDay === null ? "" : `${accountName(state, account)}，最高 ${rows[peakDay].day} ${formatGb(valueAt(peakKey, peakDay) ?? 0)} GB，共 ${dataDays.length} 天`
+  const summary = peakDay === null ? "" : t("chart.summary", { account: accountName(state, account), day: rows[peakDay].day, gb: formatGb(valueAt(peakKey, peakDay) ?? 0), count: dataDays.length })
 
   const narrow = width > 0 && width < NARROW_PX
   const max = Math.max(0.1, ...series.flatMap((s) => rows.map((_, i) => valueAt(s.key, i) ?? 0)))
@@ -137,7 +139,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
     ),
   }))
   const cardItems = [
-    { value: ALL, label: <><CardSim className="text-muted-foreground" aria-hidden />全部卡</> },
+    { value: ALL, label: <><CardSim className="text-muted-foreground" aria-hidden />{t("chart.all")}</> },
     ...cards.map((c) => ({ value: c.id, label: <><CardSim aria-hidden style={{ color: simColor(state.cards.indexOf(c)) }} />{c.displayName}</> })),
   ]
 
@@ -196,10 +198,10 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
   return (
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 className="text-lg font-semibold">用量统计</h2>
+        <h2 className="text-lg font-semibold">{t("chart.title")}</h2>
         <div className="flex flex-wrap items-center gap-2 max-sm:basis-full">
           <Select items={accountItems} value={account.id} disabled={accounts.length < 2} onValueChange={(v) => v && onPick(v)}>
-            <SelectTrigger size="sm" aria-label="账号" data-testid="chart-account">
+            <SelectTrigger size="sm" aria-label={t("chart.account")} data-testid="chart-account">
               <SelectValue />
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false} align="start">
@@ -207,7 +209,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
             </SelectContent>
           </Select>
           <Select items={cardItems} value={cardId} onValueChange={(v) => v && setPickedCard({ accountId: account.id, cardId: v })}>
-            <SelectTrigger size="sm" aria-label="卡" data-testid="chart-card">
+            <SelectTrigger size="sm" aria-label={t("chart.card")} data-testid="chart-card">
               <SelectValue />
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false} align="start">
@@ -217,7 +219,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
         </div>
       </div>
       {dataDays.length === 0 ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">还没有本账期的读数</p>
+        <p className="py-12 text-center text-sm text-muted-foreground">{t("chart.empty")}</p>
       ) : (
         <>
           <div className="relative">
@@ -228,7 +230,7 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
               className="aspect-auto h-56 min-h-[200px] w-full rounded-lg outline-none [&_*]:pointer-events-none focus-visible:ring-3 focus-visible:ring-ring/50"
               role="img"
               tabIndex={0}
-              aria-label={`用量统计折线图：${summary}。左右键换日期，上下键换折线`}
+              aria-label={t("chart.aria", { summary })}
               data-testid="daily-chart"
               onPointerMove={onPointerMove}
               onPointerLeave={(e) => !e.currentTarget.matches(":focus-visible") && setActive(null)}
@@ -295,7 +297,8 @@ export function DailyChart({ state, account, accounts, onPick }: { state: AppSta
               </div>
             )}
           </div>
-          <ul className="sr-only" aria-label="用量统计数据">
+          <ul className="sr-only" aria-label={t("chart.data")}>
+
             {dataDays.map((i) => (
               <li key={String(rows[i].day)}>
                 {String(rows[i].day)}：{series.filter((s) => valueAt(s.key, i) !== undefined).map((s) => `${s.label} ${formatGb(valueAt(s.key, i) ?? 0)} GB`).join("，")}

@@ -10,8 +10,8 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { IconTip } from "@/components/icon-tip"
 import { api, type ContactView } from "@/lib/api"
+import { useTranslation } from "@/lib/i18n"
 
-export const TG_HINT = "5–32 位字母、数字或下划线"
 const TG_VALID = /^[a-z0-9_]{5,32}$/
 
 const clean = (v: string) => v.replace(/[@\s]/g, "").toLowerCase()
@@ -27,6 +27,7 @@ export function ContactEditDialog({ contact, onClose, onSaved }: { contact: Cont
 }
 
 function EditForm({ contact, onClose, onSaved }: { contact: ContactView; onClose: () => void; onSaved: () => void }) {
+  const { t } = useTranslation()
   const verified = contact.telegramSource === "verified"
   const initialTg = contact.telegramUsername ?? ""
   const [name, setName] = useState(contact.name)
@@ -44,7 +45,7 @@ function EditForm({ contact, onClose, onSaved }: { contact: ContactView; onClose
       const body: { name: string; telegramUsername?: string } = { name: name.trim() }
       if (!verified && tg !== initialTg) body.telegramUsername = tg
       await api(`/api/contacts/${contact.key}`, { method: "PUT", body })
-      toast.success("已保存")
+      toast.success(t("common.saved"))
       onSaved()
       onClose()
     } catch (err) {
@@ -56,9 +57,9 @@ function EditForm({ contact, onClose, onSaved }: { contact: ContactView; onClose
 
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={(e) => void submit(e)}>
-      <DialogHeader><DialogTitle>编辑 {contact.name}</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>{t("common.editName", { name: contact.name })}</DialogTitle></DialogHeader>
       <Field>
-        <FieldLabel htmlFor="contact-name">昵称</FieldLabel>
+        <FieldLabel htmlFor="contact-name">{t("contacts.name")}</FieldLabel>
         <Input id="contact-name" required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field data-invalid={touched && bad}>
@@ -78,14 +79,15 @@ function EditForm({ contact, onClose, onSaved }: { contact: ContactView; onClose
             onBlur={() => setTouched(true)}
           />
           {verified && (
-            <IconTip id="tg_verified" label="已由 Telegram 验证" className="text-muted-foreground"><Lock className="size-4" /></IconTip>
+            <IconTip id="tg_verified" label={t("contacts.verified")} className="text-muted-foreground"><Lock className="size-4" /></IconTip>
           )}
         </div>
-        {touched && bad && <FieldError id="contact-tg-error">{TG_HINT}</FieldError>}
+        {touched && bad && <FieldError id="contact-tg-error">{t("contacts.tgHint")}</FieldError>
+}
       </Field>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>取消</Button>
-        <Button type="submit" disabled={busy || !name.trim()}>保存</Button>
+        <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
+        <Button type="submit" disabled={busy || !name.trim()}>{t("common.save")}</Button>
       </DialogFooter>
     </form>
   )

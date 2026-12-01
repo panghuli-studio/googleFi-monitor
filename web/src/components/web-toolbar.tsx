@@ -14,11 +14,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { api, type AppState } from "@/lib/api"
+import { useTranslation } from "@/lib/i18n"
 
 interface RelayClient { id: string; name: string; lastSyncedAt: number | null }
 
 /** Same controls as the extension's overview toolbar; here "hosting" means this server serves connected extensions. */
 export function WebToolbar({ state, refresh, addAccount }: { state: AppState; refresh: () => void; addAccount: () => void }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-4">
@@ -34,13 +36,14 @@ export function WebToolbar({ state, refresh, addAccount }: { state: AppState; re
       </div>
       <Button variant="outline" className="h-10 rounded-[14px] px-4 text-[0.9375rem]" disabled={state.accounts.length >= 5} onClick={addAccount}>
         <Plus />
-        添加 Fi 账号
+        {t("toolbar.addAccount")}
       </Button>
     </div>
   )
 }
 
 function HostSwitch() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   // A plugin is approved on another page or tab, so keep checking while this one is waiting for it.
@@ -66,36 +69,37 @@ function HostSwitch() {
   return (
     <>
       <Label className="flex items-center gap-2 text-[0.8125rem] font-normal">
-        <IconTip id={on ? "host_sw_on" : "host_sw_off"} label="托管" render={<Switch checked={on} onCheckedChange={() => setOpen(true)} />} />
-        托管
+        <IconTip id={on ? "host_sw_on" : "host_sw_off"} label={t("hosting.label")} render={<Switch checked={on} onCheckedChange={() => setOpen(true)} />} />
+        {t("hosting.label")}
       </Label>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent showCloseButton={false} className="rounded-[20px] sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{on ? "关闭托管？" : "开启托管"}</DialogTitle>
-            <DialogDescription>{on ? "已连接的插件会停在最后一次的数据。" : "在插件里打开「托管」，填这台服务器的地址，再回到这里确认。"}</DialogDescription>
+            <DialogTitle>{on ? t("hosting.offTitle") : t("hosting.onTitle")}</DialogTitle>
+            <DialogDescription>{on ? t("hosting.webOffBody") : t("hosting.webOnBody")}</DialogDescription>
           </DialogHeader>
           {on ? (
             <ul className="m-0 list-none p-0">
               {(clients.data ?? []).map((client) => (
                 <li key={client.id} className="flex items-center justify-between gap-3 py-1">
                   <span>{client.name}</span>
-                  <IconButton tip="hd_ext_unpair" label={`断开连接 ${client.name}`} icon={<Unplug />} disabled={busy} onClick={() => void unpair(client.id)} />
+                  <IconButton tip="hd_ext_unpair" label={t("hosting.unpair", { name: client.name })} icon={<Unplug />} disabled={busy} onClick={() => void unpair(client.id)} />
                 </li>
               ))}
             </ul>
           ) : (
             <Field>
-              <FieldLabel htmlFor="server-address">服务器地址</FieldLabel>
+              <FieldLabel htmlFor="server-address">{t("hosting.address")}</FieldLabel>
               <div className="flex gap-2">
                 <Input id="server-address" readOnly value={address} onFocus={(e) => e.target.select()} />
-                <IconButton tip="copy" label="复制地址" variant="outline" icon={<Copy />} onClick={() => void run(async () => { await navigator.clipboard.writeText(address); toast.success("已复制") })} />
+                <IconButton tip="copy" label={t("hosting.copyAddress")} variant="outline" icon={<Copy />} onClick={() => void run(async () => { await navigator.clipboard.writeText(address); toast.success(t("common.copied")) })} />
               </div>
             </Field>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>{on ? "取消" : "关闭"}</Button>
-            {on && <Button disabled={busy} onClick={() => void turnOff()}>关闭托管</Button>}
+            <Button variant="outline" onClick={() => setOpen(false)}>{on ? t("common.cancel") : t("common.close")}</Button>
+            {on && <Button disabled={busy} onClick={() => void turnOff()}>{t("hosting.turnOff")}</Button>}
+
           </DialogFooter>
         </DialogContent>
       </Dialog>

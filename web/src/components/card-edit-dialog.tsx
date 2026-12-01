@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
+import { useTranslation } from "@/lib/i18n"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ApiError, saveConfig, type AppState, type CardView } from "@/lib/api"
 import { removeCard } from "@/lib/card-actions"
@@ -31,6 +32,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
     autoDisconnect: card.autoDisconnect,
     contact: card.contact,
   })
+  const { t } = useTranslation()
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const idx = state.cards.findIndex((c) => c.id === card.id)
@@ -38,7 +40,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
   const contactItems = [...state.contacts]
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
     .map((c) => ({ value: c.key, label: c.name }))
-  if (card.role !== "main") contactItems.push({ value: "", label: "未知" })
+  if (card.role !== "main") contactItems.push({ value: "", label: t("card.noContact") })
 
   const save = async () => {
     setSaving(true)
@@ -50,7 +52,7 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
         c.autoDisconnect = draft.autoDisconnect
         c.contact = draft.contact
       })
-      toast.success("已保存，已用最近一次采样重新判断")
+      toast.success(t("card.saved"))
       onSaved()
       onClose()
     } catch (e) {
@@ -69,26 +71,26 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
   return (
     <>
       <DialogHeader>
-        <DialogTitle>编辑 {card.displayName}</DialogTitle>
-        <DialogDescription>名称随 Google Fi 自动同步，请在 Fi 中修改。保存其他设置后会用最近一次采样重新判断。</DialogDescription>
+        <DialogTitle>{t("common.editName", { name: card.displayName })}</DialogTitle>
+        <DialogDescription>{t("card.nameSync")}</DialogDescription>
       </DialogHeader>
       <FieldGroup>
         <Field data-invalid={!!err("limitGb")}>
-          <FieldLabel htmlFor="lim">限额（GB）</FieldLabel>
+          <FieldLabel htmlFor="lim">{t("card.limit")}</FieldLabel>
           <Input id="lim" type="number" min={0} step="0.1" value={draft.limitGb} onChange={(e) => setDraft({ ...draft, limitGb: e.target.value })} />
           <FieldError>{err("limitGb")}</FieldError>
         </Field>
         <Field data-invalid={!!err("warningPercent")}>
-          <FieldLabel htmlFor="w">提醒 %</FieldLabel>
+          <FieldLabel htmlFor="w">{t("card.warn")}</FieldLabel>
           <Input id="w" type="number" value={draft.warningPercent} onChange={(e) => setDraft({ ...draft, warningPercent: e.target.value })} />
         </Field>
         {err("warningPercent") && <FieldError>{err("warningPercent")}</FieldError>}
         {state.telegram.enabled && (
         <Field data-invalid={!!err("contact")}>
-          <FieldLabel htmlFor="ct">联系人</FieldLabel>
+          <FieldLabel htmlFor="ct">{t("card.contact")}</FieldLabel>
           <Select items={contactItems} value={draft.contact ?? ""} onValueChange={(v) => setDraft({ ...draft, contact: v || null })}>
             <SelectTrigger id="ct" className="w-full">
-              <SelectValue placeholder={state.contacts.length ? "选择联系人" : "先在“联系人”页添加"} />
+              <SelectValue placeholder={state.contacts.length ? t("card.pickContact") : t("card.addContactFirst")} />
             </SelectTrigger>
             <SelectContent>
               {contactItems.map((c) => (
@@ -98,37 +100,38 @@ function EditForm({ state, card, onClose, onSaved }: { state: AppState; card: Ca
               ))}
             </SelectContent>
           </Select>
-          {card.role === "main" && <FieldDescription>主卡的联系人就是管理员，同时接收登录失效、采集失败等管理通知。</FieldDescription>}
+          {card.role === "main" && <FieldDescription>{t("card.mainContactNote")}</FieldDescription>}
           <FieldError>{err("contact")}</FieldError>
         </Field>
         )}
         <Field orientation="horizontal">
           <Switch id="ad" checked={draft.autoDisconnect} onCheckedChange={(v) => setDraft({ ...draft, autoDisconnect: v })} />
-          <FieldLabel htmlFor="ad">达到限额后自动断开</FieldLabel>
+          <FieldLabel htmlFor="ad">{t("card.autoDisconnect")}</FieldLabel>
         </Field>
       </FieldGroup>
       <DialogFooter>
         {card.role === "data_only" && (
           <AlertDialog>
-            <AlertDialogTrigger render={<IconButton tip="del" label={`删除 ${card.displayName}`} size="icon" className="mr-auto" danger icon={<Trash2 />} />} />
+            <AlertDialogTrigger render={<IconButton tip="del" label={t("common.deleteName", { name: card.displayName })} size="icon" className="mr-auto" danger icon={<Trash2 />} />} />
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>删除 {card.displayName}？</AlertDialogTitle>
-                <AlertDialogDescription>不再监控这张卡，之后的扫描也不会加回，可以在概览底部恢复。</AlertDialogDescription>
+                <AlertDialogTitle>{t("common.deleteConfirm", { name: card.displayName })}</AlertDialogTitle>
+                <AlertDialogDescription>{t("card.removeBody")}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>取消</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" onClick={() => void remove()}>删除</AlertDialogAction>
+                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                <AlertDialogAction variant="destructive" onClick={() => void remove()}>{t("common.delete")}</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
         )}
         <Button variant="outline" onClick={onClose}>
-          取消
+          {t("common.cancel")}
         </Button>
         <Button disabled={saving} onClick={save}>
-          保存
+          {t("common.save")}
         </Button>
+
       </DialogFooter>
     </>
   )
