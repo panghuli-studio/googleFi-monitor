@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN" data-composition-variables='[
+  {"id":"lang","type":"enum","label":"Language","default":"zh","options":[{"value":"zh","label":"中文"},{"value":"en","label":"English"}]},
+  {"id":"popupSrc","type":"string","label":"Popup footage","default":"footage/zh/popup.mp4"},
+  {"id":"optionsSrc","type":"string","label":"Options footage","default":"footage/zh/options.mp4"}
+]'>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1280, height=800" />
+  <title>Store promo</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+  <style>
+    /* Colours follow the store tiles (scripts/store-promo.mjs). */
+    body { margin: 0; background: #11171d; color: #e5eaf0; font-family: system-ui, -apple-system, sans-serif; }
+    #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: #11171d; }
+    .glow { position: absolute; inset: 0; background: radial-gradient(circle 560px at 1080px 90px, rgb(185 28 96 / 0.45), rgb(185 28 96 / 0)); }
+    /* Root-level clips are pinned to the top-left corner; full-frame scenes must size themselves. */
+    .scene { width: 1280px; height: 800px; box-sizing: border-box; }
+    .card { display: flex; flex-direction: column; justify-content: center; padding: 0 120px; gap: 26px; }
+    .brand { display: flex; align-items: center; gap: 20px; }
+    .brand img { width: 76px; height: 76px; }
+    .brand h2 { margin: 0; font-size: 46px; font-weight: 600; white-space: nowrap; }
+    .hook { margin: 0; font-size: 60px; font-weight: 700; line-height: 1.25; color: #f3f5f8; }
+    .hook b, .headline b, .tagline b { color: #ff82b7; }
+    .tagline { margin: 0; font-size: 30px; color: #a5b0bd; }
+    .small { margin: 0; font-size: 22px; color: #7d8996; }
+    .headline { margin: 0; position: absolute; left: 90px; top: 38px; font-size: 40px; font-weight: 700; color: #f3f5f8; white-space: nowrap; }
+    .popup-copy { display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 0 650px 0 90px; }
+    .popup-copy h1 { margin: 0; font-size: 50px; font-weight: 700; line-height: 1.25; }
+    .popup-copy p { margin: 0; font-size: 24px; line-height: 1.5; color: #a5b0bd; }
+    #popup-frame { position: absolute; left: 640px; top: 89px; width: 588px; height: 549px; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 80px rgb(0 0 0 / 0.6); opacity: 0; }
+    #popup-video { position: absolute; left: 0; top: 0; width: 588px; height: 549px; }
+    #window { position: absolute; left: 90px; top: 104px; width: 1100px; height: 688px; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 90px rgb(0 0 0 / 0.6); background: #f6f7f9; opacity: 0; }
+    .zoom { position: absolute; left: 0; top: 0; width: 1100px; height: 688px; }
+    .zoom video { position: absolute; left: 0; top: 0; width: 1100px; height: 688px; }
+    /* Static crop to the content column (footage x 340-1196, y 100-635): every edge falls in empty space, so no
+       text is cut. An animated zoom would sweep the edges across text, so the shots cut between fixed framings. */
+    .crop { transform-origin: 0 0; transform: translate(-437px, -128.5px) scale(1.4954); }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="promo" data-start="0" data-width="1280" data-height="800" data-duration="40" data-fps="30">
+    <div class="glow"></div>
+
+    <section id="hook" class="clip scene card" data-start="0" data-duration="3.4" data-track-index="1">
+      <p class="hook" id="hook-text"></p>
+      <p class="small" id="hook-note"></p>
+    </section>
+
+    <section id="popup-copy" class="clip scene popup-copy" data-start="3.4" data-duration="5" data-track-index="1">
+      <h1 id="popup-title"></h1>
+      <p id="popup-text"></p>
+    </section>
+    <div id="popup-frame">
+      <video id="popup-video" src="footage/zh/popup.mp4" data-var-src="popupSrc" muted playsinline data-start="3.4" data-duration="5" data-media-start="0.2" data-track-index="0"></video>
+    </div>
+
+    <div id="window">
+      <div class="zoom crop" id="z-overview"><video id="v-overview" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="8.4" data-duration="4" data-media-start="0.2" data-track-index="0"></video></div>
+      <div class="zoom crop" id="z-notify"><video id="v-notify" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="12.4" data-duration="6.6" data-media-start="5" data-playback-rate="1.4" data-track-index="0"></video></div>
+      <div class="zoom crop" id="z-edit"><video id="v-edit" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="19" data-duration="8" data-media-start="15.6" data-playback-rate="1.72" data-track-index="0"></video></div>
+      <div class="zoom" id="z-events"><video id="v-events" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="27" data-duration="2.75" data-media-start="33.7" data-track-index="0"></video></div>
+      <div class="zoom crop" id="z-hosting"><video id="v-hosting" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="29.75" data-duration="5.85" data-media-start="43.55" data-track-index="0"></video></div>
+    </div>
+    <p id="h-overview" class="clip headline" data-start="8.4" data-duration="4" data-track-index="2"></p>
+    <p id="h-notify" class="clip headline" data-start="12.4" data-duration="6.6" data-track-index="2"></p>
+    <p id="h-edit" class="clip headline" data-start="19" data-duration="8" data-track-index="2"></p>
+    <p id="h-events" class="clip headline" data-start="27" data-duration="2.75" data-track-index="2"></p>
+    <p id="h-hosting" class="clip headline" data-start="29.75" data-duration="5.85" data-track-index="2"></p>
+
+    <section id="end" class="clip scene card" data-start="35.6" data-duration="4.4" data-track-index="1">
+      <div class="brand"><img src="footage/icon-128.png" alt="" /><h2>Usage Monitor for Google Fi™</h2></div>
+      <p class="tagline" id="end-tagline"></p>
+      <p class="small" id="end-note"></p>
+    </section>
+  </div>
+  <script>
+    // Footage offsets follow the fixed step times passed to mark() in scripts/store-video.mjs.
+    const TEXT = {
+      zh: {
+        hook: "家里几张 <b>Google Fi</b> 卡，<br-safe>流量各用了多少？",
+        hookNote: "演示数据",
+        popupTitle: "点一下，每张卡的用量都在这",
+        popupText: "按账号汇总本账期用量，快超额的卡排在最前。",
+        heads: ["接近限额的卡，自动标出来", "到阈值，用 <b>Telegram</b> 通知你", "每张卡单独设限额、阈值和联系人", "每次提醒都有记录", "也可以交给<b>自建服务器</b>托管"],
+        tagline: "逐卡盯住 <b>Google Fi</b> 流量，到阈值时用 <b>Telegram</b> 通知",
+        endNote: "在 Chrome 网上应用店搜索 Usage Monitor for Google Fi™",
+      },
+      en: {
+        hook: "Several <b>Google Fi</b> lines at home. <br-safe>Who used how much?",
+        hookNote: "Sample data",
+        popupTitle: "One click shows every line",
+        popupText: "This cycle's usage per account, lines close to their limit first.",
+        heads: ["Lines near their limit stand out", "Hit a threshold, get a <b>Telegram</b> alert", "Set a limit, threshold and contact per line", "Every alert is logged", "Or hand it to <b>your own server</b>"],
+        tagline: "Track <b>Google Fi</b> data line by line, with <b>Telegram</b> alerts",
+        endNote: "Search Usage Monitor for Google Fi™ in the Chrome Web Store",
+      },
+    };
+    const { lang } = window.__hyperframes.getVariables();
+    const t = TEXT[lang] ?? TEXT.zh;
+    document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+    // A line break inside the hook is a block span, not <br>, so the layout audit can measure each line.
+    document.getElementById("hook-text").innerHTML = t.hook.replace("<br-safe>", "</span><span style=\"display:block\">").replace(/^/, "<span style=\"display:block\">") + "</span>";
+    document.getElementById("hook-note").textContent = t.hookNote;
+    document.getElementById("popup-title").textContent = t.popupTitle;
+    document.getElementById("popup-text").textContent = t.popupText;
+    const heads = ["h-overview", "h-notify", "h-edit", "h-events", "h-hosting"].map((id) => document.getElementById(id));
+    heads.forEach((el, i) => { el.innerHTML = t.heads[i]; });
+    document.getElementById("end-tagline").innerHTML = t.tagline;
+    document.getElementById("end-note").textContent = t.endNote;
+
+    const tl = gsap.timeline({ paused: true });
+    // Hook: on screen from frame 0, which is the thumbnail.
+    tl.fromTo("#hook-text", { scale: 0.96 }, { scale: 1, duration: 3.2, ease: "none" }, 0);
+    tl.fromTo("#hook-note", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.6);
+
+    // Popup.
+    tl.fromTo("#popup-copy > *", { y: 22, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.15, ease: "power3.out" }, 3.45);
+    tl.fromTo("#popup-frame", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 3.4);
+    tl.to("#popup-frame", { opacity: 0, duration: 0.3 }, 8.1);
+
+    // Options window: one frame for every options shot.
+    tl.fromTo("#window", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 8.4);
+    // The pairing code appears about 2.4 s into the hosting shot and must stay readable for at least 2.5 s before this fade.
+    tl.to("#window", { opacity: 0, y: 30, duration: 0.35, ease: "power2.in" }, 35.25);
+    for (const el of heads) {
+      tl.fromTo(el, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, Number(el.dataset.start) + 0.05);
+    }
+
+    tl.fromTo("#end > *", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.15, ease: "power3.out" }, 35.7);
+    window.__timelines["promo"] = tl;
+  </script>
+</body>
+</html>
