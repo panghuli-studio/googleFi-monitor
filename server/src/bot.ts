@@ -119,6 +119,9 @@ export function handleIncomingMessage(db: DB, chatId: string, text: string, nowS
   return [...new Set([handleMessage(db, chatId, text, nowSec), remote])].join("\n\n");
 }
 
+/** A redeemed invite's reply; stored replies may predate a language change, so both languages are recognized. */
+export const isConnectedReply = (text: string) => (["zh", "en"] as const).some((language) => text.startsWith(render(language, msg("bot.connectedPrefix"))));
+
 /** Long-polling bot. It is the only getUpdates consumer: Telegram allows one at a time per token. */
 export class BotRunner {
   private bot: Bot | null = null;

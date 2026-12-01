@@ -2,7 +2,8 @@ import { RealFiClient, type FiCardActionClient } from "../../server/src/card-act
 import { Mutex } from "async-mutex";
 import type { ApiService } from "../../server/src/api-core.ts";
 import { collectAccount, collectRound, type PageFetcher } from "../../server/src/collector.ts";
-import { closeIncident, openIncident, reevaluateAll } from "../../server/src/events.ts";
+import { closeIncident, eventText, openIncident, reevaluateAll } from "../../server/src/events.ts";
+import { languageOf, localizedError, msg } from "../../server/src/i18n.ts";
 import { flushOutbox, type Sender } from "../../server/src/notifier.ts";
 import { LoginRequiredError, parseAccountIdentity } from "../../server/src/parser.ts";
 import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "../../server/src/account-schedule.ts";
@@ -48,13 +49,13 @@ export class BrowserMonitor implements ApiService {
     this.environment = deps.environment;
     this.host = host;
     this.cardActions = deps.cardActions ?? new RealFiClient(async (request) => {
-      if (!this.localActive()) throw new Error("托管模式已暂停本机操作");
+      if (!this.localActive()) throw localizedError(this.db, "extension.hostingPausedLocal");
       const response = await fetch(request.url, { method: "POST", credentials: "include", redirect: "error", headers: { "Content-Type": "application/json", "X-Fi-PageToken": request.pageToken }, body: request.body, signal: AbortSignal.timeout(30_000) });
       return { status: response.status };
     });
     this.accountFetcher = deps.accountFetcher ?? ((authuser, timeout) => this.fetchPage(authuser, timeout));
     this.fetcher = async (state, timeout, authuser) => {
-      if (!this.localActive()) throw new Error("托管模式已暂停本机采集");
+      if (!this.localActive()) throw localizedError(this.db, "extension.hostingPausedCollect");
       return deps.fetcher ? deps.fetcher(state, timeout, authuser) : this.accountFetcher(authuser ?? this.authuser(), timeout);
     };
     this.telegram = new DirectTelegram(db, () => host.persist(), () => this.localActive(), this.lock, deps.telegramFetch);
@@ -71,20 +72,20 @@ export class BrowserMonitor implements ApiService {
     const url = `https://fi.google.com/account?authuser=${authuser}`;
     const res = await fetch(url, { credentials: "include", redirect: "manual", signal: AbortSignal.timeout(timeout) });
     if (res.type === "opaqueredirect") throw new LoginRequiredError();
-    if (!res.ok) throw new Error(`账户页返回 HTTP ${res.status}`);
+    if (!res.ok) throw localizedError(this.db, "error.accountPageStatus", { status: res.status });
     return { html: await res.text(), finalUrl: res.url, status: res.status, storageState: browserState };
   }
 
   async useAccount(authuser: number) {
-    if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw new Error("账号序号必须为 0–99 的整数");
+    if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw localizedError(this.db, "extension.authuserRange");
     const verified = await this.exclusive(async () => {
-      if (!this.localActive()) throw new Error("托管模式已暂停本机采集");
+      if (!this.localActive()) throw localizedError(this.db, "extension.hostingPausedCollect");
       const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
       const parsed = parseAccountIdentity(page.html, page.finalUrl);
       registerAccount(this.db, parsed.accountId, authuser);
       setSetting(this.db, "storage_state", JSON.stringify(browserState));
       setLoginOk(this.db, true, parsed.accountId);
-      closeIncident(this.db, "login", parsed.accountId, "浏览器登录态校验成功。");
+      closeIncident(this.db, "login", parsed.accountId, msg("detail.browserLoginOk"));
       const account = listAccounts(this.db).find((account) => account.id === parsed.accountId)!;
       // Login validation already fetched this page; synchronizing must not issue a second account GET.
       const result = await collectAccount(this.db, async () => page, browserState, account);
@@ -177,10 +178,12 @@ export class BrowserMonitor implements ApiService {
     setSetting(this.db, "desktop_notified_event_id", String(newest));
     if (last === null || !this.host.notify) return;
     const rows = this.db
-      .prepare("SELECT id, title, detail FROM events WHERE id > ? AND kind IN ('card_warning', 'card_action', 'incident_open') ORDER BY id")
-      .all(Number(last)) as { id: number; title: string; detail: string }[];
+      .prepare("SELECT id, title, detail, code, params FROM events WHERE id > ? AND kind IN ('card_warning', 'card_action', 'incident_open') ORDER BY id")
+      .all(Number(last)) as { id: number; title: string; detail: string; code: string | null; params: string | null }[];
+    const language = languageOf(this.db);
     for (const row of rows) {
-      try { await this.host.notify(`event-${row.id}`, row.title, row.detail); } catch { /* a notification that cannot show must not stop collection */ }
+      const { title, detail } = eventText(language, row);
+      try { await this.host.notify(`event-${row.id}`, title, detail); } catch { /* a notification that cannot show must not stop collection */ }
     }
   }
 
@@ -211,7 +214,7 @@ export class BrowserMonitor implements ApiService {
       await task();
       setSetting(this.db, "telegram_error", null);
     } catch (error) {
-      setSetting(this.db, "telegram_error", telegramErrorText(error));
+      setSetting(this.db, "telegram_error", telegramErrorText(error, languageOf(this.db)));
       await this.host.persist();
       if (propagate) throw error;
       return;
@@ -236,10 +239,10 @@ export class BrowserMonitor implements ApiService {
           const row = this.db.prepare("SELECT last_success_at FROM card_state WHERE card_id = ?").get(card.id) as { last_success_at: number | null } | undefined;
           return cardIsStale(this.db, card, row?.last_success_at ?? null, now());
         });
-        if (stale.length) openIncident(this.db, "stale", accountId, "部分卡已超过采集有效期，请检查浏览器网络和 Google 登录状态。");
+        if (stale.length) openIncident(this.db, "stale", accountId, msg("detail.browserStale"));
         else {
           const account = listAccounts(this.db).find((account) => account.id === accountId)!;
-          closeIncident(this.db, "stale", accountId, accountIntervalMinutes(this.db, account) === null ? "已关闭自动更新，停止检查采集有效期。" : "所有卡已恢复采集。");
+          closeIncident(this.db, "stale", accountId, msg(accountIntervalMinutes(this.db, account) === null ? "detail.autoUpdateOffStale" : "detail.browserStaleRecovered"));
         }
       }
     });

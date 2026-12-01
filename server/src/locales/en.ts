@@ -168,6 +168,7 @@ const en: Messages = {
     startWrongAccount: "This invite link was meant for another Telegram account, so nothing was connected. It must be opened by that person; contact the admin if their account changed.",
     mainContact: "Main SIM contact",
     dataContact: "data-only SIM contact",
+    connectedPrefix: "Connected: ",
     connected: "Connected: you are “{{name}}” ({{who}}). Usage alerts will be sent here.\n\n{{help}}",
     noPermission: "You can't use /disconnect.",
   },

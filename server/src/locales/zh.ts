@@ -168,6 +168,8 @@ const zh = {
     startWrongAccount: "这个邀请链接是发给另一个 Telegram 账号的，没有接通。请由本人打开；账号有变化请联系管理员。",
     mainContact: "主卡联系人",
     dataContact: "副卡联系人",
+    // Must stay the start of `connected`: replies queued before a restart are recognized by it.
+    connectedPrefix: "已接通：",
     connected: "已接通：你是「{{name}}」（{{who}}），之后的流量通知会发到这里。\n\n{{help}}",
     noPermission: "你没有权限使用 /disconnect。",
   },

@@ -1,6 +1,7 @@
 import { ACCOUNTS_REMOVED } from "../../server/src/account-delete.ts";
 import { getSetting, listAccounts, primaryAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
 import { LoginRequiredError } from "../../server/src/parser.ts";
+import { errorMessage, languageOf, localizedError, render, tr } from "../../server/src/i18n.ts";
 import type { BrowserMonitor } from "./service.ts";
 
 const FIRST_USE_ACCOUNTS = 5;
@@ -35,7 +36,7 @@ export class LoginFlow {
       const result = await this.svc.collectAutomatic(undefined, { waitForDelivery: false });
       if (!result.ok) {
         if (listAccounts(this.svc.db).every((account) => account.loginOk === false)) return { connected: false };
-        throw new Error(`暂时无法校验 Google Fi 登录状态，请检查网络后重试：${result.error}`);
+        throw localizedError(this.svc.db, "extension.checkLoginRetry", { reason: result.error ?? "" });
       }
       return { connected: listAccounts(this.svc.db).some((account) => account.loginOk === true) };
     }
@@ -64,7 +65,7 @@ export class LoginFlow {
           });
           return "signed-out" as const;
         }
-        unavailable ??= error instanceof TypeError ? "网络请求失败，请检查网络后重试" : error instanceof Error ? error.message : String(error);
+        unavailable ??= error instanceof TypeError ? tr(this.svc.db, "extension.networkFailed") : render(languageOf(this.svc.db), errorMessage(error));
         return error instanceof TypeError ? "offline" as const : "unreadable" as const;
       }
     };
@@ -77,7 +78,7 @@ export class LoginFlow {
         if (result !== "unreadable") break;
       }
     }
-    if (!connected && unavailable !== null) throw new Error(`暂时无法校验 Google Fi 登录状态：${unavailable}`);
+    if (!connected && unavailable !== null) throw localizedError(this.svc.db, "extension.checkLogin", { reason: unavailable });
     return { connected };
   }
 
@@ -89,10 +90,10 @@ export class LoginFlow {
   }
 
   async begin(returnTabId: number | null) {
-    if (this.svc.hosting.enabled()) throw new Error("托管中，请在网页版登录 Google Fi");
+    if (this.svc.hosting.enabled()) throw localizedError(this.svc.db, "extension.hostedLogin");
     const authuser = primaryAccount(this.svc.db)?.authuser ?? null;
     const tab = await this.tabs.open(`https://fi.google.com/account${authuser === null ? "" : `?authuser=${authuser}`}`);
-    if (tab.id === undefined) throw new Error("无法打开 Google Fi 登录页面");
+    if (tab.id === undefined) throw localizedError(this.svc.db, "extension.openLoginFailed");
     setSetting(this.svc.db, "browser_login_error", null);
     setSetting(this.svc.db, "browser_login_pending", JSON.stringify({ fiTabId: tab.id, returnTabId, expiresAt: Date.now() + 20 * 60_000 }));
     await this.svc.host.persist();
@@ -113,7 +114,7 @@ export class LoginFlow {
       await this.svc.host.persist();
       await this.tabs.returnTo(pending.returnTabId);
     } catch {
-      setSetting(this.svc.db, "browser_login_error", "尚未读到账户用量。请在 Google Fi 完成登录，并切换到你的 Fi 账号；看到用量主页后会自动连接。");
+      setSetting(this.svc.db, "browser_login_error", tr(this.svc.db, "extension.loginNotRead"));
       await this.svc.host.persist();
     } finally { this.checking = false; }
   }
