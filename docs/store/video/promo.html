@@ -76,14 +76,15 @@
   </div>
   <script>
     // Footage offsets follow the fixed step times passed to mark() in scripts/store-video.mjs.
+    // Public copy says what the product does (tracks usage, alerts in time), never how: no Telegram or other internals.
     const TEXT = {
       zh: {
         hook: "家里几张 <b>Google Fi</b> 卡，<br-safe>流量各用了多少？",
         hookNote: "演示数据",
         popupTitle: "点一下，每张卡的用量都在这",
-        popupText: "按账号汇总本账期用量，快超额的卡排在最前。",
-        heads: ["接近限额的卡，自动标出来", "到阈值，用 <b>Telegram</b> 通知你", "每张卡单独设限额、阈值和联系人", "每次提醒都有记录", "也可以交给<b>自建服务器</b>托管"],
-        tagline: "逐卡盯住 <b>Google Fi</b> 流量，到阈值时用 <b>Telegram</b> 通知",
+        popupText: "按账号汇总本账期用量，快用完的卡排在最前。",
+        heads: ["快到限额的卡，自动标出来", "流量快用完时，<b>及时提醒</b>你", "每张卡单独设限额、提醒线和提醒谁", "每次提醒都有记录", "也能交给<b>你自己的服务器</b>持续监控"],
+        tagline: "监控每张 <b>Fi</b> 卡的用量，快用完时<b>提醒你</b>",
         endNote: "在 Chrome 网上应用店搜索 Usage Monitor for Google Fi™",
       },
       en: {
@@ -91,8 +92,8 @@
         hookNote: "Sample data",
         popupTitle: "One click shows every line",
         popupText: "This cycle's usage per account, lines close to their limit first.",
-        heads: ["Lines near their limit stand out", "Hit a threshold, get a <b>Telegram</b> alert", "Set a limit, threshold and contact per line", "Every alert is logged", "Or hand it to <b>your own server</b>"],
-        tagline: "Track <b>Google Fi</b> data line by line, with <b>Telegram</b> alerts",
+        heads: ["Lines near their limit stand out", "Get an <b>alert</b> before the data runs out", "Set a limit, alert level and contact per line", "Every alert is logged", "Or keep it running on <b>your own server</b>"],
+        tagline: "Track <b>Google Fi</b> data usage and get <b>alerts</b>",
         endNote: "Search Usage Monitor for Google Fi™ in the Chrome Web Store",
       },
     };
