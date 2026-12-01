@@ -30,9 +30,12 @@
     .popup-copy p { margin: 0; font-size: 24px; line-height: 1.5; color: #a5b0bd; }
     #popup-frame { position: absolute; left: 640px; top: 89px; width: 588px; height: 549px; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 80px rgb(0 0 0 / 0.6); opacity: 0; }
     #popup-video { position: absolute; left: 0; top: 0; width: 588px; height: 549px; }
-    #window { position: absolute; left: 90px; top: 124px; width: 1100px; height: 688px; border-radius: 18px 18px 0 0; overflow: hidden; box-shadow: 0 30px 90px rgb(0 0 0 / 0.6); background: #f6f7f9; opacity: 0; }
+    #window { position: absolute; left: 90px; top: 104px; width: 1100px; height: 688px; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 90px rgb(0 0 0 / 0.6); background: #f6f7f9; opacity: 0; }
     .zoom { position: absolute; left: 0; top: 0; width: 1100px; height: 688px; }
     .zoom video { position: absolute; left: 0; top: 0; width: 1100px; height: 688px; }
+    /* Static crop to the content column (footage x 340-1196, y 100-635): every edge falls in empty space, so no
+       text is cut. An animated zoom would sweep the edges across text, so the shots cut between fixed framings. */
+    .crop { transform-origin: 0 0; transform: translate(-437px, -128.5px) scale(1.4954); }
   </style>
 </head>
 <body>
@@ -53,19 +56,19 @@
     </div>
 
     <div id="window">
-      <div class="zoom" id="z-overview"><video id="v-overview" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="8.4" data-duration="4" data-media-start="0.2" data-track-index="0"></video></div>
-      <div class="zoom" id="z-notify"><video id="v-notify" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="12.4" data-duration="6.6" data-media-start="5" data-playback-rate="1.4" data-track-index="0"></video></div>
-      <div class="zoom" id="z-edit"><video id="v-edit" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="19" data-duration="8" data-media-start="15.6" data-playback-rate="1.75" data-track-index="0"></video></div>
-      <div class="zoom" id="z-events"><video id="v-events" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="27" data-duration="3.4" data-media-start="33.1" data-track-index="0"></video></div>
-      <div class="zoom" id="z-hosting"><video id="v-hosting" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="30.4" data-duration="4.6" data-media-start="40.6" data-playback-rate="1.6" data-track-index="0"></video></div>
+      <div class="zoom crop" id="z-overview"><video id="v-overview" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="8.4" data-duration="4" data-media-start="0.2" data-track-index="0"></video></div>
+      <div class="zoom crop" id="z-notify"><video id="v-notify" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="12.4" data-duration="6.6" data-media-start="5" data-playback-rate="1.4" data-track-index="0"></video></div>
+      <div class="zoom crop" id="z-edit"><video id="v-edit" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="19" data-duration="8" data-media-start="15.6" data-playback-rate="1.72" data-track-index="0"></video></div>
+      <div class="zoom" id="z-events"><video id="v-events" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="27" data-duration="2.75" data-media-start="33.7" data-track-index="0"></video></div>
+      <div class="zoom crop" id="z-hosting"><video id="v-hosting" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="29.75" data-duration="5.85" data-media-start="43.55" data-track-index="0"></video></div>
     </div>
     <p id="h-overview" class="clip headline" data-start="8.4" data-duration="4" data-track-index="2"></p>
     <p id="h-notify" class="clip headline" data-start="12.4" data-duration="6.6" data-track-index="2"></p>
     <p id="h-edit" class="clip headline" data-start="19" data-duration="8" data-track-index="2"></p>
-    <p id="h-events" class="clip headline" data-start="27" data-duration="3.4" data-track-index="2"></p>
-    <p id="h-hosting" class="clip headline" data-start="30.4" data-duration="4.6" data-track-index="2"></p>
+    <p id="h-events" class="clip headline" data-start="27" data-duration="2.75" data-track-index="2"></p>
+    <p id="h-hosting" class="clip headline" data-start="29.75" data-duration="5.85" data-track-index="2"></p>
 
-    <section id="end" class="clip scene card" data-start="35" data-duration="5" data-track-index="1">
+    <section id="end" class="clip scene card" data-start="35.6" data-duration="4.4" data-track-index="1">
       <div class="brand"><img src="footage/icon-128.png" alt="" /><h2>Usage Monitor for Google Fi™</h2></div>
       <p class="tagline" id="end-tagline"></p>
       <p class="small" id="end-note"></p>
@@ -116,19 +119,15 @@
     tl.fromTo("#popup-frame", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 3.4);
     tl.to("#popup-frame", { opacity: 0, duration: 0.3 }, 8.1);
 
-    // Options window: one frame for every options shot, each shot with its own punch-in.
+    // Options window: one frame for every options shot.
     tl.fromTo("#window", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 8.4);
-    tl.fromTo("#z-overview", { scale: 1 }, { scale: 1.45, x: -120, y: 60, duration: 3.6, ease: "power2.inOut", transformOrigin: "50% 30%" }, 8.4);
-    tl.fromTo("#z-notify", { scale: 1.5, x: 0, y: -40 }, { scale: 1.5, x: 0, y: -40, duration: 0.01 }, 12.4);
-    tl.fromTo("#z-edit", { scale: 1.45, x: 0, y: -80 }, { scale: 1.45, x: 0, y: -80, duration: 0.01 }, 19);
-    tl.fromTo("#z-events", { scale: 1.25, x: 90, y: 90 }, { scale: 1.12, x: 50, y: 50, duration: 3.3, ease: "power1.out" }, 27);
-    tl.fromTo("#z-hosting", { scale: 1.5, x: 0, y: -60 }, { scale: 1.5, x: 0, y: -60, duration: 0.01 }, 30.4);
-    tl.to("#window", { opacity: 0, y: 30, duration: 0.4, ease: "power2.in" }, 34.6);
+    // The pairing code appears about 2.4 s into the hosting shot and must stay readable for at least 2.5 s before this fade.
+    tl.to("#window", { opacity: 0, y: 30, duration: 0.35, ease: "power2.in" }, 35.25);
     for (const el of heads) {
       tl.fromTo(el, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, Number(el.dataset.start) + 0.05);
     }
 
-    tl.fromTo("#end > *", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.15, ease: "power3.out" }, 35.1);
+    tl.fromTo("#end > *", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.15, ease: "power3.out" }, 35.7);
     window.__timelines["promo"] = tl;
   </script>
 </body>
