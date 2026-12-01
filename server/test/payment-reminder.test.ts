@@ -107,6 +107,18 @@ test("the next cycle gets its own reminder", () => {
   assert.equal(reminders(db).length, 2);
 });
 
+test("a SIM Fi reports as disconnected gets none, and gets one once reconnected within the window; silenced alerts don't matter", () => {
+  const db = configuredDb();
+  sample(db, "data_a");
+  handleMessage(db, "1002", "/remind on");
+  db.prepare("UPDATE cards SET disconnected = 1 WHERE id = 'data_a'").run();
+  queuePaymentReminders(db);
+  assert.deepEqual(reminders(db), []);
+  db.prepare("UPDATE cards SET disconnected = 0, alerts_enabled = 0 WHERE id = 'data_a'").run();
+  queuePaymentReminders(db, NOW + 600);
+  assert.deepEqual(reminders(db), [{ contact_key: "c1", status: "pending", card_id: "data_a" }]);
+});
+
 test("the reminder is not repeated after a restart", () => {
   const dir = mkdtempSync(join(tmpdir(), "gfm-remind-"));
   try {

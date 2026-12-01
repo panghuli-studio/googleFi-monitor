@@ -20,7 +20,8 @@ export function reminderDue(cycleEnd: number, at: number): boolean {
 
 /**
  * Queues one payment reminder per data-only SIM and billing cycle for its subscribed, connected contact.
- * The event's dedup key (card + cycle start) makes it once per cycle across restarts; main SIM holders never get one.
+ * The event's dedup key (card + cycle start) makes it once per cycle across restarts; main SIM holders and SIMs
+ * Fi reports as disconnected never get one.
  */
 export function queuePaymentReminders(db: DB, at = now()) {
   if (!notifyEnabled(db)) return;
@@ -28,7 +29,7 @@ export function queuePaymentReminders(db: DB, at = now()) {
   const subscribed = db.prepare("SELECT 1 FROM contacts WHERE key = ? AND payment_reminder = 1 AND chat_id IS NOT NULL");
   db.transaction(() => {
     for (const card of listCards(db)) {
-      if (card.role !== "data_only" || !card.contact || admins.has(card.contact) || !subscribed.get(card.contact)) continue;
+      if (card.role !== "data_only" || card.disconnected || !card.contact || admins.has(card.contact) || !subscribed.get(card.contact)) continue;
       const s = latestSample(db, card.id);
       if (!s || !reminderDue(s.cycle_end, at)) continue;
       const params = { card: card.displayName, end: { fiDate: s.cycle_end - 1 }, used: formatGb(s.usage_bytes) };
