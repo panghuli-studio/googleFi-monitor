@@ -155,7 +155,6 @@ const zh = {
     collectedAt: "数据采集于 {{at}}（北京时间）",
     dailyHead: "{{card}}{{old}} 每日用量，账期 {{start}}–{{end}}",
     dailyDay: "{{day}}：{{used}} GB",
-    dailyNone: "本账期暂无用量",
     dailyTotal: "合计 {{used}} / {{limit}} GB（{{pct}}%）",
     helpHead: "可用命令：",
     helpUsageAll: "/usage 查看所有卡的用量",

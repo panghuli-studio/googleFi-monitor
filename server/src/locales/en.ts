@@ -155,7 +155,6 @@ const en: Messages = {
     collectedAt: "Data read at {{at}} (Beijing time)",
     dailyHead: "{{card}}{{old}} daily usage, billing cycle {{start}}–{{end}}",
     dailyDay: "{{day}}: {{used}} GB",
-    dailyNone: "No usage in this billing cycle yet",
     dailyTotal: "Total {{used}} / {{limit}} GB ({{pct}}%)",
     helpHead: "Commands:",
     helpUsageAll: "/usage show usage of all SIMs",

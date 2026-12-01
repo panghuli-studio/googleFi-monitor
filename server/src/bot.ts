@@ -56,7 +56,7 @@ export function usageText(db: DB, cardIds: Set<string> | null): string {
   return [...lines, ...collectedLine(db, language, cards)].join("\n");
 }
 
-/** One block per card from its latest sample: a line per day with usage, then the cycle total against the limit. */
+/** One block per card from its latest sample: a line per day up to the day it was read, then the cycle total against the limit. */
 export function dailyText(db: DB, cardIds: Set<string> | null): string {
   const cards = visibleCards(db, cardIds);
   const language = languageOf(db);
@@ -67,10 +67,11 @@ export function dailyText(db: DB, cardIds: Set<string> | null): string {
     if (!s) return render(language, msg("bot.noSample", { card: card.displayName }));
     const starts = JSON.parse(s.day_starts) as number[];
     const values = JSON.parse(s.device_daily) as number[];
-    const days = starts.flatMap((start, i) => (values[i] ? [render(language, msg("bot.dailyDay", { day: { fiDate: start }, used: formatGb(values[i]) }))] : []));
+    // Some page layouts pad the cycle with future zero days; they are not readings yet.
+    const days = starts.flatMap((start, i) => (start <= s.collected_at ? [render(language, msg("bot.dailyDay", { day: { fiDate: start }, used: formatGb(values[i] ?? 0) }))] : []));
     return [
       render(language, msg("bot.dailyHead", { card: card.displayName, old: s.cycle_end <= t ? msg("bot.previousCycle") : "", start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } })),
-      ...(days.length ? days : [render(language, msg("bot.dailyNone"))]),
+      ...days,
       render(language, msg("bot.dailyTotal", { used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0) })),
     ].join("\n");
   });

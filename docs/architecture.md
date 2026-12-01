@@ -166,7 +166,7 @@ Bot replies are user-facing and still in Chinese; they are quoted with English g
 |---|---|---|---|
 | `/start <token>` | Connects through the invite link | Same | Same |
 | `/usage` | All SIMs: usage / limit, percentage, billing period (from the latest sample) | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
-| `/daily` | All SIMs: one line per day with usage in the latest sample's cycle (from `day_starts` / `device_daily`), then the total against the limit; zero days are left out | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
+| `/daily` | All SIMs: one line per day of the latest sample's cycle up to the day it was read, zero days included (from `day_starts` / `device_daily`), then the total against the limit | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/disconnect <card>` | Always replies 「下线功能尚未上线」 (Disconnect is not available yet) | Replies with no permission | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/help` and other messages | Lists available commands | Lists available commands | Replies 「请使用邀请链接」 (Please use the invite link) |
 
