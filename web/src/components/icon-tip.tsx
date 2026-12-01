@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, isValidElement, useContext, type ComponentProps, type ReactElement, type ReactNode, type Ref } from "react"
+import i18next from "i18next"
 import { Info } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -14,7 +15,8 @@ export const FaqLinkContext = createContext<((faq: FaqId) => void) | null>(null)
 export const faqHref = (faq: FaqId) => `#/faq/${faq}`
 
 export function tipText(id: TipId, v?: string | number) {
-  return TIP_ITEMS[id].tip.replace("{n}", v === undefined ? "" : String(v))
+  const text = (i18next.getResource(i18next.language, "translation", `tips.${id}`) as string | undefined) ?? TIP_ITEMS[id].tip
+  return text.replace("{n}", v === undefined ? "" : String(v))
 }
 
 function FaqMore({ faq }: { faq: FaqId }) {

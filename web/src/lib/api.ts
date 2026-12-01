@@ -123,6 +123,7 @@ export interface AppState {
   cards: CardView[]
   daily: Record<string, number | string>[]
   loginSession: { active: boolean; startedAt?: number }
+  locale: import("../../../server/src/locale").Locale
 }
 
 export interface EventRow {

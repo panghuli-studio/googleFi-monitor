@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppearanceMenu } from "@/components/appearance-menu";
+import { LanguageControl } from "@/components/language-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
@@ -16,7 +17,7 @@ import { ContactsTab } from "@/components/contacts-tab";
 import { EventsTab } from "@/components/events-tab";
 import { ScanDialog } from "@/components/scan-dialog";
 import { PluginToolbar } from "./plugin-toolbar";
-import { APP_VERSION } from "@/lib/links";
+import { VersionLabel } from "./version-label";
 import { isFaqHash } from "@/lib/faq-route";
 import { api, useAppState, type AppState, type ScanResult } from "@/lib/api";
 import type { CardFocus, GoTo } from "@/lib/usage-view";
@@ -149,15 +150,18 @@ export function Options() {
   return (
     <>
       <Toaster theme={theme} />
-      <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
+      <header className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-8">
         <div className="flex items-center gap-3">
           <span aria-hidden className="brand-icon">
             ◉
           </span>
           <strong className="text-lg">Usage Monitor for Google Fi™</strong>
-          <span className="text-[0.8125rem] text-muted-foreground">{APP_VERSION}{state?.environment ? ` · ${state.environment.label}` : ""}</span>
+          <span className="text-[0.8125rem] text-muted-foreground"><VersionLabel environment={state?.environment} /></span>
         </div>
-        <AppearanceMenu mode={theme} onChange={setTheme} />
+        <div className="flex shrink-0 items-center gap-1">
+          <LanguageControl saved={state?.locale} />
+          <AppearanceMenu mode={theme} onChange={setTheme} />
+        </div>
       </header>
       <Tabs
         orientation="vertical"

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, type ComponentType } from "react"
 import {
-  Bell, BellOff, CardSim, Check, ChevronDown, CircleHelp, Clipboard, Clock, Copy, Gauge, Hourglass, Info, Key, Keyboard, Link2, Lock, Monitor, Moon, Pencil, Plug, Plus, RefreshCw, ScanFace, ScanSearch,
+  Bell, BellOff, CardSim, Check, ChevronDown, CircleHelp, Clipboard, Clock, Copy, Gauge, Hourglass, Info, Key, Keyboard, Languages, Link2, Lock, Monitor, Moon, Pencil, Plug, Plus, RefreshCw, ScanFace, ScanSearch,
   Send, Server, Settings, ShieldAlert, ShieldCheck, Smartphone, Sun, Trash2, TriangleAlert, Undo2, Unplug, User, UserCheck, UserPlus, Wrench, X, ArrowLeftRight,
 } from "lucide-react"
 
@@ -17,7 +17,7 @@ import { FAQ_ENTRIES, TIP_DOC, TIP_ITEMS, type TipItem } from "@/lib/tips"
 export const TIP_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   smartphone: Smartphone, gauge: Gauge, user: User, wrench: Wrench, sim: CardSim, key: Key, usercheck: UserCheck, userplus: UserPlus,
   shieldcheck: ShieldCheck, shieldalert: ShieldAlert, scanface: ScanFace, scansearch: ScanSearch, refresh: RefreshCw, plus: Plus,
-  monitor: Monitor, sun: Sun, moon: Moon, bell: Bell, belloff: BellOff, plug: Plug, unplug: Unplug, alert: TriangleAlert, hourglass: Hourglass,
+  monitor: Monitor, languages: Languages, sun: Sun, moon: Moon, bell: Bell, belloff: BellOff, plug: Plug, unplug: Unplug, alert: TriangleAlert, hourglass: Hourglass,
   chevron: ChevronDown, pencil: Pencil, lock: Lock, send: Send, swap: ArrowLeftRight, check: Check, info: Info, settings: Settings,
   circlehelp: CircleHelp, copy: Copy, x: X, undo: Undo2, clipboard: Clipboard, link: Link2, trash: Trash2, server: Server, clock: Clock, keyboard: Keyboard,
 }

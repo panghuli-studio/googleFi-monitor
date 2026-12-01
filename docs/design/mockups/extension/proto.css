@@ -393,6 +393,7 @@ tr.flash td { animation: flashrow 1.6s ease-out; }
 /* 外观菜单：每项左侧模式图标，右侧对勾 */
 .menupanel button.mi { padding-right: 32px; }
 .menupanel button.mi svg[data-ck] { left: auto; right: 10px; color: var(--ok); }
+.menupanel button.mi.noic { padding-left: var(--s3); }
 .page-head .menupanel { min-width: 160px; }
 
 /* 卡行告警铃铛：开为绿色铃铛，关为灰色划线铃铛；与连接图标成一组，主卡行用占位对齐 */

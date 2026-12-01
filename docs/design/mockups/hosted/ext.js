@@ -34,7 +34,7 @@ window.hostingCard = () => "";
 window.shell = function (body) {
   const r = route();
   const nav = [...navRoutes, "faq"];
-  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row"><span class="muted sm hide-sm">${t("demo")}</span>${langMenu()}${themeMenu()}</div></header>
+  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row hbtns"><span class="muted sm hide-sm">${t("demo")}</span>${langMenu()}${themeMenu()}</div></header>
   <div class="layout"><nav class="nav" aria-label="${t("nav.main")}">${nav.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${k !== "faq" && k !== "hosting" && needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}</nav><main class="main" id="main">${body}</main></div>`;
 };
 
