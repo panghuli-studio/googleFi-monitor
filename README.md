@@ -1,6 +1,13 @@
-# Usage Monitor for Google Fi™
+<h1 align="center">Usage Monitor for Google Fi™</h1>
 
-A Chrome extension that tracks data usage per SIM on a Google Fi plan and alerts you, or the person using the SIM, through Telegram before a line hits its limit.
+<p align="center">A Chrome extension that tracks data usage per SIM on a Google Fi plan and alerts you, or the person using the SIM, through Telegram before a line hits its limit.</p>
+
+<p align="center">
+  <a href="https://github.com/panghuli-studio/googleFi-monitor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/panghuli-studio/googleFi-monitor/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue"></a>
+  <a href="https://googlefi.panghuli.tech"><img alt="Website" src="https://img.shields.io/badge/website-googlefi.panghuli.tech-c2185b"></a>
+  <a href="https://ko-fi.com/phenix3443"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=ko-fi&logoColor=white"></a>
+</p>
 
 [![Watch the 40-second demo on YouTube](docs/store/assets/video-cover.png)](https://youtu.be/DiixagDKUWc)
 
