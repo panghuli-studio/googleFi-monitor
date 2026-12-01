@@ -41,7 +41,7 @@ const output = resolve(".scratch/telegram-owner-confirm");
 await mkdir(output, { recursive: true });
 const profile = await mkdtemp(join(tmpdir(), "fi-owner-confirm-"));
 const extension = resolve("extension/dist/chrome-mv3");
-const launch = () => chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, reducedMotion: "reduce", args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
+const launch = () => chromium.launchPersistentContext(profile, { locale: "zh-CN", channel: "chromium", headless: true, reducedMotion: "reduce", args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
 let context = await launch();
 const axe = (page, label) => runAxe(page, label);
 try {

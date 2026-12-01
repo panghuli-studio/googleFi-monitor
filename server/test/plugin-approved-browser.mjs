@@ -41,7 +41,7 @@ try {
     const browser = await engine.launch({headless:true, ...(name === "chromium" ? { channel:"chromium" } : {})});
     try {
       for (const width of [375, 1280]) for (const theme of ["light", "dark"]) {
-        const page = await browser.newPage({ viewport: { width, height: 1000 } });
+        const page = await browser.newPage({ locale: "zh-CN", viewport: { width, height: 1000 } });
         const errors = []; page.on("pageerror", (error) => errors.push(error.message));
         await page.addInitScript(({state,theme}) => {
           localStorage.setItem("googlefi-theme", theme);
@@ -100,7 +100,7 @@ try {
         await page.close();
         console.log(`${name} ${width}px ${theme}: navigation, real interval, server address input, notifications, secret clearing passed`);
       }
-      const popup = await browser.newPage();
+      const popup = await browser.newPage({ locale: "zh-CN" });
       await popup.addInitScript(({state}) => { globalThis.browser = { runtime: { id:"approved-ui-test", sendMessage: async () => ({status:200,data:state}) }, tabs:{query:async()=>[]} };globalThis.chrome=globalThis.browser; }, {state});
       await popup.goto(`${origin}/popup.html`);
       await popup.locator(".brand-icon").waitFor();

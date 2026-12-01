@@ -18,7 +18,7 @@ await mkdir(output, { recursive: true });
 const extension = resolve("extension/dist/chrome-mv3");
 const profile = await mkdtemp(join(tmpdir(), "googlefi-hide-disconnected-"));
 const launch = () => chromium.launchPersistentContext(profile, {
-  channel: "chromium", headless: true, reducedMotion: "reduce",
+  locale: "zh-CN", channel: "chromium", headless: true, reducedMotion: "reduce",
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
 

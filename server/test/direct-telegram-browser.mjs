@@ -8,7 +8,7 @@ import { FIXTURE } from "./helpers.ts";
 
 const profile = await mkdtemp(join(tmpdir(), "fi-direct-telegram-browser-"));
 const extension = resolve("extension/dist/chrome-mv3");
-const launch = () => chromium.launchPersistentContext(profile, { channel: "chromium", headless: true, args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
+const launch = () => chromium.launchPersistentContext(profile, { locale: "zh-CN", channel: "chromium", headless: true, args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
 async function prepare(context) {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   await worker.evaluate((html) => {

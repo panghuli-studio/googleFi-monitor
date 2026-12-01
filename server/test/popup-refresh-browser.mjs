@@ -19,7 +19,7 @@ async function harness() {
   const profile = await mkdtemp(join(tmpdir(), "fi-popup-refresh-"));
   const launch = async () => {
     const launched = await chromium.launchPersistentContext(profile, {
-      channel: "chromium", headless: true,
+      locale: "zh-CN", channel: "chromium", headless: true,
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     });
     launched.setDefaultTimeout(5000);
