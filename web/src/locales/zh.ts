@@ -7,6 +7,12 @@ const zh = {
     zh: "中文",
     en: "English",
   },
+  // Icon tips move here from lib/tips.ts; until they all have, tipText falls back to tips.ts for the rest.
+  tips: {
+    lang_auto: "语言：跟随浏览器",
+    lang_zh: "语言：中文",
+    lang_en: "语言：English",
+  },
 }
 
 type Catalog<T> = { [K in keyof T]: T[K] extends string ? string : Catalog<T[K]> }

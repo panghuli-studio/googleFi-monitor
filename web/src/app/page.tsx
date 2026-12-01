@@ -113,10 +113,10 @@ function Dashboard() {
       <header className="page-head flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <span aria-hidden className="brand-icon">◉</span>
-          <strong className="brandname whitespace-nowrap text-lg">Usage Monitor for Google Fi™</strong>
-          <span className="text-[0.8125rem] text-muted-foreground">{APP_VERSION}</span>
+          <strong className="brandname text-lg">Usage Monitor for Google Fi™</strong>
+          <span className="shrink-0 text-[0.8125rem] text-muted-foreground">{APP_VERSION}</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <LanguageControl saved={state?.locale} />
           <Appearance />
           <ServerSignOut />

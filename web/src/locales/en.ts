@@ -7,6 +7,11 @@ const en: Messages = {
     zh: "中文",
     en: "English",
   },
+  tips: {
+    lang_auto: "Language: match browser",
+    lang_zh: "Language: 中文",
+    lang_en: "Language: English",
+  },
 }
 
 export default en

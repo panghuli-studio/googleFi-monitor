@@ -150,7 +150,7 @@ export function Options() {
   return (
     <>
       <Toaster theme={theme} />
-      <header className="flex items-center justify-between gap-3 border-b px-8 py-4">
+      <header className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-8">
         <div className="flex items-center gap-3">
           <span aria-hidden className="brand-icon">
             ◉
@@ -158,7 +158,7 @@ export function Options() {
           <strong className="text-lg">Usage Monitor for Google Fi™</strong>
           <span className="text-[0.8125rem] text-muted-foreground">{APP_VERSION}{state?.environment ? ` · ${state.environment.label}` : ""}</span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <LanguageControl saved={state?.locale} />
           <AppearanceMenu mode={theme} onChange={setTheme} />
         </div>
