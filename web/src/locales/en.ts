@@ -825,6 +825,10 @@ const en: Messages = {
     hostedEvents: "While hosted, see the alert log on the web app.",
     title: "Settings",
   },
+  transport: {
+    noResponse: "The extension's background isn't responding. Reload the extension",
+    failed: "Request failed",
+  },
 }
 
 export default en

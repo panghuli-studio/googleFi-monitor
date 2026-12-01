@@ -825,6 +825,10 @@ const zh = {
     hostedEvents: "托管中的提醒记录请在网页版后台查看。",
     title: "设置",
   },
+  transport: {
+    noResponse: "扩展后台没有响应，请重新加载扩展",
+    failed: "请求失败",
+  },
 }
 
 type Catalog<T> = { [K in keyof T]: T[K] extends string ? string : Catalog<T[K]> }
