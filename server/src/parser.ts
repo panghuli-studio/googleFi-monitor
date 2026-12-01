@@ -186,10 +186,16 @@ function findDisplayText(node: Node, label: string): string | null {
   for (const arr of walk(node)) {
     if (arr[0] === null && isLabel(arr[3], label)) {
       const html = str(at(arr, 8, 2, 1, 1, 1));
-      if (html) return html.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim();
+      if (html) return htmlToText(html);
     }
   }
   return null;
+}
+
+// One pass of tag stripping leaves "<script" from nested input such as "<scr<script>ipt>";
+// the display text is a short figure, so any leftover angle bracket is dropped.
+export function htmlToText(html: string): string {
+  return html.replace(/<[^>]*>/g, "").replace(/[<>]/g, "").replace(/\u00a0/g, " ").trim();
 }
 
 function containsText(node: Node, text: string): boolean {
