@@ -282,7 +282,7 @@ dialog .num { text-align: left; }
 
 @media (max-width: 760px) {
   .ghead .acts { width: 100%; justify-content: flex-end; }
-  .menupanel { position: fixed; left: var(--s4); right: var(--s4); top: auto; bottom: var(--s4); min-width: 0; white-space: normal; }
+  .menupanel { position: fixed; left: var(--s4); right: var(--s4); top: auto; bottom: var(--s4); min-width: 0; white-space: normal; z-index: 10; }
   .menupanel button { white-space: normal; padding-block: var(--s2); }
   .ivgrid { grid-template-columns: 1fr 1fr; }
   .ivgrid .btn { grid-column: span 2; }

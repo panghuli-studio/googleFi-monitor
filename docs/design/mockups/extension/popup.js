@@ -8,7 +8,7 @@ const SEVCLS = { warn: "sev-warn", bad: "sev-bad" };
 
 function toolbar() {
   const b = badge();
-  bar.innerHTML = `<span>Chrome 工具栏</span><span class="ext-icon" aria-hidden="true">◉${b ? `<span class="ext-badge ${b.cls}">${b.text}</span>` : ""}</span>`;
+  bar.innerHTML = `<span>${t("pop.toolbar")}</span><span class="ext-icon" aria-hidden="true">◉${b ? `<span class="ext-badge ${b.cls}">${b.text}</span>` : ""}</span>`;
 }
 function headAction() {
   const h = S.get("health"), busy = S.get("busy") === "1";
@@ -27,7 +27,7 @@ function head() {
   return `<header class="row between"><div class="row" style="min-width:0"><span class="brand-icon pop-brand" aria-hidden="true">◉</span><div style="min-width:0"><h1>${t("app")}</h1><p class="sm muted" role="status" aria-live="polite">${sub}</p></div></div>${S.running() ? headAction() : ""}</header>`;
 }
 function footer() {
-  return `<footer class="popfoot"><a class="footicon" href="${goto("#/usage")}" aria-label="${t("pop.openOverview")}" title="${t("pop.openOverview")}">${ic("settings")}</a><span class="muted ver">V 0.1.0</span><a class="feedback" href="https://github.com/panghuli-studio/googleFi-monitor/issues/new/choose" target="_blank" rel="noopener">问题反馈</a></footer>`;
+  return `<footer class="popfoot"><a class="footicon" href="${goto("#/usage")}" aria-label="${t("pop.openOverview")}" title="${t("pop.openOverview")}">${ic("settings")}</a><span class="muted ver">V 0.1.0</span><a class="feedback" href="https://github.com/panghuli-studio/googleFi-monitor/issues/new/choose" target="_blank" rel="noopener">${t("pop.feedback")}</a></footer>`;
 }
 function setupView() {
   const s = S.get("setup");
@@ -49,8 +49,8 @@ function alertBanner() {
   return `<div class="banner ${level(worst) === "warn" ? "warn" : ""}" role="alert"><span aria-hidden="true">▲</span><div class="grow"><b>${t("pop.alert.t", { name: esc(worst.name), p: P.pct(worst) })}</b><p class="sm">${note}</p></div></div>`;
 }
 function cardRows(list) {
-  return list.map((c) => { const lv = level(c); const st = lv === "ok" ? "" : `，${levelText(c)} ${P.pct(c)}%`;
-    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${esc(c.name)}：限额 ${c.limit} GB，${c.warn}% 提醒"><span class="cname">${lv !== "ok" ? `<span class="sevic" data-tip-id="sev_${lv}" role="img" aria-label="${levelText(c)} ${P.pct(c)}%" style="color:var(--${lv})">${ic("alert")}</span>` : ""}${cname(c, false)}${c.alerts === false ? `<span class="alertoff" role="img" aria-label="${t("card.alerts.off")}" data-tip-id="alert_off">${ic("belloff")}</span>` : ""}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
+  return list.map((c) => { const lv = level(c); const st = lv === "ok" ? "" : `${t("p.c")}${levelText(c)} ${P.pct(c)}%`;
+    return `<div class="crow ${SEVCLS[lv] ?? ""}" title="${t("pop.cardTitle", { name: esc(c.name), limit: c.limit, w: c.warn })}"><span class="cname">${lv !== "ok" ? `<span class="sevic" data-tip-id="sev_${lv}" role="img" aria-label="${levelText(c)} ${P.pct(c)}%" style="color:var(--${lv})">${ic("alert")}</span>` : ""}${cname(c, false)}${c.alerts === false ? `<span class="alertoff" role="img" aria-label="${t("card.alerts.off")}" data-tip-id="alert_off">${ic("belloff")}</span>` : ""}<span class="sr-only" style="position:absolute;left:-9999px">${st}</span></span>${cardBar(c)}<span class="cval num sm" style="${lv !== "ok" ? "font-weight:600;color:var(--" + lv + ")" : ""}">${c.used.toFixed(2)} / ${c.limit} GB</span></div>`; }).join("");
 }
 function strips() {
   const worst = sorted().find((c) => level(c) !== "ok");

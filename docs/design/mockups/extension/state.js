@@ -1,12 +1,14 @@
-// 原型状态：地址 ?set=setup:tg,health:login 直达；页内操作也会改它。
+// Prototype state: ?set=setup:tg,health:login opens a state directly; in-page actions update it too.
 (() => {
-  const DEFAULTS = { setup: "done", health: "ok", fi: "in", checked: "0", theme: "system", busy: "0", clip: "on", accts: "1", host: "ext", hosting: "off", edit: "col", tglink: "ok" };
+  const DEFAULTS = { setup: "done", health: "ok", fi: "in", checked: "0", theme: "system", busy: "0", clip: "on", accts: "1", host: "ext", hosting: "off", edit: "col", tglink: "ok", lang: "auto" };
   const state = { ...DEFAULTS };
   const q = new URLSearchParams(location.search).get("set");
   if (q) q.split(",").forEach((kv) => { const [k, v] = kv.split(":"); if (k in DEFAULTS) state[k] = v; });
   const apply = () => {
     document.documentElement.dataset.theme = state.theme === "system" ? "" : state.theme;
     if (state.theme === "system") delete document.documentElement.dataset.theme;
+    document.documentElement.lang = window.LANG?.() === "en" ? "en" : "zh-CN";
+    window.localizeData?.();
   };
   window.S = {
     get: (k) => state[k],

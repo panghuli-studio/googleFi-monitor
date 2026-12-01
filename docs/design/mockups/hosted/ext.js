@@ -1,10 +1,11 @@
-// 插件设置页的托管卡片重做：开启后服务器地址就是主按钮（点开即托管网站），旁边一个「更换服务器」。
-// 关闭时卡片只有标题和开关；说明与隐私后果放进开启时的确认框，不常驻在页面上。
-// 插件本身是单用户后台。开启托管后，插件界面改为直接调托管平台的同一套接口：由平台采集，插件里的改动直接写到平台，和网站上改是同一件事。
-// 平台连不上或连接被解除时只显示最后一次的数据，编辑控件全部置灰（用户 2026-11-27 决定：离线不能改）。
-// 独立模式（不托管）的告警直接用用户自己的机器人：连接弹窗是粘贴 token，不再是「后台地址 + 配对码」。
+// Reworked hosting card on the extension options page: when on, the server address is the main button (opens the hosted site), next to "Change server".
+// When off, the card has only a title and a switch; the explanation and privacy consequences live in the turn-on dialog, not on the page.
+// The extension is a single-user backend. With hosting on, its UI calls the server's API instead: the server collects, and edits in the extension are written to the server, the same as editing on the site.
+// When the server is unreachable or the connection was removed, only the last data is shown and editing is disabled (user decision 2026-11-27: no edits offline).
+// Standalone (not hosted) alerts use the user's own bot: the connection dialog takes a pasted token instead of a server address and pairing code.
 const hic = HIC;
 I["tg.none"] = I["tg.none.web"];
+I_EN["tg.none"] = I_EN["tg.none.web"];
 const baseTgHtml = tgHtml;
 window.tgHtml = () => baseTgHtml().replace(/<form class="stack" data-tg="relay"[\s\S]*?<\/form>/, () => {
   const state = tokState === "verifying" ? `<div class="row" role="status"><span class="spin"></span><p>${t("set.s3.verifying")}</p></div>` : "";
@@ -13,7 +14,7 @@ window.tgHtml = () => baseTgHtml().replace(/<form class="stack" data-tg="relay"[
 S.set({ host: "ext", bot: "custom", ...hostedState({ hosting: "off", hb: "ok", conn: "ok" }) });
 let serverUrl = S.get("hosting") === "on" ? "https://fi.example.net" : "";
 const serverHost = () => (serverUrl || "https://fi.example.net").replace(/^https?:\/\//, "");
-// 与服务端 PUBLIC_URL 的规则一致：公网必须 https，http 只放行本机、内网和 tailnet
+// Same rule as the server's PUBLIC_URL: public addresses need https; http is allowed only for localhost, private networks and tailnet.
 const serverUrlOk = (v) => {
   let u; try { u = new URL(v); } catch { return false; }
   if (u.protocol === "https:") return true;
@@ -28,16 +29,16 @@ const SITE = {
   gone: { cls: "bad", tip: "hd_site_gone", icon: "alert" }
 };
 
-// 插件没有托管页（用户 2026-11-27）：开关、后台地址、同步时间、更换后台都在概览页头；已连接的插件只在网站的托管页管理
+// The extension has no hosting page (user, 2026-11-27): switch, server address, sync time and change-server are in the overview header; connected extensions are managed only on the site.
 window.hostingCard = () => "";
 window.shell = function (body) {
   const r = route();
   const nav = [...navRoutes, "faq"];
-  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row"><span class="muted sm hide-sm">${t("demo")}</span>${themeMenu()}</div></header>
-  <div class="layout"><nav class="nav" aria-label="主导航">${nav.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${k !== "faq" && k !== "hosting" && needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}</nav><main class="main" id="main">${body}</main></div>`;
+  return `<header class="page-head row between"><div class="row"><span class="brand-icon" aria-hidden="true">◉</span><strong style="font-size:var(--t-lg)">${t("app")}</strong><span class="muted sm">0.1.0</span></div><div class="row"><span class="muted sm hide-sm">${t("demo")}</span>${langMenu()}${themeMenu()}</div></header>
+  <div class="layout"><nav class="nav" aria-label="${t("nav.main")}">${nav.map((k) => `<a class="tab" href="#/${k}" ${r === k ? 'aria-current="page"' : ""}>${t("nav." + k)}${k !== "faq" && k !== "hosting" && needsAttention(k) ? `<span class="dot" role="img" aria-label="${t("set.status.fixed")}"></span>` : ""}</a>`).join("")}</nav><main class="main" id="main">${body}</main></div>`;
 };
 
-/* 开启 / 更换：填服务器地址 → Chrome 授权访问该地址 → 打开服务器网页确认 → 自动完成 */
+/* Turn on / change: enter the server address → Chrome grants access to it → confirm on the server's page → done. */
 function connectDialog() {
   const title = hosted() ? t("hd.host.change") : t("hd.host.on.t");
   const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${title}</h2><div class="field"><label class="sm" for="bu">${t("hd.host.url")}</label><input id="bu" class="inp" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://" value="${esc(serverUrl)}" style="width:100%" aria-describedby="bu-e"></div><p class="err sm row" id="bu-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden>${ic("alert")}<span></span></p><p class="muted sm">${t("hd.host.cost")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("hd.host.connect")}</button></div></form>`);
@@ -61,17 +62,17 @@ function offDialog() {
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") setTimeout(() => S.set({ hosting: "off" }), 0); });
 }
 
-// 概览页头左侧的托管开关：一眼看到开没开，直接切换；开启时跟着后台地址（用户 2026-11-27）
+// Hosting switch on the left of the overview header: state at a glance and one-click toggle; followed by the server address when on (user, 2026-11-27).
 function overviewHostSwitch() {
   const bar = app.querySelector("#main > .row.between"); if (!bar) return;
   bar.querySelector('.meta[data-tip-id="hosted"]')?.remove();
   const on = hosted(), s = SITE[S.get("hb")], host = serverHost(), gone = S.get("hb") === "gone";
   const off = S.get("hb") === "offline", when = off ? t("ago.min", { n: 47 }) : t("ago.now");
   const tip = { ok: "hd_site_ok", login: "hd_site_login", offline: "hd_site_off", gone: "hd_site_gone" }[S.get("hb")];
-  const site = on ? `<a class="sitebtn sm ${s.cls}" ${gone ? 'href="#" data-act="hd-change"' : `href="${siteUrl()}" target="_blank" rel="noopener"`} aria-label="${TIPS.items[tip].tip.replace("{n}", when)}：${host}" data-tip-id="${tip}" data-tip-v="${when}">${ic(s.icon)}<span class="host">${esc(host)}</span>${gone ? "" : hic("external")}</a><button class="btn icon ghost i32" data-act="hd-change" aria-label="${t("hd.host.change")}" data-tip-id="hd_change">${ic("swap")}</button>` : "";
+  const site = on ? `<a class="sitebtn sm ${s.cls}" ${gone ? 'href="#" data-act="hd-change"' : `href="${siteUrl()}" target="_blank" rel="noopener"`} aria-label="${tipOf(tip).tip.replace("{n}", when)}${t("p.k")}${host}" data-tip-id="${tip}" data-tip-v="${when}">${ic(s.icon)}<span class="host">${esc(host)}</span>${gone ? "" : hic("external")}</a><button class="btn icon ghost i32" data-act="hd-change" aria-label="${t("hd.host.change")}" data-tip-id="hd_change">${ic("swap")}</button>` : "";
   (bar.querySelector(".hleft") ?? bar).insertAdjacentHTML("afterbegin", `<div class="row hostquick"><button type="button" role="switch" class="sw" id="hq" data-act="hd-switch" aria-checked="${on}" aria-labelledby="hq-l" data-tip-id="${on ? "host_sw_on" : "host_sw_off"}"><i></i></button><label id="hq-l" for="hq" class="sm">${t("hd.host.title")}</label>${site}</div>`);
 }
-const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="notify-switch"], [data-act="update"], [data-act="restore"], [data-act="rescan"], .menuwrap > [data-act="menu"]:not(.themebtn)';
+const EDIT = '[data-act="toggle-alert"], [data-act="edit-card"], [data-act="rename-start"], [data-act="toggle-rec"], [data-act="dc"], [data-act="add-acct"], [data-act="add-tg"], [data-act="add"], [data-act="edit-contact-full"], [data-act="del"], [data-act="invite"], [data-act="test"], [data-act="confirm-me"], [data-act="tg-open"], [data-act="tg-settings"], [data-act="notify-switch"], [data-act="update"], [data-act="restore"], [data-act="rescan"], .menuwrap > [data-act="menu"]:not(.themebtn):not(.langbtn)';
 function lockEdits() {
   const when = t("ago.min", { n: 47 });
   app.querySelector("#main")?.insertAdjacentHTML("afterbegin", `<div class="strip bad" role="alert"><span class="ico" data-tip-id="ico_alert" aria-hidden="true">!</span><span class="grow"><b>${t("hd.offline.t")}</b> · ${t("hd.sync.at", { t: when })}</span></div>`);
