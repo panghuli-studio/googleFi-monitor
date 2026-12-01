@@ -186,10 +186,21 @@ function findDisplayText(node: Node, label: string): string | null {
   for (const arr of walk(node)) {
     if (arr[0] === null && isLabel(arr[3], label)) {
       const html = str(at(arr, 8, 2, 1, 1, 1));
-      if (html) return html.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ").trim();
+      if (html) return htmlToText(html);
     }
   }
   return null;
+}
+
+// One pass of tag stripping leaves markup from nested input such as "<<b>script>". Strip until
+// nothing changes, then drop any lone angle bracket: the display text is a short usage figure.
+export function htmlToText(html: string): string {
+  let text = html;
+  for (let prev = ""; prev !== text; ) {
+    prev = text;
+    text = text.replace(/<[^>]*>/g, "");
+  }
+  return text.replace(/[<>]/g, "").replace(/\u00a0/g, " ").trim();
 }
 
 function containsText(node: Node, text: string): boolean {
