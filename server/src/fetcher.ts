@@ -1,4 +1,5 @@
 import { firefox } from "playwright";
+import { LocalizedError, msg } from "./i18n.ts";
 import type { StorageState } from "./storage-state.ts";
 export { parseStorageState, type StorageState } from "./storage-state.ts";
 
@@ -27,7 +28,7 @@ export async function fetchAccountPage(storageState: StorageState, timeoutMs: nu
       return route.abort();
     });
     const resp = await page.goto(authuser === undefined ? ACCOUNT_URL : `${ACCOUNT_URL}?authuser=${authuser}`, { waitUntil: "commit", timeout: timeoutMs });
-    if (!resp) throw new Error("账户页没有响应");
+    if (!resp) throw new LocalizedError("zh", msg("error.accountPageNoResponse"));
     const html = await resp.text();
     return { html, finalUrl: resp.url(), status: resp.status(), storageState: await context.storageState() };
   } finally {

@@ -283,6 +283,7 @@ const zh = {
     rejected: "Google Fi 拒绝请求（HTTP {{status}}）",
     checkStatus: "Google Fi 返回 HTTP {{status}}，需核对账户页",
     unconfirmed: "断开请求未能确认，请核对账户页",
+    note: "（{{message}}）",
   },
   extension: {
     telegramConflict: "这个机器人正被别处同时使用（比如还在运行的旧服务器、另一个浏览器里的扩展，或设置过 webhook），消息被抢走了。请停掉那一处，再回来点开始。",

@@ -283,6 +283,7 @@ const en: Messages = {
     rejected: "Google Fi refused the request (HTTP {{status}})",
     checkStatus: "Google Fi returned HTTP {{status}}; check the account page",
     unconfirmed: "The disconnect request couldn't be confirmed; check the account page",
+    note: " ({{message}})",
   },
   extension: {
     telegramConflict: "This bot is being used somewhere else at the same time (an old server still running, the extension in another browser, or a webhook), so messages are taken away. Stop that one, then come back and tap Start.",
