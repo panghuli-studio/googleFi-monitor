@@ -2,13 +2,13 @@
 
 Last updated: 2026-11-30
 
-Usage Monitor for Google Fi™ is a Chrome extension that monitors data usage for each card on your Google Fi account. It works on its own or connected to a server you deploy yourself.
+Usage Monitor for Google Fi™ is a Chrome extension that monitors data usage for each SIM on your Google Fi account. It works on its own or connected to a server you deploy yourself.
 
 **The developer runs no servers and does not receive, store, or view any of your data.**
 
 ## What data the extension handles
 
-- Google Fi account page content: account identifier, card names, device identifiers, billing period, and data usage. The raw page is processed only while parsing and is not saved.
+- Google Fi account page content: account identifier, SIM names, device identifiers, billing period, and data usage. The raw page is processed only while parsing and is not saved.
 - Settings you enter: limits, alert thresholds, contact nicknames, Telegram usernames and chat identifiers, and your bot token.
 - When connected to your own server: the server address and pairing credentials, plus the usage snapshots the server returns.
 
@@ -22,7 +22,7 @@ The extension reads the account page using the Google sign-in you already have i
 ## Who data is sent to
 
 - Google (`fi.google.com`): to read your own account page.
-- Telegram (`api.telegram.org`): only after you turn on notifications, to send alerts, receive invitations, and answer usage queries through your bot. Messages contain card names and usage.
+- Telegram (`api.telegram.org`): only after you turn on notifications, to send alerts, receive invitations, and answer usage queries through your bot. Messages contain SIM names and usage.
 - The server address you enter: only after you turn on Hosting and confirm it on the server.
 
 There is no code for ads, analytics, profiling, or sharing data with other third parties. Data is not sold, not used for purposes unrelated to usage monitoring, and not used for creditworthiness or lending.

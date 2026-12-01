@@ -1,0 +1,5 @@
+{
+  "extName": { "message": "Usage Monitor for Google Fi™" },
+  "extNameTest": { "message": "Usage Monitor for Google Fi™（测试）" },
+  "extDescription": { "message": "监控 Google Fi 用量，可连接你自己的服务器，管理联系人和 Telegram 告警。" }
+}
