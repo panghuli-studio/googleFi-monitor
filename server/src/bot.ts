@@ -1,4 +1,4 @@
-import { Bot } from "grammy";
+import { Bot, type ApiClientOptions } from "grammy";
 import { redeemInvite, refreshTelegramUsername } from "./contacts.ts";
 import type { DB } from "./db.ts";
 import { languageOf, msg, render, tr } from "./i18n.ts";
@@ -206,9 +206,11 @@ export class BotRunner {
   private token: string | null = null;
   private retry: NodeJS.Timeout | null = null;
   private readonly db: DB;
+  private readonly client?: ApiClientOptions;
 
-  constructor(db: DB) {
+  constructor(db: DB, client?: ApiClientOptions) {
     this.db = db;
+    this.client = client;
   }
 
   async restart(token: string | null) {
@@ -216,7 +218,7 @@ export class BotRunner {
     await this.stop();
     this.token = token;
     if (!token) return;
-    const bot = new Bot(token);
+    const bot = new Bot(token, { client: this.client });
     bot.on("message", async (ctx, next) => {
       // A group chat_id bound by an invite would leak usage to every member, so the bot only talks in private chats.
       if (ctx.chat.type === "private") return next();

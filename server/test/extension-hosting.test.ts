@@ -37,10 +37,11 @@ test("hosting switches the data source, stops all local collectors and survives 
   const app = createHostingApi(svc).route("/", createApi(svc, { current: () => null, async start() { throw new Error("local login"); }, async finish() {}, async cancel() {} }, { contentType: "text/plain", async render() { return ""; } }));
   const call = (method: string, path: string, body?: unknown) => app.request(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   t.after(() => { fetchMock.mock.restore(); hubDb.close(); db.close(); });
-  setSetting(db, "telegram_token", "654321:ZYXWVUTSRQPONMLKJIHGFEDC");
+  // The user's own bot is also the server's, so turning hosting on hands over nothing new.
+  setSetting(db, "telegram_token", "123456:ABCDEFGHIJKLMNOPQRSTUVWX");
   setSetting(db, "telegram_bot_username", "own_bot");
   await svc.connection.pair("https://hub.example", issueRelayPairing(hubDb).code, { telegram: false });
-  assert.equal(getSetting(db, "telegram_token"), "654321:ZYXWVUTSRQPONMLKJIHGFEDC", "hosting pairing keeps the user's own bot");
+  assert.equal(getSetting(db, "telegram_token"), "123456:ABCDEFGHIJKLMNOPQRSTUVWX", "hosting pairing keeps the user's own bot");
   assert.equal(getSetting(db, "telegram_bot_username"), "own_bot");
   const cfg = loadConfig(hubDb);
   saveConfig(db, cfg, currentVersion(db));

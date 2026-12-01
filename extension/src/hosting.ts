@@ -1,18 +1,33 @@
 import { Mutex } from "async-mutex";
 import type { DB } from "../../server/src/db.ts";
-import type { HostingStatus, BrowserHostingState } from "../../server/src/hosting-protocol.ts";
+import type { HostingStatus, BrowserHostingState, TelegramHandover } from "../../server/src/hosting-protocol.ts";
 import { readLocale } from "../../server/src/locale-store.ts";
 import { errorMessage, languageOf, localizedError, render, tr } from "../../server/src/i18n.ts";
-import { getSetting, now, setSetting } from "../../server/src/store.ts";
+import { getSetting, listCards, now, setSetting, telegramEnabled } from "../../server/src/store.ts";
 import type { TelegramRelay } from "./telegram-relay.ts";
+
+/** This extension's own bot as the hosting server needs it; null when it has none (no token, or the relay bot). */
+export function telegramHandover(db: DB): TelegramHandover | null {
+  const token = getSetting(db, "telegram_token");
+  if (!token) return null;
+  const contacts = db.prepare("SELECT key, name, chat_id, connected_at, tg_id, tg_source, payment_reminder FROM contacts ORDER BY key").all() as { key: string; name: string; chat_id: string | null; connected_at: number | null; tg_id: string | null; tg_source: TelegramHandover["contacts"][number]["telegramSource"]; payment_reminder: number }[];
+  return {
+    token,
+    enabled: telegramEnabled(db),
+    offset: Number(getSetting(db, "telegram_offset") ?? 0),
+    contacts: contacts.map((c) => ({ key: c.key, name: c.name, chatId: c.chat_id, connectedAt: c.connected_at, telegramUsername: c.tg_id, telegramSource: c.tg_source, paymentReminder: c.payment_reminder === 1 })),
+    cards: listCards(db).map((c) => ({ fiDeviceId: c.fiDeviceId, limitGb: c.limitGb, warningPercent: c.warningPercent, alertsEnabled: c.alertsEnabled, contact: c.contact })),
+  };
+}
 
 export class BrowserHosting {
   private readonly syncLock = new Mutex();
   private readonly db: DB;
   private readonly relay: TelegramRelay;
   private readonly persist: () => Promise<void>;
-  constructor(db: DB, relay: TelegramRelay, persist: () => Promise<void>) {
-    this.db = db; this.relay = relay; this.persist = persist;
+  private readonly stopLocalTelegram: () => Promise<void>;
+  constructor(db: DB, relay: TelegramRelay, persist: () => Promise<void>, stopLocalTelegram: () => Promise<void> = async () => {}) {
+    this.db = db; this.relay = relay; this.persist = persist; this.stopLocalTelegram = stopLocalTelegram;
   }
 
   enabled() { return getSetting(this.db, "browser_hosting_enabled") === "1"; }
@@ -74,6 +89,12 @@ export class BrowserHosting {
       try {
         await this.sync();
         await this.relay.pauseForHosting();
+        const handover = telegramHandover(this.db);
+        if (handover) {
+          // Telegram allows one getUpdates consumer per token: the local poll ends before the server starts its own.
+          await this.stopLocalTelegram();
+          await this.relay.call("/relay/client/telegram", { method: "PUT", body: handover });
+        }
         await this.pushLocale();
       } catch (error) {
         setSetting(this.db, "browser_hosting_enabled", previous ? "1" : null);
