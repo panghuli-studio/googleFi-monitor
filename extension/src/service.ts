@@ -115,7 +115,7 @@ export class BrowserMonitor implements ApiService {
       return { cards: parsed.cards.length, collectionOk: result.ok };
     });
     await this.schedule();
-    void this.telegramTask(async () => { await this.telegram.sync(); });
+    void this.telegramTask(() => this.telegram.sync());
     return { ok: true, ...verified };
   }
 
@@ -296,7 +296,7 @@ export class BrowserMonitor implements ApiService {
   /** An explicit poll: it runs even during a backoff, and a success ends the backoff at once. */
   async pollNow() {
     if (!this.localActive()) return;
-    await this.telegramTask(async () => { await this.telegram.sync(); }, true);
+    await this.telegramTask(() => this.telegram.sync(), true);
     if (getSetting(this.db, "telegram_backoff") !== null) {
       setSetting(this.db, "telegram_backoff", null);
       this.telegramLoop?.wake();
@@ -319,13 +319,13 @@ export class BrowserMonitor implements ApiService {
     if (this.hosting.enabled()) return;
     if (this.host.keepAlive) return this.startTelegramLoop();
     this.telegramSyncing ??= (async () => {
-      await this.telegramTask(async () => { await this.telegram.sync(); });
+      await this.telegramTask(() => this.telegram.sync());
       await this.schedule();
     })().finally(() => { this.telegramSyncing = null; });
     return this.telegramSyncing;
   }
 
-  private async telegramTask(task: () => Promise<void>, propagate = false) {
+  private async telegramTask(task: () => Promise<unknown>, propagate = false) {
     if (!this.localActive()) return;
     try {
       await task();

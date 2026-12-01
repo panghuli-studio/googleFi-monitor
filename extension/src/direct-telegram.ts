@@ -93,7 +93,7 @@ export class DirectTelegram implements TelegramBridge {
    * The poll itself runs outside the monitor lock so a held request never blocks collection.
    */
   async sync({ wait = 0, signal }: { wait?: number; signal?: AbortSignal } = {}): Promise<number> {
-    if (!wait && this.polling.isLocked()) return 0;
+    if (!this.token() || (!wait && this.polling.isLocked())) return 0;
     return this.polling.runExclusive(async () => {
       const token = this.token();
       if (!token) return 0;
