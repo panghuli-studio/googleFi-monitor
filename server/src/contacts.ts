@@ -145,6 +145,25 @@ export function verifiedTelegramUsername(username: string | null | undefined): s
   return name && /^[a-z][a-z0-9_]{4,31}$/.test(name) ? name : null;
 }
 
+/**
+ * A verified username is recorded when the invite is redeemed; people can rename themselves in Telegram afterwards,
+ * so every message from a connected chat refreshes it. Alerts go by chat id and are unaffected either way.
+ * No (valid) username keeps the recorded one, and a name another contact already uses is left alone.
+ */
+export function refreshTelegramUsername(db: DB, chatId: string, username: string | null | undefined) {
+  const name = verifiedTelegramUsername(username);
+  if (!name) return;
+  const rows = db.prepare("SELECT key, tg_id FROM contacts WHERE chat_id = ?").all(chatId) as { key: string; tg_id: string | null }[];
+  for (const row of rows) {
+    if (row.tg_id === name) continue;
+    if (db.prepare("SELECT 1 FROM contacts WHERE tg_id = ? AND key <> ?").get(name, row.key)) {
+      console.warn(`Telegram username of contact ${row.key} not updated: another contact already uses the new one`);
+      continue;
+    }
+    db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'verified' WHERE key = ?").run(name, row.key);
+  }
+}
+
 export type RedeemResult = { ok: true; contactKey: string; name: string } | { ok: false; reason: "invalid" | "expired" | "used" | "wrong_account" };
 
 /**

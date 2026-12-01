@@ -171,6 +171,21 @@ export function createRelayApi(db: DB, onClientRevoked?: () => Promise<void>) {
   return app;
 }
 
+/** Same as refreshTelegramUsername, for contacts of standalone extensions that use this server's bot. */
+export function refreshRelayUsername(db: DB, chatId: string, username: string | null | undefined) {
+  const name = verifiedTelegramUsername(username);
+  if (!name) return;
+  const rows = db.prepare("SELECT client_id, contact_key, telegram_username FROM relay_contacts WHERE chat_id = ?").all(chatId) as { client_id: string; contact_key: string; telegram_username: string | null }[];
+  for (const row of rows) {
+    if (row.telegram_username === name) continue;
+    if (db.prepare("SELECT 1 FROM relay_contacts WHERE client_id = ? AND telegram_username = ? AND contact_key <> ?").get(row.client_id, name, row.contact_key)) {
+      console.warn(`Telegram username of relay contact ${row.contact_key} not updated: another contact already uses the new one`);
+      continue;
+    }
+    db.prepare("UPDATE relay_contacts SET telegram_username = ? WHERE client_id = ? AND contact_key = ?").run(name, row.client_id, row.contact_key);
+  }
+}
+
 export function handleRelayMessage(db: DB, chatId: string, text: string, at = now(), username?: string | null): string | null {
   const [raw, arg] = text.trim().split(/\s+/);
   const cmd = raw.replace(/@\w+$/, "").toLowerCase();
