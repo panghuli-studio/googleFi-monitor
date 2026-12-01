@@ -124,7 +124,7 @@ export class Service {
       await flushOutbox(this.db, this.sender);
       if (notifyEnabled(this.db)) await flushRelayMessages(this.db, this.sender);
     } catch (err) {
-      console.error("发送通知失败", err instanceof Error ? err.message : err);
+      console.error("Failed to send notifications", err instanceof Error ? err.message : err);
     }
   }
 
@@ -141,7 +141,7 @@ export class Service {
         try {
           checkStaleness(this.db);
         } catch (err) {
-          console.error("过期检查失败", err);
+          console.error("Stale check failed", err);
         }
         // Rides this timer; its own try/catch keeps a failed purge from touching staleness checks or collection.
         if (Date.now() - this.lastPurge >= 24 * 3600_000) {
@@ -149,7 +149,7 @@ export class Service {
           try {
             purgeExpiredHistory(this.db);
           } catch (err) {
-            console.error("历史数据清理失败", err);
+            console.error("History cleanup failed", err);
           }
         }
       }, 60_000),
@@ -168,7 +168,7 @@ export class Service {
     if (!deadlines.length) { this.nextRun = null; return; }
     this.nextRun = setTimeout(async () => {
       try { await this.collectAutomatic(); }
-      catch (err) { console.error("采集失败", err instanceof Error ? err.message : err); this.schedule(); }
+      catch (err) { console.error("Collection failed", err instanceof Error ? err.message : err); this.schedule(); }
     }, Math.max(1, Math.min(...deadlines) - time) * 1000);
   }
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BYTES_PER_GB, formatGb as formatServer } from "../src/rules.ts";
 
-// 动态导入：web 包不是 ESM 包，根 tsconfig 直接 import 会按 CJS 报错。
+// Dynamic import: the web package is not ESM, so a static import under the root tsconfig fails as CJS.
 const { formatGb: formatWeb } = (await import(new URL("../../web/src/lib/format-gb.ts", import.meta.url).href)) as { formatGb: (gb: number) => string };
 
 test("web formatGb: half-up to two decimals, including float edges", () => {

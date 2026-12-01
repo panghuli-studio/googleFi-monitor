@@ -64,10 +64,10 @@ test("a failing purge is logged and does not stop the service timer or touch dat
   try {
     svc.start();
     context.mock.timers.tick(60_000);
-    assert.ok(errors.includes("历史数据清理失败"), "purge failure is logged");
-    assert.ok(!errors.includes("过期检查失败"), "staleness check is unaffected");
+    assert.ok(errors.includes("History cleanup failed"), "purge failure is logged");
+    assert.ok(!errors.includes("Stale check failed"), "staleness check is unaffected");
     assert.equal((db.prepare("SELECT COUNT(*) AS n FROM samples").get() as { n: number }).n, 2, "failed purge rolled back");
     context.mock.timers.tick(60_000);
-    assert.equal(errors.filter((e) => e === "历史数据清理失败").length, 1, "retried only after a day");
+    assert.equal(errors.filter((e) => e === "History cleanup failed").length, 1, "retried only after a day");
   } finally { svc.stop(); mock.timers.reset(); rmSync(dir, { recursive: true, force: true }); }
 });

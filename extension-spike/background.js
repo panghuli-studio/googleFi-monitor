@@ -8,7 +8,7 @@ async function collect(trigger) {
   const run = { startedAt, trigger };
   let html = "";
   try {
-    // 未登录会被重定向到 accounts.google.com，扩展没有它的权限，follow 会直接 Failed to fetch
+    // Signed out, this redirects to accounts.google.com, which the extension has no permission for, so follow fails with Failed to fetch
     const { authuser = 0 } = await chrome.storage.local.get("authuser");
     run.authuser = authuser;
     const res = await fetch(`https://fi.google.com/account?authuser=${authuser}`, { credentials: "include", redirect: "manual" });
@@ -22,7 +22,7 @@ async function collect(trigger) {
     run.ok = true;
     run.cycleStart = account.cycleStart;
     run.cycleEnd = account.cycleEnd;
-    // 只保留尾号，避免把完整设备标识写进存储
+    // Keep only the suffix so full device identifiers never reach storage
     run.cards = account.cards.map((c) => ({
       id: c.fiDeviceId.slice(-4),
       role: c.role,

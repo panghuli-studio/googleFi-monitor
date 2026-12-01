@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-// Stop：agent 准备收工时，打开改过的页面看一眼。退出码 2 让它继续干。
+// Stop hook: when the agent is about to finish, open the changed pages once. Exit code 2 sends it back to work.
 //
-// 只判几样：页面能打开、没被重定向走（多半是要登录）、控制台没有报错、不是空白页或报错页、
-// 窄屏没有横向滚动。不做像素比对、不跑 axe——那两样慢，在验收和 CI 跑。
-// 只兜底一轮：已经是被本钩子叫回来的（stop_hook_active）直接放行，避免死循环。
+// Checks only: the page opens, is not redirected away (usually a login), has no console errors, is not blank or an
+// error page, and has no horizontal scroll at narrow widths. No pixel diffs or axe: both are slow and run in acceptance and CI.
+// One round only: if this hook already sent the agent back (stop_hook_active), let it stop to avoid a loop.
 //
-// 配置在 .claude/frontend.json：
-//   dev     启动命令；项目规定用容器等方式启动、不许钩子自己起的，写 false，钩子只提示去启动
-//   url     开发服务器地址；端口会变的项目可用环境变量 FRONTEND_URL 覆盖
-//   pages   总要看的页面；改过的 app/**/page.tsx 会自动加进来
-//   exclude 不自动加的网址前缀，如服务端验会话、测试桩进不去的 ["/account", "/chart"]
-//   widths  截图宽度，默认 [375, 1280]
-//   setup   页面要登录时：一个 .mjs 模块，默认导出 async (context, { base }) => {}，
-//           对每个浏览器上下文执行，用来塞会话 cookie、拦接口
-// 临时关掉：环境变量 FRONTEND_CHECK=off。
+// Config lives in .claude/frontend.json:
+//   dev     start command; set false when the project must be started another way (e.g. a container) and the hook only asks you to start it
+//   url     dev server URL; projects with changing ports can override it with FRONTEND_URL
+//   pages   pages always checked; changed app/**/page.tsx files are added automatically
+//   exclude URL prefixes never added automatically, e.g. pages with server-side session checks that stubs cannot enter: ["/account", "/chart"]
+//   widths  screenshot widths, default [375, 1280]
+//   setup   for pages that need a login: an .mjs module whose default export is async (context, { base }) => {},
+//           run for every browser context to add session cookies or intercept requests
+// Disable temporarily with FRONTEND_CHECK=off.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -32,7 +32,7 @@ const outDir = join(root, '.claude', 'frontend-check')
 const base = (process.env.FRONTEND_URL || cfg.url || 'http://localhost:3000').replace(/\/$/, '')
 const widths = cfg.widths ?? [375, 1280]
 
-// 钩子在 settings.json 里的超时是 300 秒，留余量；超时被杀时起的服务器也得关掉。
+// The hook timeout in settings.json is 300 s, so leave a margin; a server we started must also be stopped if we get killed.
 const started = Date.now()
 const BUDGET = 240_000
 let server = null
@@ -51,7 +51,7 @@ const fail = (msg) => {
   process.exit(2)
 }
 
-// 改过的前端文件。-z 输出不转义空格和中文路径；改名条目后面跟着原路径，跳过它；删掉的文件不看。
+// Changed frontend files. -z keeps spaces and non-ASCII paths unescaped; a rename entry is followed by the old path, which we skip; deleted files are ignored.
 const status = spawnSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all'], { cwd: root, encoding: 'utf8' })
 const entries = status.stdout.split('\0')
 const changed = []
@@ -66,7 +66,7 @@ for (let i = 0; i < entries.length; i++) {
 }
 if (!changed.length) process.exit(0)
 
-// 改过的 app/**/page.tsx 换算成网址；带 [参数] 的动态路由换算不了，靠 pages 配置补。
+// Map changed app/**/page.tsx files to URLs; dynamic [param] routes cannot be mapped and must be listed in pages.
 function routeOf(p) {
   const rel = relative(app, p).split(sep)
   const at = rel[0] === 'app' ? 1 : rel[0] === 'src' && rel[1] === 'app' ? 2 : -1
@@ -98,20 +98,20 @@ async function reachable() {
 }
 
 const pw = loadPlaywright()
-if (!pw) fail(`收工前检查需要 Playwright：在 ${relative(root, app) || '.'} 运行 pnpm add -D @playwright/test && npx playwright install chromium`)
+if (!pw) fail(`The stop check needs Playwright: in ${relative(root, app) || '.'} run pnpm add -D @playwright/test && npx playwright install chromium`)
 
 mkdirSync(outDir, { recursive: true })
 if (!(await reachable())) {
-  if (cfg.dev === false) fail(`${base} 打不开：按项目说明启动开发服务器后再收工（端口变了就设 FRONTEND_URL）`)
-  if (!cfg.dev || /TODO/.test(cfg.dev)) fail(`${base} 打不开，.claude/frontend.json 里的 dev 启动命令还没填`)
+  if (cfg.dev === false) fail(`${base} is unreachable: start the dev server as the project describes before finishing (set FRONTEND_URL if the port changed)`)
+  if (!cfg.dev || /TODO/.test(cfg.dev)) fail(`${base} is unreachable and the dev command in .claude/frontend.json is not filled in`)
   const log = join(outDir, 'dev.log')
   writeFileSync(log, '')
-  // 端口跟 url 对齐，免得开发服务器发现端口被占自己换了一个，钩子却去敲原来那个
+  // Pin the port to the url so a dev server that finds the port taken does not silently pick another one
   const port = new URL(base).port || '3000'
   server = spawn('sh', ['-c', `${cfg.dev} >> "${log}" 2>&1`], { cwd: app, detached: true, stdio: 'ignore', env: { ...process.env, PORT: port } })
   const until = Date.now() + 90_000
   while (!(await reachable())) {
-    if (Date.now() > until) fail(`开发服务器 90 秒内没起来（${cfg.dev}）。日志末尾：\n${readFileSync(log, 'utf8').split('\n').slice(-20).join('\n')}`)
+    if (Date.now() > until) fail(`Dev server did not come up within 90 s (${cfg.dev}). Log tail:\n${readFileSync(log, 'utf8').split('\n').slice(-20).join('\n')}`)
     await new Promise((r) => setTimeout(r, 1500))
   }
 }
@@ -119,7 +119,7 @@ if (!(await reachable())) {
 let setup = null
 if (cfg.setup) {
   const file = resolve(root, cfg.setup)
-  if (!existsSync(file)) fail(`.claude/frontend.json 的 setup 指向的 ${cfg.setup} 不存在`)
+  if (!existsSync(file)) fail(`${cfg.setup}, referenced by setup in .claude/frontend.json, does not exist`)
   setup = (await import(pathToFileURL(file).href)).default
 }
 
@@ -144,46 +144,46 @@ try {
       page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)))
       page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)))
       try {
-        // 不等 networkidle：有轮询或长连接的页面永远等不到
+        // Not networkidle: pages that poll or hold a long connection never reach it
         const resp = await page.goto(base + path, { waitUntil: 'load', timeout: 30_000 })
         await page.waitForTimeout(800)
         if (resp && resp.status() >= 400) problems.push(`${where}：HTTP ${resp.status()}`)
         const landed = new URL(page.url())
         if (norm(landed.pathname) !== norm(new URL(base + path).pathname)) {
-          problems.push(`${where}：被重定向到 ${landed.pathname}，改过的页面没看到（要登录的话在 .claude/frontend.json 配 setup）`)
+          problems.push(`${where}: redirected to ${landed.pathname}, so the changed page was not seen (configure setup in .claude/frontend.json if it needs a login)`)
         }
         await page.evaluate(() => document.fonts?.ready)
         const state = await page.evaluate(() => ({
           text: document.body?.innerText.trim().length ?? 0,
-          // Next 开发模式下 nextjs-portal 一直在（左下角的开发工具图标），只有里面出现错误字样才算报错页
+          // In Next dev mode nextjs-portal is always present (the dev tools icon in the corner); it counts as an error page only when it contains error text
           overlay:
             /Build Error|Runtime Error|Unhandled|Failed to compile/.test(document.querySelector('nextjs-portal')?.shadowRoot?.textContent ?? '') ||
             !!document.querySelector('#webpack-dev-server-client-overlay'),
           crash: /Application error|Unhandled Runtime Error|Internal Server Error/.test(document.body?.innerText ?? ''),
           overflow: document.documentElement.scrollWidth - window.innerWidth,
         }))
-        if (!state.text) problems.push(`${where}：页面是空白的`)
-        if (state.overlay || state.crash) problems.push(`${where}：显示的是报错页`)
-        if (state.overflow > 1) problems.push(`${where}：页面比窗口宽 ${state.overflow}px，出现横向滚动`)
+        if (!state.text) problems.push(`${where}: page is blank`)
+        if (state.overlay || state.crash) problems.push(`${where}: shows an error page`)
+        if (state.overflow > 1) problems.push(`${where}: page is ${state.overflow}px wider than the viewport and scrolls horizontally`)
         const shot = join(outDir, `${path.replace(/\W+/g, '_') || 'root'}-${width}.png`)
         await page.screenshot({ path: shot, fullPage: true })
         shots.push(relative(root, shot))
       } catch (e) {
-        problems.push(`${where}：打不开（${String(e.message ?? e).split('\n')[0]}）`)
+        problems.push(`${where}: failed to open (${String(e.message ?? e).split('\n')[0]})`)
       }
-      for (const e of errors) problems.push(`${where}：控制台报错 ${e}`)
+      for (const e of errors) problems.push(`${where}: console error ${e}`)
       await ctx.close()
     }
   }
 } catch (e) {
-  fail(`收工前检查没跑起来：${String(e.message ?? e).split('\n')[0]}（没装浏览器的话运行 npx playwright install chromium）`)
+  fail(`The stop check failed to run: ${String(e.message ?? e).split('\n')[0]} (if the browser is missing, run npx playwright install chromium)`)
 } finally {
   await browser?.close()
   cleanup()
 }
 
-const note = skipped.length ? `\n时间不够，这些没看：${skipped.join('、')}` : ''
+const note = skipped.length ? `\nOut of time, not checked: ${skipped.join(', ')}` : ''
 if (problems.length) {
-  fail(`收工前打开了改过的页面，有问题要先修：\n${problems.map((p) => `- ${p}`).join('\n')}\n\n截图：${shots.join('、')}（用 Read 看图）${note}`)
+  fail(`Opened the changed pages before finishing; fix these first:\n${problems.map((p) => `- ${p}`).join('\n')}\n\nScreenshots: ${shots.join(', ')} (view them with Read)${note}`)
 }
-console.log(`✓ 收工前检查通过：${pages.join('、')} × ${widths.join('/')}；截图在 ${relative(root, outDir)}/${note}`)
+console.log(`✓ Stop check passed: ${pages.join(', ')} × ${widths.join('/')}; screenshots in ${relative(root, outDir)}/${note}`)

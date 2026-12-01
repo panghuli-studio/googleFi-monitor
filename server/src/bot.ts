@@ -142,11 +142,11 @@ export class BotRunner {
       for (let offset = 0; offset < reply.length; offset += 4000) await ctx.reply(reply.slice(offset, offset + 4000));
       if (ctx.message.text.startsWith("/start")) void this.syncCommands();
     });
-    bot.catch((err) => console.error("Telegram 机器人处理消息失败", err.message));
+    bot.catch((err) => console.error("Telegram bot failed to handle a message", err.message));
     this.bot = bot;
     void this.syncCommands();
     void bot.start({ drop_pending_updates: false, allowed_updates: ["message"] }).catch((err: unknown) => {
-      console.error("Telegram 机器人长轮询停止", err instanceof Error ? err.message : err);
+      console.error("Telegram bot long polling stopped", err instanceof Error ? err.message : err);
       if (this.bot !== bot) return;
       this.bot = null;
       // A second poller (e.g. the old pod during a rollout) makes Telegram answer 409; retry instead of staying deaf.
@@ -166,7 +166,7 @@ export class BotRunner {
       for (const chat of reset) await bot.api.deleteMyCommands({ scope: { type: "chat", chat_id: Number(chat) } }).catch(() => undefined);
       setSetting(this.db, "bot_command_chats", JSON.stringify([...set.keys()]));
     } catch (err) {
-      console.error("同步 Telegram 命令菜单失败", err instanceof Error ? err.message : err);
+      console.error("Failed to sync the Telegram command menu", err instanceof Error ? err.message : err);
     }
   }
 

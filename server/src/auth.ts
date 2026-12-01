@@ -50,9 +50,9 @@ function persistedSecret(dataDir: string): string {
 
 export function createAuth(options: AuthOptions): Auth {
   const url = new URL(options.publicUrl);
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) throw new Error("PUBLIC_URL 必须是网站首页地址，例如 https://fi.example.com");
-  if (url.protocol === "http:" && !privateHost(url.hostname)) throw new Error("公网地址的 PUBLIC_URL 必须用 https；http 只允许本机、内网和 tailnet 地址");
-  if (options.secret !== undefined && options.secret.trim().length < 32) throw new Error("AUTH_SECRET 至少 32 个字符");
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) throw new Error("PUBLIC_URL must be the site root URL, e.g. https://fi.example.com");
+  if (url.protocol === "http:" && !privateHost(url.hostname)) throw new Error("A public PUBLIC_URL must use https; http is only allowed for localhost, private network and tailnet addresses");
+  if (options.secret !== undefined && options.secret.trim().length < 32) throw new Error("AUTH_SECRET must be at least 32 characters");
   const log = options.log ?? console.log;
   const secure = url.protocol === "https:";
 
@@ -102,7 +102,7 @@ export function createAuth(options: AuthOptions): Auth {
     db.prepare('DELETE FROM "session" WHERE "userId" = ?').run(user.id);
   })();
   // Requests still see the failure through `await ready`; this only keeps a shutdown mid-write from crashing.
-  ready.catch((e: Error) => { if (db.open) log(`无法写入管理员密码：${e.message}`); });
+  ready.catch((e: Error) => { if (db.open) log(`Failed to write the admin password: ${e.message}`); });
 
   const forward = (request: Request, clientIp: string) => {
     const headers = new Headers(request.headers);

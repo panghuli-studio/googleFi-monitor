@@ -317,7 +317,7 @@ test("the extension confirms hub delivery and stops retrying failed or cancelled
     const reads = paths.length;
     mock.timers.tick(3_600_000);
     await flushOutbox(local, relay.sender);
-    assert.equal(paths.length, reads, "最终发送状态不能永远作为待发送重新轮询");
+    assert.equal(paths.length, reads, "a final delivery state is never polled again as pending");
     assert.equal(hub.sent.length, terminal === "sent" ? 1 : 0);
     local.close();
     hub.db.close();

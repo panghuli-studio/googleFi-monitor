@@ -29,14 +29,14 @@ export interface FiCardActionClient {
 
 export class NotImplementedError extends Error {
   constructor(what: string) {
-    super(`${what} 尚未实现`);
+    super(`${what} is not implemented`);
     this.name = "NotImplementedError";
   }
 }
 
 export class ActionTimeoutError extends Error {
   constructor() {
-    super("请求超时");
+    super("Request timed out");
     this.name = "ActionTimeoutError";
   }
 }

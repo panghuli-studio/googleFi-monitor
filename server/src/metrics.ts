@@ -19,16 +19,16 @@ export function createMetrics(db: DB) {
   const labelNames = ["card_id", "role"] as const;
   const g = (name: string, help: string) => new Gauge({ name, help, labelNames, registers: [registry] });
 
-  const usage = g("googlefi_usage_bytes", "本账期最近有效用量（字节）");
-  const limit = g("googlefi_limit_bytes", "该卡限额（字节）");
-  const warning = g("googlefi_warning_ratio", "提醒阈值比例");
-  const lastSuccess = g("googlefi_last_success_timestamp_seconds", "该卡最近成功采集时间");
-  const success = g("googlefi_collection_success", "该卡最近一轮是否成功");
-  const cycleStart = g("googlefi_cycle_start_timestamp_seconds", "当前账期起点");
-  const disconnected = g("googlefi_disconnected", "已确认下线");
+  const usage = g("googlefi_usage_bytes", "Latest valid usage in the current billing cycle (bytes)");
+  const limit = g("googlefi_limit_bytes", "Card limit (bytes)");
+  const warning = g("googlefi_warning_ratio", "Warning threshold ratio");
+  const lastSuccess = g("googlefi_last_success_timestamp_seconds", "Last successful collection time for the card");
+  const success = g("googlefi_collection_success", "Whether the card's last round succeeded");
+  const cycleStart = g("googlefi_cycle_start_timestamp_seconds", "Start of the current billing cycle");
+  const disconnected = g("googlefi_disconnected", "Confirmed disconnected");
   const actionState = new Gauge({
     name: "googlefi_action_state",
-    help: "该卡最近一次下线动作状态",
+    help: "State of the card's last disconnect action",
     labelNames: ["card_id", "role", "state"] as const,
     registers: [registry],
   });
@@ -43,23 +43,23 @@ export function createMetrics(db: DB) {
 
   // Plain gauges without labels: they describe the whole service, never a person or a card.
   const scalar = (name: string, help: string) => new Gauge({ name, help, registers: [registry] });
-  const hosting = scalar("googlefi_hosting_enabled", "后台托管登录是否开启（1 开启）");
-  const ready = scalar("googlefi_config_ready", "配置是否就绪，采集是否在运行（0 表示采集已暂停）");
-  const intervalSeconds = scalar("googlefi_collection_interval_seconds", "配置的采集间隔（秒）");
-  const timeoutSeconds = scalar("googlefi_collection_timeout_seconds", "配置的单次采集超时（秒）");
-  const staleAfter = scalar("googlefi_stale_after_seconds", "超过这个时长没有成功采集即视为过期：2 × 间隔 + 超时（秒）");
-  const outboxPending = scalar("googlefi_outbox_pending_messages", "待发送的 Telegram 通知数（含等待重试）");
-  const outboxOverdue = scalar("googlefi_outbox_oldest_due_age_seconds", "已到发送时间但仍未发出的最早一条通知已等待的秒数；没有积压为 0");
+  const hosting = scalar("googlefi_hosting_enabled", "Whether server-hosted login is enabled (1 = enabled)");
+  const ready = scalar("googlefi_config_ready", "Whether the config is ready and collection is running (0 = collection paused)");
+  const intervalSeconds = scalar("googlefi_collection_interval_seconds", "Configured collection interval (seconds)");
+  const timeoutSeconds = scalar("googlefi_collection_timeout_seconds", "Configured per-round collection timeout (seconds)");
+  const staleAfter = scalar("googlefi_stale_after_seconds", "Data is stale after this long without a successful collection: 2 × interval + timeout (seconds)");
+  const outboxPending = scalar("googlefi_outbox_pending_messages", "Pending Telegram notifications (including those awaiting retry)");
+  const outboxOverdue = scalar("googlefi_outbox_oldest_due_age_seconds", "Seconds the oldest due but unsent notification has waited; 0 when there is no backlog");
 
   const cardGauge = (name: string, help: string) => new Gauge({ name, help, labelNames, registers: [registry] });
-  const consecutiveFailures = cardGauge("googlefi_card_consecutive_failures", "该卡连续采集失败的轮数");
-  const cardStale = cardGauge("googlefi_card_stale", "该卡是否已超过过期时限没有成功采集（与应用内的过期判定一致）");
+  const consecutiveFailures = cardGauge("googlefi_card_consecutive_failures", "Consecutive failed collection rounds for the card");
+  const cardStale = cardGauge("googlefi_card_stale", "Whether the card has gone past the stale limit without a successful collection (same rule as the app)");
 
-  const roundsTotal = new Counter({ name: "googlefi_collection_rounds_total", help: "已结束的采集轮次数，按账号和结果", labelNames: ["account", "result"] as const, registers: [registry] });
-  const durationTotal = new Counter({ name: "googlefi_collection_duration_seconds_total", help: "已结束采集轮次的累计耗时（秒）；除以轮次数得平均时延", labelNames: ["account"] as const, registers: [registry] });
-  const outboxTotal = new Counter({ name: "googlefi_outbox_messages_total", help: "通知发件箱按状态统计的消息数", labelNames: ["status"] as const, registers: [registry] });
-  const relayTotal = new Counter({ name: "googlefi_relay_messages_total", help: "插件中继消息按状态统计的消息数", labelNames: ["status"] as const, registers: [registry] });
-  const incidentsOpen = new Gauge({ name: "googlefi_incidents_open", help: "未关闭的事件数，按事件类型", labelNames: ["type"] as const, registers: [registry] });
+  const roundsTotal = new Counter({ name: "googlefi_collection_rounds_total", help: "Finished collection rounds, by account and result", labelNames: ["account", "result"] as const, registers: [registry] });
+  const durationTotal = new Counter({ name: "googlefi_collection_duration_seconds_total", help: "Total duration of finished collection rounds (seconds); divide by the round count for the average", labelNames: ["account"] as const, registers: [registry] });
+  const outboxTotal = new Counter({ name: "googlefi_outbox_messages_total", help: "Notification outbox messages by status", labelNames: ["status"] as const, registers: [registry] });
+  const relayTotal = new Counter({ name: "googlefi_relay_messages_total", help: "Extension relay messages by status", labelNames: ["status"] as const, registers: [registry] });
+  const incidentsOpen = new Gauge({ name: "googlefi_incidents_open", help: "Open incidents, by incident type", labelNames: ["type"] as const, registers: [registry] });
 
   const perCard = [usage, limit, warning, lastSuccess, success, cycleStart, disconnected, actionState, consecutiveFailures, cardStale];
 
@@ -122,16 +122,16 @@ export function createMetrics(db: DB) {
         }
       }
       const accounts = listAccounts(db).map((a) => ({ id: a.id, label: a.id.slice(-4), inventory: a.inventory, loginOk: a.loginOk }));
-      accountGauge("googlefi_unconfigured_cards", "最近一次完整列表核验的未配置卡数", accounts.filter((a) => a.inventory).map((a) => [a.label, a.inventory!.unconfigured]));
-      accountGauge("googlefi_inventory_last_success_timestamp_seconds", "最近完整列表核验时间", accounts.filter((a) => a.inventory).map((a) => [a.label, a.inventory!.lastSuccessAt]));
-      accountGauge("googlefi_login_ok", "账号登录态是否有效", accounts.filter((a) => a.loginOk !== null).map((a) => [a.label, Number(a.loginOk)]));
+      accountGauge("googlefi_unconfigured_cards", "Unconfigured cards found by the last full inventory check", accounts.filter((a) => a.inventory).map((a) => [a.label, a.inventory!.unconfigured]));
+      accountGauge("googlefi_inventory_last_success_timestamp_seconds", "Time of the last full inventory check", accounts.filter((a) => a.inventory).map((a) => [a.label, a.inventory!.lastSuccessAt]));
+      accountGauge("googlefi_login_ok", "Whether the account login state is valid", accounts.filter((a) => a.loginOk !== null).map((a) => [a.label, Number(a.loginOk)]));
       const lastRounds = accounts.flatMap((a) => {
         const r = db.prepare("SELECT started_at, finished_at, ok FROM rounds WHERE account_id = ? AND finished_at IS NOT NULL ORDER BY id DESC LIMIT 1").get(a.id) as { started_at: number; finished_at: number; ok: number } | undefined;
         return r ? [{ label: a.label, ...r }] : [];
       });
-      accountGauge("googlefi_collection_last_round_ok", "该账号最近一轮采集是否成功", lastRounds.map((r) => [r.label, r.ok]));
-      accountGauge("googlefi_collection_last_round_duration_seconds", "该账号最近一轮采集耗时（秒）", lastRounds.map((r) => [r.label, r.finished_at - r.started_at]));
-      accountGauge("googlefi_collection_last_round_timestamp_seconds", "该账号最近一轮采集的结束时间", lastRounds.map((r) => [r.label, r.finished_at]));
+      accountGauge("googlefi_collection_last_round_ok", "Whether the account's last collection round succeeded", lastRounds.map((r) => [r.label, r.ok]));
+      accountGauge("googlefi_collection_last_round_duration_seconds", "Duration of the account's last collection round (seconds)", lastRounds.map((r) => [r.label, r.finished_at - r.started_at]));
+      accountGauge("googlefi_collection_last_round_timestamp_seconds", "End time of the account's last collection round", lastRounds.map((r) => [r.label, r.finished_at]));
   };
 
   return {

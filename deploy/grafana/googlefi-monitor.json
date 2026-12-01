@@ -1,5 +1,5 @@
 {
-  "title": "Google Fi 流量监控",
+  "title": "Google Fi Usage Monitor",
   "uid": "googlefi-monitor",
   "schemaVersion": 39,
   "version": 2,
@@ -17,7 +17,7 @@
     "list": [
       {
         "name": "datasource",
-        "label": "数据源",
+        "label": "Data source",
         "type": "datasource",
         "query": "prometheus",
         "current": {},
@@ -43,7 +43,7 @@
       },
       {
         "name": "card",
-        "label": "卡",
+        "label": "Card",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -68,7 +68,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "服务可用",
+      "title": "Service up",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -110,11 +110,11 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "异常",
+                  "text": "Down",
                   "color": "red"
                 },
                 "1": {
-                  "text": "正常",
+                  "text": "OK",
                   "color": "green"
                 }
               }
@@ -132,12 +132,12 @@
           ]
         }
       },
-      "description": "Prometheus 抓取 /metrics 是否成功；无数据说明没有被抓取。"
+      "description": "Whether Prometheus scrapes /metrics successfully; no data means it is not being scraped."
     },
     {
       "id": 2,
       "type": "stat",
-      "title": "采集运行",
+      "title": "Collection running",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -178,11 +178,11 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "异常",
+                  "text": "Down",
                   "color": "red"
                 },
                 "1": {
-                  "text": "正常",
+                  "text": "OK",
                   "color": "green"
                 }
               }
@@ -200,12 +200,12 @@
           ]
         }
       },
-      "description": "配置就绪才会定时采集；异常表示采集已暂停。"
+      "description": "Scheduled collection runs only when the config is ready; Down means collection is paused."
     },
     {
       "id": 3,
       "type": "stat",
-      "title": "后台托管登录",
+      "title": "Server-hosted login",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -233,10 +233,10 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "关闭"
+                  "text": "Off"
                 },
                 "1": {
-                  "text": "开启"
+                  "text": "On"
                 }
               }
             }
@@ -257,7 +257,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "未关闭的事件",
+      "title": "Open incidents",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -305,12 +305,12 @@
           ]
         }
       },
-      "description": "登录失效、采集过期、通知失败等应用内事件的未关闭数量。"
+      "description": "Number of open in-app incidents such as expired login, stale collection and failed notifications."
     },
     {
       "id": 5,
       "type": "stat",
-      "title": "进程运行时长",
+      "title": "Process uptime",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -349,7 +349,7 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "各账号登录态",
+      "title": "Login state by account",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -368,7 +368,7 @@
           },
           "refId": "A",
           "expr": "googlefi_login_ok",
-          "legendFormat": "账号 …{{account}}"
+          "legendFormat": "Account …{{account}}"
         }
       ],
       "fieldConfig": {
@@ -391,11 +391,11 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "异常",
+                  "text": "Down",
                   "color": "red"
                 },
                 "1": {
-                  "text": "正常",
+                  "text": "OK",
                   "color": "green"
                 }
               }
@@ -413,12 +413,12 @@
           ]
         }
       },
-      "description": "account 是账号 ID 末 4 位。无数据表示还没有读过该账号的登录态。"
+      "description": "account is the last 4 digits of the account ID. No data means the account's login state has not been read yet."
     },
     {
       "id": 7,
       "type": "stat",
-      "title": "距最近完整列表核验",
+      "title": "Since last full inventory check",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -437,7 +437,7 @@
           },
           "refId": "A",
           "expr": "time() - googlefi_inventory_last_success_timestamp_seconds",
-          "legendFormat": "账号 …{{account}}"
+          "legendFormat": "Account …{{account}}"
         }
       ],
       "fieldConfig": {
@@ -468,12 +468,12 @@
           ]
         }
       },
-      "description": "红色阈值是默认的 2 × 1 小时 + 10 分钟；实际阈值见 googlefi_stale_after_seconds，告警规则按它判断。"
+      "description": "The red threshold is the default 2 × 1 hour + 10 minutes; the actual threshold is googlefi_stale_after_seconds, which the alert rules use."
     },
     {
       "id": 8,
       "type": "stat",
-      "title": "未配置的卡",
+      "title": "Unconfigured cards",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -492,7 +492,7 @@
           },
           "refId": "A",
           "expr": "googlefi_unconfigured_cards",
-          "legendFormat": "账号 …{{account}}"
+          "legendFormat": "Account …{{account}}"
         }
       ],
       "fieldConfig": {
@@ -526,7 +526,7 @@
     {
       "id": 9,
       "type": "bargauge",
-      "title": "各卡用量占比",
+      "title": "Usage ratio by card",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -581,7 +581,7 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "本账期累计用量与阈值",
+      "title": "Cycle-to-date usage and thresholds",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -600,7 +600,7 @@
           },
           "refId": "A",
           "expr": "googlefi_usage_bytes{card_id=~\"$card\"}",
-          "legendFormat": "{{card_id}} 用量"
+          "legendFormat": "{{card_id}} usage"
         },
         {
           "datasource": {
@@ -609,7 +609,7 @@
           },
           "refId": "B",
           "expr": "googlefi_limit_bytes{card_id=~\"$card\"} * on(card_id, role) googlefi_warning_ratio",
-          "legendFormat": "{{card_id}} 提醒线"
+          "legendFormat": "{{card_id}} warning"
         },
         {
           "datasource": {
@@ -618,7 +618,7 @@
           },
           "refId": "C",
           "expr": "googlefi_limit_bytes{card_id=~\"$card\"}",
-          "legendFormat": "{{card_id}} 限额"
+          "legendFormat": "{{card_id}} limit"
         }
       ],
       "fieldConfig": {
@@ -632,7 +632,7 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "采集成功率（6 小时窗口）",
+      "title": "Collection success rate (6h window)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -651,7 +651,7 @@
           },
           "refId": "A",
           "expr": "sum by (account) (increase(googlefi_collection_rounds_total{result=\"ok\"}[6h])) / sum by (account) (increase(googlefi_collection_rounds_total[6h]))",
-          "legendFormat": "账号 …{{account}}"
+          "legendFormat": "Account …{{account}}"
         }
       ],
       "fieldConfig": {
@@ -663,12 +663,12 @@
         "overrides": []
       },
       "options": {},
-      "description": "窗口内没有新轮次时无数据。"
+      "description": "No data when there are no new rounds in the window."
     },
     {
       "id": 12,
       "type": "timeseries",
-      "title": "采集时延",
+      "title": "Collection latency",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -687,7 +687,7 @@
           },
           "refId": "A",
           "expr": "googlefi_collection_last_round_duration_seconds",
-          "legendFormat": "最近一轮 账号 …{{account}}"
+          "legendFormat": "Last round account …{{account}}"
         },
         {
           "datasource": {
@@ -696,7 +696,7 @@
           },
           "refId": "B",
           "expr": "sum by (account) (increase(googlefi_collection_duration_seconds_total[6h])) / sum by (account) (increase(googlefi_collection_rounds_total[6h]))",
-          "legendFormat": "6 小时平均 账号 …{{account}}"
+          "legendFormat": "6h average account …{{account}}"
         }
       ],
       "fieldConfig": {
@@ -706,12 +706,12 @@
         "overrides": []
       },
       "options": {},
-      "description": "时延按整秒记录。"
+      "description": "Latency is recorded in whole seconds."
     },
     {
       "id": 13,
       "type": "timeseries",
-      "title": "采集轮次（失败）",
+      "title": "Collection rounds (failed)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -730,7 +730,7 @@
           },
           "refId": "A",
           "expr": "sum by (account) (increase(googlefi_collection_rounds_total{result=\"failed\"}[1h]))",
-          "legendFormat": "账号 …{{account}}"
+          "legendFormat": "Account …{{account}}"
         }
       ],
       "fieldConfig": {
@@ -744,7 +744,7 @@
     {
       "id": 14,
       "type": "table",
-      "title": "卡状态",
+      "title": "Card status",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -857,16 +857,16 @@
               "container": true
             },
             "renameByName": {
-              "Value #A": "用量",
-              "Value #B": "限额",
-              "Value #C": "最近一轮成功",
-              "Value #D": "距最近成功",
-              "Value #E": "已下线",
-              "Value #F": "账期起点",
-              "card_id": "卡",
-              "role": "类型",
-              "Value #G": "连续失败轮数",
-              "Value #H": "已过期"
+              "Value #A": "Usage",
+              "Value #B": "Limit",
+              "Value #C": "Last round OK",
+              "Value #D": "Since last success",
+              "Value #E": "Disconnected",
+              "Value #F": "Cycle start",
+              "card_id": "Card",
+              "role": "Role",
+              "Value #G": "Consecutive failures",
+              "Value #H": "Stale"
             }
           }
         }
@@ -877,7 +877,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "用量"
+              "options": "Usage"
             },
             "properties": [
               {
@@ -889,7 +889,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "限额"
+              "options": "Limit"
             },
             "properties": [
               {
@@ -901,7 +901,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "距最近成功"
+              "options": "Since last success"
             },
             "properties": [
               {
@@ -913,7 +913,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "账期起点"
+              "options": "Cycle start"
             },
             "properties": [
               {
@@ -928,7 +928,7 @@
     {
       "id": 15,
       "type": "stat",
-      "title": "待发通知",
+      "title": "Pending notifications",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -984,7 +984,7 @@
     {
       "id": 16,
       "type": "stat",
-      "title": "最早到期未发通知已等待",
+      "title": "Oldest due notification age",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1037,12 +1037,12 @@
           ]
         }
       },
-      "description": "已到发送时间但还没发出的最早一条；重试退避中的消息不计入。"
+      "description": "The oldest message that is due but not yet sent; messages in retry backoff are not counted."
     },
     {
       "id": 17,
       "type": "timeseries",
-      "title": "通知结果（1 小时增量）",
+      "title": "Notification results (1h increase)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1061,7 +1061,7 @@
           },
           "refId": "A",
           "expr": "sum by (status) (increase(googlefi_outbox_messages_total[1h]))",
-          "legendFormat": "发件箱 {{status}}"
+          "legendFormat": "Outbox {{status}}"
         },
         {
           "datasource": {
@@ -1070,7 +1070,7 @@
           },
           "refId": "B",
           "expr": "sum by (status) (increase(googlefi_relay_messages_total[1h]))",
-          "legendFormat": "插件中继 {{status}}"
+          "legendFormat": "Extension relay {{status}}"
         }
       ],
       "fieldConfig": {
@@ -1084,7 +1084,7 @@
     {
       "id": 18,
       "type": "timeseries",
-      "title": "未关闭事件（按类型）",
+      "title": "Open incidents by type",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1117,7 +1117,7 @@
     {
       "id": 19,
       "type": "timeseries",
-      "title": "内存（RSS 与堆）",
+      "title": "Memory (RSS and heap)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1145,7 +1145,7 @@
           },
           "refId": "B",
           "expr": "nodejs_heap_size_used_bytes{job=~\"$job\"}",
-          "legendFormat": "堆已用"
+          "legendFormat": "Heap used"
         }
       ],
       "fieldConfig": {
@@ -1178,7 +1178,7 @@
           },
           "refId": "A",
           "expr": "rate(process_cpu_seconds_total{job=~\"$job\"}[5m])",
-          "legendFormat": "CPU 核数"
+          "legendFormat": "CPU cores"
         }
       ],
       "fieldConfig": {
@@ -1192,7 +1192,7 @@
     {
       "id": 21,
       "type": "timeseries",
-      "title": "事件循环延迟（p99）",
+      "title": "Event loop lag (p99)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"

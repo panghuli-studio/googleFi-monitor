@@ -44,7 +44,7 @@ test("PUT /api/accounts/:id sets, changes and clears planGb", async () => {
   assert.equal(await plan(), null);
   await call("PUT", `/api/accounts/${id}`, { planGb: 50 });
   assert.equal((await call("PUT", `/api/accounts/${id}`, { planGb: "" })).status, 200);
-  assert.equal(await plan(), null, "空字符串也清空");
+  assert.equal(await plan(), null, "an empty string also clears it");
 });
 
 test("a request without planGb leaves it alone", async () => {

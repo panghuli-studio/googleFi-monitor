@@ -6,7 +6,6 @@ on:
       - Dockerfile
       - compose.yaml
       - README.md
-      - README.zh-CN.md
       - server/**
       - web/**
       - package.json

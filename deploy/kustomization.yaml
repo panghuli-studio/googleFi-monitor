@@ -1,4 +1,4 @@
-# 各环境直接引用本目录，或把需要的文件复制过去再改 severity 和命名空间；说明见 docs/operations.md「监控」。
+# Reference this directory from each environment, or copy the files you need and change severity and namespace; see the monitoring section of docs/operations.md.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

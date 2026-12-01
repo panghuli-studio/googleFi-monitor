@@ -3,7 +3,7 @@
   "name": "Fi Monitor Spike",
   "version": "0.0.1",
   "minimum_chrome_version": "144",
-  "description": "实测用：只读取 fi.google.com/account，验证能否在用户浏览器里采集用量。",
+  "description": "Spike: reads only fi.google.com/account to test whether usage can be collected in the user's browser.",
   "permissions": ["alarms", "storage"],
   "host_permissions": ["https://fi.google.com/*"],
   "background": { "service_worker": "background.js", "type": "module" },

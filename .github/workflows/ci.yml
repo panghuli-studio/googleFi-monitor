@@ -54,7 +54,7 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox
       # The page font stack starts with system-ui, which hosted images resolve to the much wider
       # DejaVu Sans; the 375px layout checks only mean something with a phone's fonts (Android).
-      - name: 浏览器字体
+      - name: Browser fonts
         run: |
           sudo apt-get install -y --no-install-recommends fonts-roboto-unhinted fonts-noto-cjk
           sudo tee /etc/fonts/local.conf > /dev/null <<'EOF'
@@ -71,12 +71,12 @@ jobs:
       - run: npm run build:extension
       - run: npm run build:extension:production
       - run: node scripts/check-extension-environments.mjs
-      - name: 浏览器脚本
+      - name: Browser scripts
         run: |
           status=0
           for f in environment extension extension-hosting account-inline faq faq-web direct-telegram account-refresh telegram-owner-confirm telegram-status-actions popup-refresh web-shell login-paste card-disconnect hide-disconnected; do
             echo "::group::$f"
-            node "server/test/$f-browser.mjs" || { echo "::error::$f-browser.mjs 失败"; status=1; }
+            node "server/test/$f-browser.mjs" || { echo "::error::$f-browser.mjs failed"; status=1; }
             echo "::endgroup::"
           done
           exit $status

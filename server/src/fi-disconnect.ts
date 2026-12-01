@@ -27,22 +27,22 @@ function at(value: unknown, ...path: number[]): unknown {
 export function prepareFiDisconnect(html: string, target: DisconnectTarget): FiDisconnectRequest {
   const parsed = parseAccountIdentity(html, "https://fi.google.com/account");
   const card = parsed.cards.find((c) => c.fiDeviceId === target.fiDeviceId);
-  if (parsed.accountId !== target.accountId || !card || card.role !== "data_only" || card.statusText !== "Active") throw new Error("无法核对副卡的已连接状态");
+  if (parsed.accountId !== target.accountId || !card || card.role !== "data_only" || card.statusText !== "Active") throw new Error("Cannot verify that the data-only card is connected");
   const data = extractPageData(html);
   const rpcAccount = at(data["3"], 8, 1, 1);
-  if (typeof rpcAccount !== "string" || !rpcAccount) throw new Error("账户页缺少断开请求的账号选择信息");
+  if (typeof rpcAccount !== "string" || !rpcAccount) throw new Error("Account page lacks the account selector for the disconnect request");
   const details = [...arrays(data)].filter((node) => node.length === 2 && node[0] === target.fiDeviceId && at(node, 1, 0, 1) === "Device details");
-  if (details.length !== 1) throw new Error("无法唯一确认副卡详情");
+  if (details.length !== 1) throw new Error("Cannot uniquely identify the data-only card details");
   const controls = [...arrays(details[0][1])].filter((node) => at(node, 0, 1) === "Disconnect from Fi network");
-  if (controls.length !== 1) throw new Error("无法唯一确认副卡断开操作");
+  if (controls.length !== 1) throw new Error("Cannot uniquely identify the data-only card disconnect control");
   const confirmations = [...arrays(controls[0])].filter((node) => at(node, 0, 1) === "Yes, disconnect");
   const action = confirmations.length === 1 ? at(confirmations[0], 10, 4, 0) : undefined;
   const encodedToken = html.match(/"NF1pM"\s*:\s*("(?:\\.|[^"\\])*")/)?.[1];
   const pageToken: unknown = encodedToken ? JSON.parse(encodedToken) : null;
   const encodedXsrf = html.match(/"SNlM0e"\s*:\s*("(?:\\.|[^"\\])*")/)?.[1];
   const xsrf: unknown = encodedXsrf ? JSON.parse(encodedXsrf) : null;
-  if (typeof action !== "string" || !action || typeof pageToken !== "string" || !pageToken || typeof xsrf !== "string" || !xsrf) throw new Error("账户页没有可验证的断开凭据");
-  if (target.authuser !== null && (!Number.isInteger(target.authuser) || target.authuser < 0 || target.authuser > 99)) throw new Error("Google 账号序号无效");
+  if (typeof action !== "string" || !action || typeof pageToken !== "string" || !pageToken || typeof xsrf !== "string" || !xsrf) throw new Error("Account page has no verifiable disconnect credentials");
+  if (target.authuser !== null && (!Number.isInteger(target.authuser) || target.authuser < 0 || target.authuser > 99)) throw new Error("Invalid Google account index");
   const url = new URL("https://fi.google.com/xhr/c5eExd");
   // Fi's RPC selector differs from the account identity stored against the devices.
   url.searchParams.set("id", rpcAccount);

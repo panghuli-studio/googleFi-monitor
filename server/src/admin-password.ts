@@ -14,12 +14,12 @@ export function adminPassword(dataDir: string, fromEnv: string | undefined, log:
     try {
       writeFileSync(file, `${randomBytes(15).toString("base64url")}\n`, { flag: "wx", mode: 0o600 });
       // The path, never the password: logs get shipped elsewhere.
-      log(`已生成管理员密码，在服务器上查看：${file}`);
+      log(`Generated an admin password; read it on the server: ${file}`);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
     }
     password = readFileSync(file, "utf8").trim();
   }
-  if (password.length < 10 || password.length > 128) throw new Error(`管理员密码需要 10 到 128 个字符（${fromEnv ? "ADMIN_PASSWORD" : file}）`);
+  if (password.length < 10 || password.length > 128) throw new Error(`Admin password must be 10 to 128 characters (${fromEnv ? "ADMIN_PASSWORD" : file})`);
   return password;
 }
