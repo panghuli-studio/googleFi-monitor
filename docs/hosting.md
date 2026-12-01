@@ -27,8 +27,8 @@ Tags: [code] means confirmed by reading code; [guess] means unverified and must 
 Extension basic settings offer a hosting switch, off by default, reusing the official HTTPS backend of the current environment and the client credential. The server must be updated to a version with the current hosting protocol, and hosting must first be turned on in the web app.
 
 - Turning it on first reads `/relay/hosting`, then pauses that client's Telegram summaries and queued notifications through `PUT /relay/client/hosting`. Server configuration, contact bindings and sample history are unchanged.
-- The extension switches its whole data source and pauses collection for all local accounts. The overview and popup show only server cards, usage, billing periods and collection times; the settings page can still turn hosting off. Mixing local and hosted accounts is not supported yet.
-- Accounts, cards, contacts and alert history are all managed in the web app; the extension client credential cannot call the admin API.
+- The extension switches its whole data source and pauses collection for all local accounts. The overview and popup show only server SIMs, usage, billing periods and collection times; the settings page can still turn hosting off. Mixing local and hosted accounts is not supported yet.
+- Accounts, SIMs, contacts and alert history are all managed in the web app; the extension client credential cannot call the admin API.
 - A read-only snapshot is synced every 30 seconds; the cache is stored separately in the extension database settings and not written to the local sample and configuration tables. The cache is bound to the backend address and client ID, so data from an old source is not shown after re-pairing.
 - When offline, or when the server turns hosting off or revokes the credential, the last synced cache is kept, the error and time are shown, and staleness is judged against the current time; local collection is not resumed. When the user turns hosting off, the original local configuration and scheduled tasks are restored, and the next local Telegram summary sync restores that client source.
 - The official platform used Google sign-in, Turnstile and an allowlist for admission, with per-user data isolation. The UI supports the official bot and user-configured bots. Test and production were deployed separately; the current changes were not deployed to the public internet.
@@ -57,7 +57,7 @@ Boundaries:
 | 1 Remote client reads a state API (chosen) | The extension reads the hosting server's read-only state endpoint with its client credential and renders it directly | Single data source; no need to write server readings back to the local database; no two histories | Offline rendering needs a cache; needs a new endpoint and a stable protocol version |
 | 2 Reuse the existing summary sync | Direction is extension → server, text summaries only | Already implemented | Wrong direction: in hosting mode the extension has no data to sync; summaries are text and cannot render cards or charts |
 
-Option 1 was chosen. The existing summary sync serves only Telegram and is unchanged. The endpoint returns structured fields (cards, usage, billing period, collection time, sign-in/readiness state), not account ids, device ids, cookies or contacts. The current endpoint includes daily usage grouped by account index, billing periods, and custom account names and plan data for read-only charts; it does not include real Google account ids.
+Option 1 was chosen. The existing summary sync serves only Telegram and is unchanged. The endpoint returns structured fields (SIMs, usage, billing period, collection time, sign-in/readiness state), not account ids, device ids, cookies or contacts. The current endpoint includes daily usage grouped by account index, billing periods, and custom account names and plan data for read-only charts; it does not include real Google account ids.
 
 ### Hosting onboarding (one-time sign-in for option A)
 

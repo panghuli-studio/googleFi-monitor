@@ -80,17 +80,17 @@ docker run -d --name googlefi-monitor --shm-size=1g -p 127.0.0.1:8080:8080 -v go
 ## First-time setup
 
 1. Open `PUBLIC_URL` and sign in with the admin password.
-2. On first open, 「登录 Google Fi」 (Sign in to Google Fi) pops up; sign in in the browser running on the server. On success it saves and reads the cards automatically. To paste an account or password, click the input in the screen and press `⌘V` / `Ctrl+V` (the content is typed in character by character).
-3. Turn on the 「通知」 (Notifications) switch in the overview, enter your own Telegram bot token, and follow the link to connect yourself in Telegram; secondary card contacts connect with invite links. Do not use the same token for `getUpdates` or a webhook in another program at the same time.
-4. Click a card name to set its limit, alert threshold and contacts. Scheduled collection starts once you have signed in and the cards have been read; Telegram does not need to be configured first.
+2. On first open, 「登录 Google Fi」 (Sign in to Google Fi) pops up; sign in in the browser running on the server. On success it saves and reads the SIMs automatically. To paste an account or password, click the input in the screen and press `⌘V` / `Ctrl+V` (the content is typed in character by character).
+3. Turn on the 「通知」 (Notifications) switch in the overview, enter your own Telegram bot token, and follow the link to connect yourself in Telegram; data-only SIM contacts connect with invite links. Do not use the same token for `getUpdates` or a webhook in another program at the same time.
+4. Click a SIM name to set its limit, alert threshold and contacts. Scheduled collection starts once you have signed in and the SIMs have been read; Telegram does not need to be configured first.
 
 ### Connecting the Chrome extension
 
 In the extension overview, turn on 「托管」 (Hosting), enter the server address and allow access; on the web page that opens, check the 4-digit code and confirm. The server does not need a bot; without one, hosting still works, the server just sends no notifications. The 「托管」 (Hosting) switch in the web overview shows connected extensions and lets you disconnect them one by one or turn hosting off entirely.
 
-### Manually disconnecting a secondary card
+### Manually disconnecting a data-only SIM
 
-Clicking the connection icon on a secondary card in the overview and confirming performs one real disconnect, then re-checks the official account page; an unknown result is never resent. Primary cards cannot be disconnected. After a successful disconnect the card no longer appears in the card lists of the overview and popup; the card, contacts and usage history are kept in the database, and the result is recorded in the alert history. Implementation and verification scope are in [disconnect-testing.md](disconnect-testing.md).
+Clicking the connection icon on a data-only SIM in the overview and confirming performs one real disconnect, then re-checks the official account page; an unknown result is never resent. Main SIMs cannot be disconnected. After a successful disconnect the SIM no longer appears in the SIM lists of the overview and popup; the SIM, contacts and usage history are kept in the database, and the result is recorded in the alert history. Implementation and verification scope are in [disconnect-testing.md](disconnect-testing.md).
 
 
 ## Sign-in maintenance
@@ -137,31 +137,31 @@ After restoring, notifications already sent are not resent (deduplication record
 
 ## Data retention and deletion
 
-**Automatic cleanup.** Usage history and alert history are kept for 12 months (constant `RETENTION_DAYS`, `server/src/retention.ts`). Cleanup runs on the service's existing per-minute maintenance timer: first on the first trigger after start, then every 24 hours; it applies to the server database. Only rows past the retention period are deleted: `samples`, `rounds`, `main_device_usage`, `events` and their processed `outbox` records. The newest reading per card, the newest collection round per account (including the newest successful round), and pending notifications and their events are never deleted, and other data such as configuration, contacts and sign-in sessions is untouched. A cleanup failure is only logged (`History cleanup failed`) and does not affect staleness checks or collection. The extension's local database is not covered.
+**Automatic cleanup.** Usage history and alert history are kept for 12 months (constant `RETENTION_DAYS`, `server/src/retention.ts`). Cleanup runs on the service's existing per-minute maintenance timer: first on the first trigger after start, then every 24 hours; it applies to the server database. Only rows past the retention period are deleted: `samples`, `rounds`, `main_device_usage`, `events` and their processed `outbox` records. The newest reading per SIM, the newest collection round per account (including the newest successful round), and pending notifications and their events are never deleted, and other data such as configuration, contacts and sign-in sessions is untouched. A cleanup failure is only logged (`History cleanup failed`) and does not affect staleness checks or collection. The extension's local database is not covered.
 
 ## Monitoring
 
 ### Exposure
 
 - `/metrics` and `/healthz` should be reachable only inside the cluster, not through Ingress or a tunnel. With `METRICS_ADDR` set (for example `[::]:9464`), they are served only on that port and the `LISTEN_ADDR` port no longer responds on these two paths; add a `metrics` port with the same name to the Service for Prometheus, and point Ingress only at port 80. When unset, the old behavior stays: both paths remain on `LISTEN_ADDR`.
-- Every scrape is regenerated from SQLite without accessing Fi. The `account` label on account-level metrics is the last 4 digits of the account ID; no metric carries cookies, tokens, full SIM IDs, phone numbers or emails. Cards that have never been collected successfully export no usage, not a fake 0.
+- Every scrape is regenerated from SQLite without accessing Fi. The `account` label on account-level metrics is the last 4 digits of the account ID; no metric carries cookies, tokens, full SIM IDs, phone numbers or emails. SIMs that have never been collected successfully export no usage, not a fake 0.
 - Counters (`*_total`) are likewise rebuilt from SQLite, so they do not reset on process restart, and rounds run by the `collect` command are included; when rows are cleaned up in the database it looks like a counter reset, which `rate()` / `increase()` tolerate.
 
 ### Metrics
 
-Labels: `card_id`, `role` (card level); `account` (account level); `state`, `result`, `status`, `type` (enums). Plus the prom-client default `process_*` and `nodejs_*`.
+Labels: `card_id`, `role` (SIM level); `account` (account level); `state`, `result`, `status`, `type` (enums). Plus the prom-client default `process_*` and `nodejs_*`.
 
 | Metric | Meaning |
 |---|---|
 | `googlefi_usage_bytes` | Latest valid usage this billing period |
 | `googlefi_limit_bytes` | Limit |
 | `googlefi_warning_ratio` | Warning threshold ratio (the disconnect threshold is the limit itself, with no separate metric) |
-| `googlefi_last_success_timestamp_seconds` | The card's last successful collection time |
-| `googlefi_collection_success` | Whether the card's last round succeeded |
+| `googlefi_last_success_timestamp_seconds` | The SIM's last successful collection time |
+| `googlefi_collection_success` | Whether the SIM's last round succeeded |
 | `googlefi_cycle_start_timestamp_seconds` | Current billing period start |
-| `googlefi_card_consecutive_failures` | Number of consecutive failed collection rounds for the card |
-| `googlefi_card_stale` | Whether the card has gone past the staleness limit without a successful collection |
-| `googlefi_unconfigured_cards{account}` | Unconfigured cards in the account's last complete list check |
+| `googlefi_card_consecutive_failures` | Number of consecutive failed collection rounds for the SIM |
+| `googlefi_card_stale` | Whether the SIM has gone past the staleness limit without a successful collection |
+| `googlefi_unconfigured_cards{account}` | Unconfigured SIMs in the account's last complete list check |
 | `googlefi_inventory_last_success_timestamp_seconds{account}` | The account's last complete list check time |
 | `googlefi_login_ok{account}` | Whether the account's sign-in session is valid |
 | `googlefi_collection_last_round_ok{account}` / `_duration_seconds` / `_timestamp_seconds` | Result, duration (whole seconds) and end time of the account's last collection round |
@@ -174,7 +174,7 @@ Labels: `card_id`, `role` (card level); `account` (account level); `state`, `res
 | `googlefi_outbox_oldest_due_age_seconds` | Seconds the oldest notification past its send time has been waiting; 0 when there is no backlog |
 | `googlefi_outbox_messages_total{status}` / `googlefi_relay_messages_total{status}` | Notification outbox and extension relay messages by status |
 | `googlefi_incidents_open{type}` | Open incidents by type |
-| `googlefi_disconnected` / `googlefi_action_state{state}` | The former marks disconnected cards: confirmed by the official site state after a manual disconnect, or found disconnected or removed in Google Fi during collection; manual action results are in `card_disconnect` events, and automatic disconnect is still not released |
+| `googlefi_disconnected` / `googlefi_action_state{state}` | The former marks disconnected SIMs: confirmed by the official site state after a manual disconnect, or found disconnected or removed in Google Fi during collection; manual action results are in `card_disconnect` events, and automatic disconnect is still not released |
 
 There are no admin sign-in metrics; for the Google sign-in session see `googlefi_login_ok`.
 
@@ -189,7 +189,7 @@ There are no admin sign-in metrics; for the Google sign-in session see `googlefi
 | `GoogleFiLoginInvalid` | An account's sign-in session invalid for 10 minutes | warning |
 | `GoogleFiCollectionPaused` | Configuration not ready for 30 minutes | warning |
 | `GoogleFiCollectionFailing` | An account's last round failing for 2 hours | warning |
-| `GoogleFiCardStale` | A card stale for 10 minutes | warning |
+| `GoogleFiCardStale` | A SIM stale for 10 minutes | warning |
 | `GoogleFiNotificationBacklog` | A due notification unsent for more than 15 minutes | warning |
 | `GoogleFiNotificationFailed` | A notification permanently rejected within 1 hour | warning |
 
@@ -199,15 +199,15 @@ When the scrape target disappears entirely (the Deployment is deleted), `up` has
 
 `deploy/` is an example not tied to any cluster: `kubectl kustomize deploy` renders a ServiceMonitor, a PrometheusRule and a dashboard ConfigMap (`grafana_dashboard: "1"`, the label the Grafana sidecar loads by). `deploy/kubernetes/deployment-ops-port.yaml` shows how to add the `metrics` port to the Deployment / Service. Adjust alert severities and namespaces to your environment.
 
-Grafana dashboard: `deploy/grafana/googlefi-monitor.json`, with the data source as the `datasource` variable; choose that environment's Prometheus on import. Panels: Service up, Collection running, Server-hosted login, Open incidents, Process uptime, Login state by account, Since last full inventory check, Unconfigured cards, Usage ratio by card, Cycle-to-date usage and thresholds, Collection success rate (6h window), Collection latency, Collection rounds (failed), Card status, Pending notifications, Oldest due notification age, Notification results (1h increase), Open incidents by type, Memory (RSS and heap), CPU, Event loop lag (p99).
+Grafana dashboard: `deploy/grafana/googlefi-monitor.json`, with the data source as the `datasource` variable; choose that environment's Prometheus on import. Panels: Service up, Collection running, Server-hosted login, Open incidents, Process uptime, Login state by account, Since last full inventory check, Unconfigured SIMs, Usage ratio by SIM, Cycle-to-date usage and thresholds, Collection success rate (6h window), Collection latency, Collection rounds (failed), SIM status, Pending notifications, Oldest due notification age, Notification results (1h increase), Open incidents by type, Memory (RSS and heap), CPU, Event loop lag (p99).
 
 Validation: render with `kubectl kustomize deploy`; check rules with `promtool check rules` (extract `spec.groups` into a rules file first).
 
-## Changing the primary card's phone
+## Changing the main SIM's phone
 
-After changing the primary card's phone under the same bound account, there is no need to delete the old primary card or add it again. The next successful collection updates the device binding when there is a single primary card and no id conflict; the original configuration and history keep being used, and existing single card collection failure and unconfigured primary card incidents recover with collection. Primary card usage sums the readings collected from each phone this billing period; when the old phone can no longer be read, its last reading is kept, and delayed traffic it never reported cannot be collected. The configuration history shows 「设备绑定已更新」 (Device binding updated). Like other cards, the primary card name always follows Google Fi, and syncing does not change the limit, warning ratio or contacts.
+After changing the main SIM's phone under the same bound account, there is no need to delete the old main SIM or add it again. The next successful collection updates the device binding when there is a single main SIM and no id conflict; the original configuration and history keep being used, and existing single SIM collection failure and unconfigured main SIM incidents recover with collection. Main SIM usage sums the readings collected from each phone this billing period; when the old phone can no longer be read, its last reading is kept, and delayed traffic it never reported cannot be collected. The configuration history shows 「设备绑定已更新」 (Device binding updated). Like other SIMs, the main SIM name always follows Google Fi, and syncing does not change the limit, warning ratio or contacts.
 
-If the list shows multiple primary cards, a different account binding, or the old device still present, the program does not merge automatically; verify the account and card list first. New data-only secondary cards still need to be scanned and configured, and do not inherit contacts or limits from the primary card or other secondary cards.
+If the list shows multiple main SIMs, a different account binding, or the old device still present, the program does not merge automatically; verify the account and SIM list first. New data-only data-only SIMs still need to be scanned and configured, and do not inherit contacts or limits from the main SIM or other data-only SIMs.
 
 ## Upgrade and rollback
 

@@ -4,7 +4,7 @@ The reference for the extension UI is `docs/design/mockups/hosted/ext.html` (des
 
 ## Components and API
 
-Reuses Dialog, RadioGroup, Switch, Checkbox, Menu and Tooltip from React 19, shadcn and Base UI 1.9.0; no second component foundation is introduced. The account card count button calls `POST /api/scan {accountId}`; the auto-add switch in the scan dialog saves that account's `autoScan`. Scanning shows only the cards missing from that account.
+Reuses Dialog, RadioGroup, Switch, Checkbox, Menu and Tooltip from React 19, shadcn and Base UI 1.9.0; no second component foundation is introduced. The account SIM count button calls `POST /api/scan {accountId}`; the auto-add switch in the scan dialog saves that account's `autoScan`. Scanning shows only the SIMs missing from that account.
 
 Account refresh uses `POST /api/accounts/:id/collect`; the interval is saved with `PUT /api/accounts/:id {collectIntervalMinutes}`. `null` means off; the options are 15, 30, 60 and 360 minutes, and other minute values inherited from older databases are shown as is. The field comes from the per-account scheduling change; until that API is available, no unknown requests are sent.
 
