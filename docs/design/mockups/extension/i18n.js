@@ -42,7 +42,6 @@ window.I = {
   "contacts.invite.tip": "点击发送邀请",
   "contacts.editTg": "编辑 Telegram 用户名",
   "contacts.tgBad": "5–32 位字母、数字或下划线",
-  "contacts.manual": "手动填写，未验证",
   "card.alerts": "告警",
   "card.alerts.on": "告警已开启",
   "card.alerts.off": "告警已关闭",
@@ -323,7 +322,7 @@ window.TIPS = {
     rename: { icon: "pencil", tip: "重命名", desc: "改账号名称和套餐流量" },
     edit_nick: { icon: "pencil", tip: "编辑昵称", desc: "只能改昵称" },
     edit_tg: { icon: "pencil", tip: "编辑用户名", desc: "手动填写 Telegram 用户名", faq: "tgsrc" },
-    tg_verified: { icon: "lock", tip: "已验证，不可改", desc: "对方点开始时由机器人记录的用户名", faq: "tgsrc" },
+    tg_verified: { icon: "lock", tip: "由机器人记录，对方给机器人发消息时自动更新", desc: "对方点开始时由机器人记录的用户名，之后随对方的消息更新", faq: "tgsrc" },
     add_contact: { icon: "plus", tip: "添加联系人", desc: "添加联系人，随后生成邀请链接" },
     add_blocked: { icon: "plus", tip: "先连接 Telegram", desc: "连接 Telegram 后才能添加联系人" },
     period_bar: { icon: "gauge", tip: "周期用量", desc: "本周期已用占套餐流量，未设置套餐时按各卡限额之和计算，颜色由绿到黄到红，竖线是提醒阈值；悬停看数值和周期日期", faq: "stats" },
@@ -422,7 +421,7 @@ Object.assign(window.I, {
   "host.last": "最近采集 {n}",
   "host.clients": "已配对插件 {n} 个",
   "tip.hosted": "托管中",
-  "tip.verified": "已验证，不可改",
+  "tip.verified": "由机器人记录，对方给机器人发消息时自动更新",
   "tip.delmain": "主卡联系人，先给主卡换联系人",
   "tip.scanCards": "扫描卡片"
 });

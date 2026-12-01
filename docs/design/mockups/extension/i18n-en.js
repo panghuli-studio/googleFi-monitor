@@ -38,7 +38,6 @@ Object.assign(window.I_EN, {
   "contacts.invite.tip": "Click to send an invite",
   "contacts.editTg": "Edit Telegram username",
   "contacts.tgBad": "5–32 letters, digits or underscores",
-  "contacts.manual": "Entered by hand, not verified",
   "card.alerts": "Alerts",
   "card.alerts.on": "Alerts on",
   "card.alerts.off": "Alerts off",
@@ -268,7 +267,7 @@ Object.assign(window.I_EN, {
   "host.last": "Last collected {n}",
   "host.clients": "{n} paired extensions", "host.clients.one": "{n} paired extension",
   "tip.hosted": "Hosted",
-  "tip.verified": "Verified, can't be changed",
+  "tip.verified": "Recorded by the bot; updates when they message it",
   "tip.delmain": "Main SIM's contact. Give the main SIM another contact first",
   "tip.scanCards": "Scan SIMs"
 });
@@ -315,7 +314,7 @@ Object.assign(window.TIPS_EN, {
   rename: ["Rename", "Change the account name and plan data"],
   edit_nick: ["Edit name", "Only the name can be changed"],
   edit_tg: ["Edit username", "Enter a Telegram username by hand"],
-  tg_verified: ["Verified, can't be changed", "Username recorded by the bot when they tapped Start"],
+  tg_verified: ["Recorded by the bot; updates when they message it", "Username the bot recorded when they tapped Start, kept current from their messages"],
   add_contact: ["Add contact", "Add a contact, then create an invite link"],
   add_blocked: ["Connect Telegram first", "Connect Telegram before adding contacts"],
   period_bar: ["Cycle usage", "Data used this cycle against plan data (or the sum of SIM limits if no plan is set). Green to amber to red; the tick is the alert level. Hover for numbers and dates"],
