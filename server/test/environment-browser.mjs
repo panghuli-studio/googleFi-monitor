@@ -1,12 +1,10 @@
-/* global chrome, indexedDB, console, fetch */
+/* global chrome, console, fetch */
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { URL } from "node:url";
 import { chromium } from "playwright";
-import { openPortableDb } from "../../extension/src/database.ts";
-import { registerAccount } from "../src/store.ts";
 
 const profile = await mkdtemp(join(tmpdir(), "fi-two-environments-"));
 const paths = [resolve("extension/dist/chrome-mv3"), resolve("extension/dist/production/chrome-mv3")];
@@ -23,21 +21,13 @@ try {
     await page.goto(`chrome-extension://${id}/options.html`);
     const response = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
     assert.equal(response.data.environment.environment, metadata.environment);
-    const db = await openPortableDb();
-    registerAccount(db, metadata.environment === "test" ? "100000000001" : "200000000001", 0);
-    db.prepare("UPDATE accounts SET name = ?").run(metadata.environment === "test" ? "测试账号" : "生产账号");
-    const bytes = Array.from(db.export()); db.close();
-    await worker.evaluate(async ({ bytes, environment }) => {
-      await new Promise((resolve, reject) => {
-        const request = indexedDB.open("keyval-store");
-        request.onsuccess = () => {
-          const tx = request.result.transaction("keyval", "readwrite");
-          tx.objectStore("keyval").put(new Uint8Array(bytes), `monitor-database:${environment}`);
-          tx.oncomplete = () => { request.result.close(); resolve(); };
-          tx.onerror = () => reject(tx.error);
-        };
-      });
-    }, { bytes, environment: metadata.environment });
+    // Seed through the worker's own API: it keeps the database in memory and persists that copy after every
+    // request, so bytes written to IndexedDB behind its back are overwritten by the next write (#193).
+    const request = (path, method, body) => page.evaluate((message) => chrome.runtime.sendMessage({ type: "monitor:request", ...message }), { path, method, body });
+    const accountId = metadata.environment === "test" ? "100000000001" : "200000000001";
+    const { data: { version } } = await request("/api/config/export");
+    assert.equal((await request("/api/scan/apply", "POST", { baseVersion: version, accountId, cards: [] })).status, 200);
+    assert.equal((await request(`/api/accounts/${accountId}`, "PUT", { name: metadata.environment === "test" ? "测试账号" : "生产账号" })).status, 200);
     const seeded = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
     assert.deepEqual(seeded.data.accounts.map((a) => a.name), [metadata.environment === "test" ? "测试账号" : "生产账号"], `the running ${metadata.environment} worker serves the seeded account`);
   }
