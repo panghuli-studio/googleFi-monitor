@@ -15,7 +15,7 @@ import { configuredDb } from "./helpers.ts";
 
 const dataDir = await mkdtemp(join(tmpdir(), "fi-contacts-"));
 const db = configuredDb();
-const service = new Service({ db, dataDir, sender: { async send() { assert.fail("测试不应真实发送 Telegram"); } } });
+const service = new Service({ db, dataDir, sender: { async send() { assert.fail("test must not send real Telegram messages"); } } });
 let state = buildState(service);
 state.telegram = { ...state.telegram, configured: true, botUsername: "fixture_bot" };
 const contact = (key, name, extra = {}) => ({ key, name, isMain: false, cardIds: [], connected: false, connectedAt: null, invitePending: false, inviteExpiresAt: null, telegramUsername: null, telegramSource: null, ...extra });
@@ -90,86 +90,86 @@ const geometry = async (label) => {
   const edit = await rows.last().getByRole("button", { name: /^编辑 / }).boundingBox();
   const head = await page.getByRole("columnheader", { name: "操作" }).locator("svg").boundingBox();
   const numbers = { addX: center(add).x, deleteX: center(ops).x, addY: add.y, lastRowBottom: lastRow.y + lastRow.height, headX: center(head).x, groupCenterX: (edit.x + ops.x + ops.width) / 2 };
-  assert.ok(add.y >= numbers.lastRowBottom - 1, `${label}：+ 在最后一行下方`);
-  assert.ok(Math.abs(numbers.addX - numbers.deleteX) <= 1, `${label}：+ 与删除图标同轴 ${JSON.stringify(numbers)}`);
-  assert.ok(Math.abs(numbers.headX - numbers.groupCenterX) <= 1.5, `${label}：表头扳手居中于 [编辑][删除] ${JSON.stringify(numbers)}`);
+  assert.ok(add.y >= numbers.lastRowBottom - 1, `${label}: + sits below the last row`);
+  assert.ok(Math.abs(numbers.addX - numbers.deleteX) <= 1, `${label}: + aligns with the delete icon ${JSON.stringify(numbers)}`);
+  assert.ok(Math.abs(numbers.headX - numbers.groupCenterX) <= 1.5, `${label}: header wrench is centered over [edit][delete] ${JSON.stringify(numbers)}`);
   console.log(label, JSON.stringify(Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, Math.round(v * 10) / 10]))));
 };
 
 try {
   await openContacts();
-  assert.equal(await panel().getByRole("heading").count(), 0, "卡片内没有重复的「联系人」标题");
+  assert.equal(await panel().getByRole("heading").count(), 0, "no duplicate contacts heading inside the card");
   const header = await page.getByRole("columnheader").allTextContents();
-  assert.equal(header.join(""), "昵称Telegram", "表头只有昵称、Telegram 两列有文字");
+  assert.equal(header.join(""), "昵称Telegram", "only the nickname and Telegram headers have text");
   await page.getByRole("columnheader", { name: "负责的卡" }).waitFor();
-  assert.equal(await page.getByRole("columnheader", { name: "操作" }).locator("svg.lucide-wrench").count(), 1, "操作列表头是扳手");
+  assert.equal(await page.getByRole("columnheader", { name: "操作" }).locator("svg.lucide-wrench").count(), 1, "actions column header is a wrench");
 
   const rows = state.contacts.length;
   assert.equal(await panel().getByRole("row").count(), rows + 1);
   for (const c of state.contacts) {
     const row = rowOf(c.name);
-    assert.equal(await row.getByRole("button", { name: `编辑 ${c.name}`, exact: true }).count(), 1, `${c.name} 只有一个编辑入口`);
-    assert.equal(await row.locator("svg.lucide-pencil").count(), 1, `${c.name} 整行只有一支铅笔`);
-    assert.equal(await row.getByRole("cell").first().getByRole("button").count(), 0, "昵称格没有按钮");
-    assert.equal(await row.getByRole("cell").nth(1).locator("svg.lucide-pencil").count(), 0, "Telegram 格没有铅笔");
+    assert.equal(await row.getByRole("button", { name: `编辑 ${c.name}`, exact: true }).count(), 1, `${c.name} has a single edit entry`);
+    assert.equal(await row.locator("svg.lucide-pencil").count(), 1, `${c.name} row has a single pencil`);
+    assert.equal(await row.getByRole("cell").first().getByRole("button").count(), 0, "nickname cell has no button");
+    assert.equal(await row.getByRole("cell").nth(1).locator("svg.lucide-pencil").count(), 0, "Telegram cell has no pencil");
   }
-  await geometry("1280 +与操作列");
+  await geometry("1280 + and actions column");
 
   const colors = { ok: await cssColor("var(--ok)"), fg: await cssColor("var(--foreground)") };
   const sendBtn = (name) => rowOf(name).getByRole("button", { name: /发测试消息给/ });
-  assert.equal(await colorOf(sendBtn("已验证")), colors.ok, "已接通且已验证为绿色");
+  assert.equal(await colorOf(sendBtn("已验证")), colors.ok, "connected and verified is green");
   assert.equal(await colorOf(sendBtn("管理员")), colors.ok);
-  assert.notEqual(await colorOf(sendBtn("已接通卡名")), colors.ok, "来自卡名的用户名不是绿色");
-  assert.equal(await colorOf(rowOf("手填联系人").getByRole("button", { name: /邀请 手填联系人$/ })), colors.fg, "手填用户名是普通文字色");
+  assert.notEqual(await colorOf(sendBtn("已接通卡名")), colors.ok, "username from the card name is not green");
+  assert.equal(await colorOf(rowOf("手填联系人").getByRole("button", { name: /邀请 手填联系人$/ })), colors.fg, "manually entered username uses the normal text color");
   assert.equal(await colorOf(sendBtn("无用户名")).catch(() => colors.ok), colors.ok);
 
-  // 昵称格点击不触发任何东西
+  // Clicking the nickname cell does nothing.
   const before = requests.length;
   await rowOf("手填联系人").getByRole("cell").first().click();
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(requests.length, before);
 
-  // 沙漏保留
+  // The hourglass stays.
   await rowOf("手填联系人").getByRole("img", { name: "等待对方点开始" }).waitFor();
 
-  // 主卡行：删除是置灰图标，点击不删除，悬停与聚焦都有提示
+  // Main SIM row: delete is a dimmed icon, clicking does not delete, hover and focus both show a tip.
   const mainDelete = rowOf("管理员").getByRole("button", { name: /^删除 管理员/ });
   assert.equal(await mainDelete.getAttribute("aria-disabled"), "true");
-  assert.equal(await mainDelete.getAttribute("disabled"), null, "aria-disabled 不是 disabled，仍可聚焦");
-  assert.ok(Number(await mainDelete.evaluate((el) => getComputedStyle(el).opacity)) < 1, "置灰");
+  assert.equal(await mainDelete.getAttribute("disabled"), null, "aria-disabled, not disabled, so it stays focusable");
+  assert.ok(Number(await mainDelete.evaluate((el) => getComputedStyle(el).opacity)) < 1, "dimmed");
   await mainDelete.click({ force: true });
-  assert.equal(requests.filter((r) => r.method === "DELETE").length, 0, "主卡联系人点删除不发请求");
+  assert.equal(requests.filter((r) => r.method === "DELETE").length, 0, "deleting the main SIM contact sends no request");
   await tipOf(mainDelete, "主卡联系人，先给主卡换联系人");
   await rowOf("管理员").getByRole("button", { name: "编辑 管理员", exact: true }).focus();
   await page.keyboard.press("Tab");
   await page.getByText("主卡联系人，先给主卡换联系人", { exact: true }).first().waitFor({ state: "visible" });
   await page.keyboard.press("Escape");
   await page.screenshot({ path: join(output, "contacts-light-1280.png"), fullPage: true });
-  await axe("联系人页 1280");
+  await axe("contacts page 1280");
 
-  // 编辑弹窗：手填的可改；去掉 @ 和空格并小写；校验错误一行
+  // Edit dialog: manual usernames are editable; @ and spaces are stripped and lowercased; one-line validation error.
   await rowOf("手填联系人").getByRole("button", { name: "编辑 手填联系人", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog.getByRole("heading", { name: "编辑 手填联系人" }).waitFor();
-  assert.equal(await dialog.getByRole("textbox").count(), 2, "弹窗两个输入：昵称、Telegram");
+  assert.equal(await dialog.getByRole("textbox").count(), 2, "dialog has two inputs: nickname and Telegram");
   const tg = dialog.getByRole("textbox", { name: "Telegram", exact: true });
   assert.equal(await tg.inputValue(), "manual_user");
   assert.equal(await tg.getAttribute("readonly"), null);
   await tg.fill("@ Ab Cd");
-  assert.equal(await tg.inputValue(), "abcd", "去掉 @ 与空格并小写");
+  assert.equal(await tg.inputValue(), "abcd", "@ and spaces stripped, lowercased");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
-  assert.equal(await dialog.getByRole("alert").count(), 1, "校验错误只有一行");
+  assert.equal(await dialog.getByRole("alert").count(), 1, "validation error is a single line");
   assert.equal(await dialog.getByRole("alert").textContent(), "5–32 位字母、数字或下划线");
   await page.screenshot({ path: join(output, "contacts-edit-error-1280.png") });
   assert.equal(await tg.getAttribute("aria-invalid"), "true");
-  assert.equal(requests.filter((r) => r.method === "PUT").length, 0, "无效时不发请求");
+  assert.equal(requests.filter((r) => r.method === "PUT").length, 0, "no request when invalid");
   await tg.fill("12345678");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
-  assert.equal(await dialog.getByRole("alert").count(), 1, "全数字不是用户名");
+  assert.equal(await dialog.getByRole("alert").count(), 1, "all digits is not a username");
   await tg.fill("");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1), { method: "PUT", path: "/api/contacts/c1", body: { name: "手填联系人", telegramUsername: "" } }, "清空发空串");
+  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1), { method: "PUT", path: "/api/contacts/c1", body: { name: "手填联系人", telegramUsername: "" } }, "clearing sends an empty string");
   await rowOf("手填联系人").getByRole("button", { name: /邀请 手填联系人$/ }).getByText("—", { exact: true }).waitFor();
 
   await rowOf("无用户名").getByRole("button", { name: "编辑 无用户名", exact: true }).click();
@@ -184,46 +184,46 @@ try {
   await page.getByText("点击发送邀请（手动填写，未验证）", { exact: true }).first().waitFor({ state: "visible" });
   await page.mouse.move(0, 0);
 
-  // 服务端拒绝时对话框保持打开
+  // The dialog stays open when the server rejects the change.
   await rowOf("新昵称").getByRole("button", { name: "编辑 新昵称", exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Telegram", exact: true }).fill("taken_name");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await page.getByText("该用户名已属于另一个联系人", { exact: true }).waitFor();
-  assert.equal(await dialog.count(), 1, "被拒后弹窗仍在");
+  assert.equal(await dialog.count(), 1, "dialog stays after rejection");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
 
-  // 只改昵称不带 telegramUsername；已验证只读带小锁
+  // Renaming only omits telegramUsername; a verified username is read-only with a lock.
   await rowOf("已验证").getByRole("button", { name: "编辑 已验证", exact: true }).click();
   dialog = page.getByRole("dialog");
   const lockedTg = dialog.getByRole("textbox", { name: "Telegram", exact: true });
   assert.equal(await lockedTg.inputValue(), "verified_user");
-  assert.equal(await lockedTg.getAttribute("readonly"), "", "已验证只读");
-  assert.equal(await dialog.locator("svg.lucide-lock").count(), 1, "带小锁");
+  assert.equal(await lockedTg.getAttribute("readonly"), "", "verified is read-only");
+  assert.equal(await dialog.locator("svg.lucide-lock").count(), 1, "shows a lock");
   await page.screenshot({ path: join(output, "contacts-edit-verified-1280.png") });
   await dialog.getByRole("img", { name: "已由 Telegram 验证" }).hover();
   await page.getByText("已由 Telegram 验证", { exact: true }).last().waitFor({ state: "visible" });
   await dialog.getByRole("textbox", { name: "昵称", exact: true }).fill("已验证改名");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1).body, { name: "已验证改名" }, "已验证不发 telegramUsername");
+  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1).body, { name: "已验证改名" }, "verified does not send telegramUsername");
   await rowOf("已验证改名").waitFor();
 
-  // 主联系人可编辑
+  // The main contact is editable.
   await rowOf("管理员").getByRole("button", { name: "编辑 管理员", exact: true }).click();
   assert.equal(await page.getByRole("dialog").getByRole("heading", { name: "编辑 管理员" }).count(), 1);
   await page.keyboard.press("Escape");
 
-  // 普通联系人可删除
+  // A regular contact can be deleted.
   await rowOf("无用户名").count();
   await rowOf("已接通卡名").getByRole("button", { name: "删除 已接通卡名", exact: true }).click();
   await rowOf("已接通卡名").waitFor({ state: "detached" });
   assert.deepEqual(requests.filter((r) => r.method === "DELETE").map((r) => r.path), ["/api/contacts/c2"]);
 
-  // 负责的卡：单账号无色点；两个账号用色点
+  // Assigned cards: no color dot with one account; color dots with two.
   const cardBtn = rowOf("管理员").getByRole("button", { name: /^查看 / });
-  assert.equal(await cardBtn.locator("[title]").count(), 0, "单账号不显示色点");
+  assert.equal(await cardBtn.locator("[title]").count(), 0, "no color dot with a single account");
   state = structuredClone(state);
   state.accounts.push(secondAccount);
   state.cards.find((c) => c.id === dataCards[1].id).accountId = secondAccount.id;
@@ -231,37 +231,37 @@ try {
   const dot = rowOf("手填联系人").getByRole("button", { name: /^查看 / }).locator("span[title]");
   await dot.waitFor();
   assert.equal(await dot.getAttribute("title"), "第二账号");
-  assert.equal(await dot.evaluate((el) => getComputedStyle(el).color), await cssColor("var(--acct-2)"), "色点与概览账号色点（--acct-N）一致");
+  assert.equal(await dot.evaluate((el) => getComputedStyle(el).color), await cssColor("var(--acct-2)"), "color dot matches the overview account dot (--acct-N)");
   const linkBtn = rowOf("手填联系人").getByRole("button", { name: /^查看 / });
-  assert.equal(await colorOf(linkBtn), await cssColor("var(--muted-foreground)"), "负责的卡次要文字色");
+  assert.equal(await colorOf(linkBtn), await cssColor("var(--muted-foreground)"), "assigned cards use the secondary text color");
   assert.equal(await linkBtn.evaluate((el) => getComputedStyle(el).textDecorationLine), "none");
   await linkBtn.hover();
-  assert.equal(await linkBtn.evaluate((el) => getComputedStyle(el).textDecorationLine), "underline", "悬停才出现下划线");
+  assert.equal(await linkBtn.evaluate((el) => getComputedStyle(el).textDecorationLine), "underline", "underline appears on hover");
   await page.mouse.move(0, 0);
 
-  // 深色主题
+  // Dark theme
   await page.emulateMedia({ colorScheme: "dark" });
   await page.screenshot({ path: join(output, "contacts-dark-1280.png"), fullPage: true });
-  await axe("联系人页 1280 深色");
+  await axe("contacts page 1280 dark");
   await page.emulateMedia({ colorScheme: "light" });
 
-  // 窄屏
+  // Narrow screen
   await page.setViewportSize({ width: 375, height: 812 });
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "contacts-light-375.png"), fullPage: true });
-  await geometry("375 +与操作列");
+  await geometry("375 + and actions column");
   await rowOf("手填联系人").getByRole("button", { name: "编辑 手填联系人", exact: true }).click();
   await page.getByRole("dialog").waitFor();
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "contacts-edit-375.png") });
-  await axe("编辑弹窗 375");
+  await axe("edit dialog 375");
   await page.keyboard.press("Escape");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.screenshot({ path: join(output, "contacts-dark-375.png"), fullPage: true });
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // 未连接 Telegram：+ 置灰，提示先连接
+  // Telegram not connected: + is dimmed and the tip asks to connect first.
   state = structuredClone(state);
   state.contacts.find((c) => c.isMain).connected = false;
   await openContacts();
@@ -269,25 +269,25 @@ try {
   assert.equal(await add.getAttribute("aria-disabled"), "true");
   const reqs = requests.length;
   await add.click({ force: true });
-  assert.equal(await page.getByRole("dialog").count(), 0, "置灰时点击不打开弹窗");
+  assert.equal(await page.getByRole("dialog").count(), 0, "clicking while dimmed opens no dialog");
   assert.equal(requests.length, reqs);
   await tipOf(add, "先连接 Telegram");
   await page.screenshot({ path: join(output, "contacts-blocked-1280.png"), fullPage: true });
-  await axe("未连接 Telegram");
+  await axe("Telegram not connected");
 
-  // 空态：只剩添加行与空态图标
+  // Empty state: only the add row and the empty-state icon remain.
   state = structuredClone(state);
   state.contacts = [];
   await page.goto(origin);
   await page.getByRole("tab", { name: "联系人", exact: true }).click();
   await panel().getByRole("img", { name: "还没有联系人" }).waitFor();
-  assert.equal(await panel().getByRole("row").count(), 1, "空态只有表头一行");
+  assert.equal(await panel().getByRole("row").count(), 1, "empty state has only the header row");
   assert.equal(await panel().getByRole("button", { name: "添加联系人", exact: true }).count(), 1);
-  assert.equal(await panel().getByText("还没有联系人").count(), 0, "空态没有文字");
+  assert.equal(await panel().getByText("还没有联系人").count(), 0, "empty state has no text");
   await page.screenshot({ path: join(output, "contacts-empty-1280.png"), fullPage: true });
-  await axe("联系人空态");
+  await axe("contacts empty state");
 
-  // 添加联系人可用
+  // Adding a contact works.
   state = structuredClone(state);
   state.contacts = [contact("admin", "管理员", { isMain: true, connected: true, connectedAt: 1, telegramUsername: "owner_main", telegramSource: "verified" })];
   await openContacts();
@@ -297,8 +297,8 @@ try {
   await dialog.getByRole("button", { name: "添加并生成邀请链接" }).click();
   await page.getByRole("dialog").getByRole("heading", { name: "邀请 小明" }).waitFor();
   assert.deepEqual(requests.filter((r) => r.method === "POST").at(-1).body, { name: "小明", cardIds: [] });
-  await axe("邀请弹窗");
-  console.log("联系人页验证通过：无重复标题、+ 在表尾行末与操作列同轴、每行一个编辑入口、编辑弹窗与校验、已验证只读、主卡删除置灰、卡色点、375px 与无障碍。");
+  await axe("invite dialog");
+  console.log("Contacts page passed: no duplicate heading, + at the table end aligned with the actions column, one edit entry per row, edit dialog and validation, verified read-only, main SIM delete dimmed, card color dots, 375px and accessibility.");
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

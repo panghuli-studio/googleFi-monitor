@@ -80,7 +80,7 @@ try {
         return Response.json({ botUsername: "sample_bot", lastSyncedAt: Math.floor(Date.now() / 1000), contacts: contacts.map((c, i) => ({ key: c.key, chatId: c.key === "c9" ? null : String(1001 + i), connectedAt: c.key === "c9" ? null : 1, invitePending: false, inviteExpiresAt: null })) });
       }
       if (url.origin === "https://monitor.example.ts.net" && url.pathname === "/relay/messages") return Response.json({ status: "queued" });
-      throw new Error("测试禁止访问真实 Google Fi 或 Telegram");
+      throw new Error("test must not reach real Google Fi or Telegram");
     };
   });
   const page = await context.newPage();
@@ -122,21 +122,21 @@ try {
   assert.equal(await page.getByRole("button", { name: "什么是托管？", exact: true }).getAttribute("aria-expanded"), "true");
   assert.match(await page.getByText(/在插件里填服务器地址/).textContent(), /本机停止采集.*离线时保留缓存/);
   const navBox = await page.getByRole("tab", { name: "常见问题", exact: true }).boundingBox();
-  assert.equal(navBox.width, 208, "常见问题为完整文字导航");
+  assert.equal(navBox.width, 208, "FAQ nav item shows its full text");
   assert.equal(navBox.height, 44);
   const rows = await page.locator("[data-tip-id]").count();
-  assert.ok(rows >= 40, `图标说明只有 ${rows} 条`);
+  assert.ok(rows >= 40, `only ${rows} icon legend rows`);
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 900 });
     for (const theme of ["light", "dark"]) {
       await page.evaluate((theme) => { document.documentElement.classList.toggle("dark", theme === "dark"); document.documentElement.style.colorScheme = theme; }, theme);
       await page.evaluate(() => scrollTo(0, 0));
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width} ${theme} 页面溢出`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width} ${theme} page overflows`);
       await page.screenshot({ path: join(output, `faq-${width}-${theme}.png`), fullPage: false });
     }
   }
   assert.deepEqual(errors, []);
-  console.log(`FAQ：焦点提示、Esc 关闭、鼠标与触屏提示内跳转、深链接、键盘折叠和 ${rows} 条图标说明通过；375/1280 深浅主题无横向溢出`);
+  console.log(`FAQ: focus tooltip, Esc close, mouse and touch links inside tooltips, deep links, keyboard collapse and ${rows} icon legend rows passed; no horizontal overflow at 375/1280 in light and dark`);
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

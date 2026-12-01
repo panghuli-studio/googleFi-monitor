@@ -66,7 +66,7 @@ assert.equal((await svc.collectNow()).ok, true);
 const readyConfig = loadConfig(db);
 for (const card of readyConfig.cards) card.contact ??= "c2";
 saveConfig(db, readyConfig, currentVersion(db));
-// 提醒记录页只该显示这几类；kind 为 threshold 的是旧版遗留类型，必须被过滤掉。
+// The events page shows only these kinds; kind "threshold" is a legacy type and must be filtered out.
 for (const [age, kind, title, detail] of [
   [60, "notify_blocked", "提醒发不出去", "Data SIM C：联系人未知"],
   [120, "incident_recover", "已恢复：Google 登录失效", "账户页已能正常读取。"],
@@ -103,23 +103,23 @@ db.close();
   const pairingPage = await context.newPage();
   await pairingPage.goto(`chrome-extension://${id}/options.html#accounts`);
   await pairingPage.getByRole("button", { name: "添加 Fi 账号", exact: true }).waitFor();
-  assert.equal(await pairingPage.getByRole("tab", { name: /^账号管理/ }).count(), 0, "不再有账号管理标签");
-  assert.equal(await pairingPage.getByRole("tab", { name: "概览", exact: true }).getAttribute("aria-selected"), "true", "旧链接 #accounts 落到概览");
+  assert.equal(await pairingPage.getByRole("tab", { name: /^账号管理/ }).count(), 0, "no account management tab any more");
+  assert.equal(await pairingPage.getByRole("tab", { name: "概览", exact: true }).getAttribute("aria-selected"), "true", "old #accounts link lands on the overview");
   await pairingPage.getByRole("table").getByText("Data SIM A", { exact: true }).waitFor();
-  assert.equal(await pairingPage.getByRole("heading", { name: "开始使用", exact: true }).count(), 0, "未配对时仍显示账号卡片列表");
-  assert.equal(await pairingPage.getByRole("dialog").count(), 0, "配置引导不自动弹出");
+  assert.equal(await pairingPage.getByRole("heading", { name: "开始使用", exact: true }).count(), 0, "account card list still shows before pairing");
+  assert.equal(await pairingPage.getByRole("dialog").count(), 0, "setup guide does not open by itself");
   await pairingPage.screenshot({ path: join(output, "accounts-before-pairing.png"), fullPage: true });
   await pairingPage.getByRole("switch", { name: "通知", exact: true }).click();
   const telegramDialog = pairingPage.getByRole("dialog");
   await telegramDialog.getByRole("heading", { name: "开启通知", exact: true }).waitFor();
-  assert.equal(await telegramDialog.getByRole("radio").count(), 0, "没有官方机器人可选");
+  assert.equal(await telegramDialog.getByRole("radio").count(), 0, "no official bot option");
   await telegramDialog.getByLabel("机器人 token", { exact: true }).fill("123456:sample-token");
   assert.equal(await telegramDialog.getByLabel("网页版地址", { exact: true }).count(), 0);
   assert.equal(await telegramDialog.getByLabel("配对码", { exact: true }).count(), 0);
   await pairingPage.setViewportSize({ width: 375, height: 812 });
   await pairingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await pairingPage.screenshot({ path: join(output, "notification-375.png") });
-  await runAxe(pairingPage, "通知选择表单无障碍检查");
+  await runAxe(pairingPage, "notification form accessibility check");
   await pairingPage.close();
   await fi.close();
   } finally {
@@ -128,7 +128,7 @@ db.close();
   }
 }
 {
-  // 状态正常的账号只在到期时读取，把后台时钟拨过一个采集周期，登录过期才会被读到。
+  // Healthy accounts are read only when due; advance the background clock past one collection interval so the expired login gets read.
   const expiredProfile = await mkdtemp(join(tmpdir(), "googlefi-expired-session-test-"));
   const context = await launch(expiredProfile);
   try {
@@ -242,9 +242,9 @@ try {
   assert.equal(state.data.cards.find((card) => card.id === "data_a").usageGb, 3.4);
   await options.getByRole("heading", { name: /Fi 账号 2/ }).waitFor();
   await options.getByRole("button", { name: "添加 Fi 账号" }).waitFor();
-  assert.equal(await options.getByRole("tab", { name: /^账号管理/ }).count(), 0, "不再有账号管理标签");
+  assert.equal(await options.getByRole("tab", { name: /^账号管理/ }).count(), 0, "no account management tab any more");
   const groups = await options.getByRole("tabpanel", { name: "概览", exact: true }).locator("section").filter({ has: options.getByRole("button", { name: /^重命名 / }) }).all();
-  assert.ok(groups.length >= 2, "多账号场景每个账号一个分组");
+  assert.ok(groups.length >= 2, "one group per account with multiple accounts");
   for (const group of groups) {
     await group.getByRole("button", { name: /^重命名 / }).waitFor();
     await group.getByRole("button", { name: /^(已登录|登录已失效)/ }).waitFor();
@@ -274,7 +274,7 @@ try {
     const periodState = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
     const tip = options.locator("[data-slot=tooltip-content][data-open]");
     const bars = options.getByTestId("period-bar");
-    assert.equal(await bars.count(), periodState.accounts.filter((a) => a.cycle).length, "每个有账期的账号一条周期用量进度条");
+    assert.equal(await bars.count(), periodState.accounts.filter((a) => a.cycle).length, "one period usage bar per account with a billing period");
     for (const [i, account] of periodState.accounts.entries()) {
       const cards = periodState.cards.filter((c) => c.accountId === account.id);
       const cents = cards.reduce((sum, c) => sum + Math.round((c.usageGb ?? 0) * 100), 0);
@@ -289,9 +289,9 @@ try {
       await bar.hover();
       await tip.filter({ hasText: `${used} / ${limit} GB（${pct}%）` }).waitFor();
       const lines = (await tip.innerText()).split("\n").map((t) => t.trim()).filter(Boolean);
-      assert.equal(lines[0], `${used} / ${limit} GB（${pct}%）`, "tooltip 第一行：用量 / 限额（百分比）");
-      assert.match(lines.slice(1).join(" "), new RegExp(`^\\d{1,2}/\\d{1,2}–\\d{1,2}/\\d{1,2} · ${left} 天$`), "tooltip 第二行：日期范围 · 剩余天数");
-      assert.equal(await tip.locator("svg.lucide-calendar-days").count() + await tip.locator("svg.lucide-hourglass").count(), 2, "日历与沙漏图标");
+      assert.equal(lines[0], `${used} / ${limit} GB（${pct}%）`, "tooltip first line: used / limit (percent)");
+      assert.match(lines.slice(1).join(" "), new RegExp(`^\\d{1,2}/\\d{1,2}–\\d{1,2}/\\d{1,2} · ${left} 天$`), "tooltip second line: date range · days left");
+      assert.equal(await tip.locator("svg.lucide-calendar-days").count() + await tip.locator("svg.lucide-hourglass").count(), 2, "calendar and hourglass icons");
       await options.mouse.move(0, 0);
       await tip.waitFor({ state: "hidden" });
       await groups[i].getByRole("button", { name: /^重命名 / }).focus();
@@ -304,19 +304,19 @@ try {
       await options.keyboard.press("Escape");
       await tip.waitFor({ state: "hidden" });
       const box = await bar.boundingBox();
-      console.log(`周期用量进度条（1280）账号 ${i + 1}：${Math.round(box.width)}x${Math.round(box.height)}，${used} / ${limit} GB，${pct}%，剩余 ${left} 天`);
-      assert.ok(box.width >= 160 && box.width <= 240, `进度条宽度 160–240px：${box.width}`);
+      console.log(`Period usage bar (1280) account ${i + 1}: ${Math.round(box.width)}x${Math.round(box.height)}, ${used} / ${limit} GB, ${pct}%, ${left} days left`);
+      assert.ok(box.width >= 160 && box.width <= 240, `bar width 160–240px: ${box.width}`);
     }
     const groupsNow = await options.getByRole("tabpanel", { name: "概览", exact: true }).locator("section").filter({ has: options.getByRole("button", { name: /^重命名 / }) }).all();
-    assert.equal(await groupsNow[0].getByText(/本账期|还剩/).count(), 0, "头部不再有账期与剩余天数文字");
+    assert.equal(await groupsNow[0].getByText(/本账期|还剩/).count(), 0, "header no longer has billing period or days-left text");
     const header = await groupsNow[0].evaluate((el) => {
       const r = (node) => { const b = node.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
       return { name: r(el.querySelector("h2")), bar: r(el.querySelector("[data-testid=period-bar]")), login: r(el.querySelector("button[aria-label^='已登录'],button[aria-label^='登录已失效']")) };
     });
-    assert.ok(Math.abs((header.name.y + header.name.h / 2) - (header.bar.y + header.bar.h / 2)) < 12, `1280px 进度条与账号名同一行：${JSON.stringify(header)}`);
-    assert.ok(header.bar.x + header.bar.w <= header.login.x, "1280px 进度条在图标按钮左边");
+    assert.ok(Math.abs((header.name.y + header.name.h / 2) - (header.bar.y + header.bar.h / 2)) < 12, `1280px bar shares a line with the account name: ${JSON.stringify(header)}`);
+    assert.ok(header.bar.x + header.bar.w <= header.login.x, "1280px bar is left of the icon buttons");
     const columns = await options.locator("table").evaluateAll((tables) => tables.map((t) => [...t.querySelectorAll("th")].map((th) => Math.round(th.getBoundingClientRect().x))));
-    assert.deepEqual(columns[1], columns[0], `多个账号的卡表列上下对齐：${JSON.stringify(columns)}`);
+    assert.deepEqual(columns[1], columns[0], `card table columns align across accounts: ${JSON.stringify(columns)}`);
     await options.setViewportSize({ width: 375, height: 812 });
     await options.waitForFunction(() => getComputedStyle(document.querySelector("tbody tr")).display === "grid");
     await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
@@ -324,11 +324,11 @@ try {
       const r = (node) => { const b = node.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
       return { section: r(el), name: r(el.querySelector("h2")), bar: r(el.querySelector("[data-testid=period-bar]")), login: r(el.querySelector("button[aria-label^='已登录'],button[aria-label^='登录已失效']")), scroll: document.documentElement.scrollWidth };
     });
-    console.log(`周期用量进度条（375）：${JSON.stringify(narrow)}`);
-    assert.ok(narrow.bar.y >= narrow.name.y + narrow.name.h, "375px 进度条独占头部第二行");
-    assert.ok(narrow.login.y >= narrow.bar.y + narrow.bar.h - 1, "375px 图标按钮在进度条下一行");
-    assert.ok(narrow.bar.w >= narrow.section.w - 48 - 2, `375px 进度条占满宽度：${narrow.bar.w} vs ${narrow.section.w - 48}`);
-    assert.ok(narrow.scroll <= 375, "375px 无横向溢出");
+    console.log(`Period usage bar (375): ${JSON.stringify(narrow)}`);
+    assert.ok(narrow.bar.y >= narrow.name.y + narrow.name.h, "375px bar takes the second header line alone");
+    assert.ok(narrow.login.y >= narrow.bar.y + narrow.bar.h - 1, "375px icon buttons sit on the line below the bar");
+    assert.ok(narrow.bar.w >= narrow.section.w - 48 - 2, `375px bar fills the width: ${narrow.bar.w} vs ${narrow.section.w - 48}`);
+    assert.ok(narrow.scroll <= 375, "375px has no horizontal overflow");
     await options.screenshot({ path: join(output, "period-bar-375.png"), fullPage: true });
     const reading = /^\d+\.\d{2} \/ \d+ GB（\d+%）/;
     await bars.nth(0).tap();
@@ -350,9 +350,9 @@ try {
     const alertState = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
     await options.getByTestId("alert-toggle-data_b").click();
     await options.locator("[data-testid=alert-toggle-data_b][aria-pressed=false]").waitFor();
-    assert.equal((await alertState()).cards.find((c) => c.id === "data_b").status, "ok", "关闭告警的卡不再有警示状态");
+    assert.equal((await alertState()).cards.find((c) => c.id === "data_b").status, "ok", "card with alerts off has no warning status");
     await strip.getByText("一切正常").waitFor();
-    assert.equal(await strip.getByText(/Data SIM B/).count(), 0, "关闭告警的卡不进顶部提醒条");
+    assert.equal(await strip.getByText(/Data SIM B/).count(), 0, "card with alerts off stays out of the top alert strip");
     await options.getByTestId("alert-toggle-data_b").click();
     await options.locator("[data-testid=alert-toggle-data_b][aria-pressed=true]").waitFor();
     await strip.getByText(/Data SIM B 已用/).waitFor();
@@ -363,28 +363,28 @@ try {
     const dailyState = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
     const first = dailyState.accounts.find((a) => a.daily.length);
     const firstCards = dailyState.cards.filter((c) => c.accountId === first.id);
-    assert.equal(await options.getByRole("heading", { name: "每日用量（GB）" }).count(), 0, "旧标题已改名");
+    assert.equal(await options.getByRole("heading", { name: "每日用量（GB）" }).count(), 0, "old heading was renamed");
     const chart = options.locator("section").filter({ has: options.getByRole("heading", { name: "用量统计", exact: true }) });
     const frame = chart.getByTestId("daily-chart");
     await frame.waitFor();
     assert.match(await frame.getAttribute("aria-label"), /^用量统计折线图：/);
     assert.equal(await frame.getAttribute("role"), "img");
-    assert.equal(await chart.getByTestId("daily-scope").count(), 0, "标题下的账号名小字已删除");
-    assert.equal(await chart.getByTestId("daily-legend").count(), 0, "没有图例");
-    assert.equal(await chart.locator("button[aria-pressed]").count(), 0, "没有显示/隐藏按钮");
+    assert.equal(await chart.getByTestId("daily-scope").count(), 0, "small account name under the heading is gone");
+    assert.equal(await chart.getByTestId("daily-legend").count(), 0, "no legend");
+    assert.equal(await chart.locator("button[aria-pressed]").count(), 0, "no show/hide buttons");
     const lines = frame.locator("path.recharts-line-curve");
-    assert.equal(await lines.count(), firstCards.length + 1, "每条线一条曲线");
+    assert.equal(await lines.count(), firstCards.length + 1, "one curve per line");
     await frame.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const box = await frame.boundingBox();
-    assert.ok(box.width > 0 && box.height >= 200, `图表容器有尺寸 ${box.width}x${box.height}`);
-    // 在折线上取一个点（屏幕坐标）。
+    assert.ok(box.width > 0 && box.height >= 200, `chart container has a size ${box.width}x${box.height}`);
+    // Pick a point on the line (screen coordinates).
     const pointOn = (color, at) => options.evaluate(([c, f]) => {
       const p = document.querySelector(`[data-testid=daily-chart] path.recharts-line-curve[stroke="var(--color-${c})"]`);
       const m = p.getScreenCTM();
       const q = p.getPointAtLength(p.getTotalLength() * f);
       return { x: q.x * m.a + m.e, y: q.y * m.d + m.f };
     }, [color, at]);
-    // 弹层关闭后滚动锁释放会让页面滚动位置变化，图表可能被推出视口：每次先滚到视口中央、重新取点再移动。
+    // Releasing the scroll lock after a popover closes shifts the page scroll and can push the chart out of view: scroll it to the viewport center and re-pick the point before every move.
     const hoverLine = async (color, name) => {
       for (let attempt = 0; ; attempt++) {
         await frame.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -402,7 +402,7 @@ try {
     const tooltip = options.getByTestId("daily-tooltip");
     const rowOf = (day) => first.daily.find((r) => r.day === day);
 
-    // 悬停合计线：该线加粗、其余变淡；提示第一行是被悬停的线，其后是当天其余各线。
+    // Hovering the total line: it thickens and the others fade; the tooltip's first row is the hovered line, followed by the other lines for that day.
     const restWidth = Number(await lineAttr("total", "stroke-width"));
     const onTotal = await pointOn("total", 0.35);
     await options.mouse.move(onTotal.x, onTotal.y - 8);
@@ -411,29 +411,29 @@ try {
     const row = rowOf(day);
     const dayTotal = firstCards.reduce((sum, c) => sum + (typeof row[c.id] === "number" ? row[c.id] : 0), 0);
     const firstRow = await options.getByTestId("daily-tooltip-first").innerText();
-    assert.ok(firstRow.includes("全部卡合计") && firstRow.includes(`${dayTotal.toFixed(2)} GB`), `提示第一行是被悬停的线：${firstRow}`);
+    assert.ok(firstRow.includes("全部卡合计") && firstRow.includes(`${dayTotal.toFixed(2)} GB`), `tooltip first row is the hovered line: ${firstRow}`);
     const rest = await options.getByTestId("daily-tooltip-row").allInnerTexts();
     for (const c of firstCards) {
       if (typeof row[c.id] !== "number") continue;
-      assert.ok(rest.some((t) => t.includes(c.displayName) && t.includes(`${row[c.id].toFixed(2)} GB`)), `其余行含 ${c.displayName}`);
+      assert.ok(rest.some((t) => t.includes(c.displayName) && t.includes(`${row[c.id].toFixed(2)} GB`)), `other rows include ${c.displayName}`);
     }
     const boldWidth = Number(await lineAttr("total", "stroke-width"));
-    assert.ok(boldWidth > restWidth, `被悬停的线加粗：${restWidth} -> ${boldWidth}`);
-    for (const c of firstCards) assert.equal(await lineAttr(c.id, "stroke-opacity"), "0.22", `${c.displayName} 变淡`);
-    console.log(`图表悬停：线宽 ${restWidth} -> ${boldWidth}，其余线 stroke-opacity 0.22，提示日期 ${day}`);
+    assert.ok(boldWidth > restWidth, `hovered line thickens: ${restWidth} -> ${boldWidth}`);
+    for (const c of firstCards) assert.equal(await lineAttr(c.id, "stroke-opacity"), "0.22", `${c.displayName} fades`);
+    console.log(`Chart hover: line width ${restWidth} -> ${boldWidth}, other lines stroke-opacity 0.22, tooltip date ${day}`);
 
-    // 命中区约 10px：偏离 8px 仍命中，偏离 24px 不命中。
+    // Hit area is about 10px: 8px off still hits, 24px off misses.
     await options.mouse.move(onTotal.x, onTotal.y - 24, { steps: 3 });
     await tooltip.waitFor({ state: "detached" });
     await options.mouse.move(onTotal.x, onTotal.y - 8);
     await tooltip.waitFor();
-    // 悬停某张卡的线：提示第一行换成这张卡。
+    // Hovering a card's line puts that card in the tooltip's first row.
     const target = [...firstCards].sort((a, b) => first.daily.reduce((s, r) => s + (r[b.id] ?? 0), 0) - first.daily.reduce((s, r) => s + (r[a.id] ?? 0), 0))[0];
     await hoverLine(target.id, target.displayName);
     await options.mouse.move(2, 2);
     await tooltip.waitFor({ state: "detached" });
 
-    // 键盘：Shift+Tab 聚焦即出提示；左右键换日期，上下键换折线，Esc 关闭。
+    // Keyboard: focusing with Shift+Tab shows the tooltip; left/right change the day, up/down change the line, Esc closes.
     await frame.focus();
     await options.keyboard.press("Tab");
     await options.keyboard.press("Shift+Tab");
@@ -445,21 +445,21 @@ try {
     await options.getByTestId("daily-tooltip-first").filter({ hasText: firstCards[0].displayName }).waitFor();
     await options.keyboard.press("Escape");
     await tooltip.waitFor({ state: "detached" });
-    assert.ok(await frame.locator("xpath=following::ul[@class and contains(@class,'sr-only')][1]/li").count() > 0, "保留逐日数据列表");
+    assert.ok(await frame.locator("xpath=following::ul[@class and contains(@class,'sr-only')][1]/li").count() > 0, "per-day data list is kept");
 
-    // 两个下拉：账号与卡；选单卡只画这一条线并只提示该卡；切换账号时卡重置为全部卡。
+    // Two selects, account and card: a single card draws and tooltips only that line; switching accounts resets the card to all cards.
     const accountSelect = chart.getByRole("combobox", { name: "账号", exact: true });
     const cardSelect = chart.getByRole("combobox", { name: "卡", exact: true });
-    assert.equal(await accountSelect.isEnabled(), dailyState.accounts.length > 1, "账号下拉在多账号时可用");
+    assert.equal(await accountSelect.isEnabled(), dailyState.accounts.length > 1, "account select is enabled with multiple accounts");
     await cardSelect.click();
     await options.getByRole("option", { name: "全部卡", exact: true }).waitFor();
     const optionNames = await options.getByRole("option").allInnerTexts();
-    assert.deepEqual(optionNames.map((t) => t.trim()), ["全部卡", ...firstCards.map((c) => c.displayName)], "卡下拉：全部卡 + 该账号每张卡");
+    assert.deepEqual(optionNames.map((t) => t.trim()), ["全部卡", ...firstCards.map((c) => c.displayName)], "card select: all cards plus each card of the account");
     await options.getByRole("option", { name: firstCards[1].displayName, exact: true }).click();
     await options.getByRole("listbox").waitFor({ state: "detached" });
     await options.waitForFunction((n) => document.querySelectorAll("[data-testid=daily-chart] path.recharts-line-curve").length === n, 1);
     await hoverLine(firstCards[1].id, firstCards[1].displayName);
-    assert.equal(await options.getByTestId("daily-tooltip-row").count(), 0, "选单卡时提示只显示该卡");
+    assert.equal(await options.getByTestId("daily-tooltip-row").count(), 0, "tooltip shows only the selected card");
     await options.mouse.move(2, 2);
     await tooltip.waitFor({ state: "detached" });
     if (dailyState.accounts.length > 1) {
@@ -475,7 +475,7 @@ try {
       await options.waitForFunction((n) => document.querySelectorAll("[data-testid=daily-chart] path.recharts-line-curve").length === n, firstCards.length + 1);
     }
 
-    // 窄屏：两个下拉在标题下方，图高不小于 200px，X 轴 4 个刻度，Y 轴 3 个。
+    // Narrow screen: both selects below the heading, chart at least 200px tall, 4 X-axis ticks and 3 Y-axis ticks.
     await options.setViewportSize({ width: 375, height: 812 });
     await options.waitForFunction(() => {
       const f = document.querySelector("[data-testid=daily-chart]");
@@ -489,12 +489,12 @@ try {
       const s = document.querySelector("[data-testid=chart-account]").getBoundingClientRect();
       return { height: f.height, headingBottom: h.bottom, selectTop: s.top };
     });
-    assert.ok(narrow.selectTop >= narrow.headingBottom, `窄屏下拉在标题下方：标题底 ${narrow.headingBottom}，下拉顶 ${narrow.selectTop}`);
-    console.log(`图表窄屏 375：图高 ${narrow.height}px，X 轴 4 刻度，Y 轴 3 刻度，下拉顶 ${narrow.selectTop} >= 标题底 ${narrow.headingBottom}`);
+    assert.ok(narrow.selectTop >= narrow.headingBottom, `narrow selects are below the heading: heading bottom ${narrow.headingBottom}, select top ${narrow.selectTop}`);
+    console.log(`Chart narrow 375: height ${narrow.height}px, 4 X ticks, 3 Y ticks, select top ${narrow.selectTop} >= heading bottom ${narrow.headingBottom}`);
     await chart.screenshot({ path: join(output, "daily-375.png") });
     await options.setViewportSize({ width: 1280, height: 800 });
     await options.waitForFunction(() => document.querySelector("[data-testid=daily-chart]").querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick").length > 4, null, { timeout: 5000 });
-    await runAxe(options, "用量统计折线图无障碍检查");
+    await runAxe(options, "usage chart accessibility check");
   }
   await options.getByRole("tab", { name: "联系人", exact: true }).click();
   await options.getByRole("tabpanel", { name: "联系人" }).getByText("联系人 1", { exact: true }).waitFor();
@@ -509,10 +509,10 @@ try {
   }
   {
     const contactsPanel = options.getByRole("tabpanel", { name: "联系人" });
-    assert.equal(await contactsPanel.getByRole("heading").count(), 0, "联系人卡片内没有重复标题");
+    assert.equal(await contactsPanel.getByRole("heading").count(), 0, "no duplicate heading inside the contacts card");
     const rows = contactsPanel.getByRole("row").filter({ has: options.getByRole("button", { name: /^编辑 / }) });
-    assert.equal(await rows.count(), 3, "每个联系人一行");
-    for (let i = 0; i < 3; i++) assert.equal(await rows.nth(i).getByRole("button", { name: /^编辑 / }).count(), 1, "每行一个编辑入口");
+    assert.equal(await rows.count(), 3, "one row per contact");
+    for (let i = 0; i < 3; i++) assert.equal(await rows.nth(i).getByRole("button", { name: /^编辑 / }).count(), 1, "one edit entry per row");
     const readContacts = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data.contacts;
     const waitContact = async (key, check) => { let c; for (let i = 0; i < 50; i++) { c = (await readContacts()).find((x) => x.key === key); if (check(c)) break; await options.waitForTimeout(100); } return c; };
     await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "编辑 联系人 1", exact: true }).click();
@@ -522,13 +522,13 @@ try {
     await edit.waitFor({ state: "hidden" });
     const typed = await waitContact("c1", (c) => c?.telegramUsername === "typed_user");
     assert.equal(typed.telegramUsername, "typed_user");
-    assert.equal(typed.telegramSource, "manual", "手填用户名在扩展里标 manual");
+    assert.equal(typed.telegramSource, "manual", "manually entered username is marked manual in the extension");
     await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button").filter({ hasText: "@typed_user" }).waitFor();
     await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "编辑 联系人 1", exact: true }).click();
     await edit.getByRole("textbox", { name: "Telegram", exact: true }).fill("");
     await edit.getByRole("button", { name: "保存", exact: true }).click();
     await edit.waitFor({ state: "hidden" });
-    assert.equal((await waitContact("c1", (c) => c?.telegramUsername === null)).telegramSource, null, "清空后没有来源");
+    assert.equal((await waitContact("c1", (c) => c?.telegramUsername === null)).telegramSource, null, "no source after clearing");
   }
   {
     const readCard = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data.cards.find((card) => card.id === "data_a");
@@ -540,13 +540,13 @@ try {
     await dialog.getByLabel("提醒 %", { exact: true }).fill("85.5");
     await dialog.getByRole("combobox", { name: "联系人", exact: true }).click();
     await options.getByRole("option", { name: "管理员", exact: true }).waitFor();
-    assert.deepEqual(await options.getByRole("option").allTextContents(), ["管理员", "联系人 1", "联系人 2", "未知"], "副卡联系人下拉优先列出主卡联系人，并允许清空");
+    assert.deepEqual(await options.getByRole("option").allTextContents(), ["管理员", "联系人 1", "联系人 2", "未知"], "data SIM contact select lists the main SIM contact first and allows clearing");
     await options.getByRole("option", { name: "管理员", exact: true }).click();
     await dialog.getByRole("button", { name: "保存", exact: true }).click();
     const saved = await waitCard((card) => card.contact === "admin" && card.limitGb === 12.5 && card.warningPercent === 85.5);
-    assert.equal(saved.contact, "admin", "副卡联系人可设为主卡联系人");
-    assert.equal(saved.limitGb, 12.5, "限额在卡弹窗里保存生效");
-    assert.equal(saved.warningPercent, 85.5, "提醒在卡弹窗里保存生效");
+    assert.equal(saved.contact, "admin", "data SIM contact can be the main SIM contact");
+    assert.equal(saved.limitGb, 12.5, "limit saved from the card dialog");
+    assert.equal(saved.warningPercent, 85.5, "alert threshold saved from the card dialog");
     await dialog.waitFor({ state: "hidden" });
     await options.getByRole("tabpanel", { name: "概览", exact: true }).getByRole("combobox", { name: "联系人 Data SIM A", exact: true }).filter({ hasText: "管理员" }).waitFor();
   }
@@ -556,14 +556,14 @@ try {
   await options.keyboard.press("Escape");
   assert.equal(await options.getByRole("tab", { name: /^基本设置/ }).count(), 0);
   assert.equal(await options.getByRole("button", { name: /^自动更新间隔/ }).count(), 2);
-  assert.equal(workerStarts.length, 1, "只使用一个扩展后台实例");
+  assert.equal(workerStarts.length, 1, "only one extension background instance is used");
   {
-    // 顶栏外观菜单：标题行右侧，点选立即换主题并写入 googlefi-theme；基本设置没有外观卡片。
-    assert.equal(await options.getByRole("heading", { name: "外观", exact: true }).count(), 0, "基本设置没有外观卡片");
+    // Appearance menu in the top bar, right of the title: picking switches the theme at once and writes googlefi-theme; settings has no appearance card.
+    assert.equal(await options.getByRole("heading", { name: "外观", exact: true }).count(), 0, "settings has no appearance card");
     assert.equal(await options.getByRole("combobox", { name: "颜色模式" }).count(), 0);
     const appearance = options.locator("header").first().getByRole("button", { name: "外观", exact: true });
     const box = await appearance.boundingBox();
-    assert.ok(box.x + box.width / 2 > 600, `外观按钮在顶栏右侧：x=${box.x}`);
+    assert.ok(box.x + box.width / 2 > 600, `appearance button is on the right of the top bar: x=${box.x}`);
     await appearance.click();
     await options.getByRole("menuitemradio", { name: "深色", exact: true }).click();
     await options.waitForFunction(() => document.documentElement.classList.contains("dark"));
@@ -575,7 +575,7 @@ try {
     await options.waitForFunction(() => localStorage.getItem("googlefi-theme") === null);
     for (const tab of ["概览", "联系人", "提醒记录", "常见问题"]) {
       await options.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
-      assert.equal(await options.locator("header").first().getByRole("button", { name: "外观", exact: true }).count(), 1, `${tab}页顶栏有外观按钮`);
+      assert.equal(await options.locator("header").first().getByRole("button", { name: "外观", exact: true }).count(), 1, `${tab} page top bar has the appearance button`);
     }
   }
   let overviewUsage;
@@ -594,35 +594,35 @@ try {
       }, null, { timeout: 5000 });
       const usageSpans = options.locator("tbody td span").filter({ hasText: /^\d+\.\d{2} \/ [\d.]+ GB$/ });
       const count = await usageSpans.count();
-      assert.ok(count > 0, "概览有卡用量行");
+      assert.ok(count > 0, "overview has card usage rows");
       for (let i = 0; i < count; i++) {
         const text = usageSpans.nth(i);
         const box = await text.boundingBox();
         const lineHeight = await text.evaluate((el) => parseFloat(globalThis.getComputedStyle(el).lineHeight));
-        assert.ok(box && box.height < 2 * lineHeight, `${width}px 用量文字不换行：${await text.textContent()}`);
-        assert.equal(await text.evaluate((el) => globalThis.getComputedStyle(el).whiteSpace), "nowrap", `${width}px 用量文字 nowrap`);
+        assert.ok(box && box.height < 2 * lineHeight, `${width}px usage text does not wrap: ${await text.textContent()}`);
+        assert.equal(await text.evaluate((el) => globalThis.getComputedStyle(el).whiteSpace), "nowrap", `${width}px usage text is nowrap`);
         const percentEl = text.locator("xpath=following-sibling::span[1]");
         if (await percentEl.count()) {
           const pbox = await percentEl.boundingBox();
-          assert.ok(pbox && pbox.x >= box.x + box.width + 4, `${width}px 用量文字与百分比不重叠且有间隙：${box.x + box.width} vs ${pbox?.x}`);
+          assert.ok(pbox && pbox.x >= box.x + box.width + 4, `${width}px usage text and percent do not overlap and have a gap: ${box.x + box.width} vs ${pbox?.x}`);
         }
       }
     }
     await options.setViewportSize({ width: 375, height: 812 });
-    await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 }); // 概览窄屏不应整页横向溢出
+    await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 }); // The narrow overview must not overflow horizontally.
     await options.screenshot({ path: join(output, `overview-${theme}-375.png`), fullPage: true });
     await options.setViewportSize({ width: 1280, height: 900 });
     overviewUsage = await usageSnapshot(options);
-    assertTotalsMatchCards(overviewUsage, `概览：${theme}`);
-    await runAxe(options, `概览页无障碍检查：${theme}`);
+    assertTotalsMatchCards(overviewUsage, `overview: ${theme}`);
+    await runAxe(options, `overview accessibility check: ${theme}`);
     await options.getByRole("tab", { name: "提醒记录", exact: true }).click();
     await options.getByRole("region", { name: "提醒记录" }).waitFor();
     await options.getByTestId("event-row").first().waitFor();
     {
       const titles = (await options.getByTestId("event-row").locator("b").allInnerTexts()).map((t) => t.trim());
-      assert.ok(titles.includes("提醒发不出去") && titles.includes("新账期开始（我的 Fi）") && titles.some((t) => t.startsWith("已恢复")), `提醒记录含异常、已恢复与新账期：${titles}`);
-      assert.ok(titles.some((t) => t === "达到提醒阈值"), `阈值异常显示：${titles}`);
-      assert.ok(!titles.includes("旧版类型不应显示"), "非异常、非恢复、非新账期的类型不显示");
+      assert.ok(titles.includes("提醒发不出去") && titles.includes("新账期开始（我的 Fi）") && titles.some((t) => t.startsWith("已恢复")), `events include incident, recovered and new billing period: ${titles}`);
+      assert.ok(titles.some((t) => t === "达到提醒阈值"), `threshold incident is shown: ${titles}`);
+      assert.ok(!titles.includes("旧版类型不应显示"), "kinds other than incident, recovery and new billing period are hidden");
       const measure = () => options.evaluate(() => [...document.querySelectorAll("[data-testid=event-row]")].map((li) => {
         const icon = li.querySelector("[data-testid=event-icon]").getBoundingClientRect();
         const title = li.querySelector("b").getBoundingClientRect();
@@ -630,10 +630,10 @@ try {
         return { w: icon.width, h: icon.height, iconX: icon.x, titleX: title.x, titleH: title.height, lineHeight };
       }));
       const assertAligned = (rows, label) => {
-        assert.ok(rows.every((r) => Math.abs(r.w - 24) < 0.5 && Math.abs(r.h - 24) < 0.5), `${label} 图标均为 24px：${rows.map((r) => `${r.w}x${r.h}`)}`);
-        assert.ok(rows.every((r) => Math.abs(r.titleX - rows[0].titleX) < 0.5 && Math.abs(r.iconX - rows[0].iconX) < 0.5), `${label} 文字起点一致：${rows.map((r) => r.titleX)}`);
-        assert.ok(rows.every((r) => r.titleH <= r.lineHeight + 0.5), `${label} 标题一行`);
-        console.log(`提醒记录 ${label}：${rows.length} 行，图标 ${rows[0].w}x${rows[0].h}，文字起点 x=${rows[0].titleX}（全部一致）`);
+        assert.ok(rows.every((r) => Math.abs(r.w - 24) < 0.5 && Math.abs(r.h - 24) < 0.5), `${label} icons are all 24px: ${rows.map((r) => `${r.w}x${r.h}`)}`);
+        assert.ok(rows.every((r) => Math.abs(r.titleX - rows[0].titleX) < 0.5 && Math.abs(r.iconX - rows[0].iconX) < 0.5), `${label} text starts align: ${rows.map((r) => r.titleX)}`);
+        assert.ok(rows.every((r) => r.titleH <= r.lineHeight + 0.5), `${label} titles are single-line`);
+        console.log(`Events ${label}: ${rows.length} rows, icon ${rows[0].w}x${rows[0].h}, text start x=${rows[0].titleX} (all aligned)`);
       };
       assertAligned(await measure(), `${theme} 1280`);
       await options.setViewportSize({ width: 375, height: 812 });
@@ -648,7 +648,7 @@ try {
       await options.mouse.move(0, 0);
     }
     await options.screenshot({ path: join(output, `events-${theme}-1280.png`), fullPage: true });
-    await runAxe(options, `提醒记录页无障碍检查：${theme}`);
+    await runAxe(options, `events page accessibility check: ${theme}`);
     await options.getByRole("tab", { name: "联系人", exact: true }).click();
     await options.screenshot({ path: join(output, `contacts-${theme}-1280.png`), fullPage: true });
     await options.setViewportSize({ width: 375, height: 812 });
@@ -661,11 +661,11 @@ try {
     await popup.goto(`chrome-extension://${id}/popup.html`);
     await popup.getByText("3.40 / 12.5 GB", { exact: true }).waitFor();
     const popupUsage = await usageSnapshot(popup);
-    assertTotalsMatchCards(popupUsage, `弹窗：${theme}`);
-    assertSameUsage(popupUsage, overviewUsage, `弹窗与概览：${theme}`);
-    assert.equal(await popup.evaluate(() => document.querySelector(".popup-shell").offsetHeight <= 600), true, "弹窗高度不超过 600px");
+    assertTotalsMatchCards(popupUsage, `popup: ${theme}`);
+    assertSameUsage(popupUsage, overviewUsage, `popup vs overview: ${theme}`);
+    assert.equal(await popup.evaluate(() => document.querySelector(".popup-shell").offsetHeight <= 600), true, "popup height is at most 600px");
     await popup.screenshot({ path: join(output, `popup-${theme}.png`), fullPage: true });
-    await runAxe(popup, `弹窗无障碍检查：${theme}`);
+    await runAxe(popup, `popup accessibility check: ${theme}`);
     await popup.close();
   }
   await options.reload();
@@ -680,8 +680,8 @@ try {
   assert.equal(afterDelete.data.cards.some((card) => card.id === "data_c"), false);
   assert.deepEqual(afterDelete.data.ignored.map((card) => card.name), ["Data SIM C"]);
   assert.deepEqual(errors, []);
-  console.log("扩展浏览器验证通过：重启恢复、卡片用量、联系人、登录弹层、深浅主题、375px 布局和无障碍检查。");
-  console.log(`截图保存到 ${output}`);
+  console.log("Extension browser checks passed: restart recovery, card usage, contacts, login dialog, light and dark themes, 375px layout and accessibility.");
+  console.log(`Screenshots saved to ${output}`);
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

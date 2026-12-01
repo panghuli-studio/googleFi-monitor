@@ -85,23 +85,23 @@ try {
   const canvas = page.getByRole("dialog").locator("canvas");
   await canvas.waitFor();
   await page.waitForTimeout(800);
-  assert.equal(await page.getByRole("dialog").getByRole("textbox").count(), 0, "没有单独的文字输入框");
+  assert.equal(await page.getByRole("dialog").getByRole("textbox").count(), 0, "no separate text input");
   await page.evaluate(() => navigator.clipboard.writeText("a@b.cn\n"));
   await canvas.click();
   await page.keyboard.press("ControlOrMeta+KeyV");
   await page.waitForTimeout(500);
   const typed = keys.filter(([down, keysym]) => down && keysym < 0xff00).map(([, keysym]) => String.fromCodePoint(keysym)).join("");
-  assert.equal(typed, "a@b.cn", "剪贴板内容逐字发到远程浏览器");
-  assert.equal(keys.some(([down, keysym]) => down && keysym === 0xff0d), false, "复制带来的末尾换行不提交表单");
+  assert.equal(typed, "a@b.cn", "clipboard text is typed into the remote browser verbatim");
+  assert.equal(keys.some(([down, keysym]) => down && keysym === 0xff0d), false, "a trailing newline from the copy does not submit the form");
   const first = keys.findIndex(([down, keysym]) => down && keysym === "a".codePointAt(0));
   const held = new Set();
   for (const [down, keysym] of keys.slice(0, first)) if (keysym >= 0xffe3) { if (down) held.add(keysym); else held.delete(keysym); }
-  assert.deepEqual([...held], [], "打字前修饰键已松开");
+  assert.deepEqual([...held], [], "modifier keys are released before typing");
   const before = keys.length;
   await page.keyboard.press("KeyZ");
   await page.waitForTimeout(300);
-  assert.ok(keys.slice(before).some(([down, keysym]) => down && keysym === "z".codePointAt(0)), "普通按键仍然转发");
-  console.log("远程登录画面粘贴验证通过");
+  assert.ok(keys.slice(before).some(([down, keysym]) => down && keysym === "z".codePointAt(0)), "regular keys are still forwarded");
+  console.log("Remote login screen paste passed");
 } finally {
   await browser.close();
   server.closeAllConnections();

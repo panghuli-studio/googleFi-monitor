@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 export const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-// 已知违规只登记「规则 ID + 选择器」，不排除整块区域；每条的 reason 写明为什么修不了。
+// Known violations are listed as "rule ID + selector", never by excluding whole regions; each reason says why it cannot be fixed.
 const baseline = JSON.parse(readFileSync(new URL("./axe-baseline.json", import.meta.url), "utf8"));
 const fingerprint = (rule, selector) => `${rule} ${selector}`;
 const known = new Set(baseline.map((entry) => fingerprint(entry.rule, entry.selector)));

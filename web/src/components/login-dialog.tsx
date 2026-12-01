@@ -17,7 +17,7 @@ const MODIFIERS = [[0xffe3, "ControlLeft"], [0xffe4, "ControlRight"], [0xffe7, "
 
 export function LoginDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
   // Closing (×, Esc, outside click) only detaches this viewer: other tabs may share the same
-  // server-side browser mid-login. Only the 取消 button stops it; idle sessions stop after 15 minutes.
+  // server-side browser mid-login. Only the Cancel button stops it; idle sessions stop after 15 minutes.
   return <Dialog open={open} onOpenChange={onOpenChange}>{open && <LoginBody onClose={() => onOpenChange(false)} onDone={onDone} />}</Dialog>
 }
 

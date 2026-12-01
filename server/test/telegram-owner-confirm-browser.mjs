@@ -9,7 +9,7 @@ import { openPortableDb } from "../../extension/src/database.ts";
 import { currentVersion, loadConfig, saveConfig, bindAccount } from "../src/store.ts";
 import { ACCOUNT, configuredDb } from "./helpers.ts";
 
-// Telegram 网络是替身：getUpdates 只返回测试排入的消息，不访问真实 Telegram 与 Fi。
+// The Telegram network is stubbed: getUpdates returns only messages queued by the test; real Telegram and Fi are never reached.
 async function prepareTelegram(worker) {
   await worker.evaluate(() => {
     const original = globalThis.fetch;
@@ -17,7 +17,7 @@ async function prepareTelegram(worker) {
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return original(input, init);
-      if (url.origin !== "https://api.telegram.org") throw new Error(`测试中不应访问 ${url.origin}`);
+      if (url.origin !== "https://api.telegram.org") throw new Error(`test must not reach ${url.origin}`);
       const method = url.pathname.split("/").at(-1);
       const result = method === "getMe" ? { id: 123456, is_bot: true, first_name: "Test", username: "shared_bot" } : method === "getUpdates" ? globalThis.telegramUpdates.splice(0) : true;
       return Response.json({ ok: true, result });
@@ -74,7 +74,7 @@ try {
   await page.evaluate(() => {
     const original = chrome.runtime.sendMessage.bind(chrome.runtime);
     globalThis.failInvite = true;
-    chrome.runtime.sendMessage = (message) => (globalThis.failInvite && message?.path === "/api/contacts/main/invite" ? Promise.reject(new Error("模拟生成失败")) : original(message));
+    chrome.runtime.sendMessage = (message) => (globalThis.failInvite && message?.path === "/api/contacts/main/invite" ? Promise.reject(new Error("simulated invite generation failure")) : original(message));
   });
   const status = page.getByRole("button", { name: /^@shared_bot/ });
   await page.getByRole("button", { name: /^@shared_bot/ }).waitFor();
@@ -82,7 +82,7 @@ try {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("heading", { name: "通知设置", exact: true }).waitFor();
   await dialog.getByRole("alert").getByText("无法生成链接").waitFor();
-  assert.equal(await dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true }).count(), 0, "生成失败时不显示链接");
+  assert.equal(await dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true }).count(), 0, "no link shown when generation fails");
   await page.evaluate(() => { globalThis.failInvite = false; });
   await dialog.getByRole("button", { name: "重新生成链接", exact: true }).click();
   const anchor = dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true });
@@ -90,7 +90,7 @@ try {
   const first = await anchor.getAttribute("href");
   assert.match(first, /^https:\/\/t\.me\/shared_bot\?start=/);
   await page.screenshot({ path: join(output, "confirm-1280.png"), fullPage: true });
-  await axe(page, "确认链接弹窗无障碍");
+  await axe(page, "confirmation link dialog accessibility");
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: /^@shared_bot/ }).waitFor();
@@ -103,14 +103,14 @@ try {
     await status.click();
     await dialog.getByRole("link", { name: "前往 Telegram 确认", exact: true }).waitFor();
     latest = await anchor.getAttribute("href");
-    assert.match(latest, /^https:\/\/t\.me\/shared_bot\?start=/, "重新打开弹窗仍给出确认链接");
+    assert.match(latest, /^https:\/\/t\.me\/shared_bot\?start=/, "reopening the dialog still gives a confirmation link");
   }
 
   await send(worker, "/start");
   await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/browser/poll", method: "POST" }));
   await page.reload();
   await page.getByRole("button", { name: /^@shared_bot/ }).waitFor();
-  assert.equal((await call("/api/state", undefined, "GET")).data.contacts.some((contact) => contact.connected), false, "裸 /start 不绑定");
+  assert.equal((await call("/api/state", undefined, "GET")).data.contacts.some((contact) => contact.connected), false, "bare /start does not bind");
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: /^@shared_bot/ }).click();
@@ -133,10 +133,10 @@ try {
   const mainRow = panel.getByRole("row").filter({ hasText: "管理员" });
   await mainRow.waitFor();
   const mainDelete = mainRow.getByRole("button", { name: /^删除 管理员/ });
-  assert.equal(await mainDelete.getAttribute("aria-disabled"), "true", "主卡联系人删除是置灰图标");
+  assert.equal(await mainDelete.getAttribute("aria-disabled"), "true", "main SIM contact delete is a dimmed icon");
   await mainDelete.click({ force: true });
-  assert.equal(await mainRow.count(), 1, "点置灰的删除不会删掉主卡联系人");
-  assert.equal(await mainRow.getByRole("button", { name: /^邀请 / }).count(), 0, "主卡联系人不显示邀请");
+  assert.equal(await mainRow.count(), 1, "clicking the dimmed delete does not delete the main SIM contact");
+  assert.equal(await mainRow.getByRole("button", { name: /^邀请 / }).count(), 0, "main SIM contact shows no invite");
   assert.equal(await panel.getByRole("columnheader", { name: "昵称", exact: true }).count(), 1);
   assert.equal(await panel.getByRole("columnheader", { name: "Telegram", exact: true }).count(), 1);
   const connected = mainRow.getByRole("button", { name: /发测试消息给 管理员$/ });
@@ -149,8 +149,8 @@ try {
     probe.remove();
     return { own: getComputedStyle(el).color, ok, name: getComputedStyle(el.closest("tr").querySelector("td span.font-semibold")).color };
   });
-  assert.equal(colors.own, colors.ok, "已联通用户名为绿色");
-  assert.notEqual(colors.own, colors.name, "已联通与未联通颜色不同");
+  assert.equal(colors.own, colors.ok, "connected username is green");
+  assert.notEqual(colors.own, colors.name, "connected and unconnected colors differ");
   await page.evaluate(() => {
     const send = chrome.runtime.sendMessage.bind(chrome.runtime);
     globalThis.__testReplies = [];
@@ -163,31 +163,31 @@ try {
   await connected.click();
   await page.waitForFunction(() => globalThis.__testReplies.length > 0);
   const replies = await page.evaluate(() => Promise.all(globalThis.__testReplies));
-  assert.deepEqual(replies.map((r) => [r.path, r.method]), [["/api/telegram/test", "POST"]], "点击已联通用户名发出测试消息请求");
+  assert.deepEqual(replies.map((r) => [r.path, r.method]), [["/api/telegram/test", "POST"]], "clicking a connected username sends a test message request");
   const cardsBefore = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   await mainRow.getByRole("button", { name: "编辑 管理员", exact: true }).click();
   const edit = page.getByRole("dialog");
-  assert.equal(await edit.getByText("负责的卡", { exact: true }).count(), 0, "编辑只改昵称");
+  assert.equal(await edit.getByText("负责的卡", { exact: true }).count(), 0, "edit changes only the nickname");
   await edit.getByLabel("昵称", { exact: true }).fill("本人");
   await edit.getByRole("button", { name: "保存", exact: true }).click();
   await panel.getByText("本人", { exact: true }).waitFor();
   const after = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-  assert.deepEqual(after.data.cards.map((c) => [c.id, c.contact]), cardsBefore.data.cards.map((c) => [c.id, c.contact]), "改昵称不改卡片绑定");
+  assert.deepEqual(after.data.cards.map((c) => [c.id, c.contact]), cardsBefore.data.cards.map((c) => [c.id, c.contact]), "renaming does not change card assignments");
   await page.getByRole("tab", { name: "概览", exact: true }).click();
   await page.getByRole("table").first().getByText("本人", { exact: true }).first().waitFor();
   await page.getByText("本人", { exact: true }).first().waitFor();
-  await axe(page, "概览无障碍");
+  await axe(page, "overview accessibility");
   for (const theme of ["dark", "light"]) {
     await page.evaluate((t) => localStorage.setItem("googlefi-theme", t), theme);
     await page.reload();
     await page.getByRole("tab", { name: "联系人", exact: true }).click();
     await page.getByRole("columnheader", { name: "Telegram", exact: true }).waitFor();
     await page.screenshot({ path: join(output, `contacts-${theme}.png`), fullPage: true });
-    await axe(page, `联系人无障碍：${theme}`);
+    await axe(page, `contacts accessibility: ${theme}`);
   }
   assert.deepEqual(errors, []);
-  console.log("主卡确认链路验证通过：设置机器人→待确认→重开弹窗换新链接→裸 /start 不绑定→带参数 /start→已连接→昵称三处一致→深浅主题、375px、无障碍。");
-  console.log(`截图保存到 ${output}`);
+  console.log("Main SIM confirmation flow passed: set bot → pending → reopen dialog for a new link → bare /start does not bind → /start with payload → connected → nickname consistent in three places → light/dark, 375px, accessibility.");
+  console.log(`Screenshots saved to ${output}`);
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

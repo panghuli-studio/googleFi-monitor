@@ -146,7 +146,7 @@ export default defineBackground(() => {
       try {
         if (permission && !await permission) { reply({ status: 403, data: { error: "需要允许访问这个地址才能连接" } }); return; }
         const { svc, app } = await ready;
-        if (typeof message.path !== "string" || !message.path.startsWith("/api/")) throw new Error("接口路径无效");
+        if (typeof message.path !== "string" || !message.path.startsWith("/api/")) throw new Error("invalid API path");
         if (message.path === "/api/state") void svc.syncTelegram();
         const response = await app.request(message.path, {
           method: message.method ?? "GET",

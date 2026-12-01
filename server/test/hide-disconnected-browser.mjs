@@ -39,7 +39,7 @@ const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async
 assert.equal((await svc.collectNow()).ok, true);
 assert.equal((await svc.collectNow()).ok, true);
 const seeded = db.prepare("SELECT id, disconnected FROM cards ORDER BY id").all();
-assert.deepEqual(seeded.filter((c) => c.disconnected === 1).map((c) => c.id), ["data_a"], "Fi 显示 Inactive 的副卡 A 被标为已断开");
+assert.deepEqual(seeded.filter((c) => c.disconnected === 1).map((c) => c.id), ["data_a"], "data SIM A shown as Inactive by Fi is marked disconnected");
 const bytes = Array.from(db.export());
 db.close();
 
@@ -93,10 +93,10 @@ try {
   await panel.getByRole("button", { name: "编辑 Data SIM B", exact: true }).waitFor();
 
   const state = await usageOf(options);
-  assert.equal(state.cards.length, 4, "已断开的卡仍在数据库里");
+  assert.equal(state.cards.length, 4, "disconnected card is still in the database");
   const a = state.cards.find((c) => c.id === "data_a");
   assert.equal(a.disconnected, true);
-  assert.equal(a.usageGb, 3.4, "断开前本账期的读数保留");
+  assert.equal(a.usageGb, 3.4, "current period reading from before the disconnect is kept");
   const totalCents = state.cards.reduce((sum, c) => sum + Math.round((c.usageGb ?? 0) * 100), 0);
   const total = (totalCents / 100).toFixed(2);
   assert.equal(total, "7.15");
@@ -106,19 +106,19 @@ try {
     for (const width of [1280, 375]) {
       await options.setViewportSize({ width, height: width === 375 ? 812 : 900 });
       await panel.getByRole("button", { name: "编辑 Data SIM B", exact: true }).waitFor();
-      assert.equal(await panel.getByRole("button", { name: "编辑 Data SIM A", exact: true }).count(), 0, `${theme} ${width}：已断开的卡不在概览`);
-      assert.equal(await panel.locator("tbody tr").count(), 3, `${theme} ${width}：只有三行，没有空行`);
-      assert.equal(await panel.getByRole("button", { name: /^断开 / }).count(), 2, "只有显示的副卡有插头");
-      assert.equal(await panel.locator("svg.lucide-unplug").count(), 0, "概览没有只读的断开图标");
+      assert.equal(await panel.getByRole("button", { name: "编辑 Data SIM A", exact: true }).count(), 0, `${theme} ${width}: disconnected card is not in the overview`);
+      assert.equal(await panel.locator("tbody tr").count(), 3, `${theme} ${width}: only three rows, no blank row`);
+      assert.equal(await panel.getByRole("button", { name: /^断开 / }).count(), 2, "only shown data SIMs have a plug");
+      assert.equal(await panel.locator("svg.lucide-unplug").count(), 0, "overview has no read-only disconnect icon");
       const badge = panel.getByRole("button", { name: /^扫描 .+ 的 \d+ 张卡$/ });
-      assert.match(await badge.getAttribute("aria-label"), / 3 张卡$/, "卡数只数显示的卡");
+      assert.match(await badge.getAttribute("aria-label"), / 3 张卡$/, "card count only counts shown cards");
       assert.equal((await badge.textContent()).trim(), "3");
-      assert.match(await panel.getByTestId("period-bar").getAttribute("aria-label"), new RegExp(`^周期用量 ${total} / 40 GB`), "周期用量仍计入已断开卡本账期的读数");
+      assert.match(await panel.getByTestId("period-bar").getAttribute("aria-label"), new RegExp(`^周期用量 ${total} / 40 GB`), "period usage still counts the disconnected card's reading for this period");
       await options.waitForFunction(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth, null, { timeout: 5000 });
       await options.screenshot({ path: join(output, `overview-${width}-${theme}.png`), fullPage: true });
     }
     await options.setViewportSize({ width: 1280, height: 900 });
-    await runAxe(options, `概览无障碍检查：${theme}`);
+    await runAxe(options, `overview accessibility check: ${theme}`);
 
     const popup = await context.newPage();
     popup.on("pageerror", (e) => errors.push(e.message));
@@ -126,20 +126,20 @@ try {
     await popup.setViewportSize({ width: 392, height: 700 });
     await popup.goto(`chrome-extension://${id}/popup.html`);
     await popup.getByText("Data SIM B").first().waitFor();
-    assert.equal(await popup.getByText("Data SIM A").count(), 0, `${theme}：弹窗不列已断开的卡`);
-    for (const name of ["Data SIM B", "Data SIM C"]) assert.ok(await popup.getByText(name).count() > 0, `${name} 仍在弹窗`);
+    assert.equal(await popup.getByText("Data SIM A").count(), 0, `${theme}: popup does not list the disconnected card`);
+    for (const name of ["Data SIM B", "Data SIM C"]) assert.ok(await popup.getByText(name).count() > 0, `${name} is still in the popup`);
     await popup.getByText(total, { exact: true }).waitFor();
     await popup.screenshot({ path: join(output, `popup-${theme}.png`), fullPage: true });
-    await runAxe(popup, `弹窗无障碍检查：${theme}`);
+    await runAxe(popup, `popup accessibility check: ${theme}`);
     await popup.close();
   }
 
   await options.getByRole("tab", { name: /^提醒记录/ }).click();
   const removed = options.getByTestId("event-row").filter({ hasText: "Data SIM A" }).first();
   await removed.waitFor();
-  assert.equal(await removed.locator("svg.lucide-unplug").count(), 1, "提醒记录的断开事件仍用断开图标");
+  assert.equal(await removed.locator("svg.lucide-unplug").count(), 1, "disconnect event in the events list still uses the disconnect icon");
   assert.deepEqual(errors, []);
-  console.log(`hide-disconnected-browser ok，截图在 ${output}`);
+  console.log(`hide-disconnected-browser ok, screenshots in ${output}`);
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

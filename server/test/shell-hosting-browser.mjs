@@ -1,5 +1,5 @@
 /* global console, document, getComputedStyle, innerWidth, localStorage, structuredClone */
-// 全局顶栏外观菜单、基本设置托管卡片、提醒条文案、登录与连接 Telegram 弹窗各状态（网页版，静态导出 + mock 接口）。
+// Global top-bar appearance menu, settings hosting card, alert strip copy, and every state of the login and Telegram connect dialogs (web build, static export + mocked API).
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,7 +16,7 @@ import { configuredDb } from "./helpers.ts";
 
 const dataDir = await mkdtemp(join(tmpdir(), "fi-shell-hosting-"));
 const db = configuredDb();
-const service = new Service({ db, dataDir, sender: { async send() { assert.fail("测试不应真实发送 Telegram"); } } });
+const service = new Service({ db, dataDir, sender: { async send() { assert.fail("test must not send real Telegram messages"); } } });
 let state = buildState(service);
 state.telegram = { ...state.telegram, enabled: true, configured: true, botUsername: "fixture_bot", error: null };
 const main = () => state.contacts.find((c) => c.isMain);
@@ -66,7 +66,7 @@ const noOverflow = (page) => page.waitForFunction(() => document.documentElement
 const switchOn = (page, value) => page.waitForFunction((v) => document.querySelector("[role=switch]")?.getAttribute("aria-checked") === v, value);
 
 try {
-  // 1. 顶栏外观菜单：所有页面可用，立即换主题并持久
+  // 1. Top-bar appearance menu: available on every page, switches theme at once and persists
   {
     const { context, page } = await open("light");
     await page.goto(origin);
@@ -74,30 +74,30 @@ try {
     const trigger = header.getByRole("button", { name: "外观", exact: true });
     await trigger.waitFor();
     const box = await trigger.boundingBox();
-    assert.ok(box && box.x + box.width / 2 > 1000, `外观按钮在顶栏右侧：x=${box?.x}`);
+    assert.ok(box && box.x + box.width / 2 > 1000, `appearance button is on the right of the top bar: x=${box?.x}`);
     await trigger.click();
     await page.getByRole("menuitemradio").first().waitFor();
     assert.deepEqual(await page.getByRole("menuitemradio").allTextContents(), ["跟随系统", "浅色", "深色"]);
-    assert.equal(await page.getByRole("menuitemradio", { name: "跟随系统" }).getAttribute("aria-checked"), "true", "默认当前项为跟随系统");
+    assert.equal(await page.getByRole("menuitemradio", { name: "跟随系统" }).getAttribute("aria-checked"), "true", "system is the default selection");
     await page.getByRole("menuitemradio", { name: "深色" }).click();
     await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
     assert.equal(await page.evaluate(() => localStorage.getItem("googlefi-theme")), "dark");
     await page.reload();
     await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
     await header.getByRole("button", { name: "外观", exact: true }).click();
-    assert.equal(await page.getByRole("menuitemradio", { name: "深色" }).getAttribute("aria-checked"), "true", "刷新后当前项仍为深色");
+    assert.equal(await page.getByRole("menuitemradio", { name: "深色" }).getAttribute("aria-checked"), "true", "dark is still selected after reload");
     await page.keyboard.press("Escape");
     for (const tab of [/^联系人/, /^提醒记录/, /^基本设置/]) {
       await page.getByRole("tab", { name: tab }).click();
-      assert.equal(await header.getByRole("button", { name: "外观", exact: true }).count(), 1, "每个页面顶栏都有外观按钮");
+      assert.equal(await header.getByRole("button", { name: "外观", exact: true }).count(), 1, "every page's top bar has the appearance button");
     }
     await page.getByRole("heading", { level: 1, name: "基本设置" }).waitFor();
-    assert.equal(await page.getByRole("heading", { name: "外观", exact: true }).count(), 0, "基本设置没有外观卡片");
+    assert.equal(await page.getByRole("heading", { name: "外观", exact: true }).count(), 0, "settings has no appearance card");
     assert.equal(await page.getByRole("combobox", { name: "颜色模式" }).count(), 0);
     await context.close();
   }
 
-  // 2. 托管卡片：关闭只有开关，开启调用 /api/hosting 并显示三项状态
+  // 2. Hosting card: only the switch when off; turning on calls /api/hosting and shows three status items
   for (const scheme of ["light", "dark"]) {
     const { context, page } = await open(scheme);
     hosting = false;
@@ -106,10 +106,10 @@ try {
     const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "托管", exact: true }) });
     const toggle = card.getByRole("switch", { name: "托管" });
     await toggle.waitFor();
-    assert.equal(await toggle.getAttribute("aria-checked"), "false", "默认关闭");
-    assert.equal(await card.getByRole("button", { name: /Google 登录/ }).count(), 0, "关闭时没有状态行");
+    assert.equal(await toggle.getAttribute("aria-checked"), "false", "off by default");
+    assert.equal(await card.getByRole("button", { name: /Google 登录/ }).count(), 0, "no status row when off");
     const headings = await page.getByRole("tabpanel").getByRole("heading", { level: 2 }).allTextContents();
-    assert.deepEqual(headings.slice(0, 3), ["托管", "告警设置", "流量更新间隔"], "三张卡的顺序");
+    assert.deepEqual(headings.slice(0, 3), ["托管", "告警设置", "流量更新间隔"], "order of the three cards");
     await page.screenshot({ path: join(output, `hosting-off-${scheme}.png`), fullPage: true });
     await toggle.click();
     await switchOn(page, "true");
@@ -121,12 +121,12 @@ try {
     await card.getByRole("img", { name: /已配对插件 2 个/ }).waitFor();
     assert.equal((await card.getByRole("img", { name: /已配对插件/ }).textContent()).trim(), "2");
     await page.screenshot({ path: join(output, `hosting-on-${scheme}.png`), fullPage: true });
-    if (scheme === "light") await runAxe(page, "托管开启无障碍检查");
+    if (scheme === "light") await runAxe(page, "hosting on accessibility check");
     await page.reload();
     await page.getByRole("tab", { name: /^基本设置/ }).click();
     await page.getByRole("switch", { name: "托管" }).waitFor();
-    assert.equal(await page.getByRole("switch", { name: "托管" }).getAttribute("aria-checked"), "true", "刷新后状态来自服务端");
-    // 登录失效：盾牌变红，点击打开登录弹窗
+    assert.equal(await page.getByRole("switch", { name: "托管" }).getAttribute("aria-checked"), "true", "state after reload comes from the server");
+    // Login expired: the shield turns red and clicking opens the login dialog
     state = structuredClone(state);
     state.accounts[0].loginOk = false;
     await page.reload();
@@ -140,11 +140,11 @@ try {
     await second.page.getByRole("switch", { name: "托管" }).click();
     await switchOn(second.page, "false");
     assert.deepEqual(requests.at(-1).body, { enabled: false });
-    assert.equal(await second.page.getByRole("img", { name: /已配对插件/ }).count(), 0, "关闭后状态行消失");
+    assert.equal(await second.page.getByRole("img", { name: /已配对插件/ }).count(), 0, "status row disappears after turning off");
     await second.context.close();
   }
 
-  // 3. 375px：顶栏外观按钮与托管卡片不溢出
+  // 3. 375px: top-bar appearance button and hosting card do not overflow
   {
     const { context, page } = await open("light", { width: 375, height: 812 });
     hosting = true;
@@ -152,11 +152,11 @@ try {
     await page.locator("header").first().getByRole("button", { name: "外观", exact: true }).waitFor();
     await noOverflow(page);
     await page.screenshot({ path: join(output, "settings-375.png"), fullPage: true });
-    await runAxe(page, "375px 托管无障碍检查");
+    await runAxe(page, "375px hosting accessibility check");
     await context.close();
   }
 
-  // 4. 提醒条文案
+  // 4. Alert strip copy
   {
     const { context, page } = await open("light");
     state = structuredClone(state);
@@ -165,29 +165,29 @@ try {
     card.alertsEnabled = true;
     await page.goto(origin);
     await page.getByText("1 张卡联系人未知", { exact: true }).waitFor();
-    assert.equal(await page.getByText(/提醒发不出去/).count(), 0, "后果文案不在条上");
+    assert.equal(await page.getByText(/提醒发不出去/).count(), 0, "consequence copy is not on the strip");
     await page.getByText("1 张卡联系人未知", { exact: true }).focus();
     await page.getByText("提醒发不出去", { exact: true }).waitFor();
     await context.close();
   }
 
-  // 5. 登录 Google 弹窗：只有标题、画面和取消与完成两个图标按钮
+  // 5. Google login dialog: only the title, the screen, and the Cancel and Done icon buttons
   {
     const { context, page } = await open("light");
     await page.goto(origin);
     await page.getByRole("button", { name: "添加另一个 Fi 账号", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("heading", { name: "登录 Google", exact: true }).waitFor();
-    assert.equal(await dialog.locator("[data-slot=dialog-description]").count(), 0, "没有说明文字");
+    assert.equal(await dialog.locator("[data-slot=dialog-description]").count(), 0, "no description text");
     assert.equal(await dialog.getByText(/像平时一样登录/).count(), 0);
-    for (const name of ["取消", "登录完成"]) assert.equal((await dialog.getByRole("button", { name, exact: true }).textContent()).trim(), "", "按钮只有图标");
-    assert.equal(await dialog.getByRole("textbox").count(), 0, "没有单独的输入框，直接在画面里粘贴");
+    for (const name of ["取消", "登录完成"]) assert.equal((await dialog.getByRole("button", { name, exact: true }).textContent()).trim(), "", "buttons are icon-only");
+    assert.equal(await dialog.getByRole("textbox").count(), 0, "no separate input; paste straight into the screen");
     await page.screenshot({ path: join(output, "login-dialog.png") });
-    await runAxe(page, "登录弹窗无障碍检查");
+    await runAxe(page, "login dialog accessibility check");
     await context.close();
   }
 
-  // 6. 连接 Telegram 弹窗各状态
+  // 6. Telegram connect dialog states
   const tgDialog = async (page) => {
     await settings(page);
     await page.getByRole("button", { name: /(^|，)连接设置$/ }).click();
@@ -204,9 +204,9 @@ try {
     const dialog = await tgDialog(page);
     await dialog.getByRole("button", { name: "粘贴 token", exact: true }).waitFor();
     await dialog.getByRole("link", { name: /BotFather/ }).waitFor();
-    assert.equal(await dialog.locator("p").count(), 1, "只有一行小字");
+    assert.equal(await dialog.locator("p").count(), 1, "only one line of small text");
     await page.screenshot({ path: join(output, "tg-token.png") });
-    await runAxe(page, "Telegram 未配对弹窗无障碍检查");
+    await runAxe(page, "Telegram unpaired dialog accessibility check");
     await context.close();
   }
   {
@@ -224,7 +224,7 @@ try {
     assert.equal(await dialog.locator("p").count(), 1);
     await page.mouse.move(0, 0);
     await page.screenshot({ path: join(output, "tg-pending.png") });
-    await runAxe(page, "Telegram 待确认弹窗无障碍检查");
+    await runAxe(page, "Telegram pending dialog accessibility check");
     await context.close();
   }
   {
@@ -240,7 +240,7 @@ try {
     await page.screenshot({ path: join(output, "tg-connected-dark.png") });
     await context.close();
   }
-  // 7. 页标题只作文档结构：每页恰有一个视觉隐藏的 h1，可见区没有与导航标签重复的标题，内容区顶部不留标题占位
+  // 7. Page titles are document structure only: exactly one visually hidden h1 per page, no visible heading repeating the nav label, no title placeholder at the top of the content
   for (const [width, height] of [[1280, 900], [375, 812]]) {
     const { context, page } = await open("light", { width, height });
     hosting = true;
@@ -260,16 +260,16 @@ try {
         const first = [...panel.querySelectorAll("*")].find((el) => el.getBoundingClientRect().height > 0);
         return { count: h1s.length, text: h1s[0]?.textContent, w: box?.width, h: box?.height, same: visibleSame.length, gap: Math.round(first.getBoundingClientRect().top - main.getBoundingClientRect().top - parseFloat(getComputedStyle(main).paddingTop)) };
       }, label);
-      assert.equal(info.count, 1, `${label}（${width}px）恰有一个 h1`);
-      assert.equal(info.text, label, `${label}：h1 文字就是页名`);
-      assert.ok(info.w <= 1 && info.h <= 1, `${label}（${width}px）h1 视觉隐藏：${info.w}x${info.h}`);
-      assert.equal(info.same, 0, `${label}（${width}px）可见区没有与导航标签重复的文字`);
-      assert.ok(info.gap <= 4, `${label}（${width}px）内容区顶部没有标题占位：${info.gap}px`);
-      await runAxe(page, `${label} ${width}px h1 无障碍检查`);
+      assert.equal(info.count, 1, `${label} (${width}px) has exactly one h1`);
+      assert.equal(info.text, label, `${label}: h1 text is the page name`);
+      assert.ok(info.w <= 1 && info.h <= 1, `${label} (${width}px) h1 is visually hidden: ${info.w}x${info.h}`);
+      assert.equal(info.same, 0, `${label} (${width}px) no visible text repeats the nav label`);
+      assert.ok(info.gap <= 4, `${label} (${width}px) no title placeholder at the top of the content: ${info.gap}px`);
+      await runAxe(page, `${label} ${width}px h1 accessibility check`);
     }
     await context.close();
   }
-  console.log("外壳与托管验证通过：顶栏外观菜单与持久、基本设置无外观卡片、托管开关与状态行、提醒条文案、登录与 Telegram 弹窗各状态、375px 与无障碍。");
+  console.log("Shell and hosting passed: top-bar appearance menu and persistence, no appearance card in settings, hosting switch and status row, alert strip copy, login and Telegram dialog states, 375px and accessibility.");
 } finally {
   await browser.close();
   server.closeAllConnections();

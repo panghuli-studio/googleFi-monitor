@@ -50,7 +50,7 @@ try {
     assert.deepEqual(response.data.accounts.map((a) => a.name), [environment === "test" ? "测试账号" : "生产账号"]);
     await page.locator("header").getByText(`· ${environment === "test" ? "测试环境" : "生产环境"}`).waitFor();
   }
-  console.log("测试和生产扩展同时安装、不同安装ID、独立数据库和环境标签验证通过");
+  console.log("Test and production extensions installed side by side: distinct install IDs, separate databases and environment labels passed");
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

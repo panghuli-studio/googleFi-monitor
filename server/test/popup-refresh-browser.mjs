@@ -34,7 +34,7 @@ async function harness() {
   await options.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
   await settleFiCheck(options);
   await options.close();
-  // 未接通 Telegram 的账号不算就绪，按账号调度不会读取它；关闭通知，弹窗才会按到期时间检测。
+  // An account without Telegram connected is not ready, so the per-account schedule skips it; turn notifications off so the popup checks by due time.
   const seed = await openPortableDb();
   setSetting(seed, "telegram_enabled", "0");
   const bytes = Array.from(seed.export());
@@ -60,12 +60,12 @@ async function harness() {
     globalThis.fetch = async (input, init) => {
       const url = new URL(String(input));
       if (url.protocol === "chrome-extension:") return original(input, init);
-      if (url.origin !== "https://fi.google.com" || url.pathname !== "/account") throw new Error("测试禁止访问其他外部地址");
+      if (url.origin !== "https://fi.google.com" || url.pathname !== "/account") throw new Error("test must not reach any other external address");
       const state = globalThis.popupFi;
       state.reads++;
       if (state.holding) await new Promise((release) => state.waiting.push(release));
       state.completed++;
-      if (state.fail) throw new TypeError("模拟 Google Fi 网络中断");
+      if (state.fail) throw new TypeError("simulated Google Fi network failure");
       const response = new Response(state.html, { status: 200 });
       Object.defineProperty(response, "url", { value: url.href });
       return response;
@@ -79,7 +79,7 @@ async function harness() {
     await popup.goto(`chrome-extension://${id}/popup.html`);
     return popup;
   };
-  // 弹窗只检测到期的账号；把后台时钟拨过一个采集周期，下一次打开才会真的去读 Fi。
+  // The popup only checks accounts that are due; advance the background clock past one collection interval so the next open really reads Fi.
   const advance = (hours) => worker.evaluate((hours) => {
     const real = Date.now.bind(Date);
     Date.now = () => real() + hours * 3_600_000;
@@ -94,7 +94,7 @@ async function harness() {
   const waitHeld = () => worker.evaluate(async () => {
     const deadline = Date.now() + 5000;
     while (!globalThis.popupFi.waiting.length) {
-      if (Date.now() > deadline) throw new Error("弹窗没有在后台发起登录检测");
+      if (Date.now() > deadline) throw new Error("popup did not start a background login check");
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
   });
@@ -133,7 +133,7 @@ const cached = await harness();
 try {
   const first = await cached.open();
   await cached.cachedCards(first);
-  // 一张卡关闭告警、一张卡没有联系人，检查弹窗的合并提醒行、卡名与划线铃铛。
+  // One card with alerts off and one without a contact: check the popup's merged alert row, card names and the crossed-out bell.
   await first.evaluate(async () => {
     const send = (message) => chrome.runtime.sendMessage({ type: "monitor:request", ...message });
     const { data } = await send({ path: "/api/config/export" });
@@ -142,21 +142,21 @@ try {
       if (card.displayName === "Data SIM C") card.contact = null;
     }
     const saved = await send({ path: "/api/config", method: "PUT", body: { baseVersion: data.version, config: data.config } });
-    if (saved.status !== 200) throw new Error(`保存配置失败：${saved.status}`);
+    if (saved.status !== 200) throw new Error(`saving config failed: ${saved.status}`);
   });
   await first.reload();
   await cached.cachedCards(first);
   await first.setViewportSize({ width: 392, height: 700 });
   const noContact = first.getByRole("button", { name: /张卡联系人未知/ });
   await noContact.waitFor();
-  assert.match((await noContact.textContent()).replace(/\s/g, ""), /^[1-9]张卡联系人未知$/, "提醒行文案");
-  assert.equal(await first.getByText(/没有联系人|还没有联系人/).count(), 0, "旧文案已去掉");
+  assert.match((await noContact.textContent()).replace(/\s/g, ""), /^[1-9]张卡联系人未知$/, "alert row copy");
+  assert.equal(await first.getByText(/没有联系人|还没有联系人/).count(), 0, "old copy is gone");
   const strips = await first.evaluate(() => [...document.querySelectorAll("main.popup-shell > div.rounded-\\[10px\\]")].filter((el) => /联系人未知/.test(el.textContent)).length);
-  assert.equal(strips, 1, "联系人未知与用量提醒合并在同一行里，只有一条提醒条");
+  assert.equal(strips, 1, "unknown contact and usage alert merge into one row; only one alert strip");
   const rowBox = await noContact.evaluate((el) => { const r = el.parentElement.getBoundingClientRect(); return { h: r.height, w: r.width }; });
-  assert.ok(rowBox.h < 44, `提醒行单行高度 ${rowBox.h}px`);
+  assert.ok(rowBox.h < 44, `alert row single-line height ${rowBox.h}px`);
   const bell = first.getByRole("img", { name: "告警已关闭", exact: true });
-  assert.equal(await bell.count(), 1, "只有关闭告警的卡有划线铃铛");
+  assert.equal(await bell.count(), 1, "only the card with alerts off has a crossed-out bell");
   const rowOfBell = await bell.evaluate((el) => el.closest("div.grid[title]").textContent);
   assert.match(rowOfBell, /Data SIM B/);
   const geometry = await first.evaluate(() => [...document.querySelectorAll("main.popup-shell section[aria-label] div.grid[title]")].map((row) => {
@@ -164,10 +164,10 @@ try {
     const bar = row.querySelector("[role=progressbar]");
     return { text: name?.textContent, clipped: name ? name.scrollWidth - name.clientWidth : null, bar: bar?.getBoundingClientRect().width };
   }));
-  assert.ok(geometry.length >= 4, "弹窗每张卡一行");
+  assert.ok(geometry.length >= 4, "popup has one row per card");
   for (const row of geometry) {
-    assert.ok(row.clipped <= 0, `卡名完整显示不被截断：${row.text} 超出 ${row.clipped}px`);
-    assert.ok(Math.abs(row.bar - 48) <= 1, `用量条宽 48px：${row.bar}`);
+    assert.ok(row.clipped <= 0, `card name is shown in full without truncation: ${row.text} overflows by ${row.clipped}px`);
+    assert.ok(Math.abs(row.bar - 48) <= 1, `usage bar is 48px wide: ${row.bar}`);
   }
   await first.screenshot({ path: ".scratch/popup-merged-strip.png" });
   await first.close();
@@ -180,12 +180,12 @@ try {
   const local = await popup.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.equal(local.status, 200);
   assert.equal(local.data.cards.length, 4);
-  console.log(`本地缓存可直接读取：${Math.round(performance.now() - stateStarted)} ms，4 张卡；Fi 响应仍被拦住。`);
+  console.log(`Local cache readable directly: ${Math.round(performance.now() - stateStarted)} ms, 4 cards; Fi response still held.`);
   await cached.cachedCards(popup);
   await popup.getByText("正在更新…", { exact: true }).waitFor();
   const cacheVisibleMs = Math.round(performance.now() - started);
   assert.equal(await cached.worker.evaluate(() => globalThis.popupFi.holding && globalThis.popupFi.waiting.length > 0), true,
-    "Google Fi 响应仍被闸门拦住时，缓存的四张卡就必须可见");
+    "the four cached cards must be visible while the Google Fi response is still held by the gate");
   await snapshot(popup, "cached-updating");
   await cached.release();
   await popup.getByText("正在更新…", { exact: true }).waitFor({ state: "hidden" });
@@ -212,7 +212,7 @@ try {
   const gear = (page) => page.getByRole("button", { name: "打开概览", exact: true });
   assert.equal(await failing.getByRole("button", { name: "设置", exact: true }).count(), 0);
   const popupUsage = await usageSnapshot(failing);
-  assertTotalsMatchCards(popupUsage, "弹窗");
+  assertTotalsMatchCards(popupUsage, "popup");
   const optionsOpened = cached.context.waitForEvent("page");
   await gear(failing).click();
   const opened = await optionsOpened;
@@ -220,16 +220,16 @@ try {
   await opened.getByRole("tab", { name: "概览", exact: true }).and(opened.locator("[aria-selected=true]")).waitFor();
   await opened.getByText(/ \/ [\d.]+ GB$/).first().waitFor();
   const overviewUsage = await usageSnapshot(opened);
-  assertTotalsMatchCards(overviewUsage, "概览");
-  assertSameUsage(popupUsage, overviewUsage, "弹窗与概览");
+  assertTotalsMatchCards(overviewUsage, "overview");
+  assertSameUsage(popupUsage, overviewUsage, "popup vs overview");
   await opened.getByRole("tab", { name: /^联系人/ }).click();
   await opened.getByRole("tab", { name: /^联系人/ }).and(opened.locator("[aria-selected=true]")).waitFor();
   const pagesBefore = cached.context.pages().length;
   await gear(failing).click();
   await opened.getByRole("tab", { name: "概览", exact: true }).and(opened.locator("[aria-selected=true]")).waitFor();
   assert.equal(opened.url(), overviewUrl);
-  assert.equal(cached.context.pages().length, pagesBefore, "已有选项页时应复用，不再新开");
-  console.log(`弹窗缓存回归通过：Fi 响应未放行即显示四张卡（${cacheVisibleMs} ms，仅记录耗时），失败保留卡片并可重试。`);
+  assert.equal(cached.context.pages().length, pagesBefore, "an open options page is reused instead of opening a new one");
+  console.log(`Popup cache regression passed: four cards shown before the Fi response is released (${cacheVisibleMs} ms, timing logged only); failure keeps the cards and allows retry.`);
 } finally {
   await cached.close();
 }
@@ -246,7 +246,7 @@ try {
   await empty.release();
   await empty.cachedCards(popup);
   await popup.getByText("正在检查 Google Fi 登录状态…", { exact: true }).waitFor({ state: "hidden" });
-  console.log("首次打开回归通过：无缓存时显示检测进度，检测完成后自动出现四张卡。");
+  console.log("First open regression passed: shows check progress without a cache, then the four cards appear when the check finishes.");
 } finally {
   await empty.close();
 }

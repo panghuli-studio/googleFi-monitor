@@ -75,27 +75,27 @@ const count = (selector) => document.querySelectorAll(selector).length;
 
 // Each pair: [name, mockup selector, real selector, sized?]. Tab pairs apply to every tab shown.
 const SHELL = [
-  ["页头", ".page-head", "header", true],
-  ["品牌图标", ".brand-icon", ".brand-icon", true],
-  ["导航项", ".tab", "[data-slot=tabs-trigger]", true],
+  ["header", ".page-head", "header", true],
+  ["brand icon", ".brand-icon", ".brand-icon", true],
+  ["nav item", ".tab", "[data-slot=tabs-trigger]", true],
 ];
 const SCREENS = [
   ...[
-    ["概览", "usage", "概览"],
-    ["联系人", "contacts", "联系人"],
-    ["提醒记录", "events", "提醒记录"],
+    ["overview", "usage", "概览"],
+    ["contacts", "contacts", "联系人"],
+    ["events", "events", "提醒记录"],
   ].map(([label, route, tab]) => ({
-    name: `运行中 · ${label}`, seed: seedRunning, mock: `#/${route}`, set: ["contacts", "events"].includes(route) ? "setup:done" : "setup:token", real: tab, wait: null,
+    name: `running · ${label}`, seed: seedRunning, mock: `#/${route}`, set: ["contacts", "events"].includes(route) ? "setup:done" : "setup:token", real: tab, wait: null,
     pairs: [
-      ...(route === "settings" ? [["Telegram 行", ".group .row.between[style*=border-bottom]", "section .border-b.py-3", true]] : []),
-      ...(route === "usage" ? [["账号名", ".ghead h2", "main section h2"]] : []),
-      ["内容卡片", ".main > .group", "main section.bg-card"],
-      ["表头", ".table th", "main th"],
-      ["表格行", ".table tbody tr", "main tbody tr"],
-      ...(route === "events" ? [] : [["徽章", ".badge", "main [data-usage-chip]"]]),
+      ...(route === "settings" ? [["Telegram row", ".group .row.between[style*=border-bottom]", "section .border-b.py-3", true]] : []),
+      ...(route === "usage" ? [["account name", ".ghead h2", "main section h2"]] : []),
+      ["content card", ".main > .group", "main section.bg-card"],
+      ["table header", ".table th", "main th"],
+      ["table row", ".table tbody tr", "main tbody tr"],
+      ...(route === "events" ? [] : [["badge", ".badge", "main [data-usage-chip]"]]),
     ],
-    counts: route === "settings" ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
-    offsets: ["usage", "settings"].includes(route) ? [] : [["内容卡片", ".main > .group", "main section.bg-card"]],
+    counts: route === "settings" ? [] : [["content card", ".main > .group", "main section.bg-card"]],
+    offsets: ["usage", "settings"].includes(route) ? [] : [["content card", ".main > .group", "main section.bg-card"]],
   })),
 ];
 
@@ -158,23 +158,23 @@ for (const [index, screen] of SCREENS.entries()) {
       const want = await a.evaluate(measure, [m, props, sized, COUNT]);
       const got = await b.evaluate(measure, [r, props, sized, COUNT]);
       if (!want.length && !got.length) continue;
-      if (!want.length || !got.length) { report(screen.name, `${name}: 设计稿 ${want.length} 个，实际 ${got.length} 个`); continue; }
-      want.slice(0, got.length).forEach((w, i) => { for (const p of props) if (w[p] !== got[i]?.[p]) report(screen.name, `${name}[${i}].${p}: 设计稿 ${w[p]}，实际 ${got[i]?.[p]}`); });
+      if (!want.length || !got.length) { report(screen.name, `${name}: mockup ${want.length}, actual ${got.length}`); continue; }
+      want.slice(0, got.length).forEach((w, i) => { for (const p of props) if (w[p] !== got[i]?.[p]) report(screen.name, `${name}[${i}].${p}: mockup ${w[p]}, actual ${got[i]?.[p]}`); });
     }
     for (const [name, m, r] of screen.offsets ?? []) {
       const want = await a.evaluate(offsets, [m, 2, ".main"]);
       const got = await b.evaluate(offsets, [r, 2, "main"]);
-      want.slice(0, got.length).forEach((w, i) => { if (w !== got[i]) report(screen.name, `${name}[${i}] 距标题：设计稿 ${w}，实际 ${got[i]}`); });
+      want.slice(0, got.length).forEach((w, i) => { if (w !== got[i]) report(screen.name, `${name}[${i}] offset from title: mockup ${w}, actual ${got[i]}`); });
     }
     for (const [name, m, r] of screen.counts ?? []) {
       const want = await a.evaluate(count, m);
       const got = await b.evaluate(count, r);
-      if (want !== got) report(screen.name, `${name}数量：设计稿 ${want}，实际 ${got}（样例数据不同时请先看是否同一状态）`);
+      if (want !== got) report(screen.name, `${name} count: mockup ${want}, actual ${got} (if sample data differs, first check both show the same state)`);
     }
   } finally {
     await context.close();
     await rm(dir, { recursive: true, force: true });
   }
 }
-console.log(failures ? `${failures} 处与设计稿不一致（截图在 ${output}）` : `与设计稿一致（截图在 ${output}）`);
+console.log(failures ? `${failures} mismatches with the mockup (screenshots in ${output})` : `Matches the mockup (screenshots in ${output})`);
 process.exit(failures ? 1 : 0);

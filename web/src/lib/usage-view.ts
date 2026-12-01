@@ -17,7 +17,7 @@ export const isAllClear = (state: AppState) =>
 export const bySeverity = (cards: CardView[]) =>
   [...cards].sort((a, b) => SEVERITY[levelOf(b)] - SEVERITY[levelOf(a)] || (b.percent ?? 0) - (a.percent ?? 0))
 
-/** The first account is "我的 Fi"; the others are numbered (Fi has no account name we can read). */
+/** The first account gets the default "My Fi" name; the others are numbered (Fi has no account name we can read). */
 export const accountName = (state: AppState, account: AccountView) => {
   if (account.name) return account.name
   const i = state.accounts.findIndex((a) => a.id === account.id)

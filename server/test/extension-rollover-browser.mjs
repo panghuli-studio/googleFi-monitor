@@ -51,7 +51,7 @@ try {
   assert.equal(state.accounts[0].cycle.end, 1798185600);
   await mkdir(".scratch", { recursive: true });
   await popup.screenshot({ path: ".scratch/extension-rollover-popup.png" });
-  console.log("账期切换扩展回归通过：已登录、4 张卡、本期用量准确、仅一次账户页 GET。");
+  console.log("Billing period rollover regression passed: signed in, 4 cards, current period usage correct, single account page GET.");
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

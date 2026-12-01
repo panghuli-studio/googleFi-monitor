@@ -17,7 +17,7 @@ import { configuredDb } from "./helpers.ts";
 
 const dataDir = await mkdtemp(join(tmpdir(), "fi-web-shell-"));
 const db = configuredDb();
-const service = new Service({ db, dataDir, sender: { async send() { assert.fail("测试不应真实发送 Telegram"); } } });
+const service = new Service({ db, dataDir, sender: { async send() { assert.fail("test must not send real Telegram messages"); } } });
 const state = buildState(service);
 let hangState = false;
 const app = new Hono();
@@ -71,7 +71,7 @@ const brightness = async (page, selector, prop) => {
 const scanNow = (page) => page.getByRole("button", { name: /^扫描 .* 张卡$/ }).first().click();
 
 try {
-  // 「一切正常」不能和故障提示同时出现：它过去只看用量是否接近限额
+  // "All good" must never show next to a fault: it used to only check whether usage was near the limit.
   {
     const { context, page } = await open("light");
     const original = structuredClone({ cards: state.cards, incidents: state.incidents, accounts: state.accounts });
@@ -82,17 +82,17 @@ try {
       await page.getByRole("heading", { level: 1, name: "概览" }).waitFor();
       await page.getByRole("button", { name: "添加 Fi 账号" }).waitFor();
     };
-    assert.ok(original.cards.length > 0 && original.accounts.length > 0, "用例需要已配置的账号和卡");
+    assert.ok(original.cards.length > 0 && original.accounts.length > 0, "case needs a configured account and cards");
     await show({});
     await status.getByText("一切正常").waitFor();
     for (const [name, patch] of [
-      ["有故障事件", { incidents: [{ key: "login:x", type: "login", scope: "x", openedAt: 0, title: "Google 登录失效", detail: "示例" }] }],
-      ["账号登录失效", { accounts: original.accounts.map((a) => ({ ...a, loginOk: false })) }],
-      ["卡读取失败", { cards: original.cards.map((c) => ({ ...c, status: "unavailable" })) }],
-      ["还没有读数", { cards: original.cards.map((c) => ({ ...c, status: "no_data" })) }],
+      ["open incident", { incidents: [{ key: "login:x", type: "login", scope: "x", openedAt: 0, title: "Google 登录失效", detail: "示例" }] }],
+      ["account login expired", { accounts: original.accounts.map((a) => ({ ...a, loginOk: false })) }],
+      ["card read failed", { cards: original.cards.map((c) => ({ ...c, status: "unavailable" })) }],
+      ["no reading yet", { cards: original.cards.map((c) => ({ ...c, status: "no_data" })) }],
     ]) {
       await show(patch);
-      assert.equal(await page.getByText("一切正常").count(), 0, `${name}时不能显示一切正常`);
+      assert.equal(await page.getByText("一切正常").count(), 0, `${name}: must not show all good`);
     }
     Object.assign(state, original);
     await context.close();
@@ -110,18 +110,18 @@ try {
     await dialog.waitFor({ state: "detached" });
     await page.reload();
     await page.getByRole("button", { name: "登录 Google Fi" }).waitFor();
-    assert.equal(await dialog.count(), 0, "关掉后本次不再自动弹");
+    assert.equal(await dialog.count(), 0, "after closing, it does not pop up again this session");
     Object.assign(state, structuredClone(original), { incidents: [{ key: "login:x", type: "login", scope: "x", openedAt: 0, title: "Google 登录失效", detail: "示例" }] });
     await page.evaluate(() => sessionStorage.clear());
     await page.reload();
     await page.getByRole("button", { name: "重新登录", exact: true }).waitFor();
-    assert.equal(await dialog.count(), 0, "登录失效不自动弹窗");
+    assert.equal(await dialog.count(), 0, "expired login does not open the dialog by itself");
     await page.getByRole("button", { name: "重新登录", exact: true }).click();
     await dialog.getByRole("heading", { name: "登录 Google" }).waitFor();
     assert.equal(finished, 0);
     signedIn = true;
     await dialog.waitFor({ state: "detached" });
-    assert.equal(finished, 1, "检测到登录后只完成一次");
+    assert.equal(finished, 1, "finishes only once after the login is detected");
     signedIn = false;
     Object.assign(state, original);
     await context.close();
@@ -130,14 +130,14 @@ try {
     const { context, page } = await open("dark");
     await page.goto(origin);
     await page.getByRole("heading", { level: 1, name: "概览" }).waitFor();
-    assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), true, "默认跟随系统：系统深色时页面深色");
-    assert.ok(await brightness(page, "body", "backgroundColor") < 60, "深色页面背景");
-    await axe(page, "深色概览页无障碍检查");
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), true, "follows the system by default: dark system means dark page");
+    assert.ok(await brightness(page, "body", "backgroundColor") < 60, "dark page background");
+    await axe(page, "dark overview accessibility check");
 
     await scanNow(page);
     const toast = page.locator("[data-sonner-toast]").first();
     await toast.getByText("扫描失败").waitFor();
-    assert.ok(await brightness(page, "[data-sonner-toast]", "backgroundColor") < 100, "深色主题下 toast 不能是白底");
+    assert.ok(await brightness(page, "[data-sonner-toast]", "backgroundColor") < 100, "toast must not be white in the dark theme");
     assert.equal(await toast.getAttribute("data-styled"), "true");
 
     await page.getByRole("button", { name: "外观", exact: true }).click();
@@ -146,12 +146,12 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem("googlefi-theme")), "light");
     await page.reload();
     await page.getByRole("heading", { level: 1, name: "概览" }).waitFor();
-    assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), false, "选择保存在本地，刷新后仍为浅色");
-    assert.ok(await brightness(page, "body", "backgroundColor") > 200, "浅色页面背景");
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), false, "choice is stored locally, still light after reload");
+    assert.ok(await brightness(page, "body", "backgroundColor") > 200, "light page background");
     await scanNow(page);
     await page.locator("[data-sonner-toast]").first().getByText("扫描失败").waitFor();
-    assert.ok(await brightness(page, "[data-sonner-toast]", "backgroundColor") > 200, "浅色主题下 toast 为浅色");
-    await axe(page, "浅色概览页无障碍检查");
+    assert.ok(await brightness(page, "[data-sonner-toast]", "backgroundColor") > 200, "toast is light in the light theme");
+    await axe(page, "light overview accessibility check");
     await context.close();
   }
 
@@ -162,14 +162,14 @@ try {
     const stats = page.locator("section").filter({ has: page.getByRole("heading", { name: "用量统计", exact: true }) });
     await stats.waitFor();
     const accountSelect = stats.getByRole("combobox", { name: "账号", exact: true });
-    assert.equal(await accountSelect.count(), 1, "只有一个账号时账号下拉也显示");
-    assert.equal(await accountSelect.isDisabled(), true, "只有一个账号时账号下拉禁用");
+    assert.equal(await accountSelect.count(), 1, "account select shows even with a single account");
+    assert.equal(await accountSelect.isDisabled(), true, "account select is disabled with a single account");
     assert.equal(await stats.getByRole("combobox", { name: "卡", exact: true }).isEnabled(), true);
     for (const name of [/^概览/, /^联系人/, /^提醒记录/]) {
       await page.getByRole("tab", { name }).click();
       await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
     }
-    await axe(page, "375px 无障碍检查");
+    await axe(page, "375px accessibility check");
     await context.close();
   }
 
@@ -180,7 +180,7 @@ try {
     await tabs.first().focus();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    assert.equal(await tabs.nth(1).getAttribute("aria-selected"), "true", "方向键加回车可切换导航标签");
+    assert.equal(await tabs.nth(1).getAttribute("aria-selected"), "true", "arrow keys plus Enter switch nav tabs");
     assert.equal(await page.evaluate(() => location.hash), "#contacts");
     await context.close();
   }
@@ -192,14 +192,14 @@ try {
     await page.getByRole("status").getByText("正在加载").waitFor({ state: "attached" });
     await page.getByRole("button", { name: "重试", exact: true }).waitFor({ timeout: 20_000 });
     await page.getByText("加载超时").waitFor();
-    await axe(page, "加载超时无障碍检查");
+    await axe(page, "load timeout accessibility check");
     hangState = false;
     await page.getByRole("button", { name: "重试", exact: true }).click();
     await page.getByRole("tab", { name: /^概览/ }).waitFor();
     await page.getByRole("button", { name: "重试", exact: true }).waitFor({ state: "detached" });
     await context.close();
   }
-  console.log("网页外壳验证通过：跟随系统与本地保存、toast 主题、加载超时重试、375px、无障碍、导航键盘操作。");
+  console.log("Web shell passed: follow system and local save, toast theme, load timeout retry, 375px, accessibility, keyboard nav.");
 } finally {
   await browser.close();
   for (const socket of sockets) socket.destroy();
