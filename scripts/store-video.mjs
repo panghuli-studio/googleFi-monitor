@@ -15,6 +15,8 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { openPortableDb } from "../extension/src/database.ts";
 import { bindAccount, currentVersion, saveConfig, setLoginOk, setSetting } from "../server/src/store.ts";
+import en from "../web/src/locales/en.ts";
+import zh from "../web/src/locales/zh.ts";
 
 const { values: args } = parseArgs({ options: { lang: { type: "string", default: "zh" }, render: { type: "string" } } });
 const root = resolve(import.meta.dirname, "..");
@@ -40,8 +42,8 @@ const TOKEN = "123456789:sample-token-not-real";
 const GiB = 1024 ** 3;
 const DAY = 86400;
 
-// Per-language sample data and the few UI labels that have no language-neutral selector.
-// The `en` labels are written ahead of the English interface: check them when it lands; a mismatch fails the run.
+// Per-language sample data (the English set matches scripts/store-screenshots.mjs). The few UI labels the script
+// clicks by name come from the interface's own message files, so a renamed label cannot silently break a run.
 const LANGS = {
   zh: {
     locale: "zh-CN",
@@ -57,23 +59,23 @@ const LANGS = {
       ["card_warning", "达到提醒阈值", "车载平板 用量 4.52 / 5 GB（90%）"],
       ["card_action", "达到限额", "车载平板 用量 5.00 / 5 GB（100%）"],
     ],
-    ui: { notify: "通知", hosting: "托管", openOverview: "打开概览", save: "保存" },
+    messages: zh,
   },
   en: {
     locale: "en-US",
     timezone: "America/Los_Angeles",
     account: "Family plan",
-    cards: { main: "My Pixel", ipad: "iPad", hotspot: "Hotspot", car: "Car tablet" },
+    cards: { main: "My Pixel", ipad: "iPad", hotspot: "Travel Wi-Fi", car: "Car tablet" },
     contacts: { me: "Me", lin: "Lin", mom: "Mom" },
     events: [
-      ["cycle_start", "New billing cycle (Family plan)", "Usage reset on every line"],
+      ["cycle_start", "New billing cycle (Family plan)", "All SIM usage reset"],
       ["incident_open", "Google sign-in expired", "Sign in to Google Fi again."],
-      ["incident_recover", "Recovered: Google sign-in expired", "The account page reads normally again."],
-      ["card_warning", "Alert threshold reached", "iPad used 9.12 / 10 GB (91%)"],
-      ["card_warning", "Alert threshold reached", "Car tablet used 4.52 / 5 GB (90%)"],
+      ["incident_recover", "Resolved: Google sign-in expired", "The account page can be read again."],
+      ["card_warning", "Alert level reached", "iPad used 9.12 / 10 GB (91%)"],
+      ["card_warning", "Alert level reached", "Car tablet used 4.52 / 5 GB (90%)"],
       ["card_action", "Limit reached", "Car tablet used 5.00 / 5 GB (100%)"],
     ],
-    ui: { notify: "Notifications", hosting: "Hosting", openOverview: "Open overview", save: "Save" },
+    messages: en,
   },
 };
 const L = LANGS[args.lang];
@@ -271,7 +273,7 @@ try {
       await hold(popup, 800);
     }
     await mark("open-overview", 7.6);
-    await popup.getByRole("button", { name: L.ui.openOverview }).hover();
+    await popup.getByRole("button", { name: L.messages.popup.openOverview }).hover();
     await hold(popup, 1200);
   }, popupCrop));
   await popup.close();
@@ -294,7 +296,7 @@ try {
     await hold(page, 1000);
 
     await mark("notify-on", 5);
-    await page.getByRole("switch", { name: L.ui.notify, exact: true }).click();
+    await page.getByRole("switch", { name: L.messages.notify.label, exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.locator("#bot-token").waitFor();
     await hold(page, 700);
@@ -320,7 +322,7 @@ try {
     await hold(page, 700);
     await option.click();
     await hold(page, 800);
-    await edit.getByRole("button", { name: L.ui.save, exact: true }).click();
+    await edit.getByRole("button", { name: L.messages.common.save, exact: true }).click();
     await edit.waitFor({ state: "hidden" });
     await page.locator("#card-ipad").getByText("9.12 / 12 GB").waitFor();
     await page.locator("#card-ipad").hover();
@@ -340,7 +342,7 @@ try {
     await tab(0).click();
     await page.locator("#card-ipad").waitFor();
     await hold(page, 800);
-    await page.getByRole("switch", { name: L.ui.hosting, exact: true }).click();
+    await page.getByRole("switch", { name: L.messages.hosting.label, exact: true }).click();
     const host = page.getByRole("dialog");
     await host.locator("#server-address").waitFor();
     await hold(page, 600);
