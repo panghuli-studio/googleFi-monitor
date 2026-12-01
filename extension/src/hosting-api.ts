@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { buildState } from "../../server/src/api-core.ts";
-import { parseLocale, writeLocale } from "../../server/src/locale.ts";
+import { parseLocale } from "../../server/src/locale.ts";
+import { writeLocale } from "../../server/src/locale-store.ts";
 import type { BrowserMonitor } from "./service.ts";
 
 export function createHostingApi(svc: BrowserMonitor) {

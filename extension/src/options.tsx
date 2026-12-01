@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AppearanceMenu } from "@/components/appearance-menu";
+import { LanguageControl } from "@/components/language-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
@@ -157,7 +158,10 @@ export function Options() {
           <strong className="text-lg">Usage Monitor for Google Fi™</strong>
           <span className="text-[0.8125rem] text-muted-foreground">{APP_VERSION}{state?.environment ? ` · ${state.environment.label}` : ""}</span>
         </div>
-        <AppearanceMenu mode={theme} onChange={setTheme} />
+        <div className="flex items-center gap-1">
+          <LanguageControl saved={state?.locale} />
+          <AppearanceMenu mode={theme} onChange={setTheme} />
+        </div>
       </header>
       <Tabs
         orientation="vertical"

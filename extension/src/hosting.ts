@@ -1,7 +1,7 @@
 import { Mutex } from "async-mutex";
 import type { DB } from "../../server/src/db.ts";
 import type { HostingStatus, BrowserHostingState } from "../../server/src/hosting-protocol.ts";
-import { readLocale } from "../../server/src/locale.ts";
+import { readLocale } from "../../server/src/locale-store.ts";
 import { getSetting, now, setSetting } from "../../server/src/store.ts";
 import type { TelegramRelay } from "./telegram-relay.ts";
 

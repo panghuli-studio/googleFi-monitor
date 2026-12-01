@@ -8,7 +8,8 @@ import type { DB } from "./db.ts";
 import { INVITE_TTL_SECONDS, verifiedTelegramUsername, type Invite } from "./contacts.ts";
 import { classifyError, telegramSender, type Sender } from "./notifier.ts";
 import { hostingEnabled, hostingStatus } from "./hosting.ts";
-import { parseLocale, writeLocale } from "./locale.ts";
+import { parseLocale } from "./locale.ts";
+import { writeLocale } from "./locale-store.ts";
 import { getSetting, now } from "./store.ts";
 import type { RelayContactSnapshot, RelayPairing, RelayState } from "./relay-protocol.ts";
 

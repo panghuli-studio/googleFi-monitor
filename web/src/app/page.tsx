@@ -20,6 +20,7 @@ import { Overview } from "@/components/overview"
 import { ScanDialog } from "@/components/scan-dialog"
 import { api, useAppState, type AppState, type ScanResult } from "@/lib/api"
 import type { CardFocus, GoTo } from "@/lib/usage-view"
+import { LanguageControl } from "@/components/language-menu"
 import { Appearance } from "./appearance"
 import { useHashTab } from "./hash-tab"
 
@@ -116,6 +117,7 @@ function Dashboard() {
           <span className="text-[0.8125rem] text-muted-foreground">{APP_VERSION}</span>
         </div>
         <div className="flex items-center gap-1">
+          <LanguageControl saved={state?.locale} />
           <Appearance />
           <ServerSignOut />
         </div>
