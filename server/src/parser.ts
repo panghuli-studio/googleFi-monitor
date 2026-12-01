@@ -192,10 +192,15 @@ function findDisplayText(node: Node, label: string): string | null {
   return null;
 }
 
-// One pass of tag stripping leaves "<script" from nested input such as "<scr<script>ipt>";
-// the display text is a short figure, so any leftover angle bracket is dropped.
+// One pass of tag stripping leaves markup from nested input such as "<<b>script>". Strip until
+// nothing changes, then drop any lone angle bracket: the display text is a short usage figure.
 export function htmlToText(html: string): string {
-  return html.replace(/<[^>]*>/g, "").replace(/[<>]/g, "").replace(/\u00a0/g, " ").trim();
+  let text = html;
+  for (let prev = ""; prev !== text; ) {
+    prev = text;
+    text = text.replace(/<[^>]*>/g, "");
+  }
+  return text.replace(/[<>]/g, "").replace(/\u00a0/g, " ").trim();
 }
 
 function containsText(node: Node, text: string): boolean {
