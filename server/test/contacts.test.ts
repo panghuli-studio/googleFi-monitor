@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DISCONNECT_NOT_RELEASED, handleMessage, NOT_INVITED } from "../src/bot.ts";
+import { handleMessage } from "../src/bot.ts";
+import { render, msg } from "../src/i18n.ts";
+
+const NOT_INVITED = render("zh", msg("bot.notInvited"));
+const DISCONNECT_NOT_RELEASED = render("zh", msg("bot.disconnectNotReleased"));
 import { createContact, ensureMainContact, INVITE_TTL_SECONDS, issueInvite, redeemInvite } from "../src/contacts.ts";
 import { MIGRATIONS, migrate, openDb } from "../src/db.ts";
 import { bindAccount, configReadiness, listContacts, loadConfig, setSetting } from "../src/store.ts";

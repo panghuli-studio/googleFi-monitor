@@ -2,6 +2,7 @@ import { Mutex } from "async-mutex";
 import type { DB } from "../../server/src/db.ts";
 import type { HostingStatus, BrowserHostingState } from "../../server/src/hosting-protocol.ts";
 import { readLocale } from "../../server/src/locale-store.ts";
+import { errorMessage, languageOf, localizedError, render, tr } from "../../server/src/i18n.ts";
 import { getSetting, now, setSetting } from "../../server/src/store.ts";
 import type { TelegramRelay } from "./telegram-relay.ts";
 
@@ -26,7 +27,7 @@ export class BrowserHosting {
       paired: connection.configured,
       backendUrl: connection.relayUrl,
       syncedAt: matches ? Number(getSetting(this.db, "browser_hosting_synced_at")) || null : null,
-      error: matches ? getSetting(this.db, "browser_hosting_error") : this.enabled() ? "后台连接已变更，请重新开启托管" : null,
+      error: matches ? getSetting(this.db, "browser_hosting_error") : this.enabled() ? tr(this.db, "extension.connectionChanged") : null,
       snapshot: text ? JSON.parse(text) as HostingStatus : null,
     };
   }
@@ -36,8 +37,8 @@ export class BrowserHosting {
       const connection = this.connection();
       try {
         const data = await this.relay.call<HostingStatus>("/relay/hosting");
-        if (data.version !== 1 || data.enabled !== true || !Array.isArray(data.accounts) || !Array.isArray(data.cards) || !Number.isFinite(data.now) || !Number.isFinite(data.intervalHours) || !Number.isFinite(data.timeoutMinutes) || data.cards.some((c) => !Number.isInteger(c.accountIndex)) || data.accounts.some((a) => !Array.isArray(a.daily))) throw new Error("后台托管数据格式不兼容，请更新网页版后台");
-        if (connection !== this.connection()) throw new Error("后台连接已变更，请重新开启托管");
+        if (data.version !== 1 || data.enabled !== true || !Array.isArray(data.accounts) || !Array.isArray(data.cards) || !Number.isFinite(data.now) || !Number.isFinite(data.intervalHours) || !Number.isFinite(data.timeoutMinutes) || data.cards.some((c) => !Number.isInteger(c.accountIndex)) || data.accounts.some((a) => !Array.isArray(a.daily))) throw localizedError(this.db, "extension.hostingIncompatible");
+        if (connection !== this.connection()) throw localizedError(this.db, "extension.connectionChanged");
         setSetting(this.db, "browser_hosting_connection", connection);
         setSetting(this.db, "browser_hosting_snapshot", JSON.stringify(data));
         setSetting(this.db, "browser_hosting_synced_at", String(now()));
@@ -46,7 +47,7 @@ export class BrowserHosting {
         if (getSetting(this.db, "locale_push_pending")) await this.pushLocale();
         return data;
       } catch (error) {
-        if (connection === this.connection()) setSetting(this.db, "browser_hosting_error", error instanceof TypeError ? "无法连接托管服务器，仍显示上次同步的数据" : error instanceof Error ? error.message : "同步失败");
+        if (connection === this.connection()) setSetting(this.db, "browser_hosting_error", error instanceof TypeError ? tr(this.db, "extension.hostingUnreachable") : error instanceof Error ? render(languageOf(this.db), errorMessage(error)) : tr(this.db, "extension.syncFailed"));
         await this.persist();
         throw error;
       }

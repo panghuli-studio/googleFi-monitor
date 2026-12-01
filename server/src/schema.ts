@@ -305,6 +305,13 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE telegram_replies ADD COLUMN next_attempt_at INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE telegram_replies ADD COLUMN last_error TEXT;`,
   `ALTER TABLE accounts ADD COLUMN collect_interval_minutes INTEGER CHECK (collect_interval_minutes IS NULL OR collect_interval_minutes IN (0,15,30,60,360));`,
+  // Messages kept as data (catalog code + JSON params) so they render in the language saved when they are read or sent.
+  // Rows from before keep only the rendered text in title/detail/text, which is shown as is.
+  `ALTER TABLE events ADD COLUMN code TEXT;
+  ALTER TABLE events ADD COLUMN params TEXT;
+  ALTER TABLE outbox ADD COLUMN code TEXT;
+  ALTER TABLE outbox ADD COLUMN params TEXT;
+  ALTER TABLE incidents ADD COLUMN detail_message TEXT;`,
 ];
 
 

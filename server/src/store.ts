@@ -1,5 +1,7 @@
 import type { DB } from "./db.ts";
 import type { Role } from "./parser.ts";
+import { languageOf, localizedError, msg, render, tr } from "./i18n.ts";
+import type { Language } from "./locale.ts";
 
 export const DEFAULTS = {
   limitGb: 10,
@@ -139,7 +141,7 @@ export function registerAccount(db: DB, id: string, authuser?: number) {
   setSetting(db, "accounts_removed", null);
   if (!hasAccount(db, id)) {
     if (db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(UNBOUND_ACCOUNT)) bindAccount(db, id);
-    else if (listAccounts(db).length >= MAX_ACCOUNTS) throw new Error(`最多监控 ${MAX_ACCOUNTS} 个账号`);
+    else if (listAccounts(db).length >= MAX_ACCOUNTS) throw localizedError(db, "config.maxAccounts", { max: MAX_ACCOUNTS });
     else db.prepare("INSERT INTO accounts (id, created_at) VALUES (?, ?)").run(id, now());
   }
   if (authuser !== undefined) setAuthuser(db, authuser, id);
@@ -152,8 +154,8 @@ export function bindAccount(db: DB, id: string) {
     return;
   }
   if (current.id === id) return;
-  if (current.id !== UNBOUND_ACCOUNT) throw new Error("已绑定另一个 Fi 账号");
-  if (hasAccount(db, id)) throw new Error("该账号已存在");
+  if (current.id !== UNBOUND_ACCOUNT) throw localizedError(db, "config.otherAccountBound");
+  if (hasAccount(db, id)) throw localizedError(db, "config.accountExists");
   db.prepare("UPDATE accounts SET id = ? WHERE id = ?").run(id, UNBOUND_ACCOUNT);
   db.prepare("UPDATE cards SET account_id = ? WHERE account_id = ?").run(id, UNBOUND_ACCOUNT);
   // Account-level incidents are scoped by the account id; follow the rename.
@@ -312,93 +314,98 @@ export class ConfigError extends Error {
 }
 
 export class VersionConflictError extends Error {
-  constructor() {
-    super("配置已在别处更新，请刷新页面后再保存");
+  constructor(language: Language) {
+    super(render(language, msg("config.conflict")));
     this.name = "VersionConflictError";
   }
 }
 
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
-export const MULTIPLE_MAINS = "账号下出现多张主卡，无法确定管理员，管理通知暂停";
+/** More than one main card in an account leaves its admin unknown, which pauses admin notifications. */
+export function hasMultipleMains(cfg: BusinessConfig) {
+  return [...new Set(cfg.cards.map((c) => c.accountId))].some((accountId) => cfg.cards.filter((c) => c.accountId === accountId && c.role === "main").length > 1);
+}
 
-export function validateConfig(cfg: BusinessConfig): Record<string, string> {
+export function validateConfig(cfg: BusinessConfig, language: Language = "zh"): Record<string, string> {
   const errors: Record<string, string> = {};
+  const t = (code: string) => render(language, msg(code));
   const contactKeys = new Set<string>();
   cfg.contacts.forEach((c, i) => {
-    if (!c.key || contactKeys.has(c.key)) errors[`contacts.${i}.key`] = "联系人键为空或重复";
+    if (!c.key || contactKeys.has(c.key)) errors[`contacts.${i}.key`] = t("config.contactKey");
     contactKeys.add(c.key);
-    if (!c.name?.trim()) errors[`contacts.${i}.name`] = "名称不能为空";
+    if (!c.name?.trim()) errors[`contacts.${i}.name`] = t("config.nameEmpty");
   });
   for (const accountId of new Set(cfg.cards.map((c) => c.accountId))) {
     const mains = cfg.cards.filter((c) => c.accountId === accountId && c.role === "main");
-    if (mains.length > 1) errors.adminContact = MULTIPLE_MAINS;
-    else if (mains.length === 1 && !mains[0].contact) errors.adminContact ??= "主卡必须选择联系人（主卡联系人即管理员）";
+    if (mains.length > 1) errors.adminContact = t("readiness.multipleMains");
+    else if (mains.length === 1 && !mains[0].contact) errors.adminContact ??= t("config.adminContact");
   }
-  if (!finite(cfg.intervalHours) || cfg.intervalHours < 1 / 60 || cfg.intervalHours > 24 || cfg.intervalHours !== Math.round(cfg.intervalHours * 60) / 60) errors.intervalHours = "流量更新间隔须为 1–1440 分钟的整数";
-  if (!finite(cfg.timeoutMinutes) || cfg.timeoutMinutes < 1 || cfg.timeoutMinutes > 60) errors.timeoutMinutes = "采集超时须在 1–60 分钟";
+  if (!finite(cfg.intervalHours) || cfg.intervalHours < 1 / 60 || cfg.intervalHours > 24 || cfg.intervalHours !== Math.round(cfg.intervalHours * 60) / 60) errors.intervalHours = t("config.interval");
+  if (!finite(cfg.timeoutMinutes) || cfg.timeoutMinutes < 1 || cfg.timeoutMinutes > 60) errors.timeoutMinutes = t("config.timeout");
   const ids = new Set<string>();
   const fiIds = new Set<string>();
   cfg.cards.forEach((c, i) => {
     const p = `cards.${i}`;
-    if (!c.id || ids.has(c.id)) errors[`${p}.id`] = "卡 ID 为空或重复";
-    if (!c.fiDeviceId || fiIds.has(c.fiDeviceId)) errors[`${p}.fiDeviceId`] = "设备标识为空或重复";
+    if (!c.id || ids.has(c.id)) errors[`${p}.id`] = t("config.cardId");
+    if (!c.fiDeviceId || fiIds.has(c.fiDeviceId)) errors[`${p}.fiDeviceId`] = t("config.deviceId");
     ids.add(c.id);
     fiIds.add(c.fiDeviceId);
-    if (!c.accountId) errors[`${p}.accountId`] = "卡必须属于一个账号";
-    if (!c.displayName?.trim()) errors[`${p}.displayName`] = "显示名不能为空";
-    if (!finite(c.limitGb) || c.limitGb <= 0) errors[`${p}.limitGb`] = "限额必须是正数";
+    if (!c.accountId) errors[`${p}.accountId`] = t("config.account");
+    if (!c.displayName?.trim()) errors[`${p}.displayName`] = t("config.displayName");
+    if (!finite(c.limitGb) || c.limitGb <= 0) errors[`${p}.limitGb`] = t("config.limit");
     if (!finite(c.warningPercent) || !(c.warningPercent > 0 && c.warningPercent < 100)) {
-      errors[`${p}.warningPercent`] = "提醒须大于 0 且小于 100";
+      errors[`${p}.warningPercent`] = t("config.warning");
     }
-    if (typeof c.autoDisconnect !== "boolean") errors[`${p}.autoDisconnect`] = "自动断开须为开或关";
-    if (c.alertsEnabled !== undefined && typeof c.alertsEnabled !== "boolean") errors[`${p}.alertsEnabled`] = "告警须为开或关";
-    if (!c.contact) errors[`${p}.contact`] = "必须选择联系人";
-    else if (!contactKeys.has(c.contact)) errors[`${p}.contact`] = "联系人不存在";
+    if (typeof c.autoDisconnect !== "boolean") errors[`${p}.autoDisconnect`] = t("config.autoDisconnect");
+    if (c.alertsEnabled !== undefined && typeof c.alertsEnabled !== "boolean") errors[`${p}.alertsEnabled`] = t("config.alerts");
+    if (!c.contact) errors[`${p}.contact`] = t("config.contactRequired");
+    else if (!contactKeys.has(c.contact)) errors[`${p}.contact`] = t("config.contactMissing");
   });
   return errors;
 }
 
-function summarize(before: BusinessConfig, after: BusinessConfig): string {
+function summarize(language: Language, before: BusinessConfig, after: BusinessConfig): string {
+  const t = (code: string, params?: Record<string, string | number>) => render(language, msg(code, params));
   const parts: string[] = [];
-  if (before.adminContacts.join(",") !== deriveAdmins(after.cards).join(",")) parts.push("管理员（随主卡联系人）");
-  if (before.intervalHours !== after.intervalHours) parts.push(`采集间隔 ${before.intervalHours}→${after.intervalHours} 小时`);
-  if (before.timeoutMinutes !== after.timeoutMinutes) parts.push(`采集超时 ${before.timeoutMinutes}→${after.timeoutMinutes} 分钟`);
+  if (before.adminContacts.join(",") !== deriveAdmins(after.cards).join(",")) parts.push(t("summary.admins"));
+  if (before.intervalHours !== after.intervalHours) parts.push(t("summary.interval", { from: before.intervalHours, to: after.intervalHours }));
+  if (before.timeoutMinutes !== after.timeoutMinutes) parts.push(t("summary.timeout", { from: before.timeoutMinutes, to: after.timeoutMinutes }));
   const oldContacts = new Map(before.contacts.map((c) => [c.key, c]));
   for (const c of after.contacts) {
     const o = oldContacts.get(c.key);
-    if (!o) parts.push(`新增联系人 ${c.name}`);
-    else if (o.name !== c.name) parts.push(`修改联系人 ${c.name}`);
+    if (!o) parts.push(t("summary.contactAdded", { name: c.name }));
+    else if (o.name !== c.name) parts.push(t("summary.contactRenamed", { name: c.name }));
     oldContacts.delete(c.key);
   }
-  for (const c of oldContacts.values()) parts.push(`删除联系人 ${c.name}`);
+  for (const c of oldContacts.values()) parts.push(t("summary.contactDeleted", { name: c.name }));
   const oldCards = new Map(before.cards.map((c) => [c.id, c]));
   for (const c of after.cards) {
     const o = oldCards.get(c.id);
     if (!o) {
-      parts.push(`新增卡 ${c.displayName}`);
+      parts.push(t("summary.cardAdded", { name: c.displayName }));
       continue;
     }
     const diff: string[] = [];
-    if (o.fiDeviceId !== c.fiDeviceId) diff.push("设备绑定已更新");
-    if (o.displayName !== c.displayName) diff.push(`名称→${c.displayName}`);
-    if (o.limitGb !== c.limitGb) diff.push(`限额 ${o.limitGb}→${c.limitGb} GB`);
-    if (o.warningPercent !== c.warningPercent) diff.push(`提醒 ${o.warningPercent}→${c.warningPercent}%`);
-    if (o.autoDisconnect !== c.autoDisconnect) diff.push(`自动断开→${c.autoDisconnect ? "开" : "关"}`);
-    if (o.alertsEnabled !== c.alertsEnabled) diff.push(`告警→${c.alertsEnabled ? "开" : "关"}`);
-    if (o.contact !== c.contact) diff.push("联系人");
-    if (diff.length) parts.push(`${c.displayName}：${diff.join("，")}`);
+    if (o.fiDeviceId !== c.fiDeviceId) diff.push(t("summary.device"));
+    if (o.displayName !== c.displayName) diff.push(t("summary.name", { name: c.displayName }));
+    if (o.limitGb !== c.limitGb) diff.push(t("summary.limit", { from: o.limitGb, to: c.limitGb }));
+    if (o.warningPercent !== c.warningPercent) diff.push(t("summary.warning", { from: o.warningPercent, to: c.warningPercent }));
+    if (o.autoDisconnect !== c.autoDisconnect) diff.push(t(c.autoDisconnect ? "summary.autoDisconnectOn" : "summary.autoDisconnectOff"));
+    if (o.alertsEnabled !== c.alertsEnabled) diff.push(t(c.alertsEnabled ? "summary.alertsOn" : "summary.alertsOff"));
+    if (o.contact !== c.contact) diff.push(t("summary.contact"));
+    if (diff.length) parts.push(t("summary.card", { name: c.displayName, changes: diff.join(t("list.clause")) }));
     oldCards.delete(c.id);
   }
-  for (const c of oldCards.values()) parts.push(`删除卡 ${c.displayName}`);
-  return parts.join("；") || "无变化";
+  for (const c of oldCards.values()) parts.push(t("summary.cardDeleted", { name: c.displayName }));
+  return parts.join(t("list.semicolon")) || t("summary.none");
 }
 
 /** Saves the whole business config as a new version. Throws on validation failure or stale base version. */
 export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opts: { allowIncomplete?: boolean } = {}): number {
   return db.transaction(() => {
-    if (currentVersion(db) !== baseVersion) throw new VersionConflictError();
-    const errors = validateConfig(cfg);
+    if (currentVersion(db) !== baseVersion) throw new VersionConflictError(languageOf(db));
+    const errors = validateConfig(cfg, languageOf(db));
     if (opts.allowIncomplete || !telegramEnabled(db)) {
       for (const k of Object.keys(errors)) if (k === "adminContact" || k.endsWith(".contact")) delete errors[k];
     }
@@ -443,7 +450,7 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
 
     const info = db
       .prepare("INSERT INTO config_versions (created_at, summary, snapshot) VALUES (?, ?, ?)")
-      .run(t, summarize(before, cfg), JSON.stringify({ ...cfg, adminContacts: deriveAdmins(cfg.cards) }));
+      .run(t, summarize(languageOf(db), before, cfg), JSON.stringify({ ...cfg, adminContacts: deriveAdmins(cfg.cards) }));
     return Number(info.lastInsertRowid);
   })();
 }
@@ -451,12 +458,12 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
 /** Notification setup is deliberately not a condition: collecting usage must work without Telegram. */
 export function configReadiness(db: DB): { ready: boolean; missing: string[] } {
   const missing: string[] = [];
-  if (!getSetting(db, "storage_state")) missing.push("尚未登录 Google");
-  if (!boundAccountId(db)) missing.push("尚未扫描卡片（账号未绑定）");
+  if (!getSetting(db, "storage_state")) missing.push(tr(db, "readiness.notSignedIn"));
+  if (!boundAccountId(db)) missing.push(tr(db, "readiness.unbound"));
   const cfg = loadConfig(db);
-  if (cfg.cards.length === 0) missing.push("没有卡");
+  if (cfg.cards.length === 0) missing.push(tr(db, "readiness.noCards"));
   const errors = validateConfig(cfg);
-  if (errors.adminContact === MULTIPLE_MAINS) missing.push(MULTIPLE_MAINS);
-  if (Object.keys(errors).some((k) => k !== "adminContact" && !k.endsWith(".contact"))) missing.push("配置存在无效字段");
+  if (hasMultipleMains(cfg)) missing.push(tr(db, "readiness.multipleMains"));
+  if (Object.keys(errors).some((k) => k !== "adminContact" && !k.endsWith(".contact"))) missing.push(tr(db, "readiness.invalidConfig"));
   return { ready: missing.length === 0, missing };
 }

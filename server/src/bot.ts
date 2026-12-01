@@ -1,13 +1,13 @@
 import { Bot } from "grammy";
 import { redeemInvite } from "./contacts.ts";
 import type { DB } from "./db.ts";
+import { languageOf, msg, render, tr } from "./i18n.ts";
+import type { Language } from "./locale.ts";
 import { latestSample } from "./events.ts";
 import { formatGb, percentOf } from "./rules.ts";
 import { deriveAdmin, getSetting, listCards, now, setSetting } from "./store.ts";
 import { handleRelayMessage } from "./relay.ts";
 
-export const NOT_INVITED = "请使用邀请链接接通本机器人。";
-export const DISCONNECT_NOT_RELEASED = "下线功能尚未上线。";
 
 type Role = { kind: "main"; cardIds: Set<string> } | { kind: "contact"; cardIds: Set<string> } | { kind: "none" };
 
@@ -26,37 +26,43 @@ function roleOf(db: DB, chatId: string): Role {
   return { kind: "contact", cardIds };
 }
 
-const fmtDate = (sec: number) => new Date(sec * 1000).toLocaleDateString("zh-CN", { timeZone: "America/Los_Angeles", month: "numeric", day: "numeric" });
-
 export function usageText(db: DB, cardIds: Set<string> | null): string {
   const cards = listCards(db).filter((c) => cardIds === null || cardIds.has(c.id));
-  if (!cards.length) return "没有关联的卡。";
+  const language = languageOf(db);
+  if (!cards.length) return render(language, msg("bot.noCards"));
   const t = now();
   const lines = cards.map((card) => {
     const s = latestSample(db, card.id);
-    if (!s) return `${card.displayName}：暂无采样`;
-    const old = s.cycle_end <= t ? "（上一账期）" : "";
-    const pct = percentOf(s.usage_bytes, card.limitGb).toFixed(0);
-    return `${card.displayName}${old}：${formatGb(s.usage_bytes)} / ${card.limitGb} GB（${pct}%），账期 ${fmtDate(s.cycle_start)}–${fmtDate(s.cycle_end - 1)}`;
+    if (!s) return render(language, msg("bot.noSample", { card: card.displayName }));
+    return render(language, msg("bot.usage", {
+      card: card.displayName,
+      old: s.cycle_end <= t ? msg("bot.previousCycle") : "",
+      used: formatGb(s.usage_bytes),
+      limit: card.limitGb,
+      pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0),
+      start: { fiDate: s.cycle_start },
+      end: { fiDate: s.cycle_end - 1 },
+    }));
   });
   const last = Math.max(0, ...cards.map((card) => latestSample(db, card.id)?.collected_at ?? 0));
-  if (last) lines.push(`数据采集于 ${new Date(last * 1000).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}（北京时间）`);
+  if (last) lines.push(render(language, msg("bot.collectedAt", { at: { beijingTime: last } })));
   return lines.join("\n");
 }
 
-function helpText(role: Role): string {
-  if (role.kind === "main") return ["可用命令：", "/usage 查看所有卡的用量", "/disconnect <卡名> 下线副卡（尚未上线）", "/help 显示本帮助"].join("\n");
-  return ["可用命令：", "/usage 查看你关联的卡的用量", "/help 显示本帮助"].join("\n");
+function helpText(language: Language, role: Role): string {
+  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDisconnect", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpHelp"];
+  return lines.map((code) => render(language, msg(code))).join("\n");
 }
 
 export type Command = { command: string; description: string };
 
 /** The command menu Telegram shows each chat; replies still re-check the role, the menu is only a hint. */
-export function commandsFor(role: Role["kind"]): Command[] {
+export function commandsFor(role: Role["kind"], language: Language = "zh"): Command[] {
   if (role === "none") return [];
-  const cmds = [{ command: "usage", description: role === "main" ? "查看所有卡的用量" : "查看你关联的卡的用量" }];
-  if (role === "main") cmds.push({ command: "disconnect", description: "下线副卡（尚未上线）" });
-  cmds.push({ command: "help", description: "显示可用命令" });
+  const t = (code: string) => render(language, msg(code));
+  const cmds = [{ command: "usage", description: t(role === "main" ? "bot.menuUsageAll" : "bot.menuUsageMine") }];
+  if (role === "main") cmds.push({ command: "disconnect", description: t("bot.menuDisconnect") });
+  cmds.push({ command: "help", description: t("bot.menuHelp") });
   return cmds;
 }
 
@@ -65,23 +71,23 @@ export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: strin
   const chats = (db.prepare("SELECT DISTINCT chat_id FROM contacts WHERE chat_id IS NOT NULL").all() as { chat_id: string }[]).map((r) => r.chat_id);
   const set = new Map<string, Command[]>();
   for (const chat of chats) {
-    const cmds = commandsFor(roleOf(db, chat).kind);
+    const cmds = commandsFor(roleOf(db, chat).kind, languageOf(db));
     if (cmds.length) set.set(chat, cmds);
   }
   const remote = db.prepare("SELECT c.chat_id, MAX(c.is_main) AS main FROM relay_contacts c JOIN relay_clients p ON p.id = c.client_id WHERE c.chat_id IS NOT NULL AND p.hosting = 0 GROUP BY c.chat_id").all() as { chat_id: string; main: number }[];
   for (const chat of remote) {
     const isMain = chat.main || roleOf(db, chat.chat_id).kind === "main";
-    set.set(chat.chat_id, commandsFor(isMain ? "main" : "contact"));
+    set.set(chat.chat_id, commandsFor(isMain ? "main" : "contact", languageOf(db)));
   }
   const before = JSON.parse(getSetting(db, "bot_command_chats") ?? "[]") as string[];
   return { set, reset: before.filter((c) => !set.has(c)) };
 }
 
 const START_REPLY: Record<"invalid" | "expired" | "used" | "wrong_account", string> = {
-  invalid: "邀请链接无效，请向管理员索取新的链接。",
-  expired: "邀请链接已过期，请向管理员索取新的链接。",
-  used: "邀请链接已被使用，请向管理员索取新的链接。",
-  wrong_account: "这个邀请链接是发给另一个 Telegram 账号的，没有接通。请由本人打开；账号有变化请联系管理员。",
+  invalid: "bot.startInvalid",
+  expired: "bot.startExpired",
+  used: "bot.startUsed",
+  wrong_account: "bot.startWrongAccount",
 };
 
 /** Replies to one incoming text message. Pure apart from the database so it can be tested without Telegram. */
@@ -90,20 +96,19 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
   const cmd = rawCmd.replace(/@\w+$/, "").toLowerCase();
   if (cmd === "/start" && args[0]) {
     const r = redeemInvite(db, args[0], chatId, nowSec, username);
-    if (!r.ok) return START_REPLY[r.reason];
+    if (!r.ok) return tr(db, START_REPLY[r.reason]);
     const role = roleOf(db, chatId);
-    const who = role.kind === "main" ? "主卡联系人" : "副卡联系人";
-    return `已接通：你是「${r.name}」（${who}），之后的流量通知会发到这里。\n\n${helpText(role)}`;
+    return tr(db, "bot.connected", { name: r.name, who: msg(role.kind === "main" ? "bot.mainContact" : "bot.dataContact"), help: helpText(languageOf(db), role) });
   }
   const role = roleOf(db, chatId);
-  if (role.kind === "none") return NOT_INVITED;
+  if (role.kind === "none") return tr(db, "bot.notInvited");
   switch (cmd) {
     case "/usage":
       return usageText(db, role.cardIds);
     case "/disconnect":
-      return role.kind === "main" ? DISCONNECT_NOT_RELEASED : "你没有权限使用 /disconnect。";
+      return tr(db, role.kind === "main" ? "bot.disconnectNotReleased" : "bot.noPermission");
     default:
-      return helpText(role);
+      return helpText(languageOf(db), role);
   }
 }
 
@@ -113,6 +118,9 @@ export function handleIncomingMessage(db: DB, chatId: string, text: string, nowS
   if (!/^\/usage(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;
   return [...new Set([handleMessage(db, chatId, text, nowSec), remote])].join("\n\n");
 }
+
+/** A redeemed invite's reply; stored replies may predate a language change, so both languages are recognized. */
+export const isConnectedReply = (text: string) => (["zh", "en"] as const).some((language) => text.startsWith(render(language, msg("bot.connectedPrefix"))));
 
 /** Long-polling bot. It is the only getUpdates consumer: Telegram allows one at a time per token. */
 export class BotRunner {

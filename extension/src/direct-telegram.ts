@@ -1,20 +1,23 @@
 import { Api, GrammyError, HttpError } from "grammy";
 import { Mutex } from "async-mutex";
 import type { TelegramBridge } from "../../server/src/api-core.ts";
-import { commandPlan, handleIncomingMessage } from "../../server/src/bot.ts";
+import { commandPlan, handleIncomingMessage, isConnectedReply } from "../../server/src/bot.ts";
 import { inviteStatus, issueInvite } from "../../server/src/contacts.ts";
 import type { DB } from "../../server/src/db.ts";
+import { languageOf, localizedError, msg, render, tr, type Params } from "../../server/src/i18n.ts";
+import type { Language } from "../../server/src/locale.ts";
 import { DeliveryError, classifyError, type Sender } from "../../server/src/notifier.ts";
 import { getSetting, now, setSetting, telegramEnabled } from "../../server/src/store.ts";
 
-export function telegramErrorText(err: unknown): string {
+export function telegramErrorText(err: unknown, language: Language = "zh"): string {
+  const t = (code: string, params?: Params) => render(language, msg(code, params));
   if (err instanceof GrammyError) {
-    if (err.error_code === 409) return "这个机器人正被别处同时使用（比如还在运行的旧服务器、另一个浏览器里的扩展，或设置过 webhook），消息被抢走了。请停掉那一处，再回来点开始。";
-    if (err.error_code === 401) return "机器人 token 无效或已被撤销，请到 BotFather 重新获取并更换。";
-    return `Telegram 返回错误：${err.description}`;
+    if (err.error_code === 409) return t("extension.telegramConflict");
+    if (err.error_code === 401) return t("extension.tokenRevoked");
+    return t("extension.telegramError", { description: err.description });
   }
-  if (err instanceof HttpError) return "连不上 Telegram，请检查浏览器网络或代理。邀请会在连接恢复后继续处理。";
-  return "Telegram 连接失败，请检查机器人设置和浏览器网络。";
+  if (err instanceof HttpError) return t("extension.telegramOffline");
+  return t("extension.telegramFailed");
 }
 
 interface Reply { update_id: number; chat_id: string; text: string; command_text: string; next_part: number; attempts: number }
@@ -34,8 +37,8 @@ export class DirectTelegram implements TelegramBridge {
     this.lock = lock;
     this.api = (token) => new Api(token, { timeoutSeconds: 15, ...(request ? { fetch: request } : {}) });
     this.sender = { send: async (token, chatId, text) => {
-      if (!this.active() || !telegramEnabled(db)) throw new DeliveryError("cancelled", "本机通知已停止");
-      if (!token || token !== getSetting(db, "telegram_token")) throw new DeliveryError("cancelled", "机器人配置已更换");
+      if (!this.active() || !telegramEnabled(db)) throw new DeliveryError("cancelled", tr(db, "extension.localStopped"));
+      if (!token || token !== getSetting(db, "telegram_token")) throw new DeliveryError("cancelled", tr(db, "extension.botChanged"));
       await this.api(token).sendMessage(chatId, text);
     } };
   }
@@ -48,25 +51,25 @@ export class DirectTelegram implements TelegramBridge {
   inviteStatus(key: string) { return inviteStatus(this.db, key); }
 
   async invite(key: string) {
-    if (!getSetting(this.db, "telegram_bot_username")) throw new Error("请先设置自己的 Telegram bot token");
+    if (!getSetting(this.db, "telegram_bot_username")) throw localizedError(this.db, "extension.ownBotFirst");
     const invite = issueInvite(this.db, key);
-    if (!invite.link) throw new Error("请先设置自己的 Telegram bot token");
+    if (!invite.link) throw localizedError(this.db, "extension.ownBotFirst");
     return { contactKey: key, link: invite.link, expiresAt: invite.expiresAt };
   }
 
   async configure(token: string) {
     return this.lock.runExclusive(async () => {
-      if (!this.active()) throw new Error("托管期间请在平台配置机器人");
+      if (!this.active()) throw localizedError(this.db, "extension.botOnServer");
       let me;
       try { me = await this.api(token).getMe(); }
-      catch (error) { throw new Error(telegramErrorText(error), { cause: error }); }
-      if (!me.username) throw new Error("Telegram 未返回机器人用户名");
+      catch (error) { throw new Error(telegramErrorText(error, languageOf(this.db)), { cause: error }); }
+      if (!me.username) throw localizedError(this.db, "error.noBotUsername");
       const username = me.username;
       this.db.transaction(() => {
         if (token !== getSetting(this.db, "telegram_token")) {
           this.db.prepare("UPDATE contacts SET chat_id = NULL, connected_at = NULL, tg_id = CASE WHEN tg_source = 'verified' THEN NULL ELSE tg_id END, tg_source = CASE WHEN tg_source = 'verified' THEN NULL ELSE tg_source END").run();
           this.db.prepare("DELETE FROM invites").run();
-          this.db.prepare("UPDATE outbox SET status = 'cancelled', last_error = '机器人已更换' WHERE status = 'pending'").run();
+          this.db.prepare("UPDATE outbox SET status = 'cancelled', last_error = ? WHERE status = 'pending'").run(tr(this.db, "extension.botReplaced"));
           this.db.prepare("DELETE FROM telegram_replies").run();
           setSetting(this.db, "telegram_offset", null);
           setSetting(this.db, "bot_command_chats", null);
@@ -146,7 +149,7 @@ export class DirectTelegram implements TelegramBridge {
       const start = /^\/start(?:@\w+)?(?:\s|$)/i.test(row.command_text.trim());
       let text = row.text;
       if (!start) text = handleIncomingMessage(this.db, row.chat_id, row.command_text);
-      else if (text.startsWith("已接通") && !this.db.prepare("SELECT 1 FROM contacts WHERE chat_id = ?").get(row.chat_id)) {
+      else if (isConnectedReply(text) && !this.db.prepare("SELECT 1 FROM contacts WHERE chat_id = ?").get(row.chat_id)) {
         this.db.prepare("UPDATE telegram_replies SET sent = 2 WHERE update_id = ?").run(row.update_id);
         await this.persist();
         continue;
@@ -162,7 +165,7 @@ export class DirectTelegram implements TelegramBridge {
         this.db.prepare("UPDATE telegram_replies SET sent = 1, last_error = NULL WHERE update_id = ?").run(row.update_id);
       } catch (error) {
         const retry = error instanceof GrammyError && error.parameters.retry_after;
-        this.db.prepare("UPDATE telegram_replies SET sent = ?, attempts = attempts + 1, next_attempt_at = ?, last_error = ? WHERE update_id = ?").run(classifyError(error) === "permanent" ? 3 : 0, now() + (retry || Math.min(30 * 2 ** row.attempts, 3600)), telegramErrorText(error), row.update_id);
+        this.db.prepare("UPDATE telegram_replies SET sent = ?, attempts = attempts + 1, next_attempt_at = ?, last_error = ? WHERE update_id = ?").run(classifyError(error) === "permanent" ? 3 : 0, now() + (retry || Math.min(30 * 2 ** row.attempts, 3600)), telegramErrorText(error, languageOf(this.db)), row.update_id);
         await this.persist();
         throw error;
       }

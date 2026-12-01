@@ -8,7 +8,8 @@ import { openPortableDb } from "../src/database.ts";
 import { createHostingApi } from "../src/hosting-api.ts";
 import { environmentDatabaseKey } from "../src/environment-storage.ts";
 import { buildEnvironment } from "../src/environment.ts";
-import { BAD_ADDRESS, relayOrigin } from "../src/telegram-relay.ts";
+import { relayOrigin } from "../src/telegram-relay.ts";
+import { errorMessage, isMessage, languageOf, localizedError, msg, render, tr } from "../../server/src/i18n.ts";
 import { BrowserMonitor } from "../src/service.ts";
 import { LoginFlow } from "../src/login-flow.ts";
 
@@ -46,7 +47,7 @@ async function initialize() {
   }, { environment: buildEnvironment });
   const login: LoginController = {
     current: () => null,
-    async start() { throw new Error("请直接在本机浏览器中登录 Google Fi"); },
+    async start() { throw localizedError(db, "extension.loginLocally"); },
     async finish() { await svc.useAccount(svc.authuser()); },
     async cancel() {},
   };
@@ -56,7 +57,7 @@ async function initialize() {
       if (tabId !== null) {
         try {
           const tab = await browser.tabs.update(tabId, { active: true });
-          if (!tab) throw new Error("设置页已关闭");
+          if (!tab) throw localizedError(db, "extension.optionsClosed");
           if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true });
           return;
         } catch { /* The original settings tab may have been closed during sign-in. */ }
@@ -65,6 +66,7 @@ async function initialize() {
     },
   });
   const app = createHostingApi(svc);
+  const errorText = (error: unknown) => render(languageOf(db), errorMessage(error));
   app.post("/api/browser/poll", async (c) => {
     try { await svc.pollNow(); return c.json({ telegramError: getSetting(db, "telegram_error") }); }
     catch (error) { const message = getSetting(db, "telegram_error"); return c.json({ error: message, telegramError: message }, error instanceof GrammyError && error.error_code === 409 ? 409 : 503); }
@@ -75,7 +77,7 @@ async function initialize() {
       const request = await svc.connection.startDevicePair(url);
       await browser.tabs.create({ url: request.verificationUrl, active: true });
       return c.json(request);
-    } catch (error) { return c.json({ error: error instanceof TypeError ? "连不上这个地址" : error instanceof Error ? error.message : "无法发起连接" }, 400); }
+    } catch (error) { return c.json({ error: error instanceof TypeError ? tr(db, "extension.unreachableAddress") : error instanceof Error ? errorText(error) : tr(db, "extension.connectFailed") }, 400); }
   });
   app.get("/api/browser/hosting/pair", async (c) => {
     try {
@@ -85,7 +87,7 @@ async function initialize() {
         await svc.schedule();
       }
       return c.json(result);
-    } catch (error) { return c.json({ error: error instanceof TypeError ? "连不上这个地址" : error instanceof Error ? error.message : "无法完成连接" }, 400); }
+    } catch (error) { return c.json({ error: error instanceof TypeError ? tr(db, "extension.unreachableAddress") : error instanceof Error ? errorText(error) : tr(db, "extension.finishFailed") }, 400); }
   });
   app.delete("/api/browser/hosting/pair", async (c) => { await svc.connection.cancelDevicePair(); return c.json({ ok: true }); });
   app.get("/api/browser/status", (c) => c.json({ authuser: svc.authuser(), telegramError: getSetting(db, "telegram_error"), pending: Boolean(flow.pending()), loginError: getSetting(db, "browser_login_error"), loginOk: primaryAccount(db)?.loginOk === true }));
@@ -94,7 +96,7 @@ async function initialize() {
     try {
       return c.json(await flow.detect(tabs.flatMap((tab) => tab.url ? [tab.url] : [])));
     } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : "无法校验 Google Fi 登录状态" }, 503);
+      return c.json({ error: error instanceof Error ? errorText(error) : tr(db, "extension.detectFailed") }, 503);
     }
   });
   app.post("/api/browser/login", async (c) => {
@@ -111,11 +113,11 @@ async function initialize() {
     try {
       const { authuser } = await c.req.json<{ authuser: number }>();
       return c.json(await svc.useAccount(authuser));
-    } catch (err) { return c.json({ error: err instanceof Error ? err.message : "无法验证 Google Fi 登录状态" }, 400); }
+    } catch (err) { return c.json({ error: err instanceof Error ? errorText(err) : tr(db, "extension.verifyFailed") }, 400); }
   });
   app.post("/api/browser/open", async (c) => {
     const { authuser } = await c.req.json<{ authuser?: number }>();
-    if (authuser !== undefined && (!Number.isInteger(authuser) || authuser < 0 || authuser > 99)) return c.json({ error: "账号序号无效" }, 400);
+    if (authuser !== undefined && (!Number.isInteger(authuser) || authuser < 0 || authuser > 99)) return c.json({ error: tr(db, "extension.authuserInvalid") }, 400);
     await svc.host.openFi(authuser ?? svc.authuser());
     return c.json({ ok: true });
   });
@@ -127,24 +129,30 @@ async function initialize() {
 
 export default defineBackground(() => {
   const ready = initialize();
+  // Error text follows the language saved in this extension's database; Chinese if the database cannot be opened.
+  const errorReply = async (error: unknown) => {
+    const db = await ready.then(({ svc }) => svc.db, () => null);
+    const message = isMessage(error) ? error : errorMessage(error);
+    return render(db ? languageOf(db) : "zh", message);
+  };
   browser.runtime.onMessage.addListener((message, sender, reply) => {
     if (message?.type !== "monitor:request") return false;
     if (sender.id !== browser.runtime.id || !sender.url?.startsWith(browser.runtime.getURL("/"))) {
-      reply({ status: 403, data: { error: "请求来源无权访问本机监控数据" } });
-      return false;
+      void errorReply(msg("extension.forbidden")).then((error) => reply({ status: 403, data: { error } }));
+      return true;
     }
     let permission: Promise<boolean> | undefined;
     if (message.path === "/api/browser/hosting/pair" && message.method === "POST") {
       // Chrome only grants a permission requested synchronously within the click that sent this message.
       let server: URL;
       try { server = new URL(relayOrigin((message.body as { url: string }).url)); }
-      catch { reply({ status: 400, data: { error: BAD_ADDRESS } }); return false; }
+      catch { void errorReply(msg("extension.badAddress")).then((error) => reply({ status: 400, data: { error } })); return true; }
       // Match patterns carry no port.
       permission = browser.permissions.request({ origins: [`${server.protocol}//${server.hostname}/*`] });
     }
     void (async () => {
       try {
-        if (permission && !await permission) { reply({ status: 403, data: { error: "需要允许访问这个地址才能连接" } }); return; }
+        if (permission && !await permission) { reply({ status: 403, data: { error: await errorReply(msg("extension.permissionNeeded")) } }); return; }
         const { svc, app } = await ready;
         if (typeof message.path !== "string" || !message.path.startsWith("/api/")) throw new Error("invalid API path");
         if (message.path === "/api/state") void svc.syncTelegram();
@@ -155,7 +163,7 @@ export default defineBackground(() => {
         });
         await svc.host.persist();
         reply({ status: response.status, data: await response.json() });
-      } catch (err) { reply({ status: 500, data: { error: err instanceof Error ? err.message : "本机监控服务不可用" } }); }
+      } catch (err) { reply({ status: 500, data: { error: await errorReply(err instanceof Error ? err : msg("extension.serviceUnavailable")) } }); }
     })();
     return true;
   });

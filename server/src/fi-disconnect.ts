@@ -1,4 +1,5 @@
 import { extractPageData, parseAccountIdentity } from "./parser.ts";
+import { msg } from "./i18n.ts";
 import type { ActionResult, DisconnectTarget } from "./card-actions.ts";
 
 export interface FiDisconnectRequest {
@@ -64,11 +65,11 @@ export class RealFiClient {
   async disconnect(target: DisconnectTarget, page: { html: string }): Promise<ActionResult> {
     let request: FiDisconnectRequest;
     try { request = prepareFiDisconnect(page.html, target); }
-    catch { return { outcome: "failed", message: "无法验证断开凭据，未发送请求" }; }
+    catch { return { outcome: "failed", message: msg("disconnect.credentials") }; }
     try {
       const { status } = await this.send(request);
-      if ([400, 401, 403, 404].includes(status)) return { outcome: "failed", message: `Google Fi 拒绝请求（HTTP ${status}）` };
-      return { outcome: "unknown", message: `Google Fi 返回 HTTP ${status}，需核对账户页` };
-    } catch { return { outcome: "unknown", message: "断开请求未能确认，请核对账户页" }; }
+      if ([400, 401, 403, 404].includes(status)) return { outcome: "failed", message: msg("disconnect.rejected", { status }) };
+      return { outcome: "unknown", message: msg("disconnect.checkStatus", { status }) };
+    } catch { return { outcome: "unknown", message: msg("disconnect.unconfirmed") }; }
   }
 }
