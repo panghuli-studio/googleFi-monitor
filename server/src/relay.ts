@@ -205,6 +205,7 @@ export function handleRelayMessage(db: DB, chatId: string, text: string, at = no
     FROM relay_contacts c JOIN relay_clients p ON p.id=c.client_id WHERE c.chat_id = ? AND p.hosting = 0 ORDER BY p.id, c.contact_key`).all(chatId) as { usage_text: string }[];
   if (!rows.length) return null;
   if (cmd === "/disconnect") return tr(db, "bot.disconnectNotReleased");
+  if (cmd === "/daily") return tr(db, "relay.dailyUnavailable");
   if (cmd !== "/usage") return tr(db, "relay.help");
   return [...new Set(rows.map((row) => row.usage_text))].join("\n\n");
 }

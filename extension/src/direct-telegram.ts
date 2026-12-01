@@ -1,7 +1,7 @@
 import { Api, GrammyError, HttpError } from "grammy";
 import { Mutex } from "async-mutex";
 import type { TelegramBridge } from "../../server/src/api-core.ts";
-import { commandPlan, handleIncomingMessage, isConnectedReply } from "../../server/src/bot.ts";
+import { commandPlan, handleIncomingMessage, isConnectedReply, splitMessage } from "../../server/src/bot.ts";
 import { inviteStatus, issueInvite } from "../../server/src/contacts.ts";
 import type { DB } from "../../server/src/db.ts";
 import { languageOf, localizedError, msg, render, tr, type Params } from "../../server/src/i18n.ts";
@@ -156,9 +156,10 @@ export class DirectTelegram implements TelegramBridge {
       }
       if (text !== row.text) { row.next_part = 0; this.db.prepare("UPDATE telegram_replies SET text = ?, next_part = 0 WHERE update_id = ?").run(text, row.update_id); }
       try {
-        for (let part = row.next_part; part * 4000 < text.length; part++) {
+        const parts = splitMessage(text);
+        for (let part = row.next_part; part < parts.length; part++) {
           if (!this.token()) return;
-          await api.sendMessage(row.chat_id, text.slice(part * 4000, (part + 1) * 4000));
+          await api.sendMessage(row.chat_id, parts[part]);
           this.db.prepare("UPDATE telegram_replies SET next_part = ? WHERE update_id = ?").run(part + 1, row.update_id);
           await this.persist();
         }

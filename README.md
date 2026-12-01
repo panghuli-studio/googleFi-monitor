@@ -21,7 +21,7 @@ The Chrome Web Store listing is coming soon. Until then, [build the extension fr
 
 1. Sign in to Google Fi in Chrome. In the extension popup, choose to connect Google Fi and pick your account on the Fi site; the extension finds your SIMs on its own. Up to 5 Fi accounts.
 2. On the overview page, set a data limit, a warning threshold and a contact for each SIM. Each one alerts once per billing cycle.
-3. Optional, Telegram alerts: turn on the notifications switch and enter a bot token from [@BotFather](https://t.me/BotFather). Contacts join through one-time invite links and can ask `/usage`.
+3. Optional, Telegram alerts: turn on the notifications switch and enter a bot token from [@BotFather](https://t.me/BotFather). Contacts join through one-time invite links and can ask `/usage` or `/daily`.
 4. Optional, keep collecting while Chrome is closed: [run your own server](#quick-start-self-hosted-server), then turn on the hosting switch on the overview page, enter its address, allow access to that host and confirm the four-digit code on the server's page.
 
 Good to know:
