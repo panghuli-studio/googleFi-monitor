@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN" data-composition-variables='[
+  {"id":"lang","type":"enum","label":"Language","default":"zh","options":[{"value":"zh","label":"中文"},{"value":"en","label":"English"}]},
+  {"id":"popupSrc","type":"string","label":"Popup footage","default":"footage/zh/popup.mp4"},
+  {"id":"optionsSrc","type":"string","label":"Options footage","default":"footage/zh/options.mp4"}
+]'>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1280, height=800" />
+  <title>Store review demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+  <style>
+    /* Colours follow the store tiles (scripts/store-promo.mjs). */
+    body { margin: 0; background: #11171d; color: #e5eaf0; font-family: system-ui, -apple-system, sans-serif; }
+    #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: #11171d; }
+    .glow { position: absolute; inset: 0; background: radial-gradient(circle 520px at 1060px 120px, rgb(185 28 96 / 0.42), rgb(185 28 96 / 0)); }
+    /* Root-level clips are pinned to the top-left corner; full-frame scenes must size themselves. */
+    .card, .caption, #popup-side { width: 1280px; height: 800px; box-sizing: border-box; }
+    .card { display: flex; flex-direction: column; justify-content: center; padding: 0 120px; gap: 28px; }
+    .brand { display: flex; align-items: center; gap: 22px; }
+    .brand img { width: 84px; height: 84px; }
+    .brand h1 { margin: 0; font-size: 54px; font-weight: 600; white-space: nowrap; }
+    .tagline { margin: 0; font-size: 30px; color: #a5b0bd; }
+    .tagline b { color: #ff82b7; font-weight: 600; }
+    .note { margin: 0; font-size: 20px; color: #7d8996; }
+    #popup-video { position: absolute; left: 456px; top: 34px; width: 784px; height: 732px; border-radius: 22px; box-shadow: 0 24px 70px rgb(0 0 0 / 0.55); }
+    #popup-side { padding: 0 856px 0 64px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+    .step { font-size: 22px; letter-spacing: 0.08em; color: #ff82b7; font-weight: 600; }
+    .side-title { margin: 0; font-size: 30px; font-weight: 600; line-height: 1.3; }
+    .side-text { margin: 0; font-size: 21px; line-height: 1.55; color: #a5b0bd; }
+    #options-video { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; }
+    .caption { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 26px; box-sizing: border-box; }
+    .caption p { margin: 0; display: flex; align-items: center; gap: 14px; padding: 14px 26px; border-radius: 16px; background: rgb(17 23 29 / 0.9); color: #f3f5f8; font-size: 24px; font-weight: 500; box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); }
+    .caption .num { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #b91c60; color: #fff; font-size: 18px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="review" data-start="0" data-width="1280" data-height="800" data-duration="66.9" data-fps="30">
+    <div class="glow"></div>
+
+    <section id="title-card" class="clip card" data-start="0" data-duration="4.2" data-track-index="1">
+      <div class="brand" id="title-brand"><img src="footage/icon-128.png" alt="" /><h1>Usage Monitor for Google Fi™</h1></div>
+      <p class="tagline" id="title-tagline"></p>
+      <p class="note" id="title-note"></p>
+    </section>
+
+    <section id="popup-side" class="clip" data-start="4.2" data-duration="9.2" data-track-index="2">
+      <span class="step" id="popup-step"></span>
+      <h2 class="side-title" id="popup-title"></h2>
+      <p class="side-text" id="popup-text"></p>
+    </section>
+    <video id="popup-video" src="footage/zh/popup.mp4" data-var-src="popupSrc" muted playsinline data-start="4.2" data-duration="9.2" data-track-index="3"></video>
+
+    <video id="options-video" src="footage/zh/options.mp4" data-var-src="optionsSrc" muted playsinline data-start="13.4" data-duration="49.5" data-track-index="0"></video>
+    <div id="cap-1" class="clip caption" data-start="13.6" data-duration="4.8" data-track-index="4"><p><span class="num" data-layout-ignore>2</span><span></span></p></div>
+    <div id="cap-2" class="clip caption" data-start="18.4" data-duration="10.5" data-track-index="4"><p><span class="num" data-layout-ignore>3</span><span></span></p></div>
+    <div id="cap-3" class="clip caption" data-start="28.9" data-duration="14" data-track-index="4"><p><span class="num" data-layout-ignore>4</span><span></span></p></div>
+    <div id="cap-4" class="clip caption" data-start="42.9" data-duration="3.5" data-track-index="4"><p><span class="num" data-layout-ignore>5</span><span></span></p></div>
+    <div id="cap-5" class="clip caption" data-start="46.4" data-duration="3.5" data-track-index="4"><p><span class="num" data-layout-ignore>6</span><span></span></p></div>
+    <div id="cap-6" class="clip caption" data-start="49.9" data-duration="13" data-track-index="4"><p><span class="num" data-layout-ignore>7</span><span></span></p></div>
+
+    <section id="end-card" class="clip card" data-start="62.9" data-duration="4" data-track-index="1">
+      <div class="brand"><img src="footage/icon-128.png" alt="" /><h1>Usage Monitor for Google Fi™</h1></div>
+      <p class="tagline" id="end-tagline"></p>
+      <p class="note" id="end-note"></p>
+    </section>
+  </div>
+  <script>
+    // Captions follow the fixed step times passed to mark() in scripts/store-video.mjs (options clip starts at 13.4 s).
+    const TEXT = {
+      zh: {
+        tagline: "逐卡盯住 <b>Google Fi</b> 流量，到阈值时用 <b>Telegram</b> 通知",
+        note: "操作演示 · 全部为演示数据，不含真实账号",
+        popupStep: "1 · 工具栏弹窗",
+        popupTitle: "每张卡用了多少，一眼看清",
+        popupText: "按账号汇总本账期用量；接近或达到限额的卡排在最前并标色。",
+        caps: [
+          "概览：每张卡的用量、限额和提醒阈值",
+          "开启 Telegram 通知：填入你自己创建的机器人 token",
+          "编辑一张卡：限额改为 12 GB，提醒阈值 80%，联系人改为“我”",
+          "联系人：每个人对应一个 Telegram 账号",
+          "提醒记录：达到阈值、达到限额、登录异常都会留下记录",
+          "可选：连接自建服务器托管，在网页上核对配对码后完成连接",
+        ],
+        endTagline: "在 Chrome 网上应用店安装",
+        endNote: "数据保存在你的浏览器或你自己的服务器上",
+      },
+      en: {
+        tagline: "Track <b>Google Fi</b> data line by line, with <b>Telegram</b> alerts at your threshold",
+        note: "Walkthrough · sample data only, no real account",
+        popupStep: "1 · Toolbar popup",
+        popupTitle: "Every line's usage at a glance",
+        popupText: "Usage for the current cycle per account; lines near or over their limit come first, in colour.",
+        caps: [
+          "Overview: each line's usage, limit and alert threshold",
+          "Turn on Telegram alerts with a bot token you created",
+          "Edit a line: limit 12 GB, alert at 80%, contact set to “Me”",
+          "Contacts: each person maps to a Telegram account",
+          "Alert log: thresholds, limits and sign-in problems are all recorded",
+          "Optional: hand off to your own server after matching the pairing code",
+        ],
+        endTagline: "Available in the Chrome Web Store",
+        endNote: "Your data stays in your browser or on your own server",
+      },
+    };
+    const { lang } = window.__hyperframes.getVariables();
+    const t = TEXT[lang] ?? TEXT.zh;
+    document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+    document.getElementById("title-tagline").innerHTML = t.tagline;
+    document.getElementById("title-note").textContent = t.note;
+    document.getElementById("popup-step").textContent = t.popupStep;
+    document.getElementById("popup-title").textContent = t.popupTitle;
+    document.getElementById("popup-text").textContent = t.popupText;
+    const caps = ["cap-1", "cap-2", "cap-3", "cap-4", "cap-5", "cap-6"].map((id) => document.getElementById(id));
+    caps.forEach((cap, i) => { cap.querySelector("p span:last-child").textContent = t.caps[i]; });
+    document.getElementById("end-tagline").textContent = t.endTagline;
+    document.getElementById("end-note").textContent = t.endNote;
+
+    const tl = gsap.timeline({ paused: true });
+    // The brand is on screen from frame 0: that frame is the thumbnail.
+    tl.fromTo("#title-tagline", { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0.55);
+    tl.fromTo("#title-note", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 0.9);
+    tl.fromTo("#popup-side > *", { x: -20, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, stagger: 0.12, ease: "power2.out" }, 4.35);
+    for (const cap of caps) {
+      tl.fromTo(cap.querySelector("p"), { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power2.out" }, Number(cap.dataset.start) + 0.05);
+    }
+    tl.fromTo("#end-card > *", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.15, ease: "power3.out" }, 63);
+    window.__timelines["review"] = tl;
+  </script>
+</body>
+</html>

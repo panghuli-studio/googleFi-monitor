@@ -24,7 +24,8 @@
     "build:extension:local": "npm run build:extension && node scripts/sync-local-extension.mjs",
     "build:extension:production:local": "npm run build:extension:production && node scripts/sync-local-extension.mjs --environment production",
     "store:screenshots": "npm run build:extension:production && node scripts/store-screenshots.mjs",
-    "store:promo": "node scripts/store-promo.mjs"
+    "store:promo": "node scripts/store-promo.mjs",
+    "store:video": "npm run build:extension:production && node scripts/store-video.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
