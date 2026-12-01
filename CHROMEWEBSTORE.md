@@ -94,9 +94,7 @@ The extension sends account page read requests to Google Fi. To Telegram it send
 
 ## Privacy Policy
 
-The privacy policy lives in `docs/store/privacy.md`, the single source of its text. Public URL: `https://googlefi.panghuli.tech/privacy`, served as static assets by the Worker `googlefi-monitor-policy` (configuration in `deploy/store-public/wrangler.jsonc`).
-
-To update: run `npm --prefix web run build`, then `node scripts/prepare-store-public.mjs` to generate the self-contained single file `.scratch/store-public/privacy.html` (inlined, trimmed CSS, only the theme script kept, about 30 KB), then publish `privacy.html` and an `index.html` with the same content through the Cloudflare API's Workers static asset direct upload (assets-upload-session → assets/upload → update script). After publishing, check that `/privacy` returns 200 and the title is the current product name.
+The privacy policy lives in `docs/store/privacy.md`, the single source of its text; the web build renders it at `/privacy`. Public URL: `https://googlefi.panghuli.tech/privacy`, published by the maintainers outside this repository.
 
 ## Distribution
 
