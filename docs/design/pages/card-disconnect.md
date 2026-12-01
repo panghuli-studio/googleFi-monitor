@@ -1,13 +1,13 @@
-# 手动断开副卡
+# Manually disconnecting a secondary card
 
-沿用概览中已有的绿色插头和 shadcn AlertDialog，不改变页面布局体系。
+Reuses the existing green plug icon in the overview and the shadcn AlertDialog; the page layout system is unchanged.
 
-- 没有总开关：副卡插头直接打开确认框，确认是发送请求前唯一的界面步骤。
-- 主卡不显示操作；副卡点击插头打开含卡名的确认框，初始焦点为取消。
-- 确认说明：此卡将停止使用 Fi 服务；本平台不提供重新激活。需要恢复时到 Google Fi 操作。
-- 执行中插头为转圈并禁用；成功后这张卡从概览卡表和弹窗中移除，提示「已断开 卡名」，结果记在提醒记录。
-- 失败保留连接状态并显示错误；结果未知显示警告且不允许重复发送。失败和未知的具体原因保留在图标提示中，提醒记录保留每次操作结果。
-- 只有操作后重新读取官网确认状态变化才能显示成功。HTTP 成功不等于副卡已断开。
-- 本次不接入自动断开，不更改原有自动断开开关的可用状态。
+- No master switch: the plug on a secondary card opens the confirmation dialog directly, and confirming is the only UI step before the request is sent.
+- Primary cards show no action. Clicking the plug on a secondary card opens a confirmation dialog with the card name; initial focus is on Cancel.
+- Confirmation text: this card will stop using Fi service; this platform does not offer reactivation. To restore it, use Google Fi.
+- While running, the plug shows a spinner and is disabled. On success the card is removed from the overview card table and the popup, a 「已断开 卡名」 (Disconnected <card name>) toast appears, and the result is recorded in the alert history.
+- On failure the connected state is kept and an error is shown; an unknown result shows a warning and does not allow resending. The specific reason for failure or unknown results stays in the icon tooltip, and the alert history keeps every operation result.
+- Success is shown only after re-reading the Fi site confirms the state change. An HTTP success does not mean the card is disconnected.
+- Automatic disconnect is not wired in, and the availability of the existing auto-disconnect switch is unchanged.
 
-状态原型见 `../mockups/extension/disconnect.html`；组件沿用 COMPONENTS.md 的确认框、开关和图标提示映射。
+The state mockup is `../mockups/extension/disconnect.html`; components follow the confirmation dialog, switch and tooltip mappings in COMPONENTS.md.

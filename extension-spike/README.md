@@ -1,27 +1,27 @@
 # Fi Monitor Spike
 
-本机验证 Google Fi 页面采集、卡类型及用量解析，尚非完整监控产品。需要 Node.js 26 构建解析器、Chrome 144 或更新版本运行。
+Local verification of Google Fi page collection, card types and usage parsing; not a complete monitoring product. Building the parser needs Node.js 26; running it needs Chrome 144 or later.
 
-## 构建与加载
+## Build and load
 
-在仓库根目录运行：
+From the repository root:
 
 ```bash
 node extension-spike/build.mjs
 ```
 
-在 Chrome 的 `chrome://extensions` 打开开发者模式，加载未打包的 `extension-spike/` 目录。修改后台或重新生成 `parser.js` 后，必须在扩展管理页重新加载扩展，关闭并重新打开弹窗。
+In Chrome, enable Developer mode at `chrome://extensions` and load the unpacked `extension-spike/` directory. After changing the background script or regenerating `parser.js`, reload the extension on the extensions page and close and reopen the popup.
 
-在弹窗设置 Google 账号序号 `authuser`；浏览器第二个账号通常为 `1`，以实测登录结果为准。“立即采集”和定时采集只读取一次账户页，不依赖打开 Fi 标签页或开发者工具。
+Set the Google account index `authuser` in the popup; the browser's second account is usually `1`, but go by the actual sign-in result. 「立即采集」 (Collect now) and scheduled collection read the account page once and do not need an open Fi tab or DevTools.
 
-## 原始样本与诊断
+## Raw samples and diagnostics
 
-“下载最近一次页面 HTML”将最近成功收到的页面保存到本机，解析失败时也可下载。“下载本机 Fi 数据响应”用于下载通过开发者工具记录的 Fi 账户响应：先在 Fi 账户页打开开发者工具，再重新加载或查看用量页。该响应采样是可选诊断，不属于后台采集。
+「下载最近一次页面 HTML」 (Download latest page HTML) saves the most recently received page locally, including when parsing failed. 「下载本机 Fi 数据响应」 (Download local Fi data responses) downloads Fi account responses recorded through DevTools: open DevTools on the Fi account page first, then reload or view the usage page. This response sampling is an optional diagnostic and not part of background collection.
 
-HTML 和响应可能含个人信息，只留本机。加入测试夹具前必须脱敏，不能直接提交下载文件。生成的 `parser.js` 不手改、不提交。
+HTML and responses may contain personal information and stay on the local machine. Anonymize them before adding them as test fixtures; never commit downloaded files directly. The generated `parser.js` is not edited by hand or committed.
 
-## 当前边界
+## Current limits
 
-解析器支持旧图表结构和带账号、设备标识的原始每日用量记录，结构或账期不一致时明确失败。用户已确认无明细即未使用：新卡明确显示零且同账号其他卡提供已校验账期时，按该账期记零；非零缺失或缺少可验证账期仍失败。完整插件已迁至 `extension/`，本目录只作诊断用途。
+The parser supports the old chart structure and raw daily usage records with account and device identifiers, and fails explicitly when the structure or billing period is inconsistent. The user confirmed that missing detail means no usage: when a new card explicitly shows zero and another card on the same account provides a verified billing period, it is recorded as zero for that period; non-zero gaps or a missing verifiable billing period still fail. The full extension has moved to `extension/`; this directory is for diagnostics only.
 
-已通过两卡样本解析和新增卡缺明细的回归测试；当前三卡账号的整轮实时成功、完全退出并重开 Chrome 后的定时恢复尚未完成实测。具体证据见 [扩展实测记录](../docs/extension-spike-findings.md)。
+Parsing of two-card samples and the regression test for a new card without detail pass. A full live run on the current three-card account, and scheduled recovery after fully quitting and reopening Chrome, have not been tested yet. See the [extension field test notes](../docs/extension-spike-findings.md) for evidence.

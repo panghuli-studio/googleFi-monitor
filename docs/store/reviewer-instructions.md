@@ -1,17 +1,19 @@
-# 商店审核说明草稿
+# Store reviewer instructions (draft)
 
-产品用于监控 Google Fi 流量并通过 Telegram 提醒。扩展可单独使用，也可连接用户自己部署的服务器。Google Fi 和 Telegram 是第三方服务，扩展由独立开发者提供。
+The product monitors Google Fi data usage and sends alerts through Telegram. The extension works on its own or connected to a server the user deploys. Google Fi and Telegram are third-party services; the extension is provided by an independent developer.
 
-## 测试条件
+## Test requirements
 
-读取用量需要有效的 Google Fi 订阅。若发布者提供测试账号，只写在商店后台的受控字段里，不写进仓库或公开文档。
+Reading usage requires an active Google Fi subscription. If the publisher provides a test account, it goes only in the restricted field of the store dashboard, never in the repository or public docs.
 
-## 功能说明
+## Features
 
-1. 点工具栏图标打开弹窗，进入设置页：概览、联系人、提醒记录、常见问题。
-2. 本机模式：按引导在 Google Fi 官网登录，扩展读取当前 Chrome 的账户会话，显示账号和卡片；点卡名编辑限额与提醒阈值。
-3. 通知：在概览打开「通知」，填自己的 Telegram 机器人 token。
-4. 连接自建服务器（可选）：在概览打开「托管」，填服务器地址；Chrome 只对该主机请求访问权限；在服务器网页上核对 4 位代码并确认。开启后扩展停止本机采集，只显示服务器的只读快照。
-5. `optional_host_permissions` 声明为 `https://*/*`、`http://*/*`，是因为服务器地址由用户自己决定；安装时不授予任何一项。
-6. 所有脚本和 SQLite WebAssembly 随包提供，没有远程代码。
-7. 自动断开尚未上线。手动断开副卡需要二次确认，会真实停用副卡服务；主卡不提供断开入口。审核请使用自有测试卡，取消确认不会发送请求。
+The UI is currently in Chinese; labels are quoted below with English glosses.
+
+1. Click the toolbar icon to open the popup, then open the settings page: 概览 (Overview), 联系人 (Contacts), 提醒记录 (Alert history), 常见问题 (FAQ).
+2. Local mode: follow the guide to sign in on the Google Fi site. The extension reads the account session in the current Chrome profile and shows accounts and cards. Click a card name to edit its limit and alert thresholds.
+3. Notifications: in Overview, turn on 「通知」 (Notifications) and enter your own Telegram bot token.
+4. Connecting to a self-hosted server (optional): in Overview, turn on 「托管」 (Hosting) and enter the server address. Chrome requests access only to that host. Check the 4-digit code on the server's web page and confirm. Once on, the extension stops local collection and only shows the server's read-only snapshot.
+5. `optional_host_permissions` is declared as `https://*/*` and `http://*/*` because the user chooses the server address; none is granted at install time.
+6. All scripts and the SQLite WebAssembly are bundled; there is no remote code.
+7. Automatic disconnect is not released yet. Manually disconnecting a secondary card requires confirmation and really stops service on that card; primary cards have no disconnect action. Please use your own test card; cancelling the confirmation sends no request.

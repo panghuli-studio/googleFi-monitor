@@ -1,18 +1,18 @@
-# 手动副卡断开
+# Manual secondary card disconnect
 
-在概览点副卡的插头图标，会打开含卡名的二次确认框，确认后才发送请求。主卡始终拒绝断开，自动断开仍不可用。此平台不提供重新激活；Google Fi 的官方移卡说明见 https://support.google.com/fi/answer/6330195 。
+Clicking the plug icon on a secondary card in the overview opens a confirmation dialog with the card name; the request is sent only after confirmation. Primary cards are always refused, and automatic disconnect is still unavailable. This platform does not offer reactivation; see Google Fi's official instructions for removing a device at https://support.google.com/fi/answer/6330195 .
 
-## 实现与权限
+## Implementation and permissions
 
-- `fi-disconnect.ts` 核对账号、设备唯一性、Data-only SIM 类型与 Active 状态，从当前页面的对应设备确认动作中提取凭据。
-- 实测官网请求为 POST `/xhr/c5eExd`，JSON `[null,null,<设备动作凭据>]`，头部 `X-Fi-PageToken` 来自当次页面 `WIZ_global_data` 的 `NF1pM`；查询参数 `xtdc2` 使用同页 `SNlM0e` 的防跨站请求伪造令牌，`rt=r`。缺少任何凭据都不发送，不能复用旧页面的值。RPC 账号选择值与设备列表中的账号身份不同，使用同页的对应字段，不能混用。
-- 扩展沿用现有 `fi.google.com` host permission，没有增加权限；服务端通过 Playwright 的请求上下文使用已有登录态。凭据不写入事件、日志或响应。
-- 同采集互斥，操作前后各读一次账户页。只有明确断开状态，或同一账号仅移除了目标副卡且其余设备均仍存在，才记录已断开。HTTP 成功本身不表示断开成功。
-- 超时、断网或无法核对结果记录 unknown，拒绝重复发送；主卡 403、未知卡 404、未确认 400。扩展重启后遗留的进行中记录也禁止重发，不等待十分钟才生效。
-- 登录身份验证和用量解析分开：用量结构异常会保留采集错误记录，不会把已核实的账号误判为未登录。
+- `fi-disconnect.ts` checks the account, device uniqueness, Data-only SIM type and Active status, and extracts the credential from the matching device's confirm action on the current page.
+- The observed request on the Fi site is POST `/xhr/c5eExd` with JSON `[null,null,<device action credential>]`. The `X-Fi-PageToken` header comes from `NF1pM` in that page's `WIZ_global_data`; the `xtdc2` query parameter is the cross-site request forgery (XSRF) token from `SNlM0e` on the same page, and `rt=r`. If any credential is missing nothing is sent, and values from an older page must not be reused. The RPC account selector differs from the account identity in the device list; use the matching field from the same page and do not mix them.
+- The extension reuses its existing `fi.google.com` host permission and adds no permissions; the server uses the existing sign-in session through Playwright's request context. Credentials are never written to events, logs or responses.
+- Mutually exclusive with collection; the account page is read once before and once after the operation. A disconnect is recorded only when the state is explicitly disconnected, or when only the target secondary card was removed from the same account and all other devices remain. An HTTP success alone does not mean the disconnect succeeded.
+- Timeouts, network loss or an unverifiable result are recorded as unknown and resending is refused. Primary card returns 403, unknown card 404, unconfirmed 400. An in-progress record left over after an extension restart also blocks resending immediately, without waiting ten minutes.
+- Sign-in verification and usage parsing are separate: a malformed usage structure keeps a collection error record and does not mark a verified account as signed out.
 
-## 验证
+## Verification
 
-原始页面和网络记录只保存在本机仓库外权限受限目录，不提交 Git。离线失败路径已确认请求被 ERR_INTERNET_DISCONNECTED 拦截，恢复联网前销毁页面上下文，重读官网确认目标仍 Active。实卡验证只针对用户指定副卡。旧请求缺少 `xtdc2` 时返回 HTTP 400；仅修正 `rt`、或改为官网同源发送都仍返回 400。补齐同页 XSRF 令牌后，原扩展后台发送路径成功；复查官网只移除了目标副卡，其他设备保持存在，扩展显示已断开且提醒记录含成功结果。未使用其他卡做实卡测试。
+Raw pages and network captures are kept only in a permission-restricted directory outside the repository on the local machine and are never committed. The offline failure path was confirmed: the request was blocked with ERR_INTERNET_DISCONNECTED, the page context was destroyed before reconnecting, and re-reading the Fi site confirmed the target was still Active. Real-card testing was done only on the secondary card the user designated. The old request without `xtdc2` returned HTTP 400; fixing only `rt`, or sending from the Fi origin, still returned 400. After adding the same-page XSRF token, the original extension background send path succeeded; the Fi site showed only the target secondary card removed with the other devices intact, and the extension showed it as disconnected with the success result in the alert history. No other cards were used for real-card testing.
 
-自动测试使用虚构账号、设备和凭据，覆盖身份核对、主卡拒绝、确认、互斥、幂等、未知状态不重试和信息不回显。生产部署与 Chrome 商店发布不属于本次本地验收授权。
+Automated tests use fictional accounts, devices and credentials, covering identity checks, primary card refusal, confirmation, mutual exclusion, idempotency, no retry on unknown state, and no echoing of sensitive data. Production deployment and Chrome Web Store publishing are outside the scope of this local acceptance.
