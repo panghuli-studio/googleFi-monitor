@@ -12,11 +12,11 @@ node extension-spike/build.mjs
 
 In Chrome, enable Developer mode at `chrome://extensions` and load the unpacked `extension-spike/` directory. After changing the background script or regenerating `parser.js`, reload the extension on the extensions page and close and reopen the popup.
 
-Set the Google account index `authuser` in the popup; the browser's second account is usually `1`, but go by the actual sign-in result. 「立即采集」 (Collect now) and scheduled collection read the account page once and do not need an open Fi tab or DevTools.
+Set the Google account index `authuser` in the popup; the browser's second account is usually `1`, but go by the actual sign-in result. "Collect now" and scheduled collection read the account page once and do not need an open Fi tab or DevTools.
 
 ## Raw samples and diagnostics
 
-「下载最近一次页面 HTML」 (Download latest page HTML) saves the most recently received page locally, including when parsing failed. 「下载本机 Fi 数据响应」 (Download local Fi data responses) downloads Fi account responses recorded through DevTools: open DevTools on the Fi account page first, then reload or view the usage page. This response sampling is an optional diagnostic and not part of background collection.
+"Download last page HTML" saves the most recently received page locally, including when parsing failed. "Download captured Fi responses" downloads Fi account responses recorded through DevTools: open DevTools on the Fi account page first, then reload or view the usage page. This response sampling is an optional diagnostic and not part of background collection.
 
 HTML and responses may contain personal information and stay on the local machine. Anonymize them before adding them as test fixtures; never commit downloaded files directly. The generated `parser.js` is not edited by hand or committed.
 
