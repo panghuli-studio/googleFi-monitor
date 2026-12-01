@@ -148,8 +148,8 @@ const zh = {
       desc: "手动填写 Telegram 用户名",
     },
     tg_verified: {
-      tip: "已验证，不可改",
-      desc: "对方点开始时由机器人记录的用户名",
+      tip: "由机器人记录，对方给机器人发消息时自动更新",
+      desc: "对方点开始时由机器人记录的用户名，之后随对方的消息更新",
     },
     add_contact: {
       tip: "添加联系人",
@@ -641,7 +641,6 @@ const zh = {
     inviteBody: "把链接发给对方，对方点「开始」后自动接通。24 小时内有效，仅限一次。",
     inviteLink: "邀请链接",
     sendInTelegram: "在 Telegram 里发给 @{{username}}",
-    verified: "已由 Telegram 验证",
     tgHint: "5–32 位字母、数字或下划线",
   },
   appearance: {
