@@ -147,6 +147,22 @@ try {
   await page.screenshot({ path: join(output, "contacts-light-1280.png"), fullPage: true });
   await axe("contacts page 1280");
 
+  // An unconfirmed main SIM contact's username opens the overview's bot dialog, where they confirm it is them.
+  const admin = state.contacts.find((c) => c.key === "admin");
+  Object.assign(admin, { connected: false, connectedAt: null });
+  await openContacts();
+  await rowOf("管理员").getByRole("button", { name: /确认本人身份/ }).click();
+  await page.getByRole("dialog").getByRole("heading", { name: "通知设置" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.getByRole("tab", { name: "概览", exact: true, selected: true }).waitFor();
+  await page.getByRole("tab", { name: "联系人", exact: true }).click();
+  await page.getByRole("tab", { name: "概览", exact: true }).click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByRole("dialog").count(), 0, "coming back to the overview does not reopen the bot dialog");
+  Object.assign(admin, { connected: true, connectedAt: 1 });
+  await openContacts();
+
   // Edit dialog: manual usernames are editable; @ and spaces are stripped and lowercased; one-line validation error.
   await rowOf("手填联系人").getByRole("button", { name: "编辑 手填联系人", exact: true }).click();
   let dialog = page.getByRole("dialog");

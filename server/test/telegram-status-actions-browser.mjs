@@ -168,8 +168,11 @@ try {
       ? contactsPanel.getByRole("button", { name: "确认本人身份", exact: true })
       : contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "邀请 联系人 1", exact: true });
     await target.click();
+    // It opens the overview's bot dialog, which hides the panel behind it until closed.
+    await page.getByRole("dialog").getByRole("heading", { name: configured ? "通知设置" : "开启通知", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
     await page.getByRole("tabpanel", { name: /^概览/ }).waitFor();
-    assert.equal(requests.length, before, configured ? "with the main SIM unconnected, clicking goes to the overview" : "with Telegram unconfigured, clicking goes to the overview without inviting");
+    assert.equal(requests.length, before, configured ? "with the main SIM unconnected, clicking opens the bot dialog on the overview" : "with Telegram unconfigured, clicking opens the bot dialog without inviting");
   }
   await page.getByRole("tab", { name: /^概览/ }).click();
   await page.setViewportSize({ width: 375, height: 812 });
