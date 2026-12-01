@@ -204,8 +204,9 @@ try {
   assert.equal(await lockedTg.getAttribute("readonly"), "", "verified is read-only");
   assert.equal(await dialog.locator("svg.lucide-lock").count(), 1, "shows a lock");
   await page.screenshot({ path: join(output, "contacts-edit-verified-1280.png") });
-  await dialog.getByRole("img", { name: "已由 Telegram 验证" }).hover();
-  await page.getByText("已验证，不可改", { exact: true }).last().waitFor({ state: "visible" });
+  // The lock's accessible name and its tooltip are the same copy.
+  await dialog.getByRole("img", { name: "由机器人记录，对方给机器人发消息时自动更新" }).hover();
+  await page.getByText("由机器人记录，对方给机器人发消息时自动更新", { exact: true }).last().waitFor({ state: "visible" });
   await dialog.getByRole("textbox", { name: "昵称", exact: true }).fill("已验证改名");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });

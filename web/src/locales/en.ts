@@ -148,8 +148,8 @@ const en: Messages = {
       desc: "Enter a Telegram username by hand",
     },
     tg_verified: {
-      tip: "Verified, can't be changed",
-      desc: "Username recorded by the bot when they tapped Start",
+      tip: "Recorded by the bot; updates when they message it",
+      desc: "Username the bot recorded when they tapped Start, kept current from their messages",
     },
     add_contact: {
       tip: "Add contact",
@@ -641,7 +641,6 @@ const en: Messages = {
     inviteBody: "Send them the link. They're connected once they tap “Start”. Works once, for 24 hours.",
     inviteLink: "Invite link",
     sendInTelegram: "Send to @{{username}} in Telegram",
-    verified: "Verified by Telegram",
     tgHint: "5–32 letters, digits or underscores",
   },
   appearance: {
