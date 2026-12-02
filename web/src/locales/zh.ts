@@ -13,6 +13,10 @@ const zh = {
   tips: {
     hosted_data_source: { tip: "服务器数据：{{n}}", desc: "联系人和提醒记录与网页版共用服务器数据。" },
     hosted_data_refresh: { tip: "同步服务器数据", desc: "重新读取联系人、接通状态和提醒记录。" },
+    hosted_sync_on: { tip: "自动同步已开启 · 最近同步 {{n}}，点击关闭", desc: "插件每 30 秒从服务器读取一次最新用量。" },
+    hosted_sync_off: { tip: "自动同步已关闭 · 最近同步 {{n}}，点击开启", desc: "关闭后插件不再从服务器读取，显示上次同步的数据。" },
+    hosted_sync_failed: { tip: "同步失败 · 最近同步 {{n}}，点击关闭", desc: "暂时连不上服务器，显示上次同步的数据，会自动重试。" },
+    hosted_open_web: { tip: "打开网页版", desc: "在新标签页打开托管服务器的网页。" },
     notify_on: {
       tip: "通知已开启，点击关闭",
       desc: "用量达到阈值时通过 Telegram 通知联系人",
@@ -588,6 +592,7 @@ const zh = {
     loginExpired: "服务器 Google 登录已失效，请在网页版重新登录。",
     syncing: "同步中…",
     sync: "同步用量",
+    autoSync: "自动同步",
     openWeb: "打开网页版",
     noCache: "暂无托管缓存，请同步或关闭托管以查看本机数据。",
     noCards: "服务器还没有卡片，请在网页版完成设置。",

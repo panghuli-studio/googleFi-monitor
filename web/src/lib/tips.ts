@@ -24,6 +24,10 @@ export type FaqId = (typeof FAQ_ENTRIES)[number]["id"]
 export const TIP_ITEMS = {
   hosted_data_source: { icon: "server" },
   hosted_data_refresh: { icon: "refresh" },
+  hosted_sync_on: { icon: "refresh" },
+  hosted_sync_off: { icon: "refresh" },
+  hosted_sync_failed: { icon: "refresh" },
+  hosted_open_web: { icon: "external" },
   notify_on: { icon: "send" },
   notify_off: { icon: "send" },
   th_smartphone: { icon: "smartphone" },

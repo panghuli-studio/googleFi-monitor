@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { browser } from "wxt/browser";
 import { BellOff, Info, LoaderCircle, Plus, RefreshCw, Send, Settings, ShieldAlert, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { HostedOverview } from "@/components/extension-hosting";
+import { HostedHeaderActions, HostedOverview } from "@/components/extension-hosting";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
@@ -102,7 +102,7 @@ export function Popup() {
     <header className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
         <span className="brand-icon flex size-8 shrink-0 items-center justify-center rounded-[10px] text-base" aria-hidden>◉</span>
-        <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Usage Monitor for Google Fi™</h1><p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{hosted ? t("hosted.title") : sub}{updating && <> · <span>{t("popup.updating")}</span></>}</p></div>
+        <div className="min-w-0"><h1 className="text-[0.9375rem] leading-snug font-semibold">Usage Monitor for Google Fi™</h1>{hosted && state ? <div className="flex items-center gap-2"><p className="text-[0.8125rem] text-muted-foreground" role="status">{t("hosted.title")}</p><HostedHeaderActions state={state} refresh={refresh} /></div> : <p className="text-[0.8125rem] text-muted-foreground" role="status" aria-live="polite">{sub}{updating && <> · <span>{t("popup.updating")}</span></>}</p>}</div>
       </div>
       {!hosted && running && (fix && !rechecking ? fix : <IconButton tip="update" variant="default" disabled={busy || checking} icon={<RefreshCw className={busy || checking ? "motion-safe:animate-spin" : ""} />} onClick={() => void collect()} />)}
     </header>

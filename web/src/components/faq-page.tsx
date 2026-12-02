@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ComponentType } from "r
 import {
   Bell, BellOff, CardSim, Check, ChevronDown, CircleHelp, Clipboard, Clock, Copy, Gauge, Hourglass, Info, Key, Keyboard, Languages, Link2, Lock, Monitor, Moon, Pencil, Plug, Plus, RefreshCw, ScanFace, ScanSearch,
   Send, Server, Settings, ShieldAlert, ShieldCheck, Smartphone, Sun, Trash2, TriangleAlert, Undo2, Unplug, User, UserCheck, UserPlus, Wrench, X, ArrowLeftRight,
+  ExternalLink,
 } from "lucide-react"
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
@@ -21,6 +22,7 @@ export const TIP_ICONS: Record<string, ComponentType<{ className?: string }>> = 
   monitor: Monitor, languages: Languages, sun: Sun, moon: Moon, bell: Bell, belloff: BellOff, plug: Plug, unplug: Unplug, alert: TriangleAlert, hourglass: Hourglass,
   chevron: ChevronDown, pencil: Pencil, lock: Lock, send: Send, swap: ArrowLeftRight, check: Check, info: Info, settings: Settings,
   circlehelp: CircleHelp, copy: Copy, x: X, undo: Undo2, clipboard: Clipboard, link: Link2, trash: Trash2, server: Server, clock: Clock, keyboard: Keyboard,
+  external: ExternalLink,
 }
 
 function subscribe(listener: () => void) {

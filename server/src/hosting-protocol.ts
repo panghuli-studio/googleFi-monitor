@@ -32,6 +32,8 @@ export interface BrowserHostingState {
   paired: boolean;
   backendUrl: string | null;
   syncedAt: number | null;
+  /** Background pull of the server snapshot; on unless the user turned it off. */
+  autoSync: boolean;
   error: string | null;
   snapshot: HostingStatus | null;
 }

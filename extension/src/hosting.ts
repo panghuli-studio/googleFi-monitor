@@ -35,6 +35,11 @@ export class BrowserHosting {
   }
 
   enabled() { return getSetting(this.db, "browser_hosting_enabled") === "1"; }
+  autoSync() { return getSetting(this.db, "browser_hosting_auto_sync") !== "0"; }
+  async setAutoSync(on: boolean) {
+    setSetting(this.db, "browser_hosting_auto_sync", on ? null : "0");
+    await this.persist();
+  }
   private connection() { return JSON.stringify([getSetting(this.db, "telegram_relay_url"), getSetting(this.db, "telegram_relay_client")]); }
 
   state(): BrowserHostingState {
@@ -47,6 +52,7 @@ export class BrowserHosting {
       clientId: getSetting(this.db, "telegram_relay_client"),
       backendUrl: connection.relayUrl,
       syncedAt: matches ? Number(getSetting(this.db, "browser_hosting_synced_at")) || null : null,
+      autoSync: this.autoSync(),
       error: matches ? getSetting(this.db, "browser_hosting_error") : this.enabled() ? tr(this.db, "extension.connectionChanged") : null,
       snapshot: text ? JSON.parse(text) as HostingStatus : null,
     };

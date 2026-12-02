@@ -13,6 +13,10 @@ const en: Messages = {
   tips: {
     hosted_data_source: { tip: "Server data: {{n}}", desc: "Contacts and alert history share the website's server records." },
     hosted_data_refresh: { tip: "Sync server data", desc: "Read contacts, connection states and alert history again." },
+    hosted_sync_on: { tip: "Auto sync on · last synced {{n}}; click to turn off", desc: "The extension reads the latest usage from the server every 30 seconds." },
+    hosted_sync_off: { tip: "Auto sync off · last synced {{n}}; click to turn on", desc: "The extension stops reading from the server and shows the last synced data." },
+    hosted_sync_failed: { tip: "Sync failed · last synced {{n}}; click to turn off", desc: "The server can't be reached right now; the last synced data is shown and syncing retries automatically." },
+    hosted_open_web: { tip: "Open the web app", desc: "Open the hosting server's web app in a new tab." },
     notify_on: {
       tip: "Notifications on, click to turn off",
       desc: "Contacts get Telegram messages when usage crosses a level",
@@ -588,6 +592,7 @@ const en: Messages = {
     loginExpired: "The server's Google sign-in expired. Sign in again on the web app.",
     syncing: "Syncing…",
     sync: "Sync usage",
+    autoSync: "Auto sync",
     openWeb: "Open the web app",
     noCache: "Nothing synced yet. Sync, or turn hosting off to see local data.",
     noCards: "The server has no SIMs yet. Finish setup on the web app.",
