@@ -51,7 +51,7 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: web
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install --with-deps chromium firefox webkit
       # The page font stack starts with system-ui, which hosted images resolve to the much wider
       # DejaVu Sans; the 375px layout checks only mean something with a phone's fonts (Android).
       - name: Browser fonts
