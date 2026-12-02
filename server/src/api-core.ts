@@ -7,10 +7,11 @@ import type { DB } from "./db.ts";
 import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
 import { mainDeviceReplacement, readAccount, saveStorageState, isCollecting } from "./collector.ts";
 import { closeIncident, EVENT_KINDS, eventText, latestSample, openIncidents, reevaluateAll } from "./events.ts";
-import { errorMessage, languageOf, msg, render, tr } from "./i18n.ts";
+import { errorMessage, languageOf, msg, readerOf, render, tr } from "./i18n.ts";
 import type { Language } from "./locale.ts";
 import { parseLocale } from "./locale.ts";
 import { readLocale, writeLocale } from "./locale-store.ts";
+import { parseTimeZone, readTimeZone, writeTimeZone } from "./time-zone.ts";
 import type { LoginSession } from "./login.ts";
 import { ContactError, telegramUsernameHint, createContact, deleteContact, ensureMainContact, inviteStatus, issueInvite, updateContact } from "./contacts.ts";
 import { sendTestMessage, verifyToken } from "./notifier.ts";
@@ -200,6 +201,7 @@ export function buildState(svc: ApiService) {
     defaults: DEFAULTS,
     loginSession: svc.loginSession ? { active: true, startedAt: svc.loginSession.startedAt } : { active: false },
     locale: readLocale(db),
+    timeZone: readTimeZone(db),
   };
 }
 
@@ -250,8 +252,8 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
          FROM events e WHERE e.kind IN (${EVENT_KINDS.map(() => "?").join(", ")}) ORDER BY e.id DESC LIMIT ?`,
       )
       .all(...EVENT_KINDS, limit) as { code: string | null; params: string | null; title: string; detail: string }[];
-    const language = languageOf(db);
-    return c.json(rows.map(({ code, params, ...row }) => ({ ...row, ...eventText(language, { code, params, title: row.title, detail: row.detail }) })));
+    const reader = readerOf(db);
+    return c.json(rows.map(({ code, params, ...row }) => ({ ...row, ...eventText(reader, { code, params, title: row.title, detail: row.detail }) })));
   });
 
   app.get("/api/config/versions", (c) =>
@@ -506,6 +508,13 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     if (!locale) return c.json({ error: t("error.badLocale") }, 400);
     writeLocale(db, locale);
     return c.json(locale);
+  });
+
+  app.put("/api/time-zone", async (c) => {
+    const timeZone = parseTimeZone(await body<unknown>(c));
+    if (!timeZone) return c.json({ error: t("error.badTimeZone") }, 400);
+    writeTimeZone(db, timeZone);
+    return c.json({ timeZone });
   });
 
   app.put("/api/notify", async (c) => {

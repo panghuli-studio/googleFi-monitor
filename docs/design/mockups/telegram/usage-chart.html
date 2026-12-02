@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>用量图</title>
+<style>
+  :root { --bg: #ffffff; --fg: #202833; --fg-2: #596575; --track: #edf0f5; --ok: #17703f; --ok-bar: #2f9e5f; --warn-bar: #d99a1e; --bad-bar: #c62828; --line: #dce1e8; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 600px; background: var(--bg); color: var(--fg); font-family: "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif; padding: 26px 26px 18px; }
+  header { margin-bottom: 8px; } .period { margin-top: 2px; } h1 + .period { margin-top: 6px; }
+  h1 { font-size: 26px; font-weight: 650; }
+  .period { font-size: 18px; color: var(--fg-2); white-space: nowrap; }
+  .row { display: grid; grid-template-columns: 1fr 120px; grid-template-rows: auto auto; column-gap: 14px; row-gap: 8px; padding: 10px 0; }
+  .name { grid-column: 1; font-size: 21px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { grid-column: 1 / -1; position: relative; height: 16px; border-radius: 8px; background: var(--track); }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 8px; min-width: 6px; background-image: linear-gradient(90deg, var(--ok-bar) 0%, var(--ok-bar) 40%, var(--warn-bar) 90%, var(--bad-bar) 100%); background-repeat: no-repeat; }
+  .bar .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--fg-2); opacity: .55; border-radius: 1px; }
+  .val { grid-column: 2; grid-row: 1; text-align: right; font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .name .gb { font-weight: 400; font-size: 18px; color: var(--fg-2); margin-left: 8px; }
+  .val b { font-weight: 650; }
+  .val span { color: var(--fg-2); }
+  .pace { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed #8a96a6; }
+  footer { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; font-size: 16px; color: var(--fg-2); }
+  .legend { display: flex; gap: 14px; align-items: center; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+</style></head>
+<body>
+<header><h1>Google Fi 用量</h1><div class="period">账期 11/25–12/24 · 第 8/30 天 · 12/2 14:16 采集</div></header>
+<main id="rows"></main>
+<script>
+const WARN = 90, LIMIT = 10;
+const cards = [["tg-carol", 2.12], ["tg-erin", 1.61], ["tg-bob", 0.10], ["tg-dave", 0.06], ["tg-alice", 0.05]];
+const extra = new URLSearchParams(location.search).get("demo") === "levels";
+if (extra) { cards[0] = ["tg-carol", 9.35]; cards[1] = ["tg-erin", 10.8]; }
+document.getElementById("rows").innerHTML = cards.sort((a, b) => b[1] - a[1]).map(([n, gb]) => {
+  const p = gb / LIMIT * 100;
+  return `<div class="row"><span class="name">${n} <span class="gb">${gb.toFixed(2)} / ${LIMIT} GB</span></span><span class="val"><b>${Math.round(p)}%</b></span><span class="bar"><i style="width:${Math.min(p, 100)}%;background-size:${10000 / Math.max(Math.min(p, 100), 1)}% 100%"></i><span class="tick" style="left:calc(${WARN}% - 1px)"></span></span></div>`;
+}).join("");
+</script>
+</body></html>
