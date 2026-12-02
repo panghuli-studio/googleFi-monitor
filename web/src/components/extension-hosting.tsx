@@ -3,8 +3,9 @@
 import { useState } from "react"
 import { ExternalLink, RefreshCw, Server } from "lucide-react"
 import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { IconButton } from "@/components/icon-tip"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { IconButton, IconTip } from "@/components/icon-tip"
+import { cn } from "cn"
 import { UsageBar } from "@/components/usage-bar"
 import { DailyChart } from "@/components/daily-chart"
 import { api, fmtAgo, fmtTime, type AppState } from "@/lib/api"
@@ -44,7 +45,7 @@ export function HostedHeaderActions({ state, refresh }: { state: AppState; refre
   const tone = !hosting.autoSync ? "text-muted-foreground hover:text-foreground" : hosting.error ? "bg-(--bad-bg) text-(--bad) hover:bg-(--bad-bg) hover:text-(--bad)" : "bg-(--ok-bg) text-(--ok) hover:bg-(--ok-bg) hover:text-(--ok)"
   return <span className="inline-flex shrink-0 items-center gap-1">
     <IconButton tip={tip} v={hosting.syncedAt ? fmtTime(hosting.syncedAt) : "—"} label={t("hosted.autoSync")} aria-pressed={hosting.autoSync} size="icon-sm" className={tone} disabled={busy} icon={<RefreshCw className={busy ? "motion-safe:animate-spin" : ""} />} onClick={() => void toggle()} />
-    {hosting.backendUrl && <IconButton tip="hosted_open_web" size="icon-sm" outline variant="outline" render={<a href={hosting.backendUrl} target="_blank" rel="noreferrer" />} icon={<ExternalLink />} />}
+    {hosting.backendUrl && <IconTip id="hosted_open_web" render={<a className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }), "rounded-full")} href={hosting.backendUrl} target="_blank" rel="noreferrer" />}><ExternalLink /></IconTip>}
   </span>
 }
 
@@ -74,7 +75,7 @@ export function HostedOverview({ state, refresh, compact = false }: { state: App
       {hosting.error && <p role="alert" className="text-sm text-destructive">{t("hosted.error", { error: hosting.error })}</p>}
       {notReady && <p role="status" className="text-sm text-muted-foreground">{notReady}</p>}
       {loginExpired && <p role="alert" className="text-sm text-destructive">{t("hosted.loginExpired")}</p>}
-      <div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={() => void sync()}>{busy ? t("hosted.syncing") : t("hosted.sync")}</Button>{hosting.backendUrl && <Button size="sm" variant="outline" render={<a href={hosting.backendUrl} target="_blank" rel="noreferrer" />}>{t("hosted.openWeb")}</Button>}</div>
+      <div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={() => void sync()}>{busy ? t("hosted.syncing") : t("hosted.sync")}</Button>{hosting.backendUrl && <a className={buttonVariants({ variant: "outline", size: "sm" })} href={hosting.backendUrl} target="_blank" rel="noreferrer">{t("hosted.openWeb")}</a>}</div>
     </section>}
     {!hosting.snapshot ? <p role="status">{t("hosted.noCache")}</p> : !projected.cards.length ? <p role="status">{t("hosted.noCards")}</p> : projected.accounts.map((a) => <section key={a.id} className="rounded-[14px] bg-card p-4">
       <h2 className="mb-3 font-semibold">{a.name ?? t("hosted.account", { n: a.id.replace("host-", "") })}</h2>

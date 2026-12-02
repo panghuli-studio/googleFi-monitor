@@ -97,6 +97,9 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && message.text().startsWith("Base UI:")) errors.push(message.text());
+  });
   await page.goto(`chrome-extension://${id}/options.html`);
   const request = (path, method = "GET", body) => page.evaluate(async ({ path, method, body }) => chrome.runtime.sendMessage({ type: "monitor:request", path, method, body }), { path, method, body });
   const toggle = page.getByRole("switch", { name: "托管", exact: true });
@@ -143,6 +146,11 @@ try {
   await page.getByRole("tab", { name: "概览", exact: true }).click();
   await page.getByText("服务器卡", { exact: true }).waitFor();
   await page.getByText("1.50 / 10 GB").first().waitFor();
+  assert.deepEqual(errors, [], "hosted settings must not log Base UI component errors");
+  const serverLink = page.getByRole("link", { name: "fi.example.net", exact: true });
+  assert.equal(await serverLink.getAttribute("href"), "https://fi.example.net");
+  await serverLink.focus();
+  assert.equal(await serverLink.evaluate((element) => element === document.activeElement), true);
   for (const theme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: theme });
     for (const width of [1280, 375]) {
@@ -155,6 +163,10 @@ try {
     }
   }
   const online = await context.newPage();
+  online.on("pageerror", (e) => errors.push(e.message));
+  online.on("console", (message) => {
+    if (message.type() === "error" && message.text().startsWith("Base UI:")) errors.push(message.text());
+  });
   await online.setViewportSize({ width: 392, height: 700 });
   await online.goto(`chrome-extension://${id}/popup.html`);
   await online.getByText("服务器卡", { exact: true }).waitFor();
@@ -162,6 +174,7 @@ try {
   assert.equal(await autoSync.getAttribute("aria-pressed"), "true", "auto sync is on by default");
   assert.equal(await online.getByRole("button", { name: "同步用量" }).count(), 0, "the popup no longer has a manual sync button");
   assert.match(await online.getByRole("link", { name: "打开网页版", exact: true }).getAttribute("href"), /^https:\/\/fi\.example\.net/);
+  assert.deepEqual(errors, [], "hosted popup must not log Base UI component errors");
   await autoSync.click();
   await online.waitForFunction(() => document.querySelector("[aria-label='自动同步']")?.getAttribute("aria-pressed") === "false");
   assert.equal((await request("/api/state")).data.hosting.autoSync, false);

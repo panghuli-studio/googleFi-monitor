@@ -108,6 +108,8 @@ The store publisher display name is `panghuli-studio`, with the public contact e
 
 ## Version History
 
+Unreleased: fix the hosted settings and popup website links logging component errors. Existing link styles, destinations, permissions and data handling are unchanged; store screenshots do not need refreshing.
+
 | Version | Date | Changes | Status |
 |---|---|---|---|
 | 0.2.0 | 2026-12-02 | Complete pending Telegram handover for previously hosted installs; manage server contacts and invitations in the extension; read server alert history; connection-scoped offline cache and conflicting-edit protection | Submitted for review (Public; automatic publication after approval) |
