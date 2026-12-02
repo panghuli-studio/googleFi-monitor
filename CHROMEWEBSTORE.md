@@ -110,7 +110,7 @@ The store publisher display name is `panghuli-studio`, with the public contact e
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.2.0 | 2026-12-02 | Complete pending Telegram handover for previously hosted installs; manage server contacts and invitations in the extension; read server alert history; connection-scoped offline cache and conflicting-edit protection | Uploaded draft; not submitted for review |
+| 0.2.0 | 2026-12-02 | Complete pending Telegram handover for previously hosted installs; manage server contacts and invitations in the extension; read server alert history; connection-scoped offline cache and conflicting-edit protection | Submitted for review (Public; automatic publication after approval) |
 | 0.1.0 | 2026-12-01 | Local monitoring, contacts, alerts and Telegram (/usage, /daily, opt-in /remind payment reminder); can connect to a self-hosted server (pairing confirmed on the web page, read-only snapshot, offline cache); English and Chinese interface; the extension package contains no server address | Published (Unlisted) |
 | 0.0.1 | 2026-11-25 | Standalone sampling and diagnostic tool | Historical diagnostic version |
 
@@ -138,12 +138,12 @@ All three certifications (not sold to third parties, not used for purposes unrel
 
 | Item | Notes |
 |---|---|
-| Visibility | Recommend Unlisted for the first submission, with automatic publishing after approval turned off |
+| Visibility | 0.1.0 was published Unlisted. For 0.2.0, the publisher authorized Public visibility, review submission and automatic publication after approval on 2026-12-02. |
 | Review test account | None provided: Fi needs a paid US subscription. The reviewer instructions link a recorded walkthrough; if review is rejected as untestable, revisit |
 
-## Remaining work before submission
+## Release submission
 
-- Review the listing, permission justifications, privacy disclosures and reviewer instructions before submitting the 0.2.0 draft. Visibility remains Unlisted; no review submission or visibility change was made by this upload.
+Version 0.2.0 was uploaded, changed from Unlisted to Public, and submitted for review on 2026-12-02. The automatic publication checkbox was selected, and the visibility-change confirmation was accepted. The dashboard confirmed Pending review and that the item was submitted. Approval and public availability remain dependent on the Chrome Web Store review.
 
 The uploaded production ZIP has SHA-256 `d12ab80f1eeb211d0460c30070b0d3d387459b10e03d80f4c0c12f7ca7fc8cac`. The dashboard package page was reloaded after upload and showed draft 0.2.0 alongside published 0.1.0.
 
