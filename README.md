@@ -72,6 +72,8 @@ flowchart LR
 
 Details: [docs/architecture.md](docs/architecture.md).
 
+The public website at <https://googlefi.panghuli.tech> is maintained in [site/](site/README.md) in this repository.
+
 ## Privacy
 
 **The developer runs no server and does not receive, store or view any of your data.**
@@ -96,7 +98,7 @@ Server: Node.js 26 running TypeScript directly, Hono, better-sqlite3, grammY, Pl
 ### Local development
 
 ```bash
-npm ci && npm --prefix web ci
+npm ci && npm --prefix web ci && npm --prefix site ci
 npx playwright install firefox
 npm --prefix web run build
 DATA_DIR=./data node server/src/cli.ts serve
@@ -109,7 +111,7 @@ npm run lint && npm run typecheck && npm test && npm run build   # before commit
 Requires Node.js 26 and Chrome 144 or newer.
 
 ```bash
-npm ci && npm --prefix web ci
+npm ci && npm --prefix web ci && npm --prefix site ci
 npm run build:extension:production
 ```
 
@@ -138,6 +140,7 @@ To reach it from other machines, put it behind HTTPS (reverse proxy or tunnel, w
 | `server/` | Collection, parsing, rules, notifications, HTTP API, tests |
 | `web/` | Web page; its components are shared with the extension |
 | `extension/` | Chrome extension |
+| `site/` | Public landing page, privacy page, build and publication scripts |
 | `docs/` | Documentation |
 | `deploy/` | Grafana dashboard and Kubernetes examples |
 
