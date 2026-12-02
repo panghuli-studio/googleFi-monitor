@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>落地页方向样片</title>
+<style>
+  :root { --page: #f6f7f9; --ink: #1d232b; --muted: #556070; --line: #d9dee5; --card: #fff; --accent: #a3174f; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page: #11171d; --ink: #e5eaf0; --muted: #a5b0bd; --line: #2c3742; --card: #1b232b; --accent: #ff82b7; color-scheme: dark; } }
+  :root[data-theme="dark"] { --page: #11171d; --ink: #e5eaf0; --muted: #a5b0bd; --line: #2c3742; --card: #1b232b; --accent: #ff82b7; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { overflow-x: clip; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  main { width: min(100% - 32px, 1080px); margin: 40px auto 80px; }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  a { color: var(--accent); text-underline-offset: 0.2em; }
+  .adj { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 32px; padding: 0; list-style: none; }
+  .adj li { border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; background: var(--card); }
+  .adj s { color: var(--muted); }
+  article { border-top: 1px solid var(--line); padding: 28px 0; display: grid; grid-template-columns: 300px 1fr; gap: 28px; }
+  article img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  h2 { font-size: 20px; margin: 0 0 6px; }
+  dl { display: grid; grid-template-columns: 5.5em 1fr; gap: 6px 14px; margin: 12px 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  @media (max-width: 720px) { article { grid-template-columns: 1fr; } dl { grid-template-columns: 1fr; gap: 0; } dd { margin-bottom: 8px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Usage Monitor for Google Fi™ 落地页：三张方向样片</h1>
+  <p><strong>已选 B。</strong><a href="prototype/">打开完整原型</a></p>
+  <p class="muted">每张是首屏加一条风格条（配色、字体、步骤、视频位），不是完整页面。数据都是虚构的示例，和商店截图同一套。页面右上角可切换语言（跟随浏览器 / 中文 / English），主题跟随系统，也可在地址后加 <code>?theme=light</code> 或 <code>?theme=dark</code>。</p>
+  <p>比较时请问「哪张更符合下面三个形容词」，不问「喜欢哪张」。形容词是我的提议，等你确认：</p>
+  <ul class="adj">
+    <li>准确 <s>含糊</s></li>
+    <li>安静 <s>吵闹促销</s></li>
+    <li>可查证 <s>空口承诺</s></li>
+  </ul>
+
+  <article>
+    <a href="tiles/a-board.html"><img src="shots/a.png" alt="A 翻牌信息板首屏截图"></a>
+    <div>
+      <h2>A · 翻牌信息板</h2>
+      <p>首屏是一块车站翻牌板：每张卡一行，「联系人」「本账期」「状态」各一格。iPad 那一格翻成「接近限额」，旁边打出一张 Telegram 提醒小票，写明发给了谁。</p>
+      <dl>
+        <dt>配色</dt><dd>板体 #15181D、翻片 #222830、字 #F1EEE6；需要注意的状态用洋红 #B91C60 翻片。翻牌板是实物，浅色主题下仍是深色板。</dd>
+        <dt>字体</dt><dd>Barlow Condensed（标题和状态）、JetBrains Mono（用量数字）、正文系统字体</dd>
+        <dt>形容词</dt><dd>准确：每格一个事实，表格本身就是无障碍文本。安静：只有一处翻动。</dd>
+        <dt>风险</dt><dd>车站的联想离「流量」较远，要靠表头说明；翻牌中间的接缝线已调细，仍会穿过文字。</dd>
+      </dl>
+      <div class="links"><a href="tiles/a-board.html">打开</a><a href="tiles/a-board.html?theme=light">浅色</a><a href="tiles/a-board.html?lang=en">English</a></div>
+    </div>
+  </article>
+
+  <article>
+    <a href="tiles/b-scope.html"><img src="shots/b.png" alt="B 同心圆读数首屏截图"></a>
+    <div>
+      <h2>B · 同心圆读数</h2>
+      <p>从图标的同心圆长出来：一张大圆盘，圆心是 0、外圈是限额、虚线圈是提醒阈值。每张卡是一个点，离圆心越远用得越多，越过虚线就变洋红。右下角的读数表给出同样的数字。和现有宣传图同一种深底和洋红光晕。</p>
+      <dl>
+        <dt>配色</dt><dd>沿用产品的 #11171D / #1B232B，圈线 #2F3A46，动作 #B91C60，超阈值的点 #FF4F97，右上角洋红光晕。</dd>
+        <dt>字体</dt><dd>Sora（标题）、Martian Mono（读数）、正文系统字体</dd>
+        <dt>形容词</dt><dd>准确：距离就是用量比例，量得出来。安静：画面只有线和点。</dd>
+        <dt>风险</dt><dd>最接近现有宣传图，熟悉但不新；圆盘容易让人想到「监视」，和隐私承诺有点拧；窄屏上圆盘里的字太小，只能靠读数表。</dd>
+      </dl>
+      <div class="links"><a href="tiles/b-scope.html">打开</a><a href="tiles/b-scope.html?theme=light">浅色</a><a href="tiles/b-scope.html?lang=en">English</a></div>
+    </div>
+  </article>
+
+  <article>
+    <a href="tiles/c-signs.html"><img src="shots/c.png" alt="C 楼层灯箱首屏截图"></a>
+    <div>
+      <h2>C · 楼层灯箱</h2>
+      <p>每张卡是一栋楼里的一层灯箱：正常的是白色灯箱；接近限额的变成洋红霓虹框；到了限额整块亮成洋红。霓虹层下面一行写「已通知 小林」。浅色主题是白天，灯箱不亮。</p>
+      <dl>
+        <dt>配色</dt><dd>夜路 #0A0B0E、灯箱 #F4F1EA、霓虹 #FF5AA0、动作 #B91C60；白天是水泥灰 #DFE2E6。</dd>
+        <dt>字体</dt><dd>Bricolage Grotesque 800（英文标题）、思源黑体 Heavy（中文标题和灯箱）、正文系统字体</dd>
+        <dt>形容词</dt><dd>准确：状态靠亮法区分，一眼分得出三档。安静：比 A、B 更有情绪，「安静」这条最弱。</dd>
+        <dt>风险</dt><dd>夜生活的气氛可能让工具显得像娱乐产品；中文粗体网络字体要按需加载，首屏会多一些字体请求。</dd>
+      </dl>
+      <div class="links"><a href="tiles/c-signs.html">打开</a><a href="tiles/c-signs.html?theme=light">浅色</a><a href="tiles/c-signs.html?lang=en">English</a></div>
+    </div>
+  </article>
+</main>
+</body>
+</html>
