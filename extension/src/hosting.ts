@@ -3,6 +3,7 @@ import type { DB } from "../../server/src/db.ts";
 import type { HostingStatus, BrowserHostingState, TelegramHandover, HostedCache } from "../../server/src/hosting-protocol.ts";
 import { applyTelegramSettings, parseRelease } from "../../server/src/telegram-handover.ts";
 import { readLocale } from "../../server/src/locale-store.ts";
+import { readTimeZone } from "../../server/src/time-zone.ts";
 import { errorMessage, languageOf, localizedError, render, tr } from "../../server/src/i18n.ts";
 import { getSetting, listCards, now, setSetting, telegramEnabled } from "../../server/src/store.ts";
 import { RelayHttpError, type TelegramRelay } from "./telegram-relay.ts";
@@ -111,13 +112,17 @@ export class BrowserHosting {
   }
 
   /**
-   * While hosting, the server sends the Telegram messages, so it needs the language chosen here.
+   * While hosting, the server sends the Telegram messages, so it needs the language and time zone chosen here.
    * A failed push (offline, or a server too old to know the route) stays pending and is retried after the next sync.
    */
   async pushLocale() {
     setSetting(this.db, "locale_push_pending", "1");
     try {
       await this.relay.call("/relay/locale", { method: "PUT", body: readLocale(this.db) });
+      // Servers older than the time zone route answer 404; they keep Beijing time and nothing else is affected.
+      await this.relay.call("/relay/time-zone", { method: "PUT", body: { timeZone: readTimeZone(this.db) } }).catch((error: unknown) => {
+        if (!(error instanceof RelayHttpError && error.status === 404)) throw error;
+      });
       setSetting(this.db, "locale_push_pending", null);
     } catch { /* Retried by sync(). */ }
     await this.persist();

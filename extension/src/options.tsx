@@ -161,7 +161,7 @@ export function Options() {
           <span className="text-[0.8125rem] text-muted-foreground"><VersionLabel environment={state?.environment} /></span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <LanguageControl saved={state?.locale} />
+          <LanguageControl saved={state?.locale} savedTimeZone={state?.timeZone} />
           <AppearanceMenu mode={theme} onChange={setTheme} />
         </div>
       </header>

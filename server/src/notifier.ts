@@ -1,7 +1,7 @@
 import { Api, GrammyError, HttpError } from "grammy";
 import type { DB } from "./db.ts";
 import { closeIncident, isIncidentOpen, openIncident, outboxText } from "./events.ts";
-import { errorMessage, languageOf, LocalizedError, localizedError, msg, render, tr } from "./i18n.ts";
+import { errorMessage, languageOf, LocalizedError, localizedError, msg, readerOf, render, tr } from "./i18n.ts";
 import { REMINDER_CODE } from "./payment-reminder.ts";
 import { adminContact, allAdminContacts, getSetting, now, notifyEnabled } from "./store.ts";
 
@@ -97,7 +97,7 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
     }
     try {
       await persist?.();
-      const text = outboxText(languageOf(db), row);
+      const text = outboxText(readerOf(db), row);
       const result = await sender.send(token, contact.chat_id, text, `outbox:${row.id}`, row.contact_key);
       if (result === "queued") {
         // The relay matches retries by dedup key and text, so a queued message keeps the wording it was first sent with.

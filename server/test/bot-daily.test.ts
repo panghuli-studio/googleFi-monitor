@@ -28,7 +28,7 @@ test("a data-only contact sees only their own SIM, one line per day including ze
   const text = handleMessage(db, "1002", "/daily");
   assert.equal(text.split("\n\n")[0], ["副卡 A 每日用量，账期 11/12–12/11", "11/12：0.50 GB", "11/13：0.00 GB", "11/14：0.25 GB", "合计 0.75 / 10 GB（8%）"].join("\n"));
   assert.doesNotMatch(text, /副卡 B|主卡/);
-  assert.match(text, /数据采集于 .*（北京时间）$/);
+  assert.match(text, /数据采集于 \d+\/\d+ \d{2}:\d{2}$/);
 });
 
 test("the main SIM holder sees every SIM of the account, including ones without a reading", () => {
@@ -70,7 +70,7 @@ test("English follows the saved language", () => {
   writeLocale(db, { preference: "en", language: "en" });
   sample(db, "data_a", [GiB / 2, 0, GiB / 4]);
   const text = handleMessage(db, "1002", "/daily");
-  assert.match(text, /^副卡 A daily usage, billing cycle 11\/12–12\/11\n11\/12: 0\.50 GB\n11\/13: 0\.00 GB\n11\/14: 0\.25 GB\nTotal 0\.75 \/ 10 GB \(8%\)\n\nData read at .* \(Beijing time\)$/);
+  assert.match(text, /^副卡 A daily usage, billing cycle 11\/12–12\/11\n11\/12: 0\.50 GB\n11\/13: 0\.00 GB\n11\/14: 0\.25 GB\nTotal 0\.75 \/ 10 GB \(8%\)\n\nData read at \d+\/\d+, \d{2}:\d{2}$/);
   assert.match(handleMessage(db, "1002", "/help"), /\n\/daily show this billing cycle's daily usage of your SIMs\n/);
   assert.match(handleMessage(db, "1001", "/help"), /\n\/daily show this billing cycle's daily usage of all SIMs\n/);
 });

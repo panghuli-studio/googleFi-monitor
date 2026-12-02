@@ -37,3 +37,9 @@ export function isStale(lastSuccessAt: number | null, firstConfiguredAt: number,
 
 // Half-up on hundredths; keep in sync with web/src/lib/format-gb.ts (rules.test.ts checks both agree).
 export const formatGb = (bytes: number) => (Math.round((bytes * 100) / BYTES_PER_GB) / 100).toFixed(2);
+
+/** Day N of a cycle of `days` days; `end` is exclusive, as Fi reports it. */
+export function cycleDay(start: number, end: number, t: number) {
+  const days = Math.round((end - start) / 86400);
+  return { day: Math.min(days, Math.max(1, Math.floor((t - start) / 86400) + 1)), days };
+}

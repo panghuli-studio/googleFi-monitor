@@ -97,3 +97,16 @@ export function useSavedLocale(saved: Locale | undefined) {
     if (savedPreference === "auto" && local.language !== savedLanguage) void api("/api/locale", { method: "PUT", body: local }).catch(() => {})
   }, [savedPreference, savedLanguage])
 }
+
+/**
+ * Telegram messages show collection times in the zone the server saved, since the bot cannot learn a chat's zone.
+ * Like the language, report this browser's zone when it differs; messages then follow the browser opened last.
+ */
+export function useSavedTimeZone(saved: string | undefined) {
+  useEffect(() => {
+    if (!saved) return
+    const local = Intl.DateTimeFormat().resolvedOptions().timeZone
+    // Best effort: a report that fails is simply made again on the next load.
+    if (local && local !== saved) void api("/api/time-zone", { method: "PUT", body: { timeZone: local } }).catch(() => {})
+  }, [saved])
+}

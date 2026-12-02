@@ -1,11 +1,11 @@
-import { Bot, type ApiClientOptions } from "grammy";
+import { Bot, InputFile, type ApiClientOptions } from "grammy";
 import { redeemInvite, refreshTelegramUsername } from "./contacts.ts";
 import type { DB } from "./db.ts";
-import { languageOf, msg, render, tr } from "./i18n.ts";
+import { languageOf, msg, readerOf, render, tr } from "./i18n.ts";
 import type { Language } from "./locale.ts";
 import { latestSample } from "./events.ts";
 import { REMINDER_DAYS } from "./payment-reminder.ts";
-import { formatGb, percentOf } from "./rules.ts";
+import { cycleDay, formatGb, percentOf } from "./rules.ts";
 import { deriveAdmin, getSetting, listCards, now, setSetting, type CardRow } from "./store.ts";
 import { handleRelayMessage, refreshRelayUsername } from "./relay.ts";
 
@@ -31,30 +31,32 @@ function visibleCards(db: DB, cardIds: Set<string> | null) {
   return listCards(db).filter((c) => cardIds === null || cardIds.has(c.id));
 }
 
-function collectedLine(db: DB, language: Language, cards: CardRow[]): string[] {
+function collectedLine(db: DB, cards: CardRow[]): string[] {
   const last = Math.max(0, ...cards.map((card) => latestSample(db, card.id)?.collected_at ?? 0));
-  return last ? [render(language, msg("bot.collectedAt", { at: { beijingTime: last } }))] : [];
+  return last ? [render(readerOf(db), msg("bot.collectedAt", { at: { beijingTime: last } }))] : [];
 }
 
+/** SIMs normally share one cycle, so it is stated once above them; SIMs on another cycle get their own heading. */
 export function usageText(db: DB, cardIds: Set<string> | null): string {
   const cards = visibleCards(db, cardIds);
   const language = languageOf(db);
   if (!cards.length) return render(language, msg("bot.noCards"));
   const t = now();
-  const lines = cards.map((card) => {
+  const cycles = new Map<string, string[]>();
+  const unread: string[] = [];
+  for (const card of cards) {
     const s = latestSample(db, card.id);
-    if (!s) return render(language, msg("bot.noSample", { card: card.displayName }));
-    return render(language, msg("bot.usage", {
-      card: card.displayName,
-      old: s.cycle_end <= t ? msg("bot.previousCycle") : "",
-      used: formatGb(s.usage_bytes),
-      limit: card.limitGb,
-      pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0),
-      start: { fiDate: s.cycle_start },
-      end: { fiDate: s.cycle_end - 1 },
-    }));
-  });
-  return [...lines, ...collectedLine(db, language, cards)].join("\n");
+    if (!s) {
+      unread.push(render(language, msg("bot.noSample", { card: card.displayName })));
+      continue;
+    }
+    const span = { start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } };
+    const heading = render(language, s.cycle_end <= t ? msg("chart.previousPeriod", span) : msg("chart.period", { ...span, ...cycleDay(s.cycle_start, s.cycle_end, t) }));
+    const lines = cycles.get(heading) ?? [heading];
+    lines.push(render(language, msg("bot.usage", { card: card.displayName, used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0) })));
+    cycles.set(heading, lines);
+  }
+  return [...[...cycles.values()].flat(), ...unread, ...collectedLine(db, cards)].join("\n");
 }
 
 /** One block per card from its latest sample: a line per day up to the day it was read, then the cycle total against the limit. */
@@ -76,7 +78,7 @@ export function dailyText(db: DB, cardIds: Set<string> | null): string {
       render(language, msg("bot.dailyTotal", { used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0) })),
     ].join("\n");
   });
-  return [...blocks, ...collectedLine(db, language, cards)].join("\n\n");
+  return [...blocks, ...collectedLine(db, cards)].join("\n\n");
 }
 
 /** Telegram rejects messages over 4096 characters; parts break at line ends so a day's line is never cut in two. */
@@ -197,6 +199,30 @@ export function handleIncomingMessage(db: DB, chatId: string, text: string, nowS
   return [...new Set([handleMessage(db, chatId, text, nowSec), remote])].join("\n\n");
 }
 
+/**
+ * The reply to one incoming message as the bot sends it: for /usage from a chat with its own SIMs, a chart of them,
+ * followed by text only for usage relayed from other extensions; otherwise the text reply alone.
+ */
+export type UsageChart = (db: DB, cards: CardRow[], t: number) => Buffer | null;
+
+export function incomingReply(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null, drawChart?: UsageChart): { chart: Buffer | null; text: string | null } {
+  const reply = handleIncomingMessage(db, chatId, text, nowSec, username);
+  if (!/^\/usage(?:@\w+)?(?:\s|$)/i.test(text.trim())) return { chart: null, text: reply };
+  const role = roleOf(db, chatId);
+  if (role.kind === "none" || !drawChart) return { chart: null, text: reply };
+  let chart: Buffer | null;
+  try {
+    chart = drawChart(db, visibleCards(db, role.cardIds), nowSec);
+  } catch (err) {
+    // A missing font or renderer must not leave the chat without an answer; the text says the same.
+    console.error("Failed to draw the usage chart", err instanceof Error ? err.message : err);
+    return { chart: null, text: reply };
+  }
+  if (!chart) return { chart: null, text: reply };
+  const relayed = reply.replace(usageText(db, role.cardIds), "").trim();
+  return { chart, text: relayed || null };
+}
+
 /** A redeemed invite's reply; stored replies may predate a language change, so both languages are recognized. */
 export const isConnectedReply = (text: string) => (["zh", "en"] as const).some((language) => text.startsWith(render(language, msg("bot.connectedPrefix"))));
 
@@ -208,10 +234,13 @@ export class BotRunner {
   private lastUpdate = 0;
   private readonly db: DB;
   private readonly client?: ApiClientOptions;
+  private readonly drawChart?: UsageChart;
 
-  constructor(db: DB, client?: ApiClientOptions) {
+  // The chart renderer is passed in: the extension bundles this module and cannot load the server's native renderer.
+  constructor(db: DB, client?: ApiClientOptions, drawChart?: UsageChart) {
     this.db = db;
     this.client = client;
+    this.drawChart = drawChart;
   }
 
   async restart(token: string | null) {
@@ -228,8 +257,9 @@ export class BotRunner {
       if (ctx.chat.type === "group" || ctx.chat.type === "supergroup") await ctx.leaveChat().catch(() => undefined);
     });
     bot.on("message:text", async (ctx) => {
-      const reply = handleIncomingMessage(this.db, String(ctx.chat.id), ctx.message.text, now(), ctx.from.username);
-      for (const part of splitMessage(reply)) await ctx.reply(part);
+      const reply = incomingReply(this.db, String(ctx.chat.id), ctx.message.text, now(), ctx.from.username, this.drawChart);
+      if (reply.chart) await ctx.replyWithPhoto(new InputFile(reply.chart, "usage.png"));
+      for (const part of reply.text ? splitMessage(reply.text) : []) await ctx.reply(part);
       if (ctx.message.text.startsWith("/start")) void this.syncCommands();
     });
     bot.catch((err) => console.error("Telegram bot failed to handle a message", err.message));

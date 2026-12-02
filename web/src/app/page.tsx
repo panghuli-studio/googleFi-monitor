@@ -125,7 +125,7 @@ function Dashboard() {
           <span className="shrink-0 text-[0.8125rem] text-muted-foreground">{APP_VERSION}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <LanguageControl saved={state?.locale} />
+          <LanguageControl saved={state?.locale} savedTimeZone={state?.timeZone} />
           <Appearance />
           <ServerSignOut />
         </div>

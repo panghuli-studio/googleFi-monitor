@@ -1,6 +1,6 @@
 import { cardIsStale } from "./account-schedule.ts";
 import type { DB } from "./db.ts";
-import { isMessage, languageOf, msg, render, type Message, type Params } from "./i18n.ts";
+import { isMessage, msg, readerOf, render, type Message, type Params, type Reader } from "./i18n.ts";
 import type { Language } from "./locale.ts";
 import { formatGb, levelFor, limitBytes, percentOf, type Level } from "./rules.ts";
 import { adminContact, allAdminContacts, currentVersion, listAccounts, listCards, now, notifyEnabled, type CardRow } from "./store.ts";
@@ -42,7 +42,7 @@ interface NewEvent {
 /** Returns the event id, or null when the dedup key already exists. */
 export function insertEvent(db: DB, e: NewEvent): number | null {
   const code = e.params ? e.kind : null;
-  const text = code ? eventText(languageOf(db), { code, params: JSON.stringify(e.params), title: "", detail: "" }) : { title: e.title ?? "", detail: e.detail ?? "" };
+  const text = code ? eventText(readerOf(db), { code, params: JSON.stringify(e.params), title: "", detail: "" }) : { title: e.title ?? "", detail: e.detail ?? "" };
   const info = db
     .prepare(
       `INSERT OR IGNORE INTO events (created_at, kind, card_id, level, cycle_start, usage_bytes, limit_bytes,
@@ -70,10 +70,10 @@ export function insertEvent(db: DB, e: NewEvent): number | null {
 }
 
 /** Title and detail of a stored event: rendered from its message when it has one, else the text stored with it. */
-export function eventText(language: Language, row: { code: string | null; params: string | null; title: string; detail: string }) {
+export function eventText(reader: Language | Reader, row: { code: string | null; params: string | null; title: string; detail: string }) {
   if (!row.code) return { title: row.title, detail: row.detail };
   const params = JSON.parse(row.params ?? "{}") as Params;
-  return { title: render(language, msg(`events.${row.code}.title`, params)), detail: render(language, msg(`events.${row.code}.detail`, params)) };
+  return { title: render(reader, msg(`events.${row.code}.title`, params)), detail: render(reader, msg(`events.${row.code}.detail`, params)) };
 }
 
 /** A queued message keeps its Message so it is rendered in the language saved when it is sent; `text` holds a rendering for old readers. */
@@ -83,12 +83,12 @@ export function enqueue(db: DB, eventId: number, targetKind: "contact" | "admin"
   db.prepare(
     `INSERT OR IGNORE INTO outbox (event_id, target_kind, contact_key, text, next_attempt_at, dedup_key, code, params)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(eventId, targetKind, contactKey, render(languageOf(db), text), now(), dedupKey, message?.code ?? null, message ? JSON.stringify(message.params ?? {}) : null);
+  ).run(eventId, targetKind, contactKey, render(readerOf(db), text), now(), dedupKey, message?.code ?? null, message ? JSON.stringify(message.params ?? {}) : null);
 }
 
 /** The text to send for an outbox row, in the given language. */
-export function outboxText(language: Language, row: { code: string | null; params: string | null; text: string }) {
-  return row.code ? render(language, msg(row.code, JSON.parse(row.params ?? "{}") as Params)) : row.text;
+export function outboxText(reader: Language | Reader, row: { code: string | null; params: string | null; text: string }) {
+  return row.code ? render(reader, msg(row.code, JSON.parse(row.params ?? "{}") as Params)) : row.text;
 }
 
 function eventIdByKey(db: DB, dedupKey: string): number | null {
@@ -115,7 +115,7 @@ export function openIncident(db: DB, type: IncidentType, scope: string, detail: 
          account_id = excluded.account_id, detail_message = excluded.detail_message
        RETURNING seq`,
     )
-    .get(key, type, scope, t, render(languageOf(db), detail), accountId, isMessage(detail) ? JSON.stringify(detail) : null) as { seq: number };
+    .get(key, type, scope, t, render(readerOf(db), detail), accountId, isMessage(detail) ? JSON.stringify(detail) : null) as { seq: number };
   const params = { incident: incidentTitle(type), detail };
   const id = insertEvent(db, { kind: "incident_open", params, incidentKey: key, dedupKey: `incident:${key}:${seq}:open` });
   if (id !== null && opts.notifyAdmin !== false) {
@@ -153,9 +153,9 @@ export function openIncidents(db: DB): { key: string; type: IncidentType; scope:
       detail_message: string | null;
     }[]
   ).map((r) => {
-    const language = languageOf(db);
-    const detail = r.detail_message ? render(language, JSON.parse(r.detail_message) as Message) : r.detail;
-    return { key: r.key, type: r.type, scope: r.scope, openedAt: r.opened_at, detail, title: render(language, incidentTitle(r.type)) };
+    const reader = readerOf(db);
+    const detail = r.detail_message ? render(reader, JSON.parse(r.detail_message) as Message) : r.detail;
+    return { key: r.key, type: r.type, scope: r.scope, openedAt: r.opened_at, detail, title: render(reader, incidentTitle(r.type)) };
   });
 }
 

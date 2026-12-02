@@ -17,6 +17,7 @@ import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
 import { localizedError, msg, tr } from "./i18n.ts";
 import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "./account-schedule.ts";
 import { boundAccountId, configReadiness, ensureAccount, getSetting, listAccounts, listCards, loadConfig, now, setLoginOk, setSetting, telegramEnabled, notifyEnabled } from "./store.ts";
+import { usageChartPng } from "./usage-chart.ts";
 
 /** Marks stale cards; runs on its own timer so a stuck collection loop is still detected. */
 export function checkStaleness(db: DB, nowSec = now()) {
@@ -82,7 +83,7 @@ export class Service {
     this.dataDir = opts.dataDir;
     this.fetcher = opts.fetcher ?? fetchAccountPage;
     this.sender = opts.sender ?? telegramSender;
-    this.bot = new BotRunner(this.db);
+    this.bot = new BotRunner(this.db, undefined, usageChartPng);
     this.cardActions = opts.cardActions ?? createServerFiClient(() => this.loginStorageState());
     setSetting(this.db, "telegram_enabled", opts.telegram === false ? "0" : "1");
   }

@@ -183,7 +183,7 @@ Bot replies are user-facing and still in Chinese; they are quoted with English g
 Events, queued Telegram messages, bot replies, desktop notifications and the errors the pages show come from the catalogs in `server/src/locales/{zh,en}.ts` (i18next, rendered by `server/src/i18n.ts`). The language is the one saved in the `settings` table (`locale_language`, see `server/src/locale-store.ts`): set by the web app, by the extension for its own database, and pushed to the server by a hosting extension. Contacts receive the admin's language.
 
 - `events` and `outbox` keep a catalog `code` and JSON `params` and are rendered when read or sent, so a language change also applies to stored history and to messages still waiting. Rows written before this keep only their stored `title`/`detail`/`text` and are shown as is.
-- Params may nest messages and dates (`{ fiDate }` in Pacific time, `{ beijingTime }`), so dates follow the language too.
+- Params may nest messages and dates (`{ fiDate }` in Pacific time; `{ beijingTime }`, a stored name for a collection time now shown in the time zone the managing browser reported, Beijing time until one does), so dates follow the language too.
 - A message the extension has handed to the relay keeps the text it was first sent with: the relay matches retries by dedup key and text.
 - Text that comes from outside the catalogs stays as it is: card and contact names, Google Fi status strings and the account-page structure errors from `parser.ts` (that file must stay free of imports).
 
