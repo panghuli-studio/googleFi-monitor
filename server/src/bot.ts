@@ -111,7 +111,7 @@ export function splitMessage(text: string, limit = 4000): string[] {
 }
 
 function helpText(language: Language, role: Role, disconnectAvailable = false): string {
-  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", disconnectAvailable ? "bot.helpDisconnectReady" : "bot.helpDisconnect", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpRemind", "bot.helpHelp"];
+  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", disconnectAvailable ? "bot.helpDisconnectReady" : "bot.helpDisconnect", "bot.helpRemind", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpRemind", "bot.helpHelp"];
   return lines.map((code) => render(language, msg(code, { days: REMINDER_DAYS }))).join("\n");
 }
 
@@ -126,7 +126,7 @@ export function commandsFor(role: Role["kind"], language: Language = "zh", disco
     { command: "daily", description: t(role === "main" ? "bot.menuDailyAll" : "bot.menuDailyMine") },
   ];
   if (role === "main") cmds.push({ command: "disconnect", description: t(disconnectAvailable ? "bot.menuDisconnectReady" : "bot.menuDisconnect") });
-  else cmds.push({ command: "remind", description: t("bot.menuRemind") });
+  cmds.push({ command: "remind", description: t("bot.menuRemind") });
   cmds.push({ command: "help", description: t("bot.menuHelp") });
   return cmds;
 }
@@ -152,11 +152,9 @@ export function commandPlan(db: DB, disconnectAvailable = false): { set: Map<str
   return { set, reset: before.filter((c) => !set.has(c)) };
 }
 
-/** `/remind on|off` for the chat's contacts that hold a data-only SIM; no argument reports the state. */
-function remindReply(db: DB, chatId: string, role: Role, arg: string | undefined): string {
-  if (role.kind === "main") return tr(db, "bot.remindMainHolder");
+function remindReply(db: DB, chatId: string, arg: string | undefined): string {
   const keys = (db.prepare(
-    "SELECT DISTINCT ct.key FROM contacts ct JOIN cards c ON c.contact = ct.key AND c.role = 'data_only' WHERE ct.chat_id = ?",
+    "SELECT DISTINCT ct.key FROM contacts ct JOIN cards c ON c.contact = ct.key WHERE ct.chat_id = ?",
   ).all(chatId) as { key: string }[]).map((r) => r.key);
   if (!keys.length) return tr(db, "bot.remindNoCard");
   const setTo = (on: number) => { for (const key of keys) db.prepare("UPDATE contacts SET payment_reminder = ? WHERE key = ?").run(on, key); };
@@ -195,7 +193,7 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
     case "/disconnect":
       return tr(db, role.kind === "main" ? "bot.disconnectNotReleased" : "bot.noPermission");
     case "/remind":
-      return remindReply(db, chatId, role, args[0]);
+      return remindReply(db, chatId, args[0]);
     default:
       return helpText(languageOf(db), role, disconnectAvailable);
   }

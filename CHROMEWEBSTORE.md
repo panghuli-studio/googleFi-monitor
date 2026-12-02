@@ -26,6 +26,7 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 
 - Usage for the current cycle, cycle dates and daily trend for each SIM
 - A data limit and warning threshold per SIM, with Telegram alerts to the assigned contact
+- Optional payment reminders for main and data-only SIM contacts, three days before the next cycle starts; each user can turn them on or off
 - Daily Telegram replies show each billing period once and hide daily rows rounded to 0.00 GB, while preserving each SIM's cycle total
 - The self-hosted server bot lets a main-SIM contact manually disconnect an administered data-only SIM after a single-use, five-minute confirmation; automatic disconnect remains unavailable
 - An alert log for thresholds, limits, sign-in problems and new cycles
@@ -48,6 +49,7 @@ Detailed Description:
 
 - 逐卡查看本账期用量、账期起止和每日趋势
 - 为每张卡设置限额和提醒阈值，到达时通过 Telegram 通知对应联系人
+- 主卡与副卡联系人都可订阅付款提醒，下个账期开始前三天提醒，用户可自行开启或关闭
 - Telegram 每日用量回复中，同一账期只显示一次，隐藏显示为 0.00 GB 的日期，保留逐卡账期合计
 - 自建服务器机器人支持主卡联系人二次确认后手动断开所管理的副卡，确认五分钟内有效且只能使用一次；自动断开仍未上线
 - 提醒记录：阈值、限额、登录失效和新账期
