@@ -88,11 +88,13 @@ export class TelegramRelay implements TelegramBridge {
     const token = getSetting(this.db, "telegram_relay_token");
     if (!url || !token) throw localizedError(this.db, "extension.connectServerFirst");
     const response = await this.request(`${url}${path}`, { method: init.method ?? "GET", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
-    const data = await response.json().catch(() => { throw localizedError(this.db, "extension.unreadableResponse"); }) as { error?: string };
+    // An error status keeps its code even without a JSON body, such as the plain-text 404 of a route an older server lacks.
+    const data = await response.json().catch(() => null) as { error?: string } | null;
     if (!response.ok) {
       if (response.status === 401) { setSetting(this.db, OWNER_INVITE, null); await this.persist(); }
-      throw new RelayHttpError(response.status, data.error ?? tr(this.db, "extension.serverStatus", { status: response.status }));
+      throw new RelayHttpError(response.status, data?.error ?? tr(this.db, "extension.serverStatus", { status: response.status }));
     }
+    if (data === null) throw localizedError(this.db, "extension.unreadableResponse");
     return data as T;
   }
 

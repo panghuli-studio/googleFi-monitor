@@ -92,6 +92,12 @@ In the extension overview, turn on 「托管」 (Hosting), enter the server addr
 
 Clicking the connection icon on a data-only SIM in the overview and confirming performs one real disconnect, then re-checks the official account page; an unknown result is never resent. Main SIMs cannot be disconnected. After a successful disconnect the SIM no longer appears in the SIM lists of the overview and popup; the SIM, contacts and usage history are kept in the database, and the result is recorded in the alert history. Implementation and verification scope are in [disconnect-testing.md](disconnect-testing.md).
 
+The self-hosted server's Telegram bot offers the same controlled action to the connected main-SIM contact, only for that contact's administered accounts and only in a private chat. Send `/disconnect` to list eligible data-only SIMs, or `/disconnect <SIM name or card ID>` to select one. The reply names the target and gives a `/disconnect confirm <code>` command valid for five minutes. `/disconnect cancel` clears a pending confirmation; it does not undo a request already sent. Names that match several SIMs require a card ID. Permissions and device identity are rechecked before sending, and confirmation commands can only be used once. Standalone-extension relay summaries do not enable remote SIM control.
+
+
+### Payment reminders
+
+Connected main-SIM and data-only SIM contacts can use `/remind` to see their status, `/remind on` to subscribe and `/remind off` to unsubscribe. Reminders are off by default; upgrades preserve existing choices and do not subscribe contacts automatically. Each subscribed SIM is reminded once per cycle, beginning three Pacific calendar days before the next cycle starts: for a new cycle on the 25th, the window starts on the 22nd. Turning reminders off also cancels queued reminders before delivery. A main contact's setting only affects their own linked contact records, not everyone in an account. Standalone-extension relay summaries still do not support reminders.
 
 ## Sign-in maintenance
 

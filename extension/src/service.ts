@@ -4,7 +4,7 @@ import { GrammyError } from "grammy";
 import type { ApiService } from "../../server/src/api-core.ts";
 import { collectAccount, collectRound, type PageFetcher } from "../../server/src/collector.ts";
 import { closeIncident, eventText, openIncident, reevaluateAll } from "../../server/src/events.ts";
-import { languageOf, localizedError, msg } from "../../server/src/i18n.ts";
+import { languageOf, localizedError, msg, readerOf } from "../../server/src/i18n.ts";
 import { flushOutbox, type Sender } from "../../server/src/notifier.ts";
 import { queuePaymentReminders } from "../../server/src/payment-reminder.ts";
 import { LoginRequiredError, parseAccountIdentity } from "../../server/src/parser.ts";
@@ -276,9 +276,9 @@ export class BrowserMonitor implements ApiService {
     const rows = this.db
       .prepare("SELECT id, title, detail, code, params FROM events WHERE id > ? AND kind IN ('card_warning', 'card_action', 'incident_open') ORDER BY id")
       .all(Number(last)) as { id: number; title: string; detail: string; code: string | null; params: string | null }[];
-    const language = languageOf(this.db);
+    const reader = readerOf(this.db);
     for (const row of rows) {
-      const { title, detail } = eventText(language, row);
+      const { title, detail } = eventText(reader, row);
       try { await this.host.notify(`event-${row.id}`, title, detail); } catch { /* a notification that cannot show must not stop collection */ }
     }
   }

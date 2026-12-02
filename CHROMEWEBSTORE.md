@@ -26,6 +26,9 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 
 - Usage for the current cycle, cycle dates and daily trend for each SIM
 - A data limit and warning threshold per SIM, with Telegram alerts to the assigned contact
+- Optional payment reminders for main and data-only SIM contacts, three days before the next cycle starts; each user can turn them on or off
+- Daily Telegram replies show each billing period once and hide daily rows rounded to 0.00 GB, while preserving each SIM's cycle total
+- The self-hosted server bot lets a main-SIM contact manually disconnect an administered data-only SIM after a single-use, five-minute confirmation; automatic disconnect remains unavailable
 - An alert log for thresholds, limits, sign-in problems and new cycles
 - Local mode reads your Google Fi account page in the Chrome you are signed in to; data stays on your computer
 - Optionally connect a server you run yourself to keep monitoring while Chrome is closed
@@ -46,6 +49,9 @@ Detailed Description:
 
 - 逐卡查看本账期用量、账期起止和每日趋势
 - 为每张卡设置限额和提醒阈值，到达时通过 Telegram 通知对应联系人
+- 主卡与副卡联系人都可订阅付款提醒，下个账期开始前三天提醒，用户可自行开启或关闭
+- Telegram 每日用量回复中，同一账期只显示一次，隐藏显示为 0.00 GB 的日期，保留逐卡账期合计
+- 自建服务器机器人支持主卡联系人二次确认后手动断开所管理的副卡，确认五分钟内有效且只能使用一次；自动断开仍未上线
 - 提醒记录：阈值、限额、登录失效和新账期
 - 本机模式：在 Chrome 中读取你已登录的 Google Fi 账户页，数据留在本机
 - 可选连接你自己部署的服务器，Chrome 关着也持续监控
@@ -112,7 +118,7 @@ Version 0.2.1 keeps existing link styles, destinations, permissions and data han
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.2.1 | 2026-12-02 | Fix hosted settings and popup website links logging component errors; preserve native link behavior and keyboard focus | Prepared for review (Public; automatic publication after approval) |
+| 0.2.1 | 2026-12-02 | Fix hosted settings and popup website links logging component errors; preserve native link behavior and keyboard focus | Submitted for review (Public; automatic publication after approval) |
 | 0.2.0 | 2026-12-02 | Complete pending Telegram handover for previously hosted installs; manage server contacts and invitations in the extension; read server alert history; connection-scoped offline cache and conflicting-edit protection | Published (Public; confirmed in the dashboard on 2026-12-02) |
 | 0.1.0 | 2026-12-01 | Local monitoring, contacts, alerts and Telegram (/usage, /daily, opt-in /remind payment reminder); can connect to a self-hosted server (pairing confirmed on the web page, read-only snapshot, offline cache); English and Chinese interface; the extension package contains no server address | Published (Unlisted) |
 | 0.0.1 | 2026-11-25 | Standalone sampling and diagnostic tool | Historical diagnostic version |
@@ -145,6 +151,10 @@ All three certifications (not sold to third parties, not used for purposes unrel
 | Review test account | None provided: Fi needs a paid US subscription. The reviewer instructions link a recorded walkthrough; if review is rejected as untestable, revisit |
 
 ## Release submission
+
+Version 0.2.1 was built from merged commit `e982a38`, uploaded and submitted for review on 2026-12-02. The dashboard package page confirmed draft 0.2.1 alongside published 0.2.0. The automatic publication checkbox remained selected; the dashboard confirmed submission and Pending review. Approval and public availability depend on the Chrome Web Store review.
+
+The 0.2.1 production ZIP is `extension/dist/googlefi-monitor-extension-0.2.1-chrome-production.zip`, SHA-256 `ff5751ef8a9a938c699a24e4d84578c4ae2e0b62f82abcaab0ed25e36575d80f`.
 
 Version 0.2.0 was uploaded, changed from Unlisted to Public, and submitted for review on 2026-12-02. The automatic publication checkbox was selected, and the visibility-change confirmation was accepted. The dashboard confirmed Pending review and that the item was submitted. Approval and public availability remain dependent on the Chrome Web Store review.
 

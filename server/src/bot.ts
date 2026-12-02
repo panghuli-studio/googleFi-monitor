@@ -1,18 +1,18 @@
-import { Bot, type ApiClientOptions } from "grammy";
+import { Bot, InputFile, type ApiClientOptions } from "grammy";
 import { redeemInvite, refreshTelegramUsername } from "./contacts.ts";
 import type { DB } from "./db.ts";
-import { languageOf, msg, render, tr } from "./i18n.ts";
+import { languageOf, msg, readerOf, render, tr } from "./i18n.ts";
 import type { Language } from "./locale.ts";
 import { latestSample } from "./events.ts";
 import { REMINDER_DAYS } from "./payment-reminder.ts";
-import { formatGb, percentOf } from "./rules.ts";
+import { cycleDay, formatGb, percentOf } from "./rules.ts";
 import { deriveAdmin, getSetting, listCards, now, setSetting, type CardRow } from "./store.ts";
 import { handleRelayMessage, refreshRelayUsername } from "./relay.ts";
 
 
 type Role = { kind: "main"; cardIds: Set<string> } | { kind: "contact"; cardIds: Set<string> } | { kind: "none" };
 
-function roleOf(db: DB, chatId: string): Role {
+export function roleOf(db: DB, chatId: string): Role {
   const keys = (db.prepare("SELECT key FROM contacts WHERE chat_id = ?").all(chatId) as { key: string }[]).map((r) => r.key);
   if (!keys.length) return { kind: "none" };
   const cards = listCards(db);
@@ -31,52 +31,67 @@ function visibleCards(db: DB, cardIds: Set<string> | null) {
   return listCards(db).filter((c) => cardIds === null || cardIds.has(c.id));
 }
 
-function collectedLine(db: DB, language: Language, cards: CardRow[]): string[] {
+function collectedLine(db: DB, cards: CardRow[]): string[] {
   const last = Math.max(0, ...cards.map((card) => latestSample(db, card.id)?.collected_at ?? 0));
-  return last ? [render(language, msg("bot.collectedAt", { at: { beijingTime: last } }))] : [];
+  return last ? [render(readerOf(db), msg("bot.collectedAt", { at: { beijingTime: last } }))] : [];
 }
 
+/** SIMs normally share one cycle, so it is stated once above them; SIMs on another cycle get their own heading. */
 export function usageText(db: DB, cardIds: Set<string> | null): string {
   const cards = visibleCards(db, cardIds);
   const language = languageOf(db);
   if (!cards.length) return render(language, msg("bot.noCards"));
   const t = now();
-  const lines = cards.map((card) => {
+  const cycles = new Map<string, string[]>();
+  const unread: string[] = [];
+  for (const card of cards) {
     const s = latestSample(db, card.id);
-    if (!s) return render(language, msg("bot.noSample", { card: card.displayName }));
-    return render(language, msg("bot.usage", {
-      card: card.displayName,
-      old: s.cycle_end <= t ? msg("bot.previousCycle") : "",
-      used: formatGb(s.usage_bytes),
-      limit: card.limitGb,
-      pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0),
-      start: { fiDate: s.cycle_start },
-      end: { fiDate: s.cycle_end - 1 },
-    }));
-  });
-  return [...lines, ...collectedLine(db, language, cards)].join("\n");
+    if (!s) {
+      unread.push(render(language, msg("bot.noSample", { card: card.displayName })));
+      continue;
+    }
+    const span = { start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } };
+    const heading = render(language, s.cycle_end <= t ? msg("chart.previousPeriod", span) : msg("chart.period", { ...span, ...cycleDay(s.cycle_start, s.cycle_end, t) }));
+    const lines = cycles.get(heading) ?? [heading];
+    lines.push(render(language, msg("bot.usage", { card: card.displayName, used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0) })));
+    cycles.set(heading, lines);
+  }
+  return [...[...cycles.values()].flat(), ...unread, ...collectedLine(db, cards)].join("\n");
 }
 
-/** One block per card from its latest sample: a line per day up to the day it was read, then the cycle total against the limit. */
 export function dailyText(db: DB, cardIds: Set<string> | null): string {
   const cards = visibleCards(db, cardIds);
   const language = languageOf(db);
   if (!cards.length) return render(language, msg("bot.noCards"));
   const t = now();
-  const blocks = cards.map((card) => {
+  const periods = new Map<string, { heading: string; blocks: string[] }>();
+  const unread: string[] = [];
+  for (const card of cards) {
     const s = latestSample(db, card.id);
-    if (!s) return render(language, msg("bot.noSample", { card: card.displayName }));
+    if (!s) {
+      unread.push(render(language, msg("bot.noSample", { card: card.displayName })));
+      continue;
+    }
     const starts = JSON.parse(s.day_starts) as number[];
     const values = JSON.parse(s.device_daily) as number[];
     // Some page layouts pad the cycle with future zero days; they are not readings yet.
-    const days = starts.flatMap((start, i) => (start <= s.collected_at ? [render(language, msg("bot.dailyDay", { day: { fiDate: start }, used: formatGb(values[i] ?? 0) }))] : []));
-    return [
-      render(language, msg("bot.dailyHead", { card: card.displayName, old: s.cycle_end <= t ? msg("bot.previousCycle") : "", start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } })),
+    const days = starts.flatMap((start, i) => {
+      const used = formatGb(values[i] ?? 0);
+      return start <= s.collected_at && used !== "0.00" ? [render(language, msg("bot.dailyDay", { day: { fiDate: start }, used }))] : [];
+    });
+    const key = `${s.cycle_start}:${s.cycle_end}`;
+    const period = periods.get(key) ?? {
+      heading: render(language, msg(s.cycle_end <= t ? "chart.previousPeriod" : "bot.dailyPeriod", { start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } })),
+      blocks: [],
+    };
+    period.blocks.push([
+      render(language, msg("bot.dailyHead", { card: card.displayName })),
       ...days,
       render(language, msg("bot.dailyTotal", { used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0) })),
-    ].join("\n");
-  });
-  return [...blocks, ...collectedLine(db, language, cards)].join("\n\n");
+    ].join("\n"));
+    periods.set(key, period);
+  }
+  return [...[...periods.values()].map(({ heading, blocks }) => [heading, ...blocks].join("\n\n")), ...unread, ...collectedLine(db, cards)].join("\n\n");
 }
 
 /** Telegram rejects messages over 4096 characters; parts break at line ends so a day's line is never cut in two. */
@@ -95,23 +110,23 @@ export function splitMessage(text: string, limit = 4000): string[] {
   return parts;
 }
 
-function helpText(language: Language, role: Role): string {
-  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", "bot.helpDisconnect", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpRemind", "bot.helpHelp"];
+function helpText(language: Language, role: Role, disconnectAvailable = false): string {
+  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", disconnectAvailable ? "bot.helpDisconnectReady" : "bot.helpDisconnect", "bot.helpRemind", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpRemind", "bot.helpHelp"];
   return lines.map((code) => render(language, msg(code, { days: REMINDER_DAYS }))).join("\n");
 }
 
 export type Command = { command: string; description: string };
 
 /** The command menu Telegram shows each chat; replies still re-check the role, the menu is only a hint. */
-export function commandsFor(role: Role["kind"], language: Language = "zh"): Command[] {
+export function commandsFor(role: Role["kind"], language: Language = "zh", disconnectAvailable = false): Command[] {
   if (role === "none") return [];
   const t = (code: string) => render(language, msg(code));
   const cmds = [
     { command: "usage", description: t(role === "main" ? "bot.menuUsageAll" : "bot.menuUsageMine") },
     { command: "daily", description: t(role === "main" ? "bot.menuDailyAll" : "bot.menuDailyMine") },
   ];
-  if (role === "main") cmds.push({ command: "disconnect", description: t("bot.menuDisconnect") });
-  else cmds.push({ command: "remind", description: t("bot.menuRemind") });
+  if (role === "main") cmds.push({ command: "disconnect", description: t(disconnectAvailable ? "bot.menuDisconnectReady" : "bot.menuDisconnect") });
+  cmds.push({ command: "remind", description: t("bot.menuRemind") });
   cmds.push({ command: "help", description: t("bot.menuHelp") });
   return cmds;
 }
@@ -119,17 +134,17 @@ export function commandsFor(role: Role["kind"], language: Language = "zh"): Comm
 const RELAY_COMMANDS = new Set(["usage", "disconnect", "help"]);
 
 /** Desired per-chat menus, plus chats that had one before and must be reset. */
-export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: string[] } {
+export function commandPlan(db: DB, disconnectAvailable = false): { set: Map<string, Command[]>; reset: string[] } {
   const chats = (db.prepare("SELECT DISTINCT chat_id FROM contacts WHERE chat_id IS NOT NULL").all() as { chat_id: string }[]).map((r) => r.chat_id);
   const set = new Map<string, Command[]>();
   for (const chat of chats) {
-    const cmds = commandsFor(roleOf(db, chat).kind, languageOf(db));
+    const cmds = commandsFor(roleOf(db, chat).kind, languageOf(db), disconnectAvailable);
     if (cmds.length) set.set(chat, cmds);
   }
   const remote = db.prepare("SELECT c.chat_id, MAX(c.is_main) AS main FROM relay_contacts c JOIN relay_clients p ON p.id = c.client_id WHERE c.chat_id IS NOT NULL AND p.hosting = 0 GROUP BY c.chat_id").all() as { chat_id: string; main: number }[];
   for (const chat of remote) {
     const local = roleOf(db, chat.chat_id).kind;
-    const cmds = commandsFor(chat.main || local === "main" ? "main" : "contact", languageOf(db));
+    const cmds = commandsFor(chat.main || local === "main" ? "main" : "contact", languageOf(db), local !== "none" && disconnectAvailable);
     // Extension snapshots carry only the /usage summary, so a relay-only chat is offered just what the relay answers.
     set.set(chat.chat_id, local === "none" ? cmds.filter((c) => RELAY_COMMANDS.has(c.command)) : cmds);
   }
@@ -137,11 +152,9 @@ export function commandPlan(db: DB): { set: Map<string, Command[]>; reset: strin
   return { set, reset: before.filter((c) => !set.has(c)) };
 }
 
-/** `/remind on|off` for the chat's contacts that hold a data-only SIM; no argument reports the state. */
-function remindReply(db: DB, chatId: string, role: Role, arg: string | undefined): string {
-  if (role.kind === "main") return tr(db, "bot.remindMainHolder");
+function remindReply(db: DB, chatId: string, arg: string | undefined): string {
   const keys = (db.prepare(
-    "SELECT DISTINCT ct.key FROM contacts ct JOIN cards c ON c.contact = ct.key AND c.role = 'data_only' WHERE ct.chat_id = ?",
+    "SELECT DISTINCT ct.key FROM contacts ct JOIN cards c ON c.contact = ct.key WHERE ct.chat_id = ?",
   ).all(chatId) as { key: string }[]).map((r) => r.key);
   if (!keys.length) return tr(db, "bot.remindNoCard");
   const setTo = (on: number) => { for (const key of keys) db.prepare("UPDATE contacts SET payment_reminder = ? WHERE key = ?").run(on, key); };
@@ -161,14 +174,14 @@ const START_REPLY: Record<"invalid" | "expired" | "used" | "wrong_account", stri
 };
 
 /** Replies to one incoming text message. Pure apart from the database so it can be tested without Telegram. */
-export function handleMessage(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null): string {
+export function handleMessage(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null, disconnectAvailable = false): string {
   const [rawCmd, ...args] = text.trim().split(/\s+/);
   const cmd = rawCmd.replace(/@\w+$/, "").toLowerCase();
   if (cmd === "/start" && args[0]) {
     const r = redeemInvite(db, args[0], chatId, nowSec, username);
     if (!r.ok) return tr(db, START_REPLY[r.reason]);
     const role = roleOf(db, chatId);
-    return tr(db, "bot.connected", { name: r.name, who: msg(role.kind === "main" ? "bot.mainContact" : "bot.dataContact"), help: helpText(languageOf(db), role) });
+    return tr(db, "bot.connected", { name: r.name, who: msg(role.kind === "main" ? "bot.mainContact" : "bot.dataContact"), help: helpText(languageOf(db), role, disconnectAvailable) });
   }
   const role = roleOf(db, chatId);
   if (role.kind === "none") return tr(db, "bot.notInvited");
@@ -180,25 +193,51 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
     case "/disconnect":
       return tr(db, role.kind === "main" ? "bot.disconnectNotReleased" : "bot.noPermission");
     case "/remind":
-      return remindReply(db, chatId, role, args[0]);
+      return remindReply(db, chatId, args[0]);
     default:
-      return helpText(languageOf(db), role);
+      return helpText(languageOf(db), role, disconnectAvailable);
   }
 }
 
-export function handleIncomingMessage(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null): string {
+export function handleIncomingMessage(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null, disconnectAvailable = false): string {
   refreshTelegramUsername(db, chatId, username);
   refreshRelayUsername(db, chatId, username);
   // Relay contacts cannot subscribe, so a chat that is also a local contact only answers for its local SIMs.
-  if (/^\/remind(?:@\w+)?(?:\s|$)/i.test(text.trim()) && roleOf(db, chatId).kind !== "none") return handleMessage(db, chatId, text, nowSec, username);
+  if (/^\/remind(?:@\w+)?(?:\s|$)/i.test(text.trim()) && roleOf(db, chatId).kind !== "none") return handleMessage(db, chatId, text, nowSec, username, disconnectAvailable);
   const remote = handleRelayMessage(db, chatId, text, nowSec, username);
-  if (remote === null) return handleMessage(db, chatId, text, nowSec, username);
+  if (remote === null) return handleMessage(db, chatId, text, nowSec, username, disconnectAvailable);
   if (!/^\/(?:usage|daily)(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;
-  return [...new Set([handleMessage(db, chatId, text, nowSec), remote])].join("\n\n");
+  return [...new Set([handleMessage(db, chatId, text, nowSec, username, disconnectAvailable), remote])].join("\n\n");
+}
+
+/**
+ * The reply to one incoming message as the bot sends it: for /usage from a chat with its own SIMs, a chart of them,
+ * followed by text only for usage relayed from other extensions; otherwise the text reply alone.
+ */
+export type UsageChart = (db: DB, cards: CardRow[], t: number) => Buffer | null;
+
+export function incomingReply(db: DB, chatId: string, text: string, nowSec = now(), username?: string | null, drawChart?: UsageChart, disconnectAvailable = false): { chart: Buffer | null; text: string | null } {
+  const reply = handleIncomingMessage(db, chatId, text, nowSec, username, disconnectAvailable);
+  if (!/^\/usage(?:@\w+)?(?:\s|$)/i.test(text.trim())) return { chart: null, text: reply };
+  const role = roleOf(db, chatId);
+  if (role.kind === "none" || !drawChart) return { chart: null, text: reply };
+  let chart: Buffer | null;
+  try {
+    chart = drawChart(db, visibleCards(db, role.cardIds), nowSec);
+  } catch (err) {
+    // A missing font or renderer must not leave the chat without an answer; the text says the same.
+    console.error("Failed to draw the usage chart", err instanceof Error ? err.message : err);
+    return { chart: null, text: reply };
+  }
+  if (!chart) return { chart: null, text: reply };
+  const relayed = reply.replace(usageText(db, role.cardIds), "").trim();
+  return { chart, text: relayed || null };
 }
 
 /** A redeemed invite's reply; stored replies may predate a language change, so both languages are recognized. */
 export const isConnectedReply = (text: string) => (["zh", "en"] as const).some((language) => text.startsWith(render(language, msg("bot.connectedPrefix"))));
+
+export type DisconnectHandler = (chatId: string, text: string) => Promise<string | null>;
 
 /** Long-polling bot. It is the only getUpdates consumer: Telegram allows one at a time per token. */
 export class BotRunner {
@@ -208,10 +247,15 @@ export class BotRunner {
   private lastUpdate = 0;
   private readonly db: DB;
   private readonly client?: ApiClientOptions;
+  private readonly drawChart?: UsageChart;
+  private readonly disconnect?: DisconnectHandler;
 
-  constructor(db: DB, client?: ApiClientOptions) {
+  // The chart renderer is passed in: the extension bundles this module and cannot load the server's native renderer.
+  constructor(db: DB, client?: ApiClientOptions, drawChart?: UsageChart, disconnect?: DisconnectHandler) {
     this.db = db;
     this.client = client;
+    this.drawChart = drawChart;
+    this.disconnect = disconnect;
   }
 
   async restart(token: string | null) {
@@ -228,8 +272,18 @@ export class BotRunner {
       if (ctx.chat.type === "group" || ctx.chat.type === "supergroup") await ctx.leaveChat().catch(() => undefined);
     });
     bot.on("message:text", async (ctx) => {
-      const reply = handleIncomingMessage(this.db, String(ctx.chat.id), ctx.message.text, now(), ctx.from.username);
-      for (const part of splitMessage(reply)) await ctx.reply(part);
+      if (this.disconnect && /^\/disconnect(?:@\w+)?(?:\s|$)/i.test(ctx.message.text.trim())) {
+        refreshTelegramUsername(this.db, String(ctx.chat.id), ctx.from.username);
+        refreshRelayUsername(this.db, String(ctx.chat.id), ctx.from.username);
+        const action = await this.disconnect(String(ctx.chat.id), ctx.message.text);
+        if (action !== null) {
+          for (const part of splitMessage(action)) await ctx.reply(part);
+          return;
+        }
+      }
+      const reply = incomingReply(this.db, String(ctx.chat.id), ctx.message.text, now(), ctx.from.username, this.drawChart, !!this.disconnect);
+      if (reply.chart) await ctx.replyWithPhoto(new InputFile(reply.chart, "usage.png"));
+      for (const part of reply.text ? splitMessage(reply.text) : []) await ctx.reply(part);
       if (ctx.message.text.startsWith("/start")) void this.syncCommands();
     });
     bot.catch((err) => console.error("Telegram bot failed to handle a message", err.message));
@@ -249,7 +303,7 @@ export class BotRunner {
     const bot = this.bot;
     if (!bot) return;
     try {
-      const { set, reset } = commandPlan(this.db);
+      const { set, reset } = commandPlan(this.db, !!this.disconnect);
       // Strangers get an empty default menu; only invited chats see commands.
       await bot.api.deleteMyCommands();
       for (const [chat, cmds] of set) await bot.api.setMyCommands(cmds, { scope: { type: "chat", chat_id: Number(chat) } });

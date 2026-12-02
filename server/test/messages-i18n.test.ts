@@ -80,10 +80,10 @@ test("usage alerts keep the Chinese wording and render fully in English, dates i
   };
   const zhRun = await run("zh");
   assert.equal(zhRun.sent.length, 1);
-  assert.match(zhRun.sent[0], /^【提醒】Data SIM A（副卡）用量已达提醒阈值 90%\n用量 9\.50 \/ 10 GB（95%）\n账期 \d+\/\d+–\d+\/\d+，采集于 \d+\/\d+ \d{2}:\d{2}（北京时间）\nGoogle Fi 网页数据约延迟一天。$/);
+  assert.match(zhRun.sent[0], /^【提醒】Data SIM A（副卡）用量已达提醒阈值 90%\n用量 9\.50 \/ 10 GB（95%）\n账期 \d+\/\d+–\d+\/\d+，采集于 \d+\/\d+ \d{2}:\d{2}\nGoogle Fi 网页数据约延迟一天。$/);
   assert.deepEqual(zhRun.events, [{ title: "达到提醒阈值", detail: "Data SIM A 用量 9.50 / 10 GB（95%）" }]);
   const enRun = await run("en");
-  assert.match(enRun.sent[0], /^\[Alert\] Data SIM A \(data-only SIM\) reached its 90% alert level\nUsed 9\.50 \/ 10 GB \(95%\)\nBilling cycle \d+\/\d+–\d+\/\d+, read at \d+\/\d+, \d{2}:\d{2} \(Beijing time\)\nGoogle Fi's website data lags about a day\.$/);
+  assert.match(enRun.sent[0], /^\[Alert\] Data SIM A \(data-only SIM\) reached its 90% alert level\nUsed 9\.50 \/ 10 GB \(95%\)\nBilling cycle \d+\/\d+–\d+\/\d+, read at \d+\/\d+, \d{2}:\d{2}\nGoogle Fi's website data lags about a day\.$/);
   assert.deepEqual(enRun.events, [{ title: "Alert level reached", detail: "Data SIM A used 9.50 / 10 GB (95%)" }]);
 });
 

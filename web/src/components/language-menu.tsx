@@ -6,7 +6,7 @@ import { toast } from "sonner"
 
 import { IconButton } from "@/components/icon-tip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { chooseLanguage, useLanguagePreference, useSavedLocale, type Locale, type LocalePreference } from "@/lib/i18n"
+import { chooseLanguage, useLanguagePreference, useSavedLocale, useSavedTimeZone, type Locale, type LocalePreference } from "@/lib/i18n"
 
 const CHOICES = ["auto", "zh", "en"] as const
 
@@ -27,9 +27,10 @@ export function LanguageMenu({ preference, onChange }: { preference: LocalePrefe
   )
 }
 
-/** The menu wired to this page and the saved choice; `saved` is the locale from /api/state once it has loaded. */
-export function LanguageControl({ saved }: { saved?: Locale }) {
+/** The menu wired to this page and the saved choice; `saved` and `savedTimeZone` come from /api/state once it has loaded. */
+export function LanguageControl({ saved, savedTimeZone }: { saved?: Locale; savedTimeZone?: string }) {
   useSavedLocale(saved)
+  useSavedTimeZone(savedTimeZone)
   const preference = useLanguagePreference()
   return <LanguageMenu preference={preference} onChange={(next) => { chooseLanguage(next).catch((error: unknown) => toast.error(error instanceof Error ? error.message : String(error))) }} />
 }

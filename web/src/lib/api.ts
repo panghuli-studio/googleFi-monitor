@@ -125,6 +125,8 @@ export interface AppState {
   daily: Record<string, number | string>[]
   loginSession: { active: boolean; startedAt?: number }
   locale: import("../../../server/src/locale").Locale
+  /** IANA zone Telegram messages show collection times in; absent from servers older than the time zone route. */
+  timeZone?: string
 }
 
 export interface EventRow {
@@ -237,15 +239,14 @@ export async function saveConfig(s: AppState, mutate: (cfg: BusinessConfig) => v
   return api<{ version: number }>("/api/config", { method: "PUT", body: { baseVersion: s.configVersion, config: cfg } })
 }
 
-const SHANGHAI = "Asia/Shanghai"
 const FI_TZ = "America/Los_Angeles"
 
-/** The Intl locale for the interface language; time zones stay fixed whatever the language. */
+/** The Intl locale for the interface language. Fi dates stay in Fi's zone; collection times use this browser's zone. */
 export const intlLocale = () => (i18next.language === "en" ? "en-US" : "zh-CN")
 
 export function fmtTime(sec: number | null | undefined) {
   if (!sec) return "—"
-  return new Date(sec * 1000).toLocaleString(intlLocale(), { timeZone: SHANGHAI, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+  return new Date(sec * 1000).toLocaleString(intlLocale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
 }
 
 export function fmtDay(sec: number) {

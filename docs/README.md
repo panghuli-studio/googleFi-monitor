@@ -10,6 +10,7 @@ See the root [README](../README.md) for the project overview and installation, a
 | [operations.md](operations.md) | Self-hosted server: deployment, configuration, sign-in, backup and restore, monitoring, commands and API |
 | [extension-ui.md](extension-ui.md) | Extension UI and API, connecting to a self-hosted server, test and production builds |
 | [../extension/README.md](../extension/README.md) | Extension build, local data and verification |
+| [../site/README.md](../site/README.md) | Public landing page and privacy page: source, build, browser checks and publication |
 | [ci.md](ci.md) | CI workflows and runners |
 | [../DESIGN.md](../DESIGN.md), [design/README.md](design/README.md) | Design tokens, UI change process |
 | [design/COMPONENTS.md](design/COMPONENTS.md), [design/deviations.md](design/deviations.md) | Component mapping, intentional deviations from the mockups |

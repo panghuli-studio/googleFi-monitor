@@ -3,6 +3,7 @@ import { buildState } from "../../server/src/api-core.ts";
 import { errorMessage, languageOf, render, tr } from "../../server/src/i18n.ts";
 import { parseLocale } from "../../server/src/locale.ts";
 import { writeLocale } from "../../server/src/locale-store.ts";
+import { parseTimeZone, writeTimeZone } from "../../server/src/time-zone.ts";
 import type { HostedContactsData, HostedEvent } from "../../server/src/hosting-protocol.ts";
 import { RelayHttpError } from "./telegram-relay.ts";
 import type { BrowserMonitor } from "./service.ts";
@@ -34,6 +35,14 @@ export function createHostingApi(svc: BrowserMonitor) {
     writeLocale(svc.db, locale);
     await svc.hosting.pushLocale();
     return c.json(locale);
+  });
+  app.put("/api/time-zone", async (c, next) => {
+    if (!svc.hosting.enabled()) return next();
+    const timeZone = parseTimeZone(await c.req.json().catch(() => null));
+    if (!timeZone) return c.json({ error: tr(svc.db, "error.badTimeZone") }, 400);
+    writeTimeZone(svc.db, timeZone);
+    await svc.hosting.pushLocale();
+    return c.json({ timeZone });
   });
   app.get("/api/browser/hosting/contacts", async (c) => {
     if (!svc.hosting.enabled()) return c.json({ error: tr(svc.db, "extension.hostingReadOnly") }, 409);

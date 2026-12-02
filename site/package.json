@@ -1,0 +1,17 @@
+{
+  "name": "googlefi-store-public",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@floating-ui/dom": "1.8.0",
+    "axe-core": "4.14.1",
+    "playwright": "1.65.1",
+    "purgecss": "9.1.0"
+  },
+  "scripts": {
+    "build": "node prepare.mjs",
+    "check": "node check.mjs",
+    "check:syntax": "node --check prepare.mjs && node --check check.mjs && node --check publish.mjs && node --check src/copy.js && node --check src/landing.js",
+    "publish": "node publish.mjs"
+  }
+}

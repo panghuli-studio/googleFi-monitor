@@ -20,14 +20,13 @@ const KIND = {
   card_removed: { icon: Unplug, tone: "bg-secondary text-muted-foreground", tip: "conn_off" },
 } as const
 
-/** Today / yesterday / month-day label plus HH:mm, in Beijing time. */
+/** Today / yesterday / month-day label plus HH:mm, in this browser's time zone. */
 function when(sec: number, nowSec: number) {
-  const zone = "Asia/Shanghai"
-  const day = (s: number) => new Date(s * 1000).toLocaleDateString("zh-CN", { timeZone: zone })
-  const time = new Date(sec * 1000).toLocaleTimeString(intlLocale(), { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false })
+  const day = (s: number) => new Date(s * 1000).toLocaleDateString("zh-CN")
+  const time = new Date(sec * 1000).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit", hour12: false })
   if (day(sec) === day(nowSec)) return i18next.t("events.today", { time })
   if (day(sec) === day(nowSec - 86400)) return i18next.t("events.yesterday", { time })
-  return `${new Date(sec * 1000).toLocaleDateString(intlLocale(), { timeZone: zone, month: "long", day: "numeric" })} ${time}`
+  return `${new Date(sec * 1000).toLocaleDateString(intlLocale(), { month: "long", day: "numeric" })} ${time}`
 }
 
 function deliveryNote(d: string | null) {

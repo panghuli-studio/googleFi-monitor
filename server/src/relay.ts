@@ -12,6 +12,7 @@ import { hostingEnabled, hostingStatus } from "./hosting.ts";
 import { parseLocale } from "./locale.ts";
 import { localizedError, tr } from "./i18n.ts";
 import { writeLocale } from "./locale-store.ts";
+import { parseTimeZone, writeTimeZone } from "./time-zone.ts";
 import { ConfigError, getSetting, now } from "./store.ts";
 import { applyHandover, handoverConflict, heldBy, parseHandover, releaseHandover, sameBot } from "./telegram-handover.ts";
 import type { HostedContactsData } from "./hosting-protocol.ts";
@@ -204,6 +205,14 @@ export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, hos
     if (!locale) return c.json({ error: tr(db, "error.badLocale") }, 400);
     writeLocale(db, locale);
     return c.json(locale);
+  });
+  app.put("/time-zone", async (c) => {
+    const row = db.prepare("SELECT hosting FROM relay_clients WHERE id = ?").get(c.get("clientId")) as { hosting: number } | undefined;
+    if (!row?.hosting) return c.json({ error: tr(db, "relay.enableHostingInExtension") }, 409);
+    const timeZone = parseTimeZone(await c.req.json().catch(() => null));
+    if (!timeZone) return c.json({ error: tr(db, "error.badTimeZone") }, 400);
+    writeTimeZone(db, timeZone);
+    return c.json({ timeZone });
   });
   app.delete("/client", (c) => {
     db.prepare("DELETE FROM relay_clients WHERE id = ?").run(c.get("clientId"));

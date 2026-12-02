@@ -10,12 +10,12 @@
     "node": ">=26"
   },
   "scripts": {
-    "build": "npm run typecheck && npm --prefix web run build && npm run build:extension",
+    "build": "npm run typecheck && npm --prefix web run build && npm run build:extension && npm run build:site",
     "build:extension": "npm --workspace extension run build",
     "build:extension:production": "npm --workspace extension run build:production",
     "test:plugin-ui": "npm run build:extension && node server/test/plugin-approved-browser.mjs",
     "typecheck": "tsc -p tsconfig.json && npm --workspace extension run typecheck",
-    "lint": "eslint server extension && npm --prefix web run lint && node scripts/lint-baseline.mjs",
+    "lint": "eslint server extension && npm --prefix web run lint && node scripts/lint-baseline.mjs && npm --prefix site run check:syntax",
     "lint:baseline": "node scripts/lint-baseline.mjs",
     "test": "node --test --test-reporter=spec 'server/test/**/*.test.ts'",
     "test:design": "npm run build:extension && node server/test/design-compare.mjs",
@@ -25,11 +25,14 @@
     "build:extension:production:local": "npm run build:extension:production && node scripts/sync-local-extension.mjs --environment production",
     "store:screenshots": "npm run build:extension:production && node scripts/store-screenshots.mjs",
     "store:promo": "node scripts/store-promo.mjs",
-    "store:video": "npm run build:extension:production && node scripts/store-video.mjs"
+    "store:video": "npm run build:extension:production && node scripts/store-video.mjs",
+    "build:site": "npm --prefix site run build",
+    "test:site": "npm --prefix site run check"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@noble/hashes": "^2.4.0",
+    "@resvg/resvg-js": "^2.6.2",
     "async-mutex": "^0.5.0",
     "better-auth": "1.7.28",
     "better-sqlite3": "^13.2.0",

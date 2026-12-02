@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usage Monitor for Google Fi™</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tiles.css">
+<style>
+  :root {
+    --font-body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    --font-display: "Barlow Condensed", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-flap: "JetBrains Mono", "PingFang SC", "Microsoft YaHei", monospace;
+    --page: #e6e8eb; --ink: #14171c; --muted: #4a5261; --line: #c4c9d1; --hover: #d8dce1; --raised: #f4f5f7;
+    --accent: #b91c60; --accent-hover: #9e1752; --accent-text: #a3174f; --focus: #b91c60; --select: #f3c1d6;
+    /* The board is a physical object: it stays dark in both themes. */
+    --housing: #15181d; --flap: #222830; --flap-hi: #2a313a; --seam: #0a0c0f; --flap-ink: #f1eee6; --flap-dim: #8d96a3;
+    --hot: #b91c60; --hot-ink: #ffffff;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --page: #0d1014; --ink: #eceef1; --muted: #a2abb8; --line: #2b323c; --hover: #1a1f26; --raised: #161a20;
+      --accent-text: #ff82b7; --focus: #ff82b7; --select: #5a1532; --housing: #14171c;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --page: #0d1014; --ink: #eceef1; --muted: #a2abb8; --line: #2b323c; --hover: #1a1f26; --raised: #161a20;
+    --accent-text: #ff82b7; --focus: #ff82b7; --select: #5a1532; --housing: #14171c;
+    color-scheme: dark;
+  }
+
+  .hero { padding-top: clamp(32px, 6vh, 64px); }
+  h1 {
+    font: 700 clamp(38px, 4.6vw, 62px)/1.02 var(--font-display);
+    letter-spacing: -0.005em; margin: 0; max-width: 24ch; text-wrap: balance;
+  }
+  :lang(zh-CN) h1 { letter-spacing: 0; font-weight: 600; line-height: 1.15; max-width: 16em; font-size: clamp(32px, 4vw, 54px); }
+  .sub { max-width: 62ch; margin: 14px 0 22px; color: var(--muted); font-size: 18px; }
+
+  .board {
+    margin-top: 32px; background: var(--housing); display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0 18px; align-items: end; border-radius: 14px; padding: 18px clamp(12px, 2vw, 22px) 14px;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 18px 40px -18px rgb(0 0 0 / 0.55);
+  }
+  .board-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; color: var(--flap-dim); font: 600 15px/1 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; padding: 0 4px 12px; }
+  :lang(zh-CN) .board-head { letter-spacing: 0.02em; }
+  table { width: 100%; border-collapse: separate; border-spacing: 6px 8px; table-layout: fixed; }
+  th { text-align: left; font: 600 13px/1 var(--font-display); color: var(--flap-dim); letter-spacing: 0.06em; text-transform: uppercase; padding: 0 6px 2px; }
+  td { padding: 0; }
+  .flap {
+    position: relative; display: flex; align-items: center; height: 46px; padding: 0 12px; border-radius: 4px;
+    background: linear-gradient(var(--flap-hi), var(--flap) 50%, rgb(0 0 0 / 0.45) 50%, rgb(0 0 0 / 0.45) calc(50% + 1px), var(--flap) calc(50% + 1px));
+    color: var(--flap-ink); font: 700 20px/1 var(--font-flap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transform-origin: 50% 50%;
+  }
+  .flap small { font: 500 13px/1 var(--font-body); color: var(--flap-dim); margin-left: 8px; }
+  .flap.name { font-family: var(--font-body); font-weight: 600; font-size: 19px; }
+  .flap.dim { color: var(--flap-dim); }
+  .flap.hot { background: linear-gradient(#c92a6d, var(--hot) 50%, rgb(60 0 25 / 0.55) 50%, rgb(60 0 25 / 0.55) calc(50% + 1px), var(--hot) calc(50% + 1px)); color: var(--hot-ink); }
+  .flap.state { font: 600 21px/1 var(--font-display); letter-spacing: 0.02em; }
+  .flap.flip { animation: flip 0.42s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  @keyframes flip { 0% { transform: rotateX(0); } 45% { transform: rotateX(88deg); filter: brightness(0.6); } 100% { transform: rotateX(0); } }
+  col.c-sim { width: 30%; } col.c-contact { width: 16%; } col.c-usage { width: 30%; } col.c-state { width: 24%; }
+
+  .ticket {
+    margin: 0 0 8px; width: 100%; background: #f6f4ee; color: #1b1d21; border-radius: 6px; padding: 14px 16px;
+    font: 500 14px/1.55 var(--font-body); white-space: pre-line; position: relative;
+    box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.6);
+    animation: ticket 0.5s 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .ticket b { display: block; font-weight: 650; margin-bottom: 4px; }
+  .ticket .to { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #8a1347; font-weight: 600; }
+  @keyframes ticket { from { opacity: 0; transform: translateY(-8px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+  .lead { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; }
+  .unused { display: none; flex-wrap: wrap; gap: 18px 32px; align-items: center; justify-content: space-between; margin-top: 28px; }
+
+  @media (max-width: 980px) { .board { grid-template-columns: 1fr; } .ticket { margin: 4px 0 6px; max-width: 420px; justify-self: end; } }
+  @media (max-width: 760px) {
+    table, tbody, tr { display: block; }
+    thead { display: none; }
+    tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+    td.sim { grid-column: 1 / -1; }
+    .flap { height: 46px; font-size: 17px; }
+    td.contact { display: none; }
+    .ticket { margin: 4px 0; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="#"><img src="../assets/icon-128.png" alt="">Usage Monitor for Google Fi™</a>
+  <nav class="nav" aria-label="Primary">
+    <a href="#features" data-i18n="navFeatures">功能</a><a href="#how" data-i18n="navHow">原理</a><a href="#privacy" data-i18n="navPrivacy">隐私</a>
+    <a href="https://github.com/panghuli-studio/googleFi-monitor/tree/main/docs" data-i18n="navDocs">文档</a><a href="https://github.com/panghuli-studio/googleFi-monitor" data-i18n="navSource">源码</a>
+  </nav>
+  <button class="icon-btn" popovertarget="lang-menu" data-i18n-label="langLabel" title="语言 / Language">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+  </button>
+  <div id="lang-menu" popover>
+    <fieldset><legend data-i18n="langLabel">语言</legend>
+      <label><input type="radio" name="lang" value="auto"><span data-i18n="langAuto">跟随浏览器</span></label>
+      <label lang="zh-CN"><input type="radio" name="lang" value="zh">中文</label>
+      <label lang="en"><input type="radio" name="lang" value="en">English</label>
+    </fieldset>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1 data-i18n="h1">每张 Fi 卡的流量，快用完时 Telegram 告诉你</h1>
+    <p class="sub" data-i18n="sub"></p>
+    <div class="lead">
+      <div class="ctas">
+        <a class="btn btn-primary" href="https://github.com/panghuli-studio/googleFi-monitor#build-the-extension">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg><span data-i18n="ctaGithub"></span></a>
+        <button class="btn btn-quiet" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span data-i18n="ctaStore"></span></button>
+      </div>
+      <p class="privacy-line" id="privacy"><span data-i18n="privacyLine"></span><a href="/privacy" data-i18n="privacyMore"></a></p>
+    </div>
+
+    <div class="board" role="group" aria-labelledby="board-cap">
+      <div class="board-head"><span id="board-cap">Google Fi · 11/18–12/17</span><span class="demo-tag" data-i18n="demo">示例数据</span></div>
+      <table>
+        <colgroup><col class="c-sim"><col class="c-contact"><col class="c-usage"><col class="c-state"></colgroup>
+        <thead><tr><th data-i18n="colSim">卡</th><th data-i18n="colContact">联系人</th><th data-i18n="colUsage">本账期</th><th data-i18n="colState">状态</th></tr></thead>
+        <tbody>
+          <tr><td class="sim"><div class="flap name"><span data-i18n="simCar"></span><small data-i18n="roleData"></small></div></td><td class="contact"><div class="flap name dim" data-i18n="pplMom"></div></td><td><div class="flap">5.00 / 5 GB</div></td><td><div class="flap state hot" data-i18n="stFull"></div></td></tr>
+          <tr><td class="sim"><div class="flap name"><span data-i18n="simIpad"></span><small data-i18n="roleData"></small></div></td><td class="contact"><div class="flap name dim" data-i18n="pplLin"></div></td><td><div class="flap">9.12 / 10 GB</div></td><td><div class="flap state" id="ipad-state" data-i18n="stOk"></div></td></tr>
+          <tr><td class="sim"><div class="flap name"><span data-i18n="simWifi"></span><small data-i18n="roleData"></small></div></td><td class="contact"><div class="flap name dim" data-i18n="pplMe"></div></td><td><div class="flap">7.84 / 20 GB</div></td><td><div class="flap state dim" data-i18n="stOk"></div></td></tr>
+          <tr><td class="sim"><div class="flap name"><span data-i18n="simPixel"></span><small data-i18n="roleMain"></small></div></td><td class="contact"><div class="flap name dim" data-i18n="pplMe"></div></td><td><div class="flap">4.36 / 15 GB</div></td><td><div class="flap state dim" data-i18n="stOk"></div></td></tr>
+        </tbody>
+      </table>
+      <div class="ticket" role="note"><b data-i18n="alertHead"></b><span data-i18n="alertBody"></span>
+        <span class="to"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg><span data-i18n="sentTo"></span> · <span data-i18n="pplLin"></span></span>
+      </div>
+    </div>
+
+  </section>
+
+  <section class="strip" id="features" aria-label="Style tile">
+    <div class="strip-grid">
+      <div><h2>Palette</h2><div class="swatches">
+        <div class="sw"><i style="background:#15181d"></i><span>Board #15181D</span></div>
+        <div class="sw"><i style="background:#222830"></i><span>Flap #222830</span></div>
+        <div class="sw"><i style="background:#f1eee6"></i><span>Flap ink #F1EEE6</span></div>
+        <div class="sw"><i style="background:#b91c60"></i><span>Signal #B91C60</span></div>
+        <div class="sw"><i style="background:#ff82b7"></i><span>Link dark #FF82B7</span></div>
+        <div class="sw"><i style="background:#e6e8eb"></i><span>Day page #E6E8EB</span></div>
+      </div></div>
+      <div><h2>Type</h2>
+        <p style="font:700 40px/1 var(--font-display);margin:0">Barlow Condensed 700</p>
+        <p style="font:700 22px/1.4 var(--font-flap);margin:10px 0 0">9.12 / 10 GB · JetBrains Mono</p>
+        <p style="margin:10px 0 0">正文用系统字体：PingFang SC / 微软雅黑。</p>
+      </div>
+      <div id="how"><h2 data-i18n="stepsTitle"></h2><ol class="steps"><li data-i18n="step1"></li><li data-i18n="step2"></li><li data-i18n="step3"></li></ol></div>
+      <div><h2>Video</h2><div class="video-slot"><img src="../assets/video-poster-zh.webp" alt=""><span>promo-zh.mp4 · 0:40</span></div></div>
+    </div>
+  </section>
+</main>
+<p class="tile-note">A · <span data-i18n="tileNote"></span></p>
+
+<script src="copy.js"></script>
+<script src="tiles.js"></script>
+<script>
+  // Signature moment: the iPad row's status flap turns over once, then the alert ticket prints.
+  const ipad = document.getElementById("ipad-state");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function warn() { ipad.dataset.i18n = "stWarn"; ipad.classList.add("hot"); document.dispatchEvent(new Event("relabel")); }
+  document.addEventListener("relabel", () => { const l = document.documentElement.lang.startsWith("zh") ? "zh" : "en"; ipad.textContent = COPY[l][ipad.dataset.i18n]; });
+  if (reduce) warn(); else setTimeout(() => { ipad.classList.add("flip"); setTimeout(warn, 190); }, 900);
+</script>
+</body>
+</html>
