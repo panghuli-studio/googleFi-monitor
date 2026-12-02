@@ -1,6 +1,6 @@
 # Chrome Web Store — Usage Monitor for Google Fi™
 
-Last Updated: 2026-12-01
+Last Updated: 2026-12-02
 
 This is the draft listing for the self-hosted edition: the extension works on its own or connects to a server the user deploys. There is no official hosting. Items the publisher must decide are listed under "Publisher decisions before submission".
 
@@ -29,6 +29,7 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 - An alert log for thresholds, limits, sign-in problems and new cycles
 - Local mode reads your Google Fi account page in the Chrome you are signed in to; data stays on your computer
 - Optionally connect a server you run yourself to keep monitoring while Chrome is closed
+- Manage server contacts and invitations and view server alert history directly in the extension while hosted
 - Light and dark themes
 
 The developer runs no server and receives no data. Manual data-only SIM disconnection requires explicit confirmation. Main lines cannot be disconnected, and automatic disconnection is unavailable. Not affiliated with Google; Google Fi is a trademark of Google LLC.
@@ -48,6 +49,7 @@ Detailed Description:
 - 提醒记录：阈值、限额、登录失效和新账期
 - 本机模式：在 Chrome 中读取你已登录的 Google Fi 账户页，数据留在本机
 - 可选连接你自己部署的服务器，Chrome 关着也持续监控
+- 托管时可在扩展内管理服务器联系人、发出邀请及查看服务器提醒记录
 - 支持深色和浅色主题
 
 开发者不运营任何服务器，不接收你的数据。支持二次确认后手动断开指定副卡；主卡不可断开，自动断开尚未上线。本扩展与 Google 无关联；Google Fi 是 Google LLC 的商标。
@@ -108,7 +110,8 @@ The store publisher display name is `panghuli-studio`, with the public contact e
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.1.0 | 2026-12-01 | Local monitoring, contacts, alerts and Telegram (/usage, /daily, opt-in /remind payment reminder); can connect to a self-hosted server (pairing confirmed on the web page, read-only snapshot, offline cache); English and Chinese interface; the extension package contains no server address | Ready for first submission |
+| 0.2.0 | 2026-12-02 | Complete pending Telegram handover for previously hosted installs; manage server contacts and invitations in the extension; read server alert history; connection-scoped offline cache and conflicting-edit protection | Submitted for review (Public; automatic publication after approval) |
+| 0.1.0 | 2026-12-01 | Local monitoring, contacts, alerts and Telegram (/usage, /daily, opt-in /remind payment reminder); can connect to a self-hosted server (pairing confirmed on the web page, read-only snapshot, offline cache); English and Chinese interface; the extension package contains no server address | Published (Unlisted) |
 | 0.0.1 | 2026-11-25 | Standalone sampling and diagnostic tool | Historical diagnostic version |
 
 ## Review Notes
@@ -135,12 +138,14 @@ All three certifications (not sold to third parties, not used for purposes unrel
 
 | Item | Notes |
 |---|---|
-| Visibility | Recommend Unlisted for the first submission, with automatic publishing after approval turned off |
+| Visibility | 0.1.0 was published Unlisted. For 0.2.0, the publisher authorized Public visibility, review submission and automatic publication after approval on 2026-12-02. |
 | Review test account | None provided: Fi needs a paid US subscription. The reviewer instructions link a recorded walkthrough; if review is rejected as untestable, revisit |
 
-## Remaining work before submission
+## Release submission
 
-- Sign in to the developer dashboard, upload the package built from the final merged commit (`npm --workspace extension run zip`), fill in the listing, permission justifications and data disclosure from this file, paste the reviewer instructions, set visibility to Unlisted, and submit. Uploading and submitting are done by the publisher.
+Version 0.2.0 was uploaded, changed from Unlisted to Public, and submitted for review on 2026-12-02. The automatic publication checkbox was selected, and the visibility-change confirmation was accepted. The dashboard confirmed Pending review and that the item was submitted. Approval and public availability remain dependent on the Chrome Web Store review.
+
+The uploaded production ZIP has SHA-256 `d12ab80f1eeb211d0460c30070b0d3d387459b10e03d80f4c0c12f7ca7fc8cac`. The dashboard package page was reloaded after upload and showed draft 0.2.0 alongside published 0.1.0.
 
 Official references: [Publish](https://developer.chrome.com/docs/webstore/publish), [Review process](https://developer.chrome.com/docs/webstore/review-process), [Branding guidelines](https://developer.chrome.com/docs/webstore/branding), [User data policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
 
