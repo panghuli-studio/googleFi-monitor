@@ -85,7 +85,7 @@ try {
   const page = await context.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   const go = (tab) => page.goto(`chrome-extension://${id}/options.html#${tab}`);
-  const refresh = () => page.getByRole("button", { name: "同步服务器数据", exact: true }).click();
+  const refresh = () => page.getByRole("tabpanel", { name: "联系人", exact: true }).getByRole("button", { name: "同步服务器数据", exact: true }).click();
   const row = (name) => page.locator("tbody tr").filter({ hasText: name });
   const oldName = db.prepare("SELECT name FROM contacts WHERE key = 'c1'").get().name;
   await go("contacts"); await row(oldName).waitFor();

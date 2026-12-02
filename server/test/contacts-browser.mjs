@@ -185,7 +185,7 @@ try {
   await tg.fill("");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1), { method: "PUT", path: "/api/contacts/c1", body: { name: "手填联系人", telegramUsername: "" } }, "clearing sends an empty string");
+  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1), { method: "PUT", path: "/api/contacts/c1", body: { name: "手填联系人", telegramUsername: "", baseVersion: state.configVersion } }, "clearing sends an empty string");
   await rowOf("手填联系人").getByRole("button", { name: /邀请 手填联系人$/ }).getByText("—", { exact: true }).waitFor();
 
   await rowOf("无用户名").getByRole("button", { name: "编辑 无用户名", exact: true }).click();
@@ -194,7 +194,7 @@ try {
   await dialog.getByRole("textbox", { name: "Telegram", exact: true }).fill("@New_Name1");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1).body, { name: "新昵称", telegramUsername: "new_name1" });
+  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1).body, { name: "新昵称", telegramUsername: "new_name1", baseVersion: state.configVersion });
   await rowOf("新昵称").getByRole("button", { name: /邀请 新昵称$/ }).getByText("@new_name1", { exact: true }).waitFor();
   await rowOf("新昵称").getByRole("button", { name: /邀请 新昵称$/ }).hover();
   // Icon tips come from one dictionary entry per state (since the unified tooltips), so an unconnected contact's
@@ -226,7 +226,7 @@ try {
   await dialog.getByRole("textbox", { name: "昵称", exact: true }).fill("已验证改名");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1).body, { name: "已验证改名" }, "verified does not send telegramUsername");
+  assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1).body, { name: "已验证改名", baseVersion: state.configVersion }, "verified does not send telegramUsername");
   await rowOf("已验证改名").waitFor();
 
   // The main contact is editable.
@@ -315,7 +315,7 @@ try {
   await dialog.getByRole("textbox", { name: "昵称", exact: true }).fill("小明");
   await dialog.getByRole("button", { name: "添加并生成邀请链接" }).click();
   await page.getByRole("dialog").getByRole("heading", { name: "邀请 小明" }).waitFor();
-  assert.deepEqual(requests.filter((r) => r.method === "POST").at(-1).body, { name: "小明", cardIds: [] });
+  assert.deepEqual(requests.filter((r) => r.method === "POST").at(-1).body, { name: "小明", cardIds: [], baseVersion: state.configVersion });
   await axe("invite dialog");
   console.log("Contacts page passed: no duplicate heading, + at the table end aligned with the actions column, one edit entry per row, edit dialog and validation, verified read-only, main SIM delete dimmed, card color dots, 375px and accessibility.");
 } finally {
