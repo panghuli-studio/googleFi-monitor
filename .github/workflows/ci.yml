@@ -51,7 +51,7 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: web
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install --with-deps chromium firefox webkit
       # The page font stack starts with system-ui, which hosted images resolve to the much wider
       # DejaVu Sans; the 375px layout checks only mean something with a phone's fonts (Android).
       - name: Browser fonts
@@ -74,7 +74,7 @@ jobs:
       - name: Browser scripts
         run: |
           status=0
-          for f in environment extension extension-hosting account-inline faq faq-web direct-telegram account-refresh telegram-owner-confirm telegram-status-actions popup-refresh web-shell login-paste card-disconnect hide-disconnected language i18n contacts extension-rollover shell-hosting; do
+          for f in environment extension extension-hosting hosted-management account-inline faq faq-web direct-telegram account-refresh telegram-owner-confirm telegram-status-actions popup-refresh web-shell login-paste card-disconnect hide-disconnected language i18n contacts extension-rollover shell-hosting; do
             echo "::group::$f"
             node "server/test/$f-browser.mjs" || { echo "::error::$f-browser.mjs failed"; status=1; }
             echo "::endgroup::"

@@ -206,8 +206,8 @@ export function useAppState() {
   return useSWR<AppState>("/api/state", fetcher, { refreshInterval: (s) => statePollMs(s) })
 }
 
-export function useEvents() {
-  return useSWR<EventRow[]>("/api/events?limit=200", fetcher, { refreshInterval: 60_000 })
+export function useEvents(enabled = true) {
+  return useSWR<EventRow[]>(enabled ? "/api/events?limit=200" : null, fetcher, { refreshInterval: 60_000 })
 }
 
 export function configFromState(s: AppState): BusinessConfig {

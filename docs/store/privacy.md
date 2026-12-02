@@ -1,6 +1,6 @@
 # Usage Monitor for Google Fi™ Privacy Policy
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 Usage Monitor for Google Fi™ is a Chrome extension that monitors data usage for each SIM on your Google Fi account. It works on its own or connected to a server you deploy yourself.
 
@@ -10,7 +10,7 @@ Usage Monitor for Google Fi™ is a Chrome extension that monitors data usage fo
 
 - Google Fi account page content: account identifier, SIM names, device identifiers, billing period, and data usage. The raw page is processed only while parsing and is not saved.
 - Settings you enter: limits, alert thresholds, contact nicknames, Telegram usernames and chat identifiers, and your bot token.
-- When connected to your own server: the server address and pairing credentials, plus the usage snapshots the server returns.
+- When connected to your own server: the server address and pairing credentials, plus the usage snapshots, contacts, connection states and alert history the server returns.
 
 The extension reads the account page using the Google sign-in you already have in Chrome. It does not read, export, or save your Google password or cookies.
 
@@ -24,6 +24,8 @@ The extension reads the account page using the Google sign-in you already have i
 - Google (`fi.google.com`): to read your own account page.
 - Telegram (`api.telegram.org`): only after you turn on notifications, to send alerts, receive invitations, and answer usage queries through your bot. Messages contain SIM names and usage.
 - The server address you enter: only after you turn on Hosting and confirm it on the server. If you set up your own bot, turning on Hosting also sends that server your bot token, your contacts (nicknames, Telegram usernames, chat identifiers, payment reminder choice) and each SIM's limit, threshold and contact, so your server answers your bot and your contacts don't need new invitations. Turning Hosting off asks your server to give the bot back: it returns your contacts, their chat identifiers and settings (never the token) and stops using the bot.
+
+While Hosting is on, creating, editing, inviting or deleting a contact in the extension updates the records on your paired server. The extension caches server contacts and alert history for offline reading. These records stay separate from local-mode data; offline changes are not queued or sent later. The server does not return your bot token or Google session through these management operations.
 
 There is no code for ads, analytics, profiling, or sharing data with other third parties. Data is not sold, not used for purposes unrelated to usage monitoring, and not used for creditworthiness or lending.
 

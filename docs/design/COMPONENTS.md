@@ -60,3 +60,15 @@ Extension hosting: `ExtensionHostingCard` reuses `Switch`, `Dialog`, `Button` an
 - The overview header is `PluginToolbar`, reusing `Switch`, `Dialog`, Base UI `RadioGroup` / `Radio`, `Input`, `Label` and `Tooltip`. Radio cards do not maintain custom keyboard or focus logic.
 - The per-account `AccountRefresh` reuses two adjacent `Button`s and `DropdownMenuRadioGroup`. The SIM count is an outline `Button` that opens `ScanDialog`; the auto-add switch reuses `Checkbox`.
 - This round implements only the extension; the website keeps its original navigation and account controls.
+
+
+## Hosted contacts and alert history (approved 2026-12-02)
+
+| Element | Existing component | Behavior |
+|---|---|---|
+| Contact rows and operations | `ContactsTab`, Table, IconButton, Tooltip | Use server contacts; preserve existing main-contact and verified-username restrictions |
+| Add / edit / invite | Dialog, Field, Input, Button, Sonner | Submit to server; preserve drafts on failure; refresh bindings while invitation is pending |
+| Delete confirmation | AlertDialog, Button | Confirm server deletion; cancel receives initial focus |
+| History rows | `EventsTab`, IconTip | Server events and delivery status, same layout as the website |
+| Server source and refresh | Tooltip, IconButton, lucide Server / RefreshCw | Identify source, refresh both cached rows and status |
+| Loading / failure / cache | Skeleton, existing error banner, Button | No-cache error offers retry; stale cache remains readable with editing disabled |

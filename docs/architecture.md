@@ -224,3 +224,23 @@ When the user opens the settings page, the UI reaches the in-memory Hono API thr
 When connecting Google Fi, the extension opens a tab on the Fi site and saves the ID of the settings tab that started the connection, valid for 20 minutes. It listens only for the load-complete event of that Fi tab and takes the account index from the account URL it actually navigated to; once verified, it activates the original settings tab and then shows the scan results for the user to confirm. Users never enter authuser. The listener does not read content from non-Fi sites, and no tabs permission is needed.
 
 SIM display names follow the value Google Fi returns on every successful collection, including for accounts with auto-add of new SIMs turned off. Name sync does not change SIM ids, limits, warning ratios or contacts; identical names do not create duplicate configuration versions. The extension no longer offers a SIM rename input.
+
+
+### Hosted contact management and alert history
+
+Hosting clients use the existing paired credential for a narrow set of server operations:
+
+| Method | Route | Result |
+|---|---|---|
+| GET | `/relay/hosting/contacts` | Configuration version, contact display/connection state, safe Telegram status and the existing hosted usage projection |
+| POST | `/relay/hosting/contacts` | Create a contact and optionally return its invitation |
+| PUT / DELETE | `/relay/hosting/contacts/:key` | Edit or delete a contact |
+| POST | `/relay/hosting/contacts/:key/invite` | Issue an invitation, including the main-contact invite flow |
+| POST | `/relay/hosting/telegram/test` | Send the explicitly requested test message |
+| GET | `/relay/hosting/events` | The latest 200 server events and delivery status, using the same query as the web app |
+
+Every route requires a valid paired client with `hosting=1` and hosting enabled on the server. Only the listed methods and paths reach the shared contact/event handlers; they do not forward arbitrary admin API requests or administrator cookies. Contact reads omit bot tokens, token suffixes, chat identifiers, raw Fi account/device identifiers and Google sessions. Existing main-contact and verified-username protections apply.
+
+Contact creates, edits and deletions carry `baseVersion`; it is checked under the existing service lock before mutation. A duplicate or stale submission receives 409 instead of overwriting another browser's update. Invitation renewal remains an explicit action; failed mutations are not automatically replayed.
+
+The extension stores contact and event caches separately from its local-mode tables, scoped to the paired URL and client identity. A read failure returns the matching cache with an error; no cache from a different connection is returned. The visible page refreshes on entry, at 30-second intervals and after writes; pending invitations refresh every 3 seconds. Stale rows stay readable, mutations are disabled offline, and add/edit dialogs preserve failed drafts. Turning off hosting restores the existing local-mode view.

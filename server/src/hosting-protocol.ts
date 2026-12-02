@@ -27,6 +27,7 @@ export interface HostingStatus {
 
 
 export interface BrowserHostingState {
+  clientId?: string | null;
   enabled: boolean;
   paired: boolean;
   backendUrl: string | null;
@@ -61,3 +62,42 @@ export interface TelegramHandover extends TelegramSettings {
 
 /** What the server returns when it gives the bot back; never the token, which the extension still has. */
 export type TelegramRelease = TelegramSettings;
+
+export interface HostedContact {
+  key: string;
+  name: string;
+  connected: boolean;
+  connectedAt: number | null;
+  telegramUsername: string | null;
+  telegramSource: "verified" | "manual" | "name" | null;
+  isMain: boolean;
+  cardIds: string[];
+  invitePending: boolean;
+  inviteExpiresAt: number | null;
+}
+
+export interface HostedContactsData {
+  snapshot: HostingStatus;
+  configVersion: number;
+  contacts: HostedContact[];
+  telegram: { enabled: boolean; notify: boolean; configured: boolean; botUsername: string | null; error: string | null };
+}
+
+export interface HostedEvent {
+  id: number;
+  createdAt: number;
+  kind: string;
+  cardId: string | null;
+  level: string | null;
+  title: string;
+  detail: string;
+  configVersion: number | null;
+  deliveries: string | null;
+}
+
+export interface HostedCache<T> {
+  status?: number;
+  data: T | null;
+  syncedAt: number | null;
+  error: string | null;
+}

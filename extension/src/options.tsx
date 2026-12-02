@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
 import { FaqTab } from "@/components/faq-page";
+import { HostedData } from "./hosted-data";
 import { HostedOverview } from "@/components/extension-hosting";
 import { Overview } from "@/components/overview";
 import { ContactsTab } from "@/components/contacts-tab";
@@ -247,10 +248,10 @@ export function Options() {
                 )}
               </TabsContent>
               <TabsContent value="contacts">
-                {state.hosting?.enabled ? <p>{t("options.hostedContacts")}</p> : <ContactsTab state={state} refresh={refresh} goTo={goTo} />}
+                {state.hosting?.enabled ? <HostedData tab="contacts" state={state} refresh={refresh} goTo={goTo} /> : <ContactsTab state={state} refresh={refresh} goTo={goTo} />}
               </TabsContent>
               <TabsContent value="events">
-                {state.hosting?.enabled ? <p>{t("options.hostedEvents")}</p>
+                {state.hosting?.enabled ? <HostedData tab="events" state={state} refresh={refresh} goTo={goTo} />
  : <EventsTab state={state} />}
               </TabsContent>
 

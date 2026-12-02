@@ -1,7 +1,8 @@
 import { deleteAccount } from "./account-delete.ts";
 import { ACCOUNT_COLLECTION_INTERVALS, accountIntervalMinutes, cardIsStale, accountCollectionAt } from "./account-schedule.ts";
 import { cardActionState, disconnectCard, type FiCardActionClient } from "./card-actions.ts";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import type { HostedContact } from "./hosting-protocol.ts";
 import type { DB } from "./db.ts";
 import { linkContactsFromNames, listIgnored, newCardConfig, restoreIgnored } from "./cards.ts";
 import { mainDeviceReplacement, readAccount, saveStorageState, isCollecting } from "./collector.ts";
@@ -174,7 +175,7 @@ export function buildState(svc: ApiService) {
     timeoutMinutes: cfg.timeoutMinutes,
     adminContacts: cfg.adminContacts,
     contacts: cfg.contacts.map((ct) => {
-      const row = db.prepare("SELECT connected_at, tg_id, tg_source FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null; tg_id: string | null; tg_source: string | null } | undefined;
+      const row = db.prepare("SELECT connected_at, tg_id, tg_source FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null; tg_id: string | null; tg_source: HostedContact["telegramSource"] } | undefined;
       const invite = svc.telegram?.inviteStatus(ct.key) ?? inviteStatus(db, ct.key, t);
       return {
         key: ct.key,
@@ -440,9 +441,15 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     }
   });
 
-  const contactRoute = async (c: { json(b: unknown, s?: 200 | 400 | 409): Response }, fn: () => unknown) => {
+  const contactRoute = async (c: Context, fn: () => unknown) => {
     try {
-      const out = await svc.exclusive(async () => fn());
+      const input = await c.req.json().catch(() => null) as { baseVersion?: unknown } | null;
+      const version = input?.baseVersion;
+      if (version !== undefined && (!Number.isSafeInteger(version) || Number(version) < 0)) return c.json({ error: t("contacts.badVersion") }, 400);
+      const out = await svc.exclusive(async () => {
+        if (version !== undefined && version !== currentVersion(db)) throw new VersionConflictError(languageOf(db));
+        return fn();
+      });
       void svc.flush();
       void svc.bot.syncCommands();
       return c.json(out ?? { ok: true });

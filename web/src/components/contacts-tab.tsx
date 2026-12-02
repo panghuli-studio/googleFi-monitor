@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { Check, CardSim, Copy, Hourglass, Pencil, Plus, Send, Trash2, User, Wrench } from "lucide-react"
 
@@ -8,9 +8,10 @@ import { CardName } from "@/components/card-name"
 import { ContactEditDialog } from "@/components/contact-edit-dialog"
 import { IconButton, IconTip } from "@/components/icon-tip"
 import { Button } from "@/components/ui/button"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -43,16 +44,20 @@ function cardRefs(state: AppState, contact: ContactView) {
 
 const UNVERIFIED_TIP: Record<string, "tg_manual" | "tg_name"> = { manual: "tg_manual", name: "tg_name" }
 
-export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh: () => void; goTo: GoTo }) {
+export function ContactsTab({ state, refresh, goTo, readOnly = false, hosted = false }: { state: AppState; refresh: () => void; goTo: GoTo; readOnly?: boolean; hosted?: boolean }) {
   const { t } = useTranslation()
   const [adding, setAdding] = useState(false)
   const [inviting, setInviting] = useState<string | null>(null)
-  const [editing, setEditing] = useState<ContactView | null>(null)
+  const [editing, setEditing] = useState<{ contact: ContactView; version: number } | null>(null)
+  const [removing, setRemoving] = useState<{ contact: ContactView; version: number } | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const cancelDelete = useRef<HTMLButtonElement>(null)
   const [invite, setInvite] = useState<PendingInvite | null>(null)
   const listed = state.contacts
   const manyAccounts = state.accounts.length > 1
 
   const reinvite = async (c: ContactView) => {
+    if (readOnly) return
     setInviting(c.key)
     try {
       const r = await run(() => api<Invite>(`/api/contacts/${c.key}/invite`, { method: "POST" }))
@@ -60,22 +65,29 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
     } finally { setInviting(null) }
   }
   const test = async (c: ContactView) => {
+    if (readOnly) return
     const result = await run(() => api<{ queued?: boolean }>("/api/telegram/test", { method: "POST", body: { contactKey: c.key } }))
     if (result) toast.success(result.queued ? t("contacts.testQueued") : t("contacts.testSent"))
   }
-  const remove = async (c: ContactView) => { if (await run(() => api(`/api/contacts/${c.key}`, { method: "DELETE" }))) refresh() }
+  const remove = async (c: ContactView, baseVersion = state.configVersion) => {
+    if (readOnly || deleting) return
+    setDeleting(true)
+    try {
+      if (await run(() => api(`/api/contacts/${c.key}`, { method: "DELETE", body: { baseVersion } }))) { refresh(); setRemoving(null) }
+    } finally { setDeleting(false) }
+  }
 
   return (
     <>
       <div className="flex flex-col gap-6">
         <section className="flex flex-col rounded-[20px] bg-card p-6 max-md:p-3" aria-label={t("nav.contacts")}>
-          <Table>
+          <Table className={hosted ? "table-fixed md:table-auto" : undefined}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2">{t("contacts.name")}</TableHead>
-                <TableHead className="h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2">Telegram</TableHead>
+                <TableHead className={cn(hosted && "max-md:w-[28%]", "h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2")}>{t("contacts.name")}</TableHead>
+                <TableHead className={cn(hosted && "max-md:w-[44%]", "h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2")}>Telegram</TableHead>
                 <TableHead className="hidden h-auto px-3 py-2 text-center text-[0.8125rem] text-muted-foreground md:table-cell"><IconTip id="th_sim"><CardSim className="size-4" /></IconTip></TableHead>
-                <TableHead className="h-auto w-px px-3 py-2 text-center text-[0.8125rem] text-muted-foreground max-md:px-2"><IconTip id="th_wrench"><Wrench className="size-4" /></IconTip></TableHead>
+                <TableHead className={cn(hosted && "max-md:w-[28%]", "h-auto w-px px-3 py-2 text-center text-[0.8125rem] text-muted-foreground max-md:px-2")}><IconTip id="th_wrench"><Wrench className="size-4" /></IconTip></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -88,10 +100,10 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     <TableCell className="p-3 max-md:px-2"><span className="block max-w-36 truncate font-semibold">{c.name}</span></TableCell>
                     <TableCell className="p-3 max-md:px-2">
                       {c.connected ? (
-                        <IconTip id={source ? UNVERIFIED_TIP[source] : "tg_ok"} render={<Button type="button" variant="ghost" size="sm" className={cn("-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-medium hover:bg-transparent hover:underline", !note && "text-(--ok) hover:text-(--ok)")} aria-label={`${handle ? `@${handle}${t("common.comma")}` : ""}${t("contacts.testLabel", { name: c.name })}`} onClick={() => void test(c)} />}>{handle ? `@${handle}` : "—"}</IconTip>
+                        <IconTip id={source ? UNVERIFIED_TIP[source] : "tg_ok"} render={<Button type="button" variant="ghost" size="sm" className={cn(hosted && "min-h-9 min-w-9 max-w-full", "-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-medium hover:bg-transparent hover:underline", !note && "text-(--ok) hover:text-(--ok)")} disabled={readOnly} aria-label={`${handle ? `@${handle}${t("common.comma")}` : ""}${t("contacts.testLabel", { name: c.name })}`} onClick={() => void test(c)} />}><span className={hosted ? "truncate" : undefined}>{handle ? `@${handle}` : "—"}</span></IconTip>
                       ) : (
                         <span className="inline-flex items-center gap-1">
-                          <IconTip id={c.isMain ? "tg_confirm_me" : c.invitePending ? "tg_reinvite" : "tg_invite"} render={<Button type="button" variant="ghost" size="sm" className="-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-normal hover:bg-transparent hover:underline" aria-label={`${c.telegramUsername ? `@${c.telegramUsername}${t("common.comma")}` : ""}${c.isMain ? t("contacts.confirmMe") : t("contacts.inviteLabel", { name: c.name })}`} disabled={inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))} />}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</IconTip>
+                          <IconTip id={c.isMain ? "tg_confirm_me" : c.invitePending ? "tg_reinvite" : "tg_invite"} render={<Button type="button" variant="ghost" size="sm" className={cn(hosted && "min-h-9 min-w-9 max-w-full", "-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-normal hover:bg-transparent hover:underline")} aria-label={`${c.telegramUsername ? `@${c.telegramUsername}${t("common.comma")}` : ""}${c.isMain ? t("contacts.confirmMe") : t("contacts.inviteLabel", { name: c.name })}`} disabled={readOnly || inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))} />}><span className={hosted ? "truncate" : undefined}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</span></IconTip>
                           {c.invitePending && (
                             <IconTip id="pend" className="text-(--warn)"><Hourglass className="size-4" /></IconTip>
                           )}
@@ -101,7 +113,7 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     <TableCell className="hidden p-3 md:table-cell">
                       <div className="flex flex-col items-center gap-0.5">
                         {cardRefs(state, c).map((r) => (
-                          <Button key={r.id} type="button" variant="ghost" size="sm" className="h-auto max-w-56 min-w-0 gap-1.5 rounded-md px-1 py-0.5 font-normal text-muted-foreground hover:bg-transparent hover:text-(--brand-text) hover:underline" aria-label={t("contacts.viewCard", { name: r.label })} title={r.label} onClick={() => goTo("overview", { cardId: r.id })}>
+                          <Button key={r.id} type="button" variant="ghost" size="sm" className={cn(hosted && "min-h-9 min-w-9 max-w-full", "h-auto max-w-56 min-w-0 gap-1.5 rounded-md px-1 py-0.5 font-normal text-muted-foreground hover:bg-transparent hover:text-(--brand-text) hover:underline")} aria-label={t("contacts.viewCard", { name: r.label })} title={r.label} onClick={() => goTo("overview", { cardId: r.id })}>
                             {manyAccounts && <span title={r.accountTitle} aria-hidden className="text-[0.625rem] leading-none" style={{ color: `var(--acct-${(r.accountIndex % 5) + 1})` }}>●</span>}
                             <span className="truncate">{r.name}</span>
                           </Button>
@@ -110,10 +122,10 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
                     </TableCell>
                     <TableCell className="w-px p-3 max-md:px-2">
                       <div className="flex items-center justify-end">
-                        <IconButton label={t("common.editName", { name: c.name })} tip="edit" icon={<Pencil className="size-[18px]" />} onClick={() => setEditing(c)} />
+                        <IconButton label={t("common.editName", { name: c.name })} tip="edit" icon={<Pencil className="size-[18px]" />} disabled={readOnly} onClick={() => setEditing({ contact: c, version: state.configVersion })} />
                         {c.isMain
                           ? <IconButton label={t("contacts.deleteMain", { name: c.name })} tip="del_main" icon={<Trash2 className="size-[18px]" />} disabled />
-                          : <IconButton label={t("common.deleteName", { name: c.name })} tip="del" icon={<Trash2 className="size-[18px]" />} danger onClick={() => void remove(c)} />}
+                          : <IconButton label={t("common.deleteName", { name: c.name })} tip="del" icon={<Trash2 className="size-[18px]" />} danger disabled={readOnly || deleting} onClick={() => hosted ? setRemoving({ contact: c, version: state.configVersion }) : void remove(c)} />}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -121,14 +133,26 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
               })}
             </TableBody>
           </Table>
-          {listed.length === 0 && <div className="flex justify-center px-4 py-12 text-muted-foreground"><IconTip id="empty_contacts"><User className="size-10" /></IconTip></div>}
+          {listed.length === 0 && (hosted ? <p className="py-12 text-center text-muted-foreground">{t("hostedData.emptyContacts")}</p> : <div className="flex justify-center px-4 py-12 text-muted-foreground"><IconTip id="empty_contacts"><User className="size-10" /></IconTip></div>)}
           <div data-testid="add-row" className="flex justify-end border-t px-3 pt-2 max-md:px-2">
             <IconButton outline label={t("contacts.add")}
- tip="add_contact" icon={<Plus className="size-[18px]" />} onClick={() => setAdding(true)} />
+ tip="add_contact" icon={<Plus className="size-[18px]" />} disabled={readOnly} onClick={() => setAdding(true)} />
           </div>
         </section>
-        <AddContactDialog open={adding} onOpenChange={setAdding} state={state} onSaved={(inv) => { refresh(); setInvite(inv) }} />
-        <ContactEditDialog contact={editing} onClose={() => setEditing(null)} onSaved={refresh} />
+        <AddContactDialog readOnly={readOnly} open={adding} onOpenChange={setAdding} state={state} onSaved={(inv) => { refresh(); setInvite(inv) }} />
+        <ContactEditDialog contact={editing?.contact ?? null} baseVersion={editing?.version} readOnly={readOnly} onClose={() => setEditing(null)} onSaved={refresh} />
+        <AlertDialog open={!!removing} onOpenChange={(open) => { if (!open && !deleting) setRemoving(null) }}>
+          <AlertDialogContent initialFocus={cancelDelete}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("hostedData.deleteTitle", { name: removing?.contact.name ?? "" })}</AlertDialogTitle>
+              <AlertDialogDescription>{t("hostedData.deleteBody")}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel ref={cancelDelete} disabled={deleting}>{t("common.cancel")}</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" disabled={readOnly || deleting} onClick={() => { if (removing) void remove(removing.contact, removing.version) }}>{t("common.delete")}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <InviteDialog invite={invite} onClose={() => setInvite(null)} />
       </div>
     </>
@@ -136,7 +160,8 @@ export function ContactsTab({ state, refresh, goTo }: { state: AppState; refresh
 }
 
 /** Name plus the cards the contact looks after; saving returns an invite link once a bot is configured. */
-function AddContactDialog({ open, onOpenChange, state, onSaved }: {
+function AddContactDialog({ open, onOpenChange, state, onSaved, readOnly }: {
+  readOnly: boolean
   open: boolean
   onOpenChange: (o: boolean) => void
   state: AppState
@@ -144,14 +169,16 @@ function AddContactDialog({ open, onOpenChange, state, onSaved }: {
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>{open && <AddForm state={state} onClose={() => onOpenChange(false)} onSaved={onSaved} />}</DialogContent>
+      <DialogContent>{open && <AddForm readOnly={readOnly} state={state} onClose={() => onOpenChange(false)} onSaved={onSaved} />}</DialogContent>
     </Dialog>
   )
 }
 
-function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => void; onSaved: (invite: PendingInvite | null) => void }) {
+function AddForm({ state, onClose, onSaved, readOnly }: { readOnly: boolean; state: AppState; onClose: () => void; onSaved: (invite: PendingInvite | null) => void }) {
   const { t } = useTranslation()
   const [name, setName] = useState("")
+  const [baseVersion] = useState(state.configVersion)
+  const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const dataCards = state.cards.filter((c) => c.role === "data_only")
@@ -159,12 +186,18 @@ function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => 
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (busy || readOnly) return
     setBusy(true)
-    const body = { name: name.trim(), cardIds: [...picked] }
-    const inv = await run(() => api<Omit<Invite, "link"> & { link: string | null }>("/api/contacts", { method: "POST", body }))
-    const username = state.cards.filter((c) => picked.has(c.id)).map((c) => telegramIdOf(c.displayName)).find((id) => id && !/^\d+$/.test(id))
-    if (inv) { onSaved(inv.link ? { name: body.name, link: inv.link, username: username ?? null } : null); onClose() }
-    setBusy(false)
+    if (readOnly) { setBusy(false); return }
+    setError(null)
+    try {
+      const body = { name: name.trim(), cardIds: [...picked], baseVersion }
+      const inv = await api<Omit<Invite, "link"> & { link: string | null }>("/api/contacts", { method: "POST", body })
+      const username = state.cards.filter((c) => picked.has(c.id)).map((c) => telegramIdOf(c.displayName)).find((id) => id && !/^\d+$/.test(id))
+      onSaved(inv.link ? { name: body.name, link: inv.link, username: username ?? null } : null)
+      onClose()
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+    finally { setBusy(false) }
   }
 
   return (
@@ -189,9 +222,10 @@ function AddForm({ state, onClose, onSaved }: { state: AppState; onClose: () => 
           {dataCards.length === 0 && <p className="px-4 py-3 text-[0.8125rem] text-muted-foreground">{t("contacts.noDataSims")}</p>}
         </div>
       </fieldset>
+      {error && <FieldError>{error}</FieldError>}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
-        <Button type="submit" disabled={busy || !name.trim()}>{t("contacts.addSubmit")}</Button>
+        <Button type="submit" disabled={readOnly || busy || !name.trim()}>{t("contacts.addSubmit")}</Button>
       </DialogFooter>
     </form>
   )

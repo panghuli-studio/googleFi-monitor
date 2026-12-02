@@ -40,9 +40,10 @@ function deliveryNote(d: string | null) {
   return out.length ? ` · ${out.join(i18next.t("common.comma"))}` : ""
 }
 
-export function EventsTab({ state }: { state: AppState }) {
+export function EventsTab({ state, events }: { state: AppState; events?: EventRow[] }) {
   const { t } = useTranslation()
-  const { data } = useEvents()
+  const { data: local } = useEvents(events === undefined)
+  const data = events ?? local
   const rows: EventRow[] = (data ?? []).filter((e) => e.kind in KIND)
   return (
     <section className="rounded-[20px] bg-card p-6" aria-label={t("nav.events")}>

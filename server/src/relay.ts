@@ -14,6 +14,7 @@ import { localizedError, tr } from "./i18n.ts";
 import { writeLocale } from "./locale-store.ts";
 import { ConfigError, getSetting, now } from "./store.ts";
 import { applyHandover, handoverConflict, heldBy, parseHandover, releaseHandover, sameBot } from "./telegram-handover.ts";
+import type { HostedContactsData } from "./hosting-protocol.ts";
 import type { RelayContactSnapshot, RelayPairing, RelayState } from "./relay-protocol.ts";
 
 const hash = (text: string) => bytesToHex(sha256(new TextEncoder().encode(text)));
@@ -67,6 +68,8 @@ function snapshot(body: unknown): RelayContactSnapshot[] | null {
 }
 
 export interface RelayOptions {
+  hostingContacts?: () => HostedContactsData;
+  hostingHandler?: (path: string, init: RequestInit) => Promise<Response>;
   onClientRevoked?: () => Promise<void>;
   /** Restarts (or, without a token, stops) the server bot after a handover or a release. */
   onTelegramAdopted?: () => void;
@@ -75,7 +78,7 @@ export interface RelayOptions {
   telegramApi?: (token: string) => Pick<Api, "getMe" | "getUpdates">;
 }
 
-export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, releaseBot = async () => 0, telegramApi = (token) => new Api(token) }: RelayOptions = {}) {
+export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, hostingContacts, hostingHandler, releaseBot = async () => 0, telegramApi = (token) => new Api(token) }: RelayOptions = {}) {
   const app = new Hono<{ Variables: { clientId: string } }>();
   app.use("*", bodyLimit({ maxSize: 400_000, onError: (c) => c.json({ error: tr(db, "relay.tooLarge") }, 413) }));
   app.use("*", cors({ origin: (origin) => /^chrome-extension:\/\/[a-p]{32}$/.test(origin) ? origin : null, allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type", "X-Googlefi-Environment"], maxAge: 600 }));
@@ -103,6 +106,36 @@ export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, rel
   });
   app.get("/state", (c) => c.json(relayState(db, c.get("clientId"))));
   app.get("/hosting", (c) => hostingEnabled(db) ? c.json(hostingStatus(db)) : c.json({ error: tr(db, "relay.hostingOff") }, 404));
+  app.use("/hosting/*", async (c, next) => {
+    const path = c.req.path.replace(/^\/relay(?=\/)/, "");
+    if (!["/hosting/contacts", "/hosting/events", "/hosting/telegram/test"].includes(path) && !/^\/hosting\/contacts\/[A-Za-z0-9_-]{1,100}(?:\/invite)?$/.test(path)) return next();
+    const client = db.prepare("SELECT hosting FROM relay_clients WHERE id = ?").get(c.get("clientId")) as { hosting: number };
+    if (!client.hosting || !hostingEnabled(db)) return c.json({ error: tr(db, "relay.enableHostingInExtension") }, 409);
+    return next();
+  });
+  app.get("/hosting/contacts", (c) => hostingContacts ? c.json(hostingContacts()) : c.json({ error: tr(db, "relay.hostingOff") }, 404));
+  app.all("/hosting/*", async (c) => {
+    const path = c.req.path.replace(/^\/relay(?=\/)/, "");
+    const method = c.req.method;
+    const events = path === "/hosting/events" && method === "GET";
+    const test = path === "/hosting/telegram/test" && method === "POST";
+    const create = path === "/hosting/contacts" && method === "POST";
+    const update = /^\/hosting\/contacts\/[A-Za-z0-9_-]{1,100}$/.test(path) && ["PUT", "DELETE"].includes(method);
+    const invite = /^\/hosting\/contacts\/[A-Za-z0-9_-]{1,100}\/invite$/.test(path) && method === "POST";
+    if (!hostingHandler || !(events || test || create || update || invite)) return c.json({ error: tr(db, "relay.contactMissing") }, 404);
+    const input = events ? undefined : await c.req.json().catch(() => null) as Record<string, unknown> | null;
+    if (create || update) {
+      if (!input || !Number.isSafeInteger(input.baseVersion) || Number(input.baseVersion) < 0) return c.json({ error: tr(db, "contacts.badVersion") }, 400);
+      const keys = method === "DELETE" ? ["baseVersion"] : ["baseVersion", "name", "cardIds", "telegramUsername"];
+      if (Object.keys(input).some((key) => !keys.includes(key)) || (method !== "DELETE" && (typeof input.name !== "string" || input.name.length > 100)) || (input.cardIds !== undefined && (!Array.isArray(input.cardIds) || input.cardIds.length > 1000 || input.cardIds.some((id) => typeof id !== "string" || id.length > 100))) || (input.telegramUsername !== undefined && typeof input.telegramUsername !== "string")) return c.json({ error: tr(db, "relay.badContact") }, 400);
+    }
+    const target = path.replace("/hosting/", "/api/");
+    return hostingHandler(events ? `${target}?limit=200` : target, {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(input == null ? {} : { body: JSON.stringify(input) }),
+    });
+  });
   app.put("/client/hosting", async (c) => {
     const body = await c.req.json().catch(() => null);
     if (body?.enabled !== true || !hostingEnabled(db)) return c.json({ error: tr(db, "relay.enableHostingOnWeb") }, 409);
