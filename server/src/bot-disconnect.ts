@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { roleOf } from "./bot.ts";
 import { cardActionState, disconnectCard, type CardActionDeps } from "./card-actions.ts";
 import { msg, tr } from "./i18n.ts";
-import { getSetting, listCards, now, setSetting } from "./store.ts";
+import { getSetting, listAccounts, listCards, now, setSetting } from "./store.ts";
 
 const CONFIRM_SECONDS = 300;
 interface Confirmation {
@@ -84,9 +84,14 @@ export async function handleBotDisconnect(deps: CardActionDeps, chatId: string, 
       throw error;
     }
   }
+  const accounts = listAccounts(db);
+  const accountName = (accountId: string) => {
+    const index = accounts.findIndex((account) => account.id === accountId);
+    return accounts[index]?.name || tr(db, "bot.disconnectAccount", { index: index + 1 });
+  };
   const cards = listCards(db).filter((c) => role.cardIds.has(c.id));
   const eligible = cards.filter((c) => c.role === "data_only" && !c.disconnected);
-  if (!arg) return tr(db, "bot.disconnectUsage", { cards: eligible.map((c) => `${c.displayName}: /disconnect ${c.id}`).join("\n") || tr(db, "bot.disconnectNone") });
+  if (!arg) return tr(db, "bot.disconnectUsage", { cards: eligible.map((c) => `${accountName(c.accountId)} · ${c.displayName} (${c.id}): /disconnect ${c.id}`).join("\n") || tr(db, "bot.disconnectNone") });
   const matches = cards.filter((c) => c.id === arg || c.displayName === arg);
   if (matches.length !== 1) return tr(db, matches.length ? "bot.disconnectAmbiguous" : "disconnect.cardMissing");
   const card = matches[0];
@@ -98,5 +103,5 @@ export async function handleBotDisconnect(deps: CardActionDeps, chatId: string, 
   const token = randomBytes(8).toString("hex");
   const pending: Confirmation = { token, expires: t + CONFIRM_SECONDS, cardId: card.id, accountId: card.accountId, fiDeviceId: card.fiDeviceId, displayName: card.displayName };
   setSetting(db, key, JSON.stringify(pending));
-  return tr(db, "bot.disconnectConfirm", { card: card.displayName, command: `/disconnect confirm ${token}` });
+  return tr(db, "bot.disconnectConfirm", { card: card.displayName, account: accountName(card.accountId), id: card.id, command: `/disconnect confirm ${token}` });
 }

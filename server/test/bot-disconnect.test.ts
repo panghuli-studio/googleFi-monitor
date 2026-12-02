@@ -9,7 +9,7 @@ import { commandPlan, handleMessage } from "../src/bot.ts";
 import { MockClient, UnavailableClient, type CardActionDeps } from "../src/card-actions.ts";
 import { writeLocale } from "../src/locale-store.ts";
 import { openDb } from "../src/db.ts";
-import { getSetting } from "../src/store.ts";
+import { currentVersion, getSetting, loadConfig, saveConfig } from "../src/store.ts";
 import { configuredDb, CYCLE_START, fakeFetcher, FIXTURE, variant } from "./helpers.ts";
 
 const T = CYCLE_START + 86400;
@@ -35,7 +35,7 @@ function setup(t: TestContext, client = new MockClient()) {
 test("selection only lists the administered data-only SIMs and sends no Fi requests", async (t) => {
   const { say, client, fetcher } = setup(t);
   const list = await say("1001", "/disconnect");
-  assert.match(list!, /副卡 A: \/disconnect data_a/);
+  assert.match(list!, /副卡 A \(data_a\): \/disconnect data_a/);
   assert.doesNotMatch(list!, /\/disconnect main/);
   assert.match((await say("1001", "/disconnect main"))!, /主卡不可断开/);
   assert.equal(await say("999", "/disconnect data_a"), null);
@@ -174,5 +174,23 @@ test("a main contact cannot select a SIM from an account they do not administer"
   db.prepare("UPDATE cards SET account_id = '200000000002' WHERE id = 'data_a'").run();
   assert.doesNotMatch((await say("1001", "/disconnect"))!, /副卡 A/);
   assert.match((await say("1001", "/disconnect data_a"))!, /卡不存在/);
+  assert.equal(client.calls.length, 0);
+});
+
+
+test("same-name SIMs in administered accounts show account names and local IDs in confirmation", async (t) => {
+  const { db, say, client } = setup(t);
+  const config = loadConfig(db);
+  config.cards.push(
+    { ...config.cards[0], id: "other_main", accountId: "200000000002", fiDeviceId: "other-main" },
+    { ...config.cards[1], id: "other_data", accountId: "200000000002", fiDeviceId: "other-data" },
+  );
+  saveConfig(db, config, currentVersion(db));
+  db.prepare("UPDATE accounts SET name = '旅行账号' WHERE id = '200000000002'").run();
+  assert.match((await say("1001", "/disconnect"))!, /旅行账号 · 副卡 A \(other_data\)/);
+  assert.match((await say("1001", "/disconnect 副卡 A"))!, /多张同名卡/);
+  const prompt = await say("1001", "/disconnect other_data");
+  assert.match(prompt!, /账号：旅行账号\n卡片编号：other_data/);
+  assert.doesNotMatch(prompt!, /200000000002|other-data/);
   assert.equal(client.calls.length, 0);
 });
