@@ -19,6 +19,13 @@ export function createHostingApi(svc: BrowserMonitor) {
     } catch (error) { return c.json({ error: error instanceof Error ? render(languageOf(svc.db), errorMessage(error)) : tr(svc.db, "extension.hostingSwitchFailed") }, 400); }
     finally { await svc.schedule(); }
   });
+  app.put("/api/browser/hosting/auto-sync", async (c) => {
+    const body = await c.req.json().catch(() => null) as { enabled?: unknown } | null;
+    if (typeof body?.enabled !== "boolean") return c.json({ error: tr(svc.db, "extension.hostingBoolean") }, 400);
+    await svc.hosting.setAutoSync(body.enabled);
+    if (body.enabled && svc.hosting.enabled()) try { await svc.exclusive(() => svc.hosting.sync()); } catch { /* The saved error is shown next to the switch. */ }
+    return c.json(svc.hosting.state());
+  });
   // The language stays editable while hosting: it is a preference of this browser, and the server is told about it.
   app.put("/api/locale", async (c, next) => {
     if (!svc.hosting.enabled()) return next();

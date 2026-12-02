@@ -104,3 +104,42 @@ test("hosting switches the data source, stops all local collectors and survives 
   setSetting(db, "telegram_relay_client", "another-client");
   assert.equal(svc.hosting.state().snapshot, null, "a different connection cannot inherit old cached account data");
 });
+
+test("turning hosting auto sync off stops background pulls; turning it on pulls right away", async (t) => {
+  const hubDb = configuredDb();
+  setSetting(hubDb, "telegram_token", "123456:ABCDEFGHIJKLMNOPQRSTUVWX");
+  setSetting(hubDb, "telegram_bot_username", "sample_bot");
+  const hub = new Hono().route("/relay", createRelayApi(hubDb));
+  const paths: string[] = [];
+  const fetchMock = mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    paths.push(new URL(String(input)).pathname);
+    return hub.request(String(input), init);
+  });
+  const db = await openPortableDb();
+  const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, { fetcher: fakeFetcher([FIXTURE]) });
+  const app = createHostingApi(svc);
+  const put = (enabled: unknown) => app.request("/api/browser/hosting/auto-sync", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }) });
+  t.after(() => { fetchMock.mock.restore(); hubDb.close(); db.close(); });
+  await svc.connection.pair("https://hub.example", issueRelayPairing(hubDb).code, { telegram: false });
+  setHostingEnabled(hubDb, true);
+  await svc.hosting.setEnabled(true);
+  assert.equal(svc.hosting.state().autoSync, true, "auto sync is on by default");
+  const pulls = () => paths.filter((p) => p === "/relay/hosting").length;
+
+  assert.equal((await put("no")).status, 400);
+  assert.equal((await put(false)).status, 200);
+  assert.equal(svc.hosting.state().autoSync, false);
+  const before = pulls();
+  await svc.maintain();
+  assert.equal(pulls(), before, "maintenance must not pull while auto sync is off");
+
+  const syncedAt = svc.hosting.state().syncedAt;
+  setSetting(db, "browser_hosting_synced_at", "1");
+  const response = await put(true);
+  assert.equal(response.status, 200);
+  assert.equal(((await response.json()) as { autoSync: boolean }).autoSync, true);
+  assert.equal(pulls(), before + 1, "turning auto sync on pulls once right away");
+  assert.ok(Number(svc.hosting.state().syncedAt) >= Number(syncedAt));
+  await svc.maintain();
+  assert.equal(pulls(), before + 2);
+});

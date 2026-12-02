@@ -1,9 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { Server } from "lucide-react"
+import { ExternalLink, RefreshCw, Server } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/icon-tip"
 import { UsageBar } from "@/components/usage-bar"
 import { DailyChart } from "@/components/daily-chart"
 import { api, fmtAgo, fmtTime, type AppState } from "@/lib/api"
@@ -28,6 +29,25 @@ export function hostedAppState(local: AppState): AppState {
   }
 }
 
+/** Popup header actions while hosted: the auto-sync switch (its tip carries the last sync time) and the server's website. */
+export function HostedHeaderActions({ state, refresh }: { state: AppState; refresh: () => void }) {
+  const { t } = useTranslation()
+  const [busy, setBusy] = useState(false)
+  const hosting = state.hosting!
+  const toggle = async () => {
+    setBusy(true)
+    try { await api("/api/browser/hosting/auto-sync", { method: "PUT", body: { enabled: !hosting.autoSync } }) }
+    catch (e) { toast.error(e instanceof Error ? e.message : t("hosted.syncFailed")) }
+    finally { setBusy(false); refresh() }
+  }
+  const tip = !hosting.autoSync ? "hosted_sync_off" : hosting.error ? "hosted_sync_failed" : "hosted_sync_on"
+  const tone = !hosting.autoSync ? "text-muted-foreground hover:text-foreground" : hosting.error ? "bg-(--bad-bg) text-(--bad) hover:bg-(--bad-bg) hover:text-(--bad)" : "bg-(--ok-bg) text-(--ok) hover:bg-(--ok-bg) hover:text-(--ok)"
+  return <span className="inline-flex shrink-0 items-center gap-1">
+    <IconButton tip={tip} v={hosting.syncedAt ? fmtTime(hosting.syncedAt) : "—"} label={t("hosted.autoSync")} aria-pressed={hosting.autoSync} size="icon-sm" className={tone} disabled={busy} icon={<RefreshCw className={busy ? "motion-safe:animate-spin" : ""} />} onClick={() => void toggle()} />
+    {hosting.backendUrl && <IconButton tip="hosted_open_web" size="icon-sm" outline variant="outline" render={<a href={hosting.backendUrl} target="_blank" rel="noreferrer" />} icon={<ExternalLink />} />}
+  </span>
+}
+
 export function HostedOverview({ state, refresh, compact = false }: { state: AppState; refresh: () => void; compact?: boolean }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
@@ -41,15 +61,21 @@ export function HostedOverview({ state, refresh, compact = false }: { state: App
     finally { setBusy(false); refresh() }
   }
   const account = projected.accounts[accountIndex] ?? projected.accounts[0]
+  const notReady = hosting.snapshot && !hosting.snapshot.ready ? t("hosted.notReady", { missing: hosting.snapshot.missing.join(t("common.listSeparator")) }) : null
+  const loginExpired = hosting.snapshot?.accounts.some((a) => a.loginOk === false)
   return <div className="flex flex-col gap-4">
-    <section className="flex flex-col gap-3 rounded-[14px] bg-card p-4" aria-label={t("hosted.label")}>
+    {compact ? <>
+      {hosting.error && <p role="alert" className="rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem] text-(--bad)">{t("hosted.error", { error: hosting.error })}</p>}
+      {loginExpired && <p role="alert" className="rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem] text-(--bad)">{t("hosted.loginExpired")}</p>}
+      {notReady && <p role="status" className="rounded-[10px] bg-(--warn-bg) px-3 py-2 text-[0.8125rem]">{notReady}</p>}
+    </> : <section className="flex flex-col gap-3 rounded-[14px] bg-card p-4" aria-label={t("hosted.label")}>
       <h2 className="flex items-center gap-2 font-semibold"><Server className="size-4" />{t("hosted.title")}</h2>
       <p className="text-sm text-muted-foreground">{t("hosted.synced", { time: fmtTime(hosting.syncedAt) })}</p>
       {hosting.error && <p role="alert" className="text-sm text-destructive">{t("hosted.error", { error: hosting.error })}</p>}
-      {hosting.snapshot && !hosting.snapshot.ready && <p role="status" className="text-sm text-muted-foreground">{t("hosted.notReady", { missing: hosting.snapshot.missing.join(t("common.listSeparator")) })}</p>}
-      {hosting.snapshot?.accounts.some((a) => a.loginOk === false) && <p role="alert" className="text-sm text-destructive">{t("hosted.loginExpired")}</p>}
+      {notReady && <p role="status" className="text-sm text-muted-foreground">{notReady}</p>}
+      {loginExpired && <p role="alert" className="text-sm text-destructive">{t("hosted.loginExpired")}</p>}
       <div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={() => void sync()}>{busy ? t("hosted.syncing") : t("hosted.sync")}</Button>{hosting.backendUrl && <Button size="sm" variant="outline" render={<a href={hosting.backendUrl} target="_blank" rel="noreferrer" />}>{t("hosted.openWeb")}</Button>}</div>
-    </section>
+    </section>}
     {!hosting.snapshot ? <p role="status">{t("hosted.noCache")}</p> : !projected.cards.length ? <p role="status">{t("hosted.noCards")}</p> : projected.accounts.map((a) => <section key={a.id} className="rounded-[14px] bg-card p-4">
       <h2 className="mb-3 font-semibold">{a.name ?? t("hosted.account", { n: a.id.replace("host-", "") })}</h2>
       <div className="flex flex-col gap-4">{projected.cards.filter((c) => c.accountId === a.id && !c.disconnected).map((c) => <div key={c.id} className="flex flex-col gap-1">

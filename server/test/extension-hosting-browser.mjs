@@ -154,6 +154,30 @@ try {
       await runAxe(page, `hosting ${theme} ${width}`);
     }
   }
+  const online = await context.newPage();
+  await online.setViewportSize({ width: 392, height: 700 });
+  await online.goto(`chrome-extension://${id}/popup.html`);
+  await online.getByText("服务器卡", { exact: true }).waitFor();
+  const autoSync = online.getByRole("button", { name: "自动同步", exact: true });
+  assert.equal(await autoSync.getAttribute("aria-pressed"), "true", "auto sync is on by default");
+  assert.equal(await online.getByRole("button", { name: "同步用量" }).count(), 0, "the popup no longer has a manual sync button");
+  assert.match(await online.getByRole("link", { name: "打开网页版", exact: true }).getAttribute("href"), /^https:\/\/fi\.example\.net/);
+  await autoSync.click();
+  await online.waitForFunction(() => document.querySelector("[aria-label='自动同步']")?.getAttribute("aria-pressed") === "false");
+  assert.equal((await request("/api/state")).data.hosting.autoSync, false);
+  await autoSync.click();
+  await online.waitForFunction(() => document.querySelector("[aria-label='自动同步']")?.getAttribute("aria-pressed") === "true");
+  for (const theme of ["light", "dark"]) {
+    await online.emulateMedia({ colorScheme: theme });
+    await online.mouse.move(0, 0);
+    await autoSync.hover();
+    const tip = online.locator("[data-slot=tooltip-content][data-open]");
+    await tip.waitFor();
+    assert.match(await tip.innerText(), /自动同步已开启 · 最近同步/);
+    await online.screenshot({ path: join(output, `popup-${theme}.png`), fullPage: true });
+    await runAxe(online, `hosting popup ${theme}`);
+  }
+  await online.close();
   await worker.evaluate(() => { globalThis.hostOffline = true; });
   assert.equal((await request("/api/collect", "POST")).status, 503);
   await page.reload();
@@ -164,6 +188,10 @@ try {
   await popup.goto(`chrome-extension://${id}/popup.html`);
   await popup.getByText("服务器卡", { exact: true }).waitFor();
   await popup.getByText(/以下为上次同步缓存/).waitFor();
+  await popup.getByRole("button", { name: "自动同步", exact: true }).hover();
+  const offlineTip = popup.locator("[data-slot=tooltip-content][data-open]");
+  await offlineTip.waitFor();
+  assert.match(await offlineTip.innerText(), /同步失败 · 最近同步/);
   await popup.screenshot({ path: join(output, "popup-offline.png"), fullPage: true });
   assert.equal(await worker.evaluate(() => globalThis.fiReads), 0);
   await page.getByRole("switch", { name: "托管", exact: true }).click();
