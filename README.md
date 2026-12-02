@@ -34,7 +34,9 @@
 
 ### Install
 
-The Chrome Web Store listing is coming soon. Until then, [build the extension from source](#build-the-extension) and load it in Chrome 144 or newer.
+[Install Usage Monitor for Google Fi™ from the Chrome Web Store](https://chromewebstore.google.com/detail/usage-monitor-for-google/oamlgbandmlhnepfjennbkakemkpoimk). Requires Chrome 144 or newer.
+
+For development or a local build, see [Build the extension](#build-the-extension).
 
 ### Get started
 

@@ -100,7 +100,7 @@ The privacy policy lives in `docs/store/privacy.md`, the single source of its te
 
 ## Distribution
 
-Minimum Chrome 144. For store visibility and regions, see "Publisher decisions before submission". Run `npm --workspace extension run zip`; WXT 0.21.5 produces `extension/dist/googlefi-monitor-extension-0.1.0-chrome-production.zip`, with `manifest.json` at the archive root and only the extension's runtime files (scripts, styles, pages, icons, SQLite WebAssembly, `hosting-environment.json`). The archive is not committed; the package for submission should be rebuilt from the final merged commit, recording its path and sha256.
+Minimum Chrome 144. For store visibility and regions, see "Publisher decisions before submission". Run `npm --workspace extension run zip`; WXT 0.21.5 produces `extension/dist/googlefi-monitor-extension-0.2.1-chrome-production.zip`, with `manifest.json` at the archive root and only the extension's runtime files (scripts, styles, pages, icons, SQLite WebAssembly, `hosting-environment.json`). The archive is not committed; the package for submission should be rebuilt from the final merged commit, recording its path and sha256.
 
 ## Developer Info
 
@@ -108,9 +108,12 @@ The store publisher display name is `panghuli-studio`, with the public contact e
 
 ## Version History
 
+Version 0.2.1 keeps existing link styles, destinations, permissions and data handling; store screenshots do not need refreshing.
+
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.2.0 | 2026-12-02 | Complete pending Telegram handover for previously hosted installs; manage server contacts and invitations in the extension; read server alert history; connection-scoped offline cache and conflicting-edit protection | Submitted for review (Public; automatic publication after approval) |
+| 0.2.1 | 2026-12-02 | Fix hosted settings and popup website links logging component errors; preserve native link behavior and keyboard focus | Prepared for review (Public; automatic publication after approval) |
+| 0.2.0 | 2026-12-02 | Complete pending Telegram handover for previously hosted installs; manage server contacts and invitations in the extension; read server alert history; connection-scoped offline cache and conflicting-edit protection | Published (Public; confirmed in the dashboard on 2026-12-02) |
 | 0.1.0 | 2026-12-01 | Local monitoring, contacts, alerts and Telegram (/usage, /daily, opt-in /remind payment reminder); can connect to a self-hosted server (pairing confirmed on the web page, read-only snapshot, offline cache); English and Chinese interface; the extension package contains no server address | Published (Unlisted) |
 | 0.0.1 | 2026-11-25 | Standalone sampling and diagnostic tool | Historical diagnostic version |
 

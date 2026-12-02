@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ArrowLeftRight, ExternalLink, LoaderCircle, Plus, Server } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -139,16 +140,16 @@ export function PluginToolbar({
           </Label>
           {hosted && backendUrl && (
             <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                className={backendTone}
-                render={<a href={backendUrl} target="_blank" rel="noreferrer" />}
+              <a
+                className={cn(buttonVariants({ variant: "ghost", size: "sm" }), backendTone)}
+                href={backendUrl}
+                target="_blank"
+                rel="noreferrer"
               >
                 <Server className="size-4" />
                 {new URL(backendUrl).host}
                 <ExternalLink className="size-3.5" />
-              </Button>
+              </a>
               <IconButton tip="hd_change" size="icon" icon={<ArrowLeftRight />} onClick={() => openHosting("hosting")} />
             </div>
           )}
