@@ -169,7 +169,7 @@ Bot replies are user-facing and still in Chinese; they are quoted with English g
 | `/start <token>` | Connects through the invite link | Same | Same |
 | `/usage` | All SIMs: usage / limit, percentage, billing period (from the latest sample) | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/daily` | All SIMs grouped by the latest sample's billing cycle, with one period heading per group; daily rows through collection time omit values rounded to `0.00 GB`; each SIM keeps its full cycle total against the limit, including zero totals | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
-| `/disconnect <card>` | Always replies 「下线功能尚未上线」 (Disconnect is not available yet) | Replies with no permission | Replies 「请使用邀请链接」 (Please use the invite link) |
+| `/disconnect <card>` | Server bot: choose an administered data-only SIM, then use its single-use, five-minute confirmation command; uses the existing controlled executor. Standalone/relay-only flows remain unavailable | Replies with no permission | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/remind [on\|off]` | Replies that the main SIM holder gets no payment reminders | Turns payment reminders on or off for their data-only SIMs; no argument shows the state (off by default) | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/help` and other messages | Lists available commands | Lists available commands | Replies 「请使用邀请链接」 (Please use the invite link) |
 
