@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usage Monitor for Google Fi™</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Martian+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tiles.css">
+<style>
+  :root {
+    --font-body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    --font-display: "Sora", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-num: "Martian Mono", ui-monospace, monospace;
+    --page: #f8f9fb; --ink: #202833; --muted: #596575; --line: #d7dde5; --hover: #edf0f5; --raised: #ffffff;
+    --accent: #b91c60; --accent-hover: #9e1752; --accent-text: #a3174f; --focus: #b91c60; --select: #f6c9dc;
+    --ring: #c9d1db; --ring-warn: #b91c60; --blip: #596575; --hot: #b91c60; --glow: rgb(185 28 96 / 0.12); --sweep: rgb(185 28 96 / 0.16);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --page: #11171d; --ink: #e5eaf0; --muted: #a5b0bd; --line: #2c3742; --hover: #1b232b; --raised: #1b232b;
+      --accent-text: #ff82b7; --focus: #ff82b7; --select: #5a1532;
+      --ring: #2f3a46; --ring-warn: #ff82b7; --blip: #a5b0bd; --hot: #ff4f97; --glow: rgb(185 28 96 / 0.42); --sweep: rgb(255 79 151 / 0.22);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --page: #11171d; --ink: #e5eaf0; --muted: #a5b0bd; --line: #2c3742; --hover: #1b232b; --raised: #1b232b;
+    --accent-text: #ff82b7; --focus: #ff82b7; --select: #5a1532;
+    --ring: #2f3a46; --ring-warn: #ff82b7; --blip: #a5b0bd; --hot: #ff4f97; --glow: rgb(185 28 96 / 0.42); --sweep: rgb(255 79 151 / 0.22);
+    color-scheme: dark;
+  }
+  body { background: radial-gradient(900px 640px at 82% 8%, var(--glow), transparent 70%) no-repeat, var(--page); }
+  .hero { position: relative; min-height: min(720px, calc(100svh - 64px)); display: grid; align-items: center; }
+  .copy { position: relative; z-index: 1; max-width: 660px; padding-block: 40px; }
+  h1 { font: 650 clamp(36px, 4.2vw, 56px)/1.08 var(--font-display); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+  :lang(zh-CN) h1 { letter-spacing: 0; line-height: 1.18; font-size: clamp(30px, 3.5vw, 46px); }
+  .sub { margin: 18px 0 26px; color: var(--muted); font-size: 18px; max-width: 46ch; }
+  .lead { display: grid; gap: 18px; }
+
+  .scope { position: absolute; z-index: 0; width: min(720px, 58vw); aspect-ratio: 1; right: max(-150px, -11vw); top: 52%; transform: translateY(-50%); }
+  .scope svg { width: 100%; height: 100%; overflow: visible; }
+  .scope circle.ring { fill: none; stroke: var(--ring); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .scope circle.warn { stroke: var(--ring-warn); stroke-dasharray: 4 6; }
+  .scope circle.limit { stroke: var(--ink); stroke-opacity: 0.55; }
+  .scope line { stroke: var(--ring); vector-effect: non-scaling-stroke; }
+  .scope .blip { fill: var(--blip); }
+  .scope .blip.hot { fill: var(--hot); }
+  .scope text { font: 500 15px var(--font-body); fill: var(--ink); }
+  .scope text.num { font: 400 13px var(--font-num); fill: var(--muted); }
+  .scope text.hot { fill: var(--hot); font-weight: 650; }
+  .scope text.axis { font: 400 12px var(--font-num); fill: var(--muted); }
+  .sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, var(--sweep), transparent 22%); animation: sweep 2.6s cubic-bezier(0.3, 0, 0.2, 1) 0.2s both; opacity: 0; }
+  @keyframes sweep { 0% { transform: rotate(-90deg); opacity: 1; } 90% { opacity: 1; } 100% { transform: rotate(270deg); opacity: 0; } }
+  .pulse { transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-out 1.2s infinite; fill: none; stroke: var(--hot); }
+  @keyframes pulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3.2); opacity: 0; } }
+
+  .readout { position: absolute; z-index: 1; right: 0; bottom: 28px; margin: 0; padding: 12px 14px; list-style: none; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--raised) 86%, transparent); backdrop-filter: blur(6px); font-size: 14px; min-width: 300px; }
+  .readout li { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; padding: 5px 0; }
+  .readout .n { font-family: var(--font-num); font-size: 13px; color: var(--muted); }
+  .readout .s { color: var(--muted); min-width: 4.5em; text-align: right; }
+  .readout .s.hot { color: var(--hot); font-weight: 650; }
+  .readout .cap { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+
+  @media (max-width: 860px) {
+    .hero { display: block; min-height: 0; }
+    .scope { position: relative; width: min(100%, 420px); right: auto; top: auto; transform: none; margin: 8px auto 0; }
+    .readout { position: static; margin-top: 12px; min-width: 0; }
+    .scope text { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="#"><img src="../assets/icon-128.png" alt="">Usage Monitor for Google Fi™</a>
+  <nav class="nav" aria-label="Primary">
+    <a href="#features" data-i18n="navFeatures">功能</a><a href="#how" data-i18n="navHow">原理</a><a href="#privacy" data-i18n="navPrivacy">隐私</a>
+    <a href="https://github.com/panghuli-studio/googleFi-monitor/tree/main/docs" data-i18n="navDocs">文档</a><a href="https://github.com/panghuli-studio/googleFi-monitor" data-i18n="navSource">源码</a>
+  </nav>
+  <button class="icon-btn" popovertarget="lang-menu" data-i18n-label="langLabel" title="语言 / Language">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+  </button>
+  <div id="lang-menu" popover>
+    <fieldset><legend data-i18n="langLabel">语言</legend>
+      <label><input type="radio" name="lang" value="auto"><span data-i18n="langAuto">跟随浏览器</span></label>
+      <label lang="zh-CN"><input type="radio" name="lang" value="zh">中文</label>
+      <label lang="en"><input type="radio" name="lang" value="en">English</label>
+    </fieldset>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="copy">
+      <h1 data-i18n="h1"></h1>
+      <p class="sub" data-i18n="sub"></p>
+      <div class="lead">
+      <div class="ctas">
+        <a class="btn btn-primary" href="https://github.com/panghuli-studio/googleFi-monitor#build-the-extension">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg><span data-i18n="ctaGithub"></span></a>
+        <button class="btn btn-quiet" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span data-i18n="ctaStore"></span></button>
+      </div>
+      <p class="privacy-line" id="privacy"><span data-i18n="privacyLine"></span><a href="/privacy" data-i18n="privacyMore"></a></p>
+      </div>
+    </div>
+    <div class="scope" aria-hidden="true">
+      <div class="sweep"></div>
+      <svg viewBox="-500 -500 1000 1000">
+        <circle class="ring" r="125"/><circle class="ring" r="250"/><circle class="ring" r="375"/>
+        <circle class="ring warn" r="405"/><circle class="ring limit" r="450"/>
+        <line x1="-470" y1="0" x2="470" y2="0"/><line x1="0" y1="-470" x2="0" y2="470"/>
+        <text class="axis" x="6" y="-454">100%</text><text class="axis" x="6" y="-409">90%</text><text class="axis" x="6" y="-254">50%</text>
+        <!-- radius = share of the SIM's own limit; angle only separates the SIMs -->
+        <circle class="blip hot" cx="225" cy="-390" r="9"/><text class="hot" x="205" y="-398" text-anchor="end" data-i18n="simCar"></text><text class="num" x="205" y="-378" text-anchor="end">5.00 / 5 GB</text>
+        <circle class="blip hot" cx="-280" cy="-307" r="9"/><circle class="pulse" cx="-280" cy="-307" r="9"/><text class="hot" x="-258" y="-312" data-i18n="simIpad"></text><text class="num" x="-258" y="-292">9.12 / 10 GB</text>
+        <circle class="blip" cx="88" cy="152" r="7"/><text x="104" y="150" data-i18n="simWifi"></text><text class="num" x="104" y="170">7.84 / 20 GB</text>
+        <circle class="blip" cx="-113" cy="65" r="7"/><text x="-129" y="63" text-anchor="end" data-i18n="simPixel"></text><text class="num" x="-129" y="83" text-anchor="end">4.36 / 15 GB</text>
+      </svg>
+    </div>
+    <ul class="readout" aria-label="Google Fi · 11/18–12/17">
+      <li class="cap"><span>Google Fi · 11/18–12/17</span><span data-i18n="demo"></span></li>
+      <li><span data-i18n="simCar"></span><span class="n">5.00 / 5</span><span class="s hot" data-i18n="stFull"></span></li>
+      <li><span data-i18n="simIpad"></span><span class="n">9.12 / 10</span><span class="s hot" data-i18n="stWarn"></span></li>
+      <li><span data-i18n="simWifi"></span><span class="n">7.84 / 20</span><span class="s" data-i18n="stOk"></span></li>
+      <li><span data-i18n="simPixel"></span><span class="n">4.36 / 15</span><span class="s" data-i18n="stOk"></span></li>
+    </ul>
+  </section>
+
+  <section class="strip" id="features" aria-label="Style tile">
+    <div class="strip-grid">
+      <div><h2>Palette</h2><div class="swatches">
+        <div class="sw"><i style="background:#11171d"></i><span>Night #11171D</span></div>
+        <div class="sw"><i style="background:#1b232b"></i><span>Panel #1B232B</span></div>
+        <div class="sw"><i style="background:#2f3a46"></i><span>Ring #2F3A46</span></div>
+        <div class="sw"><i style="background:#b91c60"></i><span>Action #B91C60</span></div>
+        <div class="sw"><i style="background:#ff4f97"></i><span>Echo #FF4F97</span></div>
+        <div class="sw"><i style="background:#f8f9fb"></i><span>Day #F8F9FB</span></div>
+      </div></div>
+      <div><h2>Type</h2>
+        <p style="font:650 40px/1.05 var(--font-display);margin:0;letter-spacing:-0.02em">Sora 650</p>
+        <p style="font:400 20px/1.4 var(--font-num);margin:10px 0 0">9.12 / 10 GB · Martian Mono</p>
+        <p style="margin:10px 0 0">正文用系统字体：PingFang SC / 微软雅黑。</p>
+      </div>
+      <div id="how"><h2 data-i18n="stepsTitle"></h2><ol class="steps"><li data-i18n="step1"></li><li data-i18n="step2"></li><li data-i18n="step3"></li></ol></div>
+      <div><h2>Video</h2><div class="video-slot"><img src="../assets/video-poster-zh.webp" alt=""><span>promo-zh.mp4 · 0:40</span></div></div>
+    </div>
+  </section>
+</main>
+<p class="tile-note">B · <span data-i18n="tileNote"></span></p>
+
+<script src="copy.js"></script>
+<script src="tiles.js"></script>
+</body>
+</html>

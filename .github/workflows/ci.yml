@@ -27,9 +27,12 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             web/package-lock.json
+            site/package-lock.json
       - run: npm ci
       - run: npm ci
         working-directory: web
+      - run: npm ci
+        working-directory: site
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
@@ -48,9 +51,12 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             web/package-lock.json
+            site/package-lock.json
       - run: npm ci
       - run: npm ci
         working-directory: web
+      - run: npm ci
+        working-directory: site
       - run: npx playwright install --with-deps chromium firefox webkit
       # The page font stack starts with system-ui, which hosted images resolve to the much wider
       # DejaVu Sans; the 375px layout checks only mean something with a phone's fonts (Android).
@@ -71,6 +77,7 @@ jobs:
       - run: npm run build:extension
       - run: npm run build:extension:production
       - run: node scripts/check-extension-environments.mjs
+      - run: npm run build:site && npm run test:site
       - name: Browser scripts
         run: |
           status=0

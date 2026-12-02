@@ -25,6 +25,8 @@ One process (`node server/src/cli.ts serve`) contains:
 | Configuration | `server/src/store.ts` | Validation, saving and versioning of business configuration |
 | Metrics | `server/src/metrics.ts` | Reads SQLite on every scrape; never accesses Fi |
 
+The public product website is a separate static build in `site/`: its landing page, approved prototype, media, checks and publication script share this repository with the extension. `site/prepare.mjs` reads the store screenshots and the web build's privacy page from this checkout and generates `site/out/`. Cloudflare Worker `googlefi-monitor-policy` serves that output at `googlefi.panghuli.tech`; it has no access to monitoring data. Deployment credentials and infrastructure routing remain managed by the operator outside this repository. See [site/README.md](../site/README.md).
+
 ## Data flow
 
 1. An account's schedule fires (hourly by default on new installs; no collection while the account configuration is incomplete) → take the mutex and the `DATA_DIR/collect.lock` file lock.
