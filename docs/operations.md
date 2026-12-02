@@ -220,3 +220,11 @@ If the list shows multiple main SIMs, a different account binding, or the old de
 - Before upgrading, take a consistent backup, store it outside the data volume and verify it opens. The backup contains the Google sign-in session and the bot token; keep it only in a controlled location, never commit it or print its contents.
 - A bot token can have only one poller at a time, otherwise Telegram returns 409; when upgrading, let the old process exit first and never run two instances at once.
 - If a version changed the database schema, rolling back only the program version without restoring the pre-upgrade backup is not a reliable rollback; keep a copy of the faulty version's database for investigation.
+
+## CI execution
+
+Public pull requests use standard GitHub-hosted runners. The required checks
+remain lint/typecheck/test/build and browser regressions. Image PRs build amd64
+without publishing; main and version tags build both amd64 and arm64 before
+publishing the manifest. Each architecture is built once; CI does not upload
+unused OCI archives. README/Compose startup tests run when their inputs change.

@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - Dockerfile
+      - .dockerignore
+      - docs/store/privacy.md
       - compose.yaml
       - README.md
       - server/**
@@ -14,6 +16,18 @@ on:
       - .github/workflows/selfhost.yml
   push:
     branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - docs/store/privacy.md
+      - compose.yaml
+      - README.md
+      - server/**
+      - web/**
+      - package.json
+      - package-lock.json
+      - scripts/selfhost-smoke.sh
+      - .github/workflows/selfhost.yml
   workflow_dispatch:
 
 concurrency:
