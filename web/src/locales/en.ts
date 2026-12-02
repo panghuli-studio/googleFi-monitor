@@ -11,6 +11,8 @@ const en: Messages = {
     test: "Test",
   },
   tips: {
+    hosted_data_source: { tip: "Server data: {{n}}", desc: "Contacts and alert history share the website's server records." },
+    hosted_data_refresh: { tip: "Sync server data", desc: "Read contacts, connection states and alert history again." },
     notify_on: {
       tip: "Notifications on, click to turn off",
       desc: "Contacts get Telegram messages when usage crosses a level",
@@ -431,11 +433,11 @@ const en: Messages = {
     },
     hosting: {
       q: "What is hosting?",
-      a: "Hosting lets a server you run collect usage on a schedule, so it keeps updating with Chrome closed. Enter the server address in the extension and confirm on the page that opens. The extension then only shows the server's data and stops collecting here; offline it keeps the cache, and turning hosting off resumes local collection. The server keeps your Google sign-in, which can access your whole Google account, so protect the server and its data.",
+      a: "Hosting lets a server you run collect usage on a schedule, so it keeps updating with Chrome closed. Enter the server address in the extension and confirm on the page that opens. The extension reads server usage and alert history, and contacts can be edited in either the extension or the website. It stops collecting here; offline it keeps the cache, and turning hosting off resumes local collection. The server keeps your Google sign-in, which can access your whole Google account, so protect the server and its data.",
     },
     hostone: {
       q: "Why only one collector per account?",
-      a: "Two collectors would send duplicate alerts, disagree on numbers and may disturb each other's sign-in. Until the extension's hosting mode ships, don't let the extension and a server collect the same account.",
+      a: "Two collectors would send duplicate alerts, disagree on numbers and may disturb each other's sign-in. Turning on hosting pauses local collection in the extension and lets the server collect that account.",
     },
     hostpriv: {
       q: "What should I know before using someone else's server?",
@@ -565,6 +567,16 @@ const en: Messages = {
     hours_other: "{{count}} hours ago",
     days_one: "{{count}} day ago",
     days_other: "{{count}} days ago",
+  },
+  hostedData: {
+      "source": "Server data: {{host}}; last synced {{time}}",
+      "refresh": "Sync server data",
+      "offline": "Server unavailable. Showing the last results; editing is paused.",
+      "gone": "This connection was removed. Reconnect from Overview to edit.",
+      "error": "Could not load data. Please try again.",
+      "emptyContacts": "No contacts yet",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteBody": "Remove this contact from the server and stop reminders for their linked SIMs. Both the website and extension will update."
   },
   hosted: {
     syncFailed: "Sync failed",

@@ -135,6 +135,7 @@ const zh = {
     none: "无变化",
   },
   contacts: {
+    badVersion: "配置版本无效，请刷新后重试",
     notFound: "联系人不存在",
     scanFirst: "请先扫描卡片",
     mainContactName: "主卡联系人",

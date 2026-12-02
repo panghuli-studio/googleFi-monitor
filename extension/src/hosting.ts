@@ -1,6 +1,6 @@
 import { Mutex } from "async-mutex";
 import type { DB } from "../../server/src/db.ts";
-import type { HostingStatus, BrowserHostingState, TelegramHandover } from "../../server/src/hosting-protocol.ts";
+import type { HostingStatus, BrowserHostingState, TelegramHandover, HostedCache } from "../../server/src/hosting-protocol.ts";
 import { applyTelegramSettings, parseRelease } from "../../server/src/telegram-handover.ts";
 import { readLocale } from "../../server/src/locale-store.ts";
 import { errorMessage, languageOf, localizedError, render, tr } from "../../server/src/i18n.ts";
@@ -44,6 +44,7 @@ export class BrowserHosting {
     return {
       enabled: this.enabled(),
       paired: connection.configured,
+      clientId: getSetting(this.db, "telegram_relay_client"),
       backendUrl: connection.relayUrl,
       syncedAt: matches ? Number(getSetting(this.db, "browser_hosting_synced_at")) || null : null,
       error: matches ? getSetting(this.db, "browser_hosting_error") : this.enabled() ? tr(this.db, "extension.connectionChanged") : null,
@@ -82,6 +83,25 @@ export class BrowserHosting {
         throw error;
       }
     });
+  }
+
+  async readManagement<T>(kind: "contacts" | "events"): Promise<HostedCache<T>> {
+    const connection = this.connection();
+    const key = `browser_hosting_${kind}`;
+    const saved = JSON.parse(getSetting(this.db, key) ?? "null") as { connection: string; data: T; syncedAt: number } | null;
+    const cache = saved?.connection === connection ? saved : null;
+    try {
+      const data = await this.relay.call<T>(`/relay/hosting/${kind}`);
+      const value = data as { configVersion?: number; contacts?: unknown[]; snapshot?: { version?: number } };
+      if (kind === "events" ? !Array.isArray(data) : !value || !Number.isSafeInteger(value.configVersion) || !Array.isArray(value.contacts) || value.snapshot?.version !== 1) throw localizedError(this.db, "extension.hostingIncompatible");
+      if (connection !== this.connection()) throw localizedError(this.db, "extension.connectionChanged");
+      const syncedAt = now();
+      setSetting(this.db, key, JSON.stringify({ connection, data, syncedAt }));
+      await this.persist();
+      return { data, syncedAt, error: null };
+    } catch (error) {
+      return { data: connection === this.connection() ? cache?.data ?? null : null, syncedAt: connection === this.connection() ? cache?.syncedAt ?? null : null, error: error instanceof TypeError ? tr(this.db, "extension.hostingUnreachable") : error instanceof Error ? render(languageOf(this.db), errorMessage(error)) : tr(this.db, "extension.syncFailed"), ...(error instanceof RelayHttpError ? { status: error.status } : {}) };
+    }
   }
 
   /**

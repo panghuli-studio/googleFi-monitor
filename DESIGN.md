@@ -91,3 +91,18 @@ Approved 2026-12-01 (#180). Mockups: `docs/design/mockups/hosted/ext.html` (exte
 - Storage: the server's `settings` table keeps `locale_preference` (`auto | zh | en`) and `locale_language` (the language a browser resolved, which Telegram messages use; Chinese until a client reports one). The web app and the extension save through `PUT /api/locale`; a hosting extension also sends it to its server with `PUT /relay/locale` and retries after the next sync if the server was unreachable. Each browser caches the preference in `localStorage` (`googlefi-locale`) so pages open in the right language before the API answers; the saved value wins when they differ.
 - Copy lives in `web/src/locales/{zh,en}.ts` (i18next + react-i18next); the `Messages` type makes a missing or extra English key a type error.
 - All interface copy of the web app, the options page and the popup lives in the catalogs, including icon tips and the FAQ. Dates and times use the language's format (`zh-CN` / `en-US`) but keep their fixed time zones (Beijing time for collection times, Fi's Pacific time for billing days). Server-rendered text (events, Telegram messages, API errors) follows the saved language on the server side.
+
+
+### Hosted contacts and alert history (approved 2026-12-02)
+
+Design source: `docs/design/mockups/extension/hosted-contacts-events.html`.
+
+- While hosted, Contacts shows the server's contacts and chat bindings. Add, edit, invite, test and delete act on the server; the extension and website read the same authoritative records. Confirm deletion, preserve the main-contact deletion restriction and verified-username rules. Existing local-mode data stays separate.
+- Alert history shows server events, including occurrence time and delivery state, with the same layout as the website. It never substitutes local history for a failed hosted read.
+- Reuse `ContactsTab` / `EventsTab`, shadcn Table, Dialog, AlertDialog, Button, Field, Input, Tooltip, Skeleton and Sonner. No new component system or visual style.
+- Both pages identify the server and offer refresh. Fetch when opened, refresh periodically while visible and after successful writes; preserve current rows during refresh. Refresh contact bindings while an invitation is pending. A successful write uses the returned server result; never declare success after updating only a browser cache.
+- First load: skeleton; successful empty response: empty state; no-cache read failure: retry state. Offline with cache: keep rows, mark them stale and disable mutations; a revoked pairing prompts reconnect. Retry uses the paired server and never falls back to local writes.
+- Validation and save errors stay inside the open dialog and preserve the draft. Reject conflicting edits instead of silently overwriting a newer record; let the user refresh and reapply their draft. No background replay of failed mutations.
+- Only these two hosted pages gain contact management / history. Hosted account and SIM collection controls retain their existing behavior.
+
+The prior view-only rule is superseded for these two pages, approved by the owner on 2026-12-02 when requesting implementation and deployment. Server deployment remains separately authorized.

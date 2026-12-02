@@ -18,38 +18,40 @@ const clean = (v: string) => v.replace(/[@\s]/g, "").toLowerCase()
 export const tgValid = (v: string) => v === "" || (TG_VALID.test(v) && !/^\d+$/.test(v))
 
 /** Edit a contact's nickname and Telegram username; a username Telegram verified is shown read-only. */
-export function ContactEditDialog({ contact, onClose, onSaved }: { contact: ContactView | null; onClose: () => void; onSaved: () => void }) {
+export function ContactEditDialog({ contact, onClose, onSaved, baseVersion, readOnly = false }: { baseVersion?: number; readOnly?: boolean; contact: ContactView | null; onClose: () => void; onSaved: () => void }) {
   return (
     <Dialog open={!!contact} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>{contact && <EditForm key={contact.key} contact={contact} onClose={onClose} onSaved={onSaved} />}</DialogContent>
+      <DialogContent>{contact && <EditForm baseVersion={baseVersion} readOnly={readOnly} key={contact.key} contact={contact} onClose={onClose} onSaved={onSaved} />}</DialogContent>
     </Dialog>
   )
 }
 
-function EditForm({ contact, onClose, onSaved }: { contact: ContactView; onClose: () => void; onSaved: () => void }) {
+function EditForm({ contact, onClose, onSaved, baseVersion, readOnly }: { baseVersion?: number; readOnly: boolean; contact: ContactView; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation()
   const verified = contact.telegramSource === "verified"
   const initialTg = contact.telegramUsername ?? ""
   const [name, setName] = useState(contact.name)
   const [tg, setTg] = useState(initialTg)
   const [touched, setTouched] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const bad = !verified && !tgValid(tg)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setTouched(true)
-    if (bad || !name.trim()) return
+    if (readOnly || busy || bad || !name.trim()) return
     setBusy(true)
+    setError(null)
     try {
-      const body: { name: string; telegramUsername?: string } = { name: name.trim() }
+      const body: { name: string; telegramUsername?: string; baseVersion?: number } = { name: name.trim(), ...(baseVersion === undefined ? {} : { baseVersion }) }
       if (!verified && tg !== initialTg) body.telegramUsername = tg
       await api(`/api/contacts/${contact.key}`, { method: "PUT", body })
       toast.success(t("common.saved"))
       onSaved()
       onClose()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err))
+      setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(false)
     }
@@ -85,9 +87,10 @@ function EditForm({ contact, onClose, onSaved }: { contact: ContactView; onClose
         {touched && bad && <FieldError id="contact-tg-error">{t("contacts.tgHint")}</FieldError>
 }
       </Field>
+      {error && <FieldError>{error}</FieldError>}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
-        <Button type="submit" disabled={busy || !name.trim()}>{t("common.save")}</Button>
+        <Button type="submit" disabled={readOnly || busy || !name.trim()}>{t("common.save")}</Button>
       </DialogFooter>
     </form>
   )

@@ -22,6 +22,8 @@ export const FAQ_ENTRIES = [
 export type FaqId = (typeof FAQ_ENTRIES)[number]["id"]
 
 export const TIP_ITEMS = {
+  hosted_data_source: { icon: "server" },
+  hosted_data_refresh: { icon: "refresh" },
   notify_on: { icon: "send" },
   notify_off: { icon: "send" },
   th_smartphone: { icon: "smartphone" },

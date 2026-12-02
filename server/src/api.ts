@@ -2,8 +2,8 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { Auth } from "./auth.ts";
 import { mountDevicePairing } from "./device-pair.ts";
-import { createApi, type ApiService, type Metrics, type LoginController } from "./api-core.ts";
-import { hostingEnabled, setHostingEnabled } from "./hosting.ts";
+import { buildState, createApi, type ApiService, type Metrics, type LoginController } from "./api-core.ts";
+import { hostingEnabled, hostingStatus, setHostingEnabled } from "./hosting.ts";
 import { tr } from "./i18n.ts";
 import { createRelayApi, issueRelayPairing, type RelayOptions } from "./relay.ts";
 export { buildState, type CardStatus, type LoginController } from "./api-core.ts";
@@ -36,6 +36,11 @@ export function createApp(svc: ApiService, login: LoginController, metrics: Metr
   });
   if (opts.auth) mountDevicePairing(app, svc.db, opts.auth, () => svc.bot.syncCommands());
   app.route("/relay", createRelayApi(svc.db, {
+    hostingContacts: () => {
+      const state = buildState(svc);
+      return { snapshot: hostingStatus(svc.db), configVersion: state.configVersion, contacts: state.contacts, telegram: { enabled: state.telegram.enabled, notify: state.telegram.notify, configured: state.telegram.configured, botUsername: state.telegram.botUsername, error: state.telegram.error } };
+    },
+    hostingHandler: async (path, init) => app.request(path, init),
     onClientRevoked: () => svc.bot.syncCommands(),
     onTelegramAdopted: () => { svc.tokenChanged(); void svc.bot.syncCommands(); },
     releaseBot: async () => (await svc.bot.release?.()) ?? 0,

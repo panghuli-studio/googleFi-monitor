@@ -3,6 +3,8 @@ import { buildState } from "../../server/src/api-core.ts";
 import { errorMessage, languageOf, render, tr } from "../../server/src/i18n.ts";
 import { parseLocale } from "../../server/src/locale.ts";
 import { writeLocale } from "../../server/src/locale-store.ts";
+import type { HostedContactsData, HostedEvent } from "../../server/src/hosting-protocol.ts";
+import { RelayHttpError } from "./telegram-relay.ts";
 import type { BrowserMonitor } from "./service.ts";
 
 export function createHostingApi(svc: BrowserMonitor) {
@@ -25,6 +27,29 @@ export function createHostingApi(svc: BrowserMonitor) {
     writeLocale(svc.db, locale);
     await svc.hosting.pushLocale();
     return c.json(locale);
+  });
+  app.get("/api/browser/hosting/contacts", async (c) => {
+    if (!svc.hosting.enabled()) return c.json({ error: tr(svc.db, "extension.hostingReadOnly") }, 409);
+    return c.json(await svc.hosting.readManagement<HostedContactsData>("contacts"));
+  });
+  app.get("/api/browser/hosting/events", async (c) => {
+    if (!svc.hosting.enabled()) return c.json({ error: tr(svc.db, "extension.hostingReadOnly") }, 409);
+    return c.json(await svc.hosting.readManagement<HostedEvent[]>("events"));
+  });
+  app.use("/api/*", async (c, next) => {
+    const managed = /^\/api\/contacts(?:\/[A-Za-z0-9_-]{1,100}(?:\/invite)?)?$/.test(c.req.path) || c.req.path === "/api/telegram/test";
+    if (!svc.hosting.enabled() || !managed || !["POST", "PUT", "DELETE"].includes(c.req.method)) return next();
+    try {
+      const body = await c.req.json().catch(() => undefined);
+      const result = await svc.exclusive(async () => {
+        if (!svc.hosting.enabled()) throw new Error(tr(svc.db, "extension.hostingReadOnly"));
+        return svc.connection.call(`/relay/hosting${c.req.path.slice(4)}`, { method: c.req.method, body });
+      });
+      return c.json(result);
+    } catch (error) {
+      const status = error instanceof RelayHttpError && [400, 401, 403, 404, 409, 502].includes(error.status) ? error.status as 400 | 401 | 403 | 404 | 409 | 502 : 503;
+      return c.json({ error: error instanceof TypeError ? tr(svc.db, "extension.hostingUnreachable") : error instanceof Error ? render(languageOf(svc.db), errorMessage(error)) : tr(svc.db, "extension.syncFailed") }, status);
+    }
   });
   app.use("/api/*", async (c, next) => {
     if (!svc.hosting.enabled()) return next();

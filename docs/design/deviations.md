@@ -96,3 +96,12 @@ Since 2026-11-27 the `TIPS` in the mockup's `i18n.js` (including the supplementa
 | Self-hosted server sign-in, field error | Label color unchanged | Label turns red along with the input | Default error style of shadcn `Field` | Decided by the lead agent during implementation, pending user confirmation |
 | Self-hosted server sign-in, checking | One line 「正在检查登录状态…」 (Checking sign-in status…) | Skeleton, with text only for screen readers | Keeps the existing sign-in card loading style | Decided by the lead agent during implementation, pending user confirmation |
 | Self-hosted server header | Bordered appearance and sign-out icon buttons | Borderless icon buttons, keeping the existing header | The existing header already has an appearance button style; no second set | Decided by the lead agent during implementation, pending user confirmation |
+
+
+## Hosted contact management and server history (2026-12-02)
+
+The owner approved `mockups/extension/hosted-contacts-events.html` when requesting deployment. The implementation reuses the shared contact table and event list. At 375px the contact table uses fixed columns (28% / 44% / 28%) and truncates long names/usernames to keep both action buttons visible; desktop retains automatic column widths. This adapts the existing shared table to the approved narrow layout without introducing a second table implementation.
+
+The new hosted-page matrix passed 24 screenshots and accessibility checks: Chromium, Firefox and WebKit; contacts/history; 375/1280px; light/dark. All images were visually reviewed; table containers and action buttons are also checked for clipping. Chromium runs a real isolated extension; Firefox and WebKit use a simulated extension message bridge against the same server handlers. Production data is not used in screenshots.
+
+`npm run test:design` still reports exactly 12 differences on the existing running Overview table: each of the first three headers has horizontal padding 0px rather than 12px, font size 15px rather than 13px, and weight 700 rather than 500. The unchanged handover-fix worktree (commits included in main `a946a7e`, without this feature) produced the same 12 differences. These pre-existing Overview differences are recorded here and are outside the hosted contacts/history change. The comparison script and UI lint baseline were not relaxed.
