@@ -9,6 +9,7 @@ import type { DB } from "./db.ts";
 import { closeIncident, openIncident, reevaluateAll } from "./events.ts";
 import { fetchAccountPage, type StorageState } from "./fetcher.ts";
 import { BotRunner } from "./bot.ts";
+import { handleBotDisconnect } from "./bot-disconnect.ts";
 import { flushRelayMessages } from "./relay.ts";
 import { queuePaymentReminders } from "./payment-reminder.ts";
 import { LoginSession } from "./login.ts";
@@ -83,8 +84,8 @@ export class Service {
     this.dataDir = opts.dataDir;
     this.fetcher = opts.fetcher ?? fetchAccountPage;
     this.sender = opts.sender ?? telegramSender;
-    this.bot = new BotRunner(this.db, undefined, usageChartPng);
     this.cardActions = opts.cardActions ?? createServerFiClient(() => this.loginStorageState());
+    this.bot = new BotRunner(this.db, undefined, usageChartPng, this.cardActions.available ? (chat, text) => handleBotDisconnect(this, chat, text) : undefined);
     setSetting(this.db, "telegram_enabled", opts.telegram === false ? "0" : "1");
   }
 
