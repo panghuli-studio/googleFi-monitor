@@ -17,7 +17,7 @@ import { ACCOUNT, bindChats, configuredDb, DATA_A, DATA_B, DATA_C, GiB, MAIN, up
 // Cycle 2026-11-12 – 2026-12-11 in Pacific time: it ends at 2026-12-12 00:00 PST (UTC-8).
 const START = 1794470400;
 const END = START + 30 * 86400;
-const DUE = END - 4 * 86400; // 2026-12-08 00:00 PST, three days before the last day (12/11)
+const DUE = END - 3 * 86400; // 2026-12-09 00:00 PST, three days before the next cycle (12/12)
 const NOW = DUE + 3600;
 
 beforeEach(() => mock.timers.enable({ apis: ["Date"], now: NOW * 1000 }));
@@ -38,14 +38,14 @@ function capture() {
 
 const reminders = (db: DB) => db.prepare("SELECT o.contact_key, o.status, e.card_id FROM outbox o JOIN events e ON e.id = o.event_id WHERE e.kind = 'payment_reminder' ORDER BY o.id").all() as { contact_key: string; status: string; card_id: string }[];
 
-test("due from the Pacific day three days before the cycle's last day until the cycle ends", () => {
+test("due from the Pacific day three days before the next cycle starts until the current cycle ends", () => {
   assert.equal(reminderDue(END, DUE - 1), false);
   assert.equal(reminderDue(END, DUE), true);
   assert.equal(reminderDue(END, END - 1), true);
   assert.equal(reminderDue(END, END), false);
-  // 2027-02-14 – 2027-03-13 PT spans the start of daylight saving (2027-03-14 00:00 PDT is UTC-7).
-  const springEnd = Date.UTC(2027, 2, 14, 7) / 1000;
-  const springDue = Date.UTC(2027, 2, 10, 8) / 1000; // 2027-03-10 00:00 PST
+  // The next cycle starts after the spring transition; its reminder is still at PST midnight.
+  const springEnd = Date.UTC(2027, 2, 15, 7) / 1000;
+  const springDue = Date.UTC(2027, 2, 12, 8) / 1000; // 2027-03-12 00:00 PST
   assert.equal(reminderDue(springEnd, springDue - 1), false);
   assert.equal(reminderDue(springEnd, springDue), true);
 });
@@ -53,23 +53,22 @@ test("due from the Pacific day three days before the cycle's last day until the 
 test("/remind subscribes and unsubscribes a data-only contact; no argument reports the state", () => {
   const db = configuredDb();
   assert.match(handleMessage(db, "1002", "/remind"), /^付款提醒未订阅/);
-  assert.match(handleMessage(db, "1002", "/remind on"), /^已订阅付款提醒：每个账期结束前 3 天/);
+  assert.match(handleMessage(db, "1002", "/remind on"), /^已订阅付款提醒：下个账期开始前 3 天/);
   assert.match(handleMessage(db, "1002", "/remind"), /^付款提醒已订阅/);
   assert.match(handleMessage(db, "1002", "/remind OFF"), /^已取消付款提醒/);
   assert.match(handleMessage(db, "1002", "/remind maybe"), /^用法：/);
   assert.match(handleMessage(db, "1002", "/remind"), /^付款提醒未订阅/);
 });
 
-test("the main SIM holder, contacts without a data-only SIM and unknown chats cannot subscribe", () => {
+test("contacts without a SIM and unknown chats cannot subscribe", () => {
   const db = configuredDb((cfg) => cfg.contacts.push({ key: "c3", name: "联系人 3", chatId: null }));
   bindChats(db, [{ key: "c3", chatId: "1004" }]);
-  assert.equal(handleMessage(db, "1001", "/remind on"), "主卡持有人不收付款提醒。");
-  assert.equal(handleMessage(db, "1004", "/remind on"), "你没有关联的副卡，不能订阅付款提醒。");
+  assert.equal(handleMessage(db, "1004", "/remind on"), "你没有关联的卡，不能订阅付款提醒。");
   assert.equal(handleMessage(db, "999", "/remind on"), "请使用邀请链接接通本机器人。");
   assert.deepEqual(db.prepare("SELECT key FROM contacts WHERE payment_reminder = 1").all(), []);
 });
 
-test("only subscribed contacts get one reminder per SIM and cycle, never the main SIM holder", async () => {
+test("subscribed main and data-only contacts get one reminder per SIM and cycle", async () => {
   const db = configuredDb();
   for (const card of ["main", "data_a", "data_b", "data_c"]) sample(db, card);
   queuePaymentReminders(db);
@@ -78,10 +77,10 @@ test("only subscribed contacts get one reminder per SIM and cycle, never the mai
   db.prepare("UPDATE contacts SET payment_reminder = 1 WHERE key = 'admin'").run();
   queuePaymentReminders(db);
   queuePaymentReminders(db, NOW + 600);
-  assert.deepEqual(reminders(db), [{ contact_key: "c1", status: "pending", card_id: "data_a" }]);
+  assert.deepEqual(reminders(db), [{ contact_key: "admin", status: "pending", card_id: "main" }, { contact_key: "c1", status: "pending", card_id: "data_a" }]);
   const { sent, sender } = capture();
   await flushOutbox(db, sender, NOW + 1);
-  assert.deepEqual(sent, [{ chat: "1002", text: "【付款提醒】副卡 A 的账期 12/11 结束，本期已用 0.50 GB。\n请在账期结束前支付下一期费用。" }]);
+  assert.deepEqual(sent, [{ chat: "1001", text: "【付款提醒】主卡 的账期 12/11 结束，本期已用 0.50 GB。\n请在账期结束前支付下一期费用。" }, { chat: "1002", text: "【付款提醒】副卡 A 的账期 12/11 结束，本期已用 0.50 GB。\n请在账期结束前支付下一期费用。" }]);
 });
 
 test("nothing is queued before the window or once the cycle has ended", () => {
@@ -179,12 +178,12 @@ test("config saves keep the subscription and a different chat redeeming the invi
   assert.match(handleMessage(db, "2002", "/remind"), /^付款提醒未订阅/);
 });
 
-test("menus and help offer /remind to data-only contacts only; relay chats are told it is unavailable", () => {
+test("menus and help offer /remind to both main and data-only contacts; relay-only chats remain unsupported", () => {
   const db = configuredDb();
   assert.deepEqual(commandsFor("contact").map((c) => c.command), ["usage", "daily", "remind", "help"]);
-  assert.deepEqual(commandsFor("main").map((c) => c.command), ["usage", "daily", "disconnect", "help"]);
-  assert.match(handleMessage(db, "1002", "/help"), /\/remind on\|off 订阅或取消付款提醒（账期结束前 3 天）/);
-  assert.doesNotMatch(handleMessage(db, "1001", "/help"), /\/remind/);
+  assert.deepEqual(commandsFor("main").map((c) => c.command), ["usage", "daily", "disconnect", "remind", "help"]);
+  assert.match(handleMessage(db, "1002", "/help"), /\/remind on\|off 订阅或取消付款提醒（下期开始前 3 天）/);
+  assert.match(handleMessage(db, "1001", "/help"), /\/remind/);
   db.prepare("INSERT INTO relay_clients (id, token_hash, name) VALUES ('p', 'h', '电脑')").run();
   db.prepare("INSERT INTO relay_contacts (client_id, contact_key, name, is_main, scope_key, usage_text, chat_id, connected_at) VALUES ('p', 'k', '朋友', 0, '', '插件副卡：0.04 / 10 GB', '2001', 1), ('p', 'k2', '联系人 1', 0, '', '插件副卡：0.04 / 10 GB', '1002', 1)").run();
   assert.equal(handleIncomingMessage(db, "2001", "/remind on"), "插件来源暂不支持付款提醒。");
@@ -230,4 +229,38 @@ test("the standalone extension subscribes through its own bot and sends the remi
   assert.equal(texts.length, 2);
   assert.match(String(texts[0][1]), /^已订阅付款提醒/);
   assert.deepEqual(texts[1], ["1002", "【付款提醒】副卡 A 的账期 12/11 结束，本期已用 0.50 GB。\n请在账期结束前支付下一期费用。"]);
+});
+
+test("a cycle starting on the 25th is first reminded on the 22nd, including DST boundaries", () => {
+  const end = Date.parse("2026-12-25T00:00:00-08:00") / 1000;
+  const due = Date.parse("2026-12-22T00:00:00-08:00") / 1000;
+  assert.equal(reminderDue(end, due - 1), false);
+  assert.equal(reminderDue(end, due), true);
+  const fallEnd = Date.parse("2027-11-08T00:00:00-08:00") / 1000;
+  const fallDue = Date.parse("2027-11-05T00:00:00-07:00") / 1000;
+  assert.equal(reminderDue(fallEnd, fallDue - 1), false);
+  assert.equal(reminderDue(fallEnd, fallDue), true);
+});
+
+test("the main contact can view, enable and disable only their own reminder preference", () => {
+  const db = configuredDb();
+  assert.match(handleMessage(db, "1001", "/remind"), /^付款提醒未订阅/);
+  assert.match(handleMessage(db, "1001", "/remind on"), /^已订阅付款提醒/);
+  assert.match(handleMessage(db, "1001", "/remind"), /^付款提醒已订阅/);
+  assert.deepEqual(db.prepare("SELECT key FROM contacts WHERE payment_reminder = 1").all(), [{ key: "admin" }]);
+  assert.match(handleMessage(db, "1001", "/remind off"), /^已取消付款提醒/);
+  assert.deepEqual(db.prepare("SELECT key FROM contacts WHERE payment_reminder = 1").all(), []);
+});
+
+test("the main contact opting out cancels their queued reminder before delivery", async () => {
+  const db = configuredDb();
+  sample(db, "main");
+  handleMessage(db, "1001", "/remind on");
+  queuePaymentReminders(db);
+  assert.equal(reminders(db).length, 1);
+  handleMessage(db, "1001", "/remind off");
+  const { sent, sender } = capture();
+  await flushOutbox(db, sender, NOW + 1);
+  assert.deepEqual(sent, []);
+  assert.equal(reminders(db)[0].status, "cancelled");
 });
