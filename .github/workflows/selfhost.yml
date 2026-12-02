@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - Dockerfile
+      - .dockerignore
+      - docs/store/privacy.md
       - compose.yaml
       - README.md
       - server/**
@@ -16,6 +18,8 @@ on:
     branches: [main]
     paths:
       - Dockerfile
+      - .dockerignore
+      - docs/store/privacy.md
       - compose.yaml
       - README.md
       - server/**
