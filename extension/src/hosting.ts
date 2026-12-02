@@ -58,6 +58,17 @@ export class BrowserHosting {
         const data = await this.relay.call<HostingStatus>("/relay/hosting");
         if (data.version !== 1 || data.enabled !== true || !Array.isArray(data.accounts) || !Array.isArray(data.cards) || !Number.isFinite(data.now) || !Number.isFinite(data.intervalHours) || !Number.isFinite(data.timeoutMinutes) || data.cards.some((c) => !Number.isInteger(c.accountIndex)) || data.accounts.some((a) => !Array.isArray(a.daily))) throw localizedError(this.db, "extension.hostingIncompatible");
         if (connection !== this.connection()) throw localizedError(this.db, "extension.connectionChanged");
+        if (this.enabled() && getSetting(this.db, HANDED_OVER) !== getSetting(this.db, "telegram_relay_client") && getSetting(this.db, "telegram_handover_connection") !== connection) {
+          const handover = telegramHandover(this.db);
+          if (handover) {
+            await this.relay.pauseForHosting();
+            // Telegram allows one getUpdates consumer per token: stop locally before the server starts.
+            await this.stopLocalTelegram();
+            const { held } = await this.relay.call<{ held: boolean }>("/relay/client/telegram", { method: "PUT", body: handover });
+            setSetting(this.db, HANDED_OVER, held ? getSetting(this.db, "telegram_relay_client") : null);
+            setSetting(this.db, "telegram_handover_connection", connection);
+          }
+        }
         setSetting(this.db, "browser_hosting_connection", connection);
         setSetting(this.db, "browser_hosting_snapshot", JSON.stringify(data));
         setSetting(this.db, "browser_hosting_synced_at", String(now()));
@@ -117,17 +128,11 @@ export class BrowserHosting {
     const previous = this.enabled();
     if (!on && previous) await this.takeBotBack();
     setSetting(this.db, "browser_hosting_enabled", on ? "1" : null);
+    if (!on) setSetting(this.db, "telegram_handover_connection", null);
     if (on) {
       try {
         await this.sync();
-        await this.relay.pauseForHosting();
-        const handover = telegramHandover(this.db);
-        if (handover) {
-          // Telegram allows one getUpdates consumer per token: the local poll ends before the server starts its own.
-          await this.stopLocalTelegram();
-          const { held } = await this.relay.call<{ held: boolean }>("/relay/client/telegram", { method: "PUT", body: handover });
-          setSetting(this.db, HANDED_OVER, held ? getSetting(this.db, "telegram_relay_client") : null);
-        }
+        if (!telegramHandover(this.db)) await this.relay.pauseForHosting();
         await this.pushLocale();
       } catch (error) {
         setSetting(this.db, "browser_hosting_enabled", previous ? "1" : null);
