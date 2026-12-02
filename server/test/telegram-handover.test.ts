@@ -92,11 +92,12 @@ async function setup(t: TestContext, prepare: (server: DB) => void = () => {}, {
     }),
   });
   const requests: { path: string; method: string; body: string }[] = [];
-  const network = { releaseFails: false };
+  const network = { releaseFails: false, handoverFails: false };
   const fetchMock = mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const url = new URL(String(input));
     assert.equal(url.origin, "https://hub.example", "the extension talks only to its paired server");
     requests.push({ path: url.pathname, method: init?.method ?? "GET", body: String(init?.body ?? "") });
+    if (network.handoverFails && url.pathname === "/relay/client/telegram" && init?.method === "PUT") throw new TypeError("fetch failed");
     if (network.releaseFails && init?.method === "DELETE") throw new TypeError("fetch failed");
     return app.request(url.pathname + url.search, { ...init, headers: { ...(init?.headers as Record<string, string>), host: "hub.example" } });
   });
@@ -156,6 +157,68 @@ test("turning hosting on moves the bot, chat bindings and SIM settings to the se
   assert.equal(handover.length, 1);
   assert.ok(s.requests.findIndex((r) => r.path === "/relay/client/hosting") < s.requests.findIndex((r) => r.path === "/relay/client/telegram"));
   for (const line of s.logs) assert.doesNotMatch(line, /ABCDEFGHIJKLMNOPQRSTUVWX/);
+});
+
+test("maintenance hands over a bot when hosting was enabled before handover support", async (t) => {
+  const s = await setup(t);
+  setSetting(s.db, "browser_hosting_enabled", "1");
+  s.server.prepare("UPDATE relay_clients SET hosting = 1 WHERE id = ?").run(s.client.clientId);
+  await s.ext.maintain();
+  assert.ok(getSetting(s.server, "telegram_token"), "the already-hosted extension must deliver its bot");
+  assert.deepEqual(contacts(s.server), contacts(s.db));
+  assert.deepEqual(cardSettings(s.server), cardSettings(s.db));
+  assert.equal(getSetting(s.db, "telegram_handed_over_to"), s.client.clientId);
+  const count = s.requests.filter((r) => r.path === "/relay/client/telegram").length;
+  await s.ext.maintain();
+  assert.equal(s.requests.filter((r) => r.path === "/relay/client/telegram").length, count, "successful handover is not repeated on every maintenance tick");
+});
+
+test("a failed upgrade handover stays visible and is delivered on the next maintenance", async (t) => {
+  const s = await setup(t);
+  setSetting(s.db, "browser_hosting_enabled", "1");
+  s.network.handoverFails = true;
+  await s.ext.maintain();
+  assert.equal(getSetting(s.server, "telegram_token"), null);
+  assert.equal(getSetting(s.db, "telegram_handed_over_to"), null);
+  assert.ok(s.ext.hosting.state().error);
+  s.network.handoverFails = false;
+  await s.ext.maintain();
+  assert.ok(getSetting(s.server, "telegram_token"));
+  assert.equal(s.ext.hosting.state().error, null);
+  assert.deepEqual(contacts(s.server), contacts(s.db));
+});
+
+test("maintenance does not repeatedly submit a bot already configured on the server", async (t) => {
+  const s = await setup(t, (server) => setSetting(server, "telegram_token", token));
+  assert.equal((await s.hosting(true)).status, 200);
+  const count = s.requests.filter((r) => r.path === "/relay/client/telegram").length;
+  await s.ext.maintain();
+  assert.equal(s.requests.filter((r) => r.path === "/relay/client/telegram").length, count);
+});
+
+test("turning hosting off waits for an upgrade handover before taking the bot back", async (t) => {
+  const s = await setup(t);
+  setSetting(s.db, "browser_hosting_enabled", "1");
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const call = s.ext.connection.call.bind(s.ext.connection);
+  mock.method(s.ext.connection, "call", async (...[path, init]: Parameters<typeof s.ext.connection.call>) => {
+    if (path === "/relay/client/telegram" && init?.method === "PUT") {
+      entered.resolve();
+      await resume.promise;
+    }
+    return call(path, init);
+  });
+  const maintenance = s.ext.maintain();
+  await entered.promise;
+  const disabled = s.hosting(false);
+  await sleep(20);
+  resume.resolve();
+  await maintenance;
+  assert.equal((await disabled).status, 200);
+  assert.equal(s.ext.hosting.enabled(), false);
+  assert.equal(Boolean(getSetting(s.server, "telegram_token")), false, "the server must not start polling after local mode resumes");
+  assert.equal(getSetting(s.db, "telegram_handed_over_to"), null);
 });
 
 test("repeating the handover for the same bot is idempotent", async (t) => {

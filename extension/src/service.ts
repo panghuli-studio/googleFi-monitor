@@ -341,7 +341,7 @@ export class BrowserMonitor implements ApiService {
 
   async maintain() {
     if (this.hosting.enabled()) {
-      try { await this.hosting.sync(); } catch { /* The saved error and snapshot remain available offline. */ }
+      try { await this.exclusive(() => this.hosting.sync()); } catch { /* The saved error and snapshot remain available offline. */ }
       await this.schedule();
       return;
     }
