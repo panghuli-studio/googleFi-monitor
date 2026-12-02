@@ -26,6 +26,7 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 
 - Usage for the current cycle, cycle dates and daily trend for each SIM
 - A data limit and warning threshold per SIM, with Telegram alerts to the assigned contact
+- Daily Telegram replies show each billing period once and hide daily rows rounded to 0.00 GB, while preserving each SIM's cycle total
 - An alert log for thresholds, limits, sign-in problems and new cycles
 - Local mode reads your Google Fi account page in the Chrome you are signed in to; data stays on your computer
 - Optionally connect a server you run yourself to keep monitoring while Chrome is closed
@@ -46,6 +47,7 @@ Detailed Description:
 
 - 逐卡查看本账期用量、账期起止和每日趋势
 - 为每张卡设置限额和提醒阈值，到达时通过 Telegram 通知对应联系人
+- Telegram 每日用量回复中，同一账期只显示一次，隐藏显示为 0.00 GB 的日期，保留逐卡账期合计
 - 提醒记录：阈值、限额、登录失效和新账期
 - 本机模式：在 Chrome 中读取你已登录的 Google Fi 账户页，数据留在本机
 - 可选连接你自己部署的服务器，Chrome 关着也持续监控

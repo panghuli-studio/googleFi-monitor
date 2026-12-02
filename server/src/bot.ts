@@ -59,26 +59,39 @@ export function usageText(db: DB, cardIds: Set<string> | null): string {
   return [...[...cycles.values()].flat(), ...unread, ...collectedLine(db, cards)].join("\n");
 }
 
-/** One block per card from its latest sample: a line per day up to the day it was read, then the cycle total against the limit. */
 export function dailyText(db: DB, cardIds: Set<string> | null): string {
   const cards = visibleCards(db, cardIds);
   const language = languageOf(db);
   if (!cards.length) return render(language, msg("bot.noCards"));
   const t = now();
-  const blocks = cards.map((card) => {
+  const periods = new Map<string, { heading: string; blocks: string[] }>();
+  const unread: string[] = [];
+  for (const card of cards) {
     const s = latestSample(db, card.id);
-    if (!s) return render(language, msg("bot.noSample", { card: card.displayName }));
+    if (!s) {
+      unread.push(render(language, msg("bot.noSample", { card: card.displayName })));
+      continue;
+    }
     const starts = JSON.parse(s.day_starts) as number[];
     const values = JSON.parse(s.device_daily) as number[];
     // Some page layouts pad the cycle with future zero days; they are not readings yet.
-    const days = starts.flatMap((start, i) => (start <= s.collected_at ? [render(language, msg("bot.dailyDay", { day: { fiDate: start }, used: formatGb(values[i] ?? 0) }))] : []));
-    return [
-      render(language, msg("bot.dailyHead", { card: card.displayName, old: s.cycle_end <= t ? msg("bot.previousCycle") : "", start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } })),
+    const days = starts.flatMap((start, i) => {
+      const used = formatGb(values[i] ?? 0);
+      return start <= s.collected_at && used !== "0.00" ? [render(language, msg("bot.dailyDay", { day: { fiDate: start }, used }))] : [];
+    });
+    const key = `${s.cycle_start}:${s.cycle_end}`;
+    const period = periods.get(key) ?? {
+      heading: render(language, msg(s.cycle_end <= t ? "chart.previousPeriod" : "bot.dailyPeriod", { start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } })),
+      blocks: [],
+    };
+    period.blocks.push([
+      render(language, msg("bot.dailyHead", { card: card.displayName })),
       ...days,
       render(language, msg("bot.dailyTotal", { used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0) })),
-    ].join("\n");
-  });
-  return [...blocks, ...collectedLine(db, cards)].join("\n\n");
+    ].join("\n"));
+    periods.set(key, period);
+  }
+  return [...[...periods.values()].map(({ heading, blocks }) => [heading, ...blocks].join("\n\n")), ...unread, ...collectedLine(db, cards)].join("\n\n");
 }
 
 /** Telegram rejects messages over 4096 characters; parts break at line ends so a day's line is never cut in two. */

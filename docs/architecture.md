@@ -168,7 +168,7 @@ Bot replies are user-facing and still in Chinese; they are quoted with English g
 |---|---|---|---|
 | `/start <token>` | Connects through the invite link | Same | Same |
 | `/usage` | All SIMs: usage / limit, percentage, billing period (from the latest sample) | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
-| `/daily` | All SIMs: one line per day of the latest sample's cycle up to the day it was read, zero days included (from `day_starts` / `device_daily`), then the total against the limit | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
+| `/daily` | All SIMs grouped by the latest sample's billing cycle, with one period heading per group; daily rows through collection time omit values rounded to `0.00 GB`; each SIM keeps its full cycle total against the limit, including zero totals | Only their own linked SIMs | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/disconnect <card>` | Always replies 「下线功能尚未上线」 (Disconnect is not available yet) | Replies with no permission | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/remind [on\|off]` | Replies that the main SIM holder gets no payment reminders | Turns payment reminders on or off for their data-only SIMs; no argument shows the state (off by default) | Replies 「请使用邀请链接」 (Please use the invite link) |
 | `/help` and other messages | Lists available commands | Lists available commands | Replies 「请使用邀请链接」 (Please use the invite link) |
