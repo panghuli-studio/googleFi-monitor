@@ -7,8 +7,8 @@ const words = {
 const w = words[language];
 document.documentElement.lang = language === "en" ? "en" : "zh-CN";
 document.documentElement.dataset.theme = query.get("theme") === "light" ? "light" : "dark";
-const state = query.get("state") || "website";
 const keys = ["website", "extension", "wrong", "expired", "error", "loading"];
+const state = keys.find(key => key === query.get("state")) ?? "website";
 let busy = state === "loading";
 const main = document.getElementById("main");
 const overview = `../extension/options.html?set=host:web,setup:done,theme:${document.documentElement.dataset.theme},lang:${language}#/usage`;

@@ -1,6 +1,6 @@
 /* global fetch, console, document, innerWidth, localStorage */
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
@@ -29,10 +29,20 @@ const start = async () => {
 };
 const poll = async (pair) => (await fetch(`${origin}/relay/pair/${pair.id}`, { headers: { authorization: `Device ${pair.deviceSecret}` } })).json();
 const measurements = [];
+const prototypeScript = await readFile(resolve("docs/design/mockups/selfhost/pair-device-code.js"), "utf8");
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit, firefox })) {
     const browser = await engine.launch();
     try {
+      const prototype = await browser.newPage();
+      try {
+        await prototype.route("http://pairing-prototype.test/**", (route) => route.fulfill({ contentType: "text/html", body: `<div id="sidebar"></div><div id="states"></div><main id="main"></main><script>const P = { ic: () => "" };</script><script>${prototypeScript}</script>` }));
+        const injected = 'website"><img src=x onerror="document.body.dataset.injected=1">';
+        await prototype.goto(`http://pairing-prototype.test/?state=${encodeURIComponent(injected)}`);
+        assert.equal(await prototype.locator("#states img").count(), 0, "Unrecognized state must not create markup");
+        assert.equal(await prototype.locator('#states [aria-current="page"]').count(), 1, "Unrecognized state uses the website view");
+        assert.equal(await prototype.locator('#states [aria-current="page"]').getAttribute("href"), "?state=website&lang=zh&theme=dark");
+      } finally { await prototype.close(); }
       const loginContext = await browser.newContext();
       const login = await loginContext.request.post(`${origin}/auth/login`, { headers: { origin }, data: { password: "pairing test password" } }); assert.equal(login.status(), 200);
       const storageState = await loginContext.storageState(); await loginContext.close();

@@ -6,6 +6,8 @@ The extension uses a compact code field with an adjacent copy icon, followed by 
 
 The implementation omits the code from the website response and validates typed input on the server with expiry and attempt limits. It uses shadcn InputGroup, Input, Button and Tooltip primitives and shared locale dictionaries.
 
+Prototype state selection resolves only to one of the six predefined states. Unknown query values render the website state and never enter generated markup. A browser regression supplies an HTML injection payload and checks that no injected element is created.
+
 Implementation checks passed 463 server tests, lint, typecheck, the full build, account-picker checks, extension browser checks, hosting browser checks and bilingual browser checks. Real server pairing passed 24 combinations of browser engine, language, viewport and theme, including wrong input, approval, direct overview navigation and rejection. In the owner's installed Chrome extension, starting a replacement while hosted, copy-success feedback and cancellation were verified; hosting remained enabled. Production approval and credential transfer were not performed for this acceptance. Real Safari/iOS, touch, screen readers and Firefox extension background execution remain unverified.
 
 ## Reference evidence
