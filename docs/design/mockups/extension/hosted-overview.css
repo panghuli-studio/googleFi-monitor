@@ -1,0 +1,8 @@
+.host-status-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
+.host-status-head h2 { margin: 0; }
+.host-status-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.host-status-title { display: flex; align-items: center; gap: var(--s2); }
+.host-status-note { margin: 0; }
+.hosted-bot { max-width: 100%; }
+.hosted-bot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) { .hleft { flex-wrap: wrap; } .hostquick { flex-wrap: wrap; } }

@@ -268,7 +268,6 @@ function events() {
 }
 
 /* ---------- Basic settings ---------- */
-// The notifications switch sits in the overview header right of hosting, followed by the bot button when on; turning it on asks for a bot token in a dialog styled like the hosting one (user, 2026-11-27).
 const notifyOn = () => S.get("notify") !== "off" && tgState() !== "none";
 function alertChip() {
   const on = notifyOn();
@@ -277,13 +276,17 @@ function alertChip() {
   const chip = on ? `<button class="btn tgstate ${tgTone()}" data-act="tg-open" aria-label="${tgName()}${t("p.c")}${tgLabel()}${t("p.c")}${st === "ok" ? t("set.s3.test") : t("tg.settings")}" data-tip-id="tg_${st}">${ic("send")}<span>${tgName()}</span></button>` : "";
   return `<span class="row notifyq" style="gap:var(--s2)">${sw}${chip}</span>`;
 }
-function notifyDialog() {
-  const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${t("notify.on.t")}</h2><div class="field"><label class="sm" for="tok">${t("notify.token")}</label><input id="tok" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="123456:ABC…" style="width:100%"><a class="link sm" href="https://t.me/BotFather" target="_blank" rel="noopener">${t("notify.openbf")} ↗</a></div><p class="err sm row" id="tok-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden>${ic("alert")}${t("notify.tokenBad")}</p><p class="muted sm">${t("notify.cost")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("notify.go")}</button></div></form>`);
+function notifyDialog(forceNew = false) {
+  const saved = tgState() !== "none" && !forceNew;
+  const field = saved
+    ? `<p class="row" style="gap:var(--s2)">${ic("send")}<span>@${BOT}</span></p><p class="muted sm">${t("notify.reuse")}</p>`
+    : `<div class="field"><label class="sm" for="tok">${t("notify.token")}</label><input id="tok" class="inp" type="password" autocomplete="off" spellcheck="false" placeholder="123456:ABC…" style="width:100%"><a class="link sm" href="https://t.me/BotFather" target="_blank" rel="noopener">${t("notify.openbf")} ↗</a></div><p class="err sm row" id="tok-e" role="alert" style="color:var(--bad);gap:var(--s1)" hidden>${ic("alert")}${t("notify.tokenBad")}</p>`;
+  const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${t("notify.on.t")}</h2>${field}<p class="muted sm">${t("notify.cost")}</p><div class="row" style="justify-content:flex-end"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("notify.go")}</button></div></form>`);
   const tok = d.querySelector("#tok"), err = d.querySelector("#tok-e");
   d.querySelector("form").addEventListener("submit", (e) => {
     if (e.submitter?.value !== "ok") return;
-    if (!/^\d{5,}:[\w-]{20,}$/.test(tok.value.trim())) { e.preventDefault(); err.hidden = false; tok.setAttribute("aria-invalid", "true"); tok.focus(); return; }
-    setTimeout(() => { S.set({ notify: "on", setup: "tg", bot: "custom" }); toastMsg(t("notify.ok")); }, 0);
+    if (tok && !/^\d{5,}:[\w-]{20,}$/.test(tok.value.trim())) { e.preventDefault(); err.hidden = false; tok.setAttribute("aria-invalid", "true"); tok.focus(); return; }
+    setTimeout(() => { S.set(saved ? { notify: "on" } : { notify: "on", setup: "tg", bot: "custom" }); toastMsg(t(saved ? "notify.resumed" : "notify.ok")); }, 0);
   });
 }
 function notifyOffDialog() {
@@ -387,15 +390,54 @@ function loginDialog() {
   const d = openDialog(`<form method="dialog" class="stack"><h2>${t("login.dlg.t")}</h2><div class="remote" role="img" aria-label="${t("login.dlg.screen")}">${t("login.dlg.screen")}</div><div class="row" style="justify-content:flex-end"><button class="btn icon" value="cancel" aria-label="${t("cancel")}">${ic("x")}</button><button class="btn icon primary" value="ok" aria-label="${t("login.dlg.done")}">${ic("check")}</button></div></form>`, null, { cls: "w896" });
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") { setTimeout(() => { S.set({ accts: "2" }); toastMsg(t("login.dlg.ok")); }, 0); } });
 }
-function extLoginDialog() {
-  const d = openDialog(`<form method="dialog" class="stack"><h2>${t("set.s1")}</h2><p class="muted sm">${t("ext.login.b")}</p><ol class="stack"><li>${t("ext.login.1")}</li><li>${t("ext.login.2")}</li><li>${t("ext.login.3")}</li></ol><div class="row dfoot" style="justify-content:flex-end"><button class="btn" value="cancel">${t("cancel")}</button><button class="btn primary" value="ok">${t("ext.login.go")}</button></div></form>`, null, { x: true });
+function extLoginDialog(title = t("set.s1")) {
+  const d = openDialog(`<form method="dialog" class="stack"><h2>${title}</h2><p class="muted sm">${t("ext.login.b")}</p><ol class="stack"><li>${t("ext.login.1")}</li><li>${t("ext.login.2")}</li><li>${t("ext.login.3")}</li></ol><div class="row dfoot" style="justify-content:flex-end"><button class="btn" value="cancel">${t("cancel")}</button><button class="btn primary" value="ok">${t("ext.login.go")}</button></div></form>`, null, { x: true });
   d.querySelector("form").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") setTimeout(() => { if (hasData()) S.set({ health: "ok" }); else flow.startLogin(); toastMsg(t("login.opened")); }, 0); });
 }
 function relogin() { if (isWeb()) loginDialog(); else toastMsg(t("login.opened")); }
 function addAccount() {
   if (!hasData()) { flow.startLogin(); return; }
   if (isWeb()) { loginDialog(); return; }
-  S.set({ busy: "2" }); setTimeout(() => { S.set({ accts: "2", busy: "0" }); toastMsg(t("acct.added", { name: D.accounts[1].name, n: 2 })); }, 2200);
+  acctPickDialog("checking");
+}
+// Fi accounts the browser is already signed in to; the extension finds them by reading each Google account's Fi page.
+const SIGNED_IN = [{ acct: "a1", email: "alex.fi@example.com" }, { acct: "a2", email: "family.fi@example.com" }];
+function acctPickDialog(state) {
+  if (state === "none") { extLoginDialog(t("usage.addAcct")); return; }
+  const added = (x) => accounts().some((a) => a.id === x.acct);
+  const fresh = SIGNED_IN.filter((x) => !added(x));
+  // Added accounts are only shown; the others toggle on click.
+  const row = (x) => added(x)
+    ? `<div class="pickrow on"><span class="sr">${t("acctadd.added")}：</span>${esc(x.email)}</div>`
+    : `<button type="button" class="pickrow" aria-pressed="false" data-acct="${x.acct}">${esc(x.email)}</button>`;
+  const body = state === "checking"
+    ? `<p role="status" class="row muted sm" style="gap:var(--s2)"><span class="spin" aria-hidden="true"></span>${t("acctadd.checking")}</p><div class="picklist">${[0, 1].map(() => `<span class="skeleton" style="width:168px;height:36px;border-radius:999px"></span>`).join("")}</div>`
+    : state === "offline"
+      ? `<h2 class="sm muted pickh">${t("acctadd.found")}</h2><p role="alert" class="sm" style="color:var(--bad)">${t("acctadd.offline")}</p>`
+      : `<h2 class="sm muted pickh">${t("acctadd.found")}</h2><div class="picklist" role="group" aria-label="${t("acctadd.found")}">${SIGNED_IN.map(row).join("")}</div>`;
+  const foot = state === "offline"
+    ? `<div class="row dfoot"><button class="btn primary" value="retry">${ic("refresh")}<span>${t("acctadd.retry")}</span></button></div>`
+    : `<div class="row dfoot"><button class="btn primary" value="ok" disabled>${ic("scan")}<span>${t("acctadd.scan")}</span></button></div>`;
+  // No visible title: the list heading says what this is; the dialog still has a name for screen readers.
+  const d = openDialog(`<form method="dialog" class="stack" aria-label="${t("usage.addAcct")}">${body}${foot}</form>`, null, { x: true, cls: "w560" });
+  d.setAttribute("aria-label", t("usage.addAcct"));
+  d.querySelector("form").tabIndex = -1;
+  d.querySelector("form").focus();
+  const ok = d.querySelector("button[value=ok]");
+  const picked = () => [...d.querySelectorAll(".pickrow[aria-pressed=true]")];
+  d.querySelectorAll("button.pickrow").forEach((r) => r.addEventListener("click", () => {
+    r.setAttribute("aria-pressed", String(r.getAttribute("aria-pressed") !== "true"));
+    ok.disabled = !picked().length;
+  }));
+  d.querySelector("form").addEventListener("submit", (e) => {
+    const v = e.submitter?.value;
+    if (v === "retry") setTimeout(() => acctPickDialog("checking"), 0);
+    if (v === "ok") {
+      const x = SIGNED_IN.find((a) => a.acct === picked()[0]?.dataset.acct);
+      setTimeout(() => { S.set({ accts: "2" }); if (x) toastMsg(t("acct.added", { name: x.email, n: D.cards.filter((c) => c.acct === x.acct).length })); }, 0);
+    }
+  });
+  if (state === "checking") setTimeout(() => { if (d.open) { d.close(); acctPickDialog(fresh.length ? "found" : "all"); } }, 1400);
 }
 function addDialog() {
   const d = openDialog(`<form method="dialog" class="stack"><h2>${t("add.title")}</h2><div class="field"><label for="nm">${t("th.nick")}</label><input id="nm" required></div><fieldset style="border:0;padding:0;margin:0" class="stack"><legend class="sm muted" style="padding:0">${t("add.cards")}</legend><div class="cardpick">${cards().filter((c) => c.role === "data").map((c) => `<label><input type="checkbox" name="c" value="${c.id}"><span class="row" style="gap:var(--s1)">${accounts().length > 1 ? `<span class="muted pfx">${esc(accountName(c.acct))} ·</span>` : ""}${cname(c, false)}</span></label>`).join("")}</div></fieldset>${footer(t("cancel"), t("add.submit"), "primary", "disabled")}</form>`, null, { x: true });
@@ -581,3 +623,12 @@ document.addEventListener("proto:state", () => P.detect());
 control(); render(); P.detect();
 
 if (wantsLogin() && S.get("fi") === "out") extLoginDialog();
+// ?add=checking|found|all|none|offline opens the Add Fi account dialog in that state.
+const addState = new URLSearchParams(location.search).get("add");
+if (addState === "all") S.set({ accts: "2" });
+if (addState) acctPickDialog(addState);
+const notifyState = new URLSearchParams(location.search).get("notify");
+if (notifyState) {
+  S.set({ host: "web", setup: notifyState === "saved" ? "done" : "token", notify: "off" });
+  notifyDialog(notifyState !== "saved");
+}
