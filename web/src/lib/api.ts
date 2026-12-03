@@ -189,7 +189,7 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
     headers: init?.body === undefined ? undefined : { "content-type": "application/json" },
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   })
-  const data = await res.json().catch(() => ({}))
+  const data = res.ok ? await res.json() : await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError((data as { error?: string }).error ?? i18next.t("api.httpError", { status: res.status }), (data as { fields?: Record<string, string> }).fields, res.status)
 
   return data as T

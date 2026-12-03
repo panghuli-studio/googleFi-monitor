@@ -165,7 +165,7 @@ try {
   const replies = await page.evaluate(() => Promise.all(globalThis.__testReplies));
   assert.deepEqual(replies.map((r) => [r.path, r.method]), [["/api/telegram/test", "POST"]], "clicking a connected username sends a test message request");
   const cardsBefore = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-  await mainRow.getByRole("button", { name: "编辑 管理员", exact: true }).click();
+  await mainRow.getByRole("cell").first().dblclick();
   const edit = page.getByRole("dialog");
   assert.equal(await edit.getByText("负责的卡", { exact: true }).count(), 0, "edit changes only the nickname");
   await edit.getByLabel("昵称", { exact: true }).fill("本人");
@@ -174,8 +174,7 @@ try {
   const after = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   assert.deepEqual(after.data.cards.map((c) => [c.id, c.contact]), cardsBefore.data.cards.map((c) => [c.id, c.contact]), "renaming does not change card assignments");
   await page.getByRole("tab", { name: "概览", exact: true }).click();
-  await page.getByRole("table").first().getByText("本人", { exact: true }).first().waitFor();
-  await page.getByText("本人", { exact: true }).first().waitFor();
+  await page.getByTestId("contact-main").and(page.locator('[aria-label*="本人"]')).waitFor();
   await axe(page, "overview accessibility");
   for (const theme of ["dark", "light"]) {
     await page.evaluate((t) => localStorage.setItem("googlefi-theme", t), theme);

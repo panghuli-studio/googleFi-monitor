@@ -29,7 +29,7 @@ try {
         const config = loadConfig(db); config.cards.find((c) => c.id === "data_a").contact = "c1"; saveConfig(db, config, currentVersion(db));
         const context = await browser.newContext({ locale: "zh-CN", viewport: { width, height: 1000 } });
         const page = await context.newPage(); page.setDefaultTimeout(10000); const errors = [];
-        page.on("pageerror", (error) => errors.push(error.message));
+        page.on("pageerror", (error) => errors.push({ message: error.message, stack: error.stack }));
         await page.addInitScript((theme) => { localStorage.setItem("googlefi-theme", theme); }, theme);
         await page.goto(origin);
         const fee = page.getByTestId("monthlyFeeCents-data_a"); await fee.waitFor();
@@ -58,9 +58,17 @@ try {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         await page.mouse.move(0, 0); await page.keyboard.press("Tab");
         await page.screenshot({ path: join(output, `${name}-${width}-${theme}.png`), fullPage: true });
-        assert.deepEqual(errors, []);
+        assert.deepEqual(errors, [], `${name} ${width}px ${theme}`);
         await context.close();
       }
+      const context = await browser.newContext({ locale: "zh-CN" });
+      const page = await context.newPage(); const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.route("**/api/state", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "" }));
+      await page.goto(origin);
+      await page.getByRole("button", { name: /重试|Retry/, exact: true }).waitFor({ timeout: 5000 });
+      assert.deepEqual(errors, [], `${name}: unreadable state JSON must remain a fetch error, never become empty application state`);
+      await context.close();
     } finally { await browser.close(); }
   }
   console.log("Shared card settings: real API persistence, independent allowance/fees, contact picker, payment toggles and language parity passed");
