@@ -264,3 +264,5 @@ The extension stores contact and event caches separately from its local-mode tab
 Hosting snapshots expose only whether the server currently has a Telegram token. An explicitly missing server token invalidates a cached successful handover marker, so maintenance can hand over the local bot and bindings again. An absent capability on older servers retains the existing behavior. Conflicting server bots or chat bindings are still refused.
 
 The web API client propagates successful-response JSON read failures to SWR instead of substituting an empty object; incomplete state must never be rendered as an AppState. Error responses may still omit a JSON body and use their HTTP status message.
+
+First bot handover preserves monthly fees already configured on the server, including zero, matched by stable Fi device identity. Local fees initialize only unset server prices. Releasing hosting still mirrors the server's current settings back to the extension.
