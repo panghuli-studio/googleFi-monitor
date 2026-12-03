@@ -46,10 +46,10 @@ for (const [engine, driver] of [["chromium", chromium], ["webkit", webkit]]) {
         const allowance = page.locator('[data-edit="limit"][data-card="a"]');
         const fee = page.locator('[data-edit="price"][data-card="a"]');
         await allowance.click();
-        await page.getByRole("spinbutton").fill("25");
+        await page.getByRole("textbox").fill("25");
         await page.keyboard.press("Enter");
         await fee.click();
-        await page.getByRole("spinbutton").fill("30.5");
+        await page.getByRole("textbox").fill("30.5");
         await page.keyboard.press("Enter");
         for (const language of ["en", "zh", "en"]) {
           await page.locator(".langbtn").click();
@@ -61,9 +61,9 @@ for (const [engine, driver] of [["chromium", chromium], ["webkit", webkit]]) {
           const notices = page.locator('[data-pricing-message="pricing.feeSaved"]');
           if (await notices.count()) assert.equal(await notices.last().textContent(), language === "en" ? "Monthly fee saved" : "月费已保存");
           await fee.click();
-          assert.equal(await page.getByRole("spinbutton").inputValue(), "30.5");
-          assert.equal(await page.getByRole("spinbutton").getAttribute("aria-label"), language === "en" ? "Monthly fee (USD)" : "月费（USD）");
-          await page.getByRole("spinbutton").fill("99");
+          assert.equal(await page.getByRole("textbox").inputValue(), "30.5");
+          assert.equal(await page.getByRole("textbox").getAttribute("aria-label"), language === "en" ? "Monthly fee (USD)" : "月费（USD）");
+          await page.getByRole("textbox").fill("99");
           await page.keyboard.press("Escape");
           assert.equal(await fee.textContent(), language === "en" ? "$30.5/mo" : "$30.5/月");
         }
@@ -73,22 +73,22 @@ for (const [engine, driver] of [["chromium", chromium], ["webkit", webkit]]) {
         assert.equal(await fee.textContent(), "$30.5/mo");
         assert.equal(await allowance.textContent(), "25 GB");
         await allowance.click();
-        await page.getByRole("spinbutton").fill("27");
+        await page.getByRole("textbox").fill("27");
         await page.evaluate(() => globalThis.S.set({ lang: "zh" }));
-        assert.equal(await page.getByRole("spinbutton").inputValue(), "27", "language switch must retain an editor draft");
+        assert.equal(await page.getByRole("textbox").inputValue(), "27", "language switch must retain an editor draft");
         await page.keyboard.press("Escape");
         assert.equal(await allowance.textContent(), "25 GB");
         await fee.click();
-        await page.getByRole("spinbutton").fill("-1");
+        await page.getByRole("textbox").fill("-1");
         await page.keyboard.press("Enter");
         assert.match(await page.locator(".inline-error").textContent(), /非负/);
         await page.evaluate(() => globalThis.S.set({ lang: "en" }));
         assert.match(await page.locator(".inline-error").textContent(), /non-negative/);
-        assert.equal(await page.getByRole("spinbutton").inputValue(), "-1");
+        assert.equal(await page.getByRole("textbox").inputValue(), "-1");
         await page.keyboard.press("Escape");
         assert.equal(await fee.textContent(), "$30.5/mo");
         await page.locator('[data-edit="price"][data-card="c"]').click();
-        await page.getByRole("spinbutton").fill("0");
+        await page.getByRole("textbox").fill("0");
         await page.keyboard.press("Enter");
         assert.equal(await page.locator('[data-edit="price"][data-card="c"]').textContent(), "$0/mo");
         assert.match(await page.locator(".toast").last().textContent(), /Monthly fee saved/);
