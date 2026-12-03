@@ -74,3 +74,7 @@ Extension hosting: `ExtensionHostingCard` reuses `Switch`, `Dialog`, `Button` an
 | Loading / failure / cache | Skeleton, existing error banner, Button | No-cache error offers retry; stale cache remains readable with editing disabled |
 
 Shared card presentation: `card-table.tsx`, `card-number-field.tsx` and `card-contact-picker.tsx` use Table, Button, Input, Select, Tooltip and AlertDialog. Website and extension local overviews reuse AccountGroup; hosted options reuse the same card table with mode-specific permissions. Monthly USD fees are integer cents; payments are separate, cycle-scoped records.
+
+## Pairing code controls
+
+The approved compact pairing panels use shadcn `InputGroup`, `InputGroupInput` and `InputGroupAddon` with the existing `Button`, `Field` and tooltip controls. The extension groups its read-only code and copy icon beside the website action; the website insets Connect within the input group and uses a top-right rejection icon. Hidden dialog titles retain accessible names. Copy success replaces the icon with Check and announces the result. No second component system or clipboard manifest permission is introduced. Reference: `mockups/selfhost/pair-device-code.md`.

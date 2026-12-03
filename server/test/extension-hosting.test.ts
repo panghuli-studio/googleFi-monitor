@@ -143,3 +143,21 @@ test("turning hosting auto sync off stops background pulls; turning it on pulls 
   await svc.maintain();
   assert.equal(pulls(), before + 2);
 });
+
+test("hosting allows starting and cancelling a new pairing without unlocking local writes", async (t) => {
+  const db = await openPortableDb(); t.after(() => db.close());
+  setSetting(db, "browser_hosting_enabled", "1");
+  setSetting(db, "telegram_relay_token", "existing-credential");
+  const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} });
+  const app = createHostingApi(svc);
+  let starts = 0, cancels = 0;
+  app.post("/api/browser/hosting/pair", (c) => { starts++; return c.json({ ok: true }); });
+  app.delete("/api/browser/hosting/pair", (c) => { cancels++; return c.json({ ok: true }); });
+  assert.equal((await app.request("/api/browser/hosting/pair", { method: "POST" })).status, 200);
+  assert.equal((await app.request("/api/browser/hosting/pair", { method: "DELETE" })).status, 200);
+  assert.equal(starts, 1); assert.equal(cancels, 1);
+  assert.equal((await app.request("/api/browser/hosting/pair/other", { method: "POST" })).status, 409);
+  assert.equal((await app.request("/api/config", { method: "PUT" })).status, 409);
+  assert.equal(svc.hosting.enabled(), true);
+  assert.equal(getSetting(db, "telegram_relay_token"), "existing-credential");
+});

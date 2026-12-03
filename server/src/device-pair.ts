@@ -8,7 +8,7 @@ import { languageOf, render } from "./i18n.ts";
 import { createRelayClient } from "./relay.ts";
 
 /**
- * The extension asks for a connection, the signed-in admin compares the four-digit code on the website and approves.
+ * The extension asks for a connection, the signed-in admin types the four-digit code shown only in the extension.
  * Must be mounted before the `/relay` router, whose bearer check would otherwise reject the unauthenticated start.
  */
 export function mountDevicePairing(app: Hono, db: DB, auth: Auth, onPaired: () => Promise<void>) {

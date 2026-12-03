@@ -25,7 +25,7 @@ const app = new Hono();
 app.get("/auth/status", (c) => c.json({ authenticated: true }));
 app.get("/api/state", (c) => c.json(buildState(service)));
 app.get("/api/hosting", (c) => c.json({ enabled: false }));
-app.get(`/api/pair/${PAIR}`, (c) => c.json({ id: PAIR, code: "4821", label: "Office PC", status: "pending" }));
+app.get(`/api/pair/${PAIR}`, (c) => c.json({ id: PAIR, label: "Office PC", status: "pending" }));
 // The server's message is whatever language it renders; only the status says the request is gone.
 app.post(`/api/pair/${PAIR}/approve`, (c) => c.json({ error: "Request already handled" }, 409));
 app.get("/api/*", (c) => c.json([]));
@@ -66,6 +66,7 @@ try {
     await page.close();
     const pair = await browser.newPage({ locale: "en-US" });
     await pair.goto(`${origin}/#/pair?id=${PAIR}`);
+    await pair.getByRole("textbox", { name: "Pairing code", exact: true }).fill("4821");
     await pair.getByRole("button", { name: "Connect", exact: true }).click();
     await pair.getByText("The request expired. Turn hosting on again in the extension").waitFor();
     await pair.close();

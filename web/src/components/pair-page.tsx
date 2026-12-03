@@ -1,84 +1,78 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import useSWR, { useSWRConfig } from "swr"
-import { toast } from "sonner"
-import { Icon, TriangleAlert, type LucideIconNode } from "lucide-react"
+import { X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Skeleton } from "@/components/ui/skeleton"
+import { IconButton } from "@/components/icon-tip"
 import { ApiError, api } from "@/lib/api"
 import { useTranslation } from "@/lib/i18n"
 
-interface PairRequest { id: string; code: string; label: string; status: "pending" | "approved" | "denied" | "expired" }
-type Outcome = "approved" | "denied" | "gone"
-
-const CARD = "mx-auto mt-8 flex w-fit max-w-[440px] flex-col gap-4 rounded-[20px] bg-card p-6"
-// Expired (410), handled (409), unknown (404) or owned by another session (403): the request can no longer be decided here.
+interface PairRequest { id: string; status: "pending" | "approved" | "denied" | "expired" }
+const CARD = "mx-auto mt-8 flex w-[304px] max-w-full flex-col gap-2 rounded-xl bg-card p-4"
 const GONE_STATUS = [403, 404, 409, 410]
 
-/** lucide-react no longer ships brand icons; this is the older Chrome glyph the mockup uses. */
-const CHROME: LucideIconNode[] = [
-  ["path", { d: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0" }],
-  ["path", { d: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0" }],
-  ["path", { d: "M21.17 8H12" }],
-  ["path", { d: "M3.95 6.06 8.54 14" }],
-  ["path", { d: "M10.88 21.94 15.46 14" }],
-]
-
-/** The extension opens `#/pair?id=…`; the code is compared and approved or denied here. Reading or signing in never approves. */
 export function PairPage({ id }: { id: string }) {
   const { t } = useTranslation()
   const { mutate } = useSWRConfig()
   const { data, error } = useSWR(`/api/pair/${id}`, (path: string) => api<PairRequest>(path), { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false })
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [code, setCode] = useState("")
+  const [failure, setFailure] = useState<string | null>(null)
+  const [gone, setGone] = useState(false)
+  const [locked, setLocked] = useState(false)
   const [busy, setBusy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const submitting = useRef(false)
+  useEffect(() => {
+    if (data?.status === "approved" || data?.status === "denied") window.location.hash = "overview"
+  }, [data?.status])
   const decide = async (action: "approve" | "deny") => {
-    if (!data) return
+    if (!data || submitting.current) return
+    if (action === "approve" && !/^\d{4}$/.test(code)) {
+      setFailure(t("pair.invalidCode"))
+      input.current?.focus()
+      return
+    }
+    submitting.current = true
     setBusy(true)
+    setFailure(null)
     try {
-      await api(`/api/pair/${id}/${action}`, { method: "POST", body: action === "approve" ? { code: data.code, confirmed: true } : { code: data.code } })
-      setOutcome(action === "approve" ? "approved" : "denied")
-      if (action === "approve") void mutate("/api/telegram/relay/clients")
+      await api(`/api/pair/${id}/${action}`, { method: "POST", body: action === "approve" ? { code, confirmed: true } : {} })
+      void mutate("/api/telegram/relay/clients")
+      void mutate("/api/state")
+      window.location.hash = "overview"
     } catch (e) {
-      if (e instanceof ApiError && e.status !== undefined && GONE_STATUS.includes(e.status)) setOutcome("gone")
-      else toast.error(e instanceof Error ? e.message : String(e))
-    } finally { setBusy(false) }
+      if (e instanceof ApiError && e.status !== undefined && GONE_STATUS.includes(e.status)) setGone(true)
+      else {
+        setFailure(e instanceof Error ? e.message : String(e))
+        if (e instanceof ApiError && e.status === 429) setLocked(true)
+        input.current?.focus()
+      }
+    } finally { setBusy(false); submitting.current = false }
   }
-  const result = outcome === "approved" || outcome === "denied" ? outcome : data?.status === "approved" || data?.status === "denied" ? data.status : null
-  if (result) {
-    return (
-      <section className={CARD}>
-        <h1 className="text-2xl font-semibold">{t(`pair.${result}`)}</h1>
-        <Button variant="outline" className="w-fit rounded-full" nativeButton={false} render={<a href="#overview" />}>{t("pair.back")}</Button>
-      </section>
-    )
-  }
-  if (outcome === "gone" || error || data?.status === "expired") {
-    return (
-      <section className={CARD}>
-        <h1 className="sr-only">{t("pair.title")}</h1>
-        <p role="status" className="flex items-center gap-2 rounded-[10px] bg-(--warn-bg) px-3 py-2 text-sm"><TriangleAlert aria-hidden className="size-4 shrink-0 text-(--warn)" /><span className="grow">{t("pair.gone")}</span></p>
-      </section>
-    )
-  }
-  if (!data) {
-    return <section className={CARD} role="status"><Skeleton className="h-6 w-48" /><Skeleton className="h-6 w-56" /><Skeleton className="h-12 w-full" /><span className="sr-only">{t("common.loading")}</span></section>
-  }
+  if (gone || error || data?.status === "expired") return <section className={CARD} aria-label={t("pair.title")}><p role="status" className="text-sm text-muted-foreground">{t("pair.gone")}</p></section>
+  if (!data) return <section className={CARD} role="status"><Skeleton className="h-5 w-16" /><Skeleton className="h-12 w-full" /><span className="sr-only">{t("common.loading")}</span></section>
   return (
-    <section className={CARD} aria-labelledby="pair-title">
-      <h1 id="pair-title" className="text-lg font-semibold">{t("pair.title")}</h1>
-      <div className="flex items-center gap-3"><Icon iconNode={CHROME} aria-hidden className="size-[18px] text-muted-foreground" /><b>{data.label}</b></div>
-      <div className="flex flex-col gap-1">
-        <span className="text-[0.8125rem] text-muted-foreground">{t("pair.codeLabel")}</span>
-        <span className="rounded-lg bg-secondary px-2 py-px font-mono text-[28px] leading-[1.2] font-semibold tracking-[.12em]" aria-label={t("pair.codeAria", { code: data.code.split("").join(" ") })}>{data.code}</span>
-      </div>
-      <p className="text-muted-foreground">{t("pair.check")}</p>
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" className="h-10 rounded-full px-4" disabled={busy} onClick={() => void decide("deny")}>{t("pair.deny")}</Button>
-        <Button className="h-10 rounded-full px-4" disabled={busy} aria-busy={busy} onClick={() => void decide("approve")}>{t("pair.approve")}</Button>
-
-      </div>
+    <section className={CARD} aria-label={t("pair.title")}>
+      <form noValidate className="grid gap-2" aria-label={t("pair.codeLabel")} onSubmit={(event) => { event.preventDefault(); void decide("approve") }}>
+        <Field data-invalid={Boolean(failure) || undefined} className="gap-2">
+          <div className="-mt-1.5 -mb-0.5 flex items-center justify-between">
+            <FieldLabel htmlFor="pair-code" className="text-sm text-muted-foreground">{t("pair.codeLabel")}</FieldLabel>
+            <IconButton tip="close" content={t("pair.deny")} label={t("pair.deny")} icon={<X />} className="-mr-1.5 size-9 rounded-md" disabled={busy} onClick={() => void decide("deny")} />
+          </div>
+          <InputGroup className="h-12 rounded-lg border-muted-foreground p-[5px]">
+            <InputGroupInput ref={input} id="pair-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={4} value={code} disabled={busy || locked} aria-invalid={Boolean(failure) || undefined} aria-describedby={failure ? "pair-error" : undefined} className="min-w-0 px-1.5 text-[26px] leading-9 tracking-[.12em] tabular-nums md:text-[26px]" onChange={(event) => { setCode(event.target.value); setFailure(null) }} />
+            <InputGroupAddon align="inline-end" className="p-0">
+              <Button type="submit" disabled={busy || locked} aria-busy={busy} className="h-9 rounded-md px-3 text-sm">{busy ? t("pair.connecting") : t("pair.approve")}</Button>
+            </InputGroupAddon>
+          </InputGroup>
+          {failure && <FieldError id="pair-error" role="alert">{failure}</FieldError>}
+        </Field>
+      </form>
     </section>
   )
 }

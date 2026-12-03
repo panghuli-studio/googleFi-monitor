@@ -69,6 +69,7 @@ export function createHostingApi(svc: BrowserMonitor) {
   });
   app.use("/api/*", async (c, next) => {
     if (!svc.hosting.enabled()) return next();
+    if (c.req.path === "/api/browser/hosting/pair" && ["POST", "DELETE"].includes(c.req.method)) return next();
     if (c.req.path === "/api/collect" || c.req.path === "/api/browser/detect") {
       try { return c.json(await svc.collectNow()); }
       catch { return c.json({ error: svc.hosting.state().error ?? tr(svc.db, "extension.hostingSyncFailed") }, 503); }

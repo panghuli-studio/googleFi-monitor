@@ -1,5 +1,9 @@
 # Usage Monitor for Google Fi™ UI design
 
+## Proposed device pairing
+
+Approved by the owner on 2026-12-03. `docs/design/mockups/selfhost/pair-device-code.html` replaces visual comparison with typed code entry and goes directly to the overview on approval. Following review of official AnyDesk, TeamViewer and RustDesk screenshots, the 304px-wide extension panel groups the code and copy icon in one field beside the website action. The website groups its input and Connect action, with dismissal at the top right. Copy success is announced and replaces the copy icon with a checkmark. Device details and helper copy stay omitted. The reference evidence and measured review results are in the prototype's companion Markdown file. Production behavior stays unchanged until approval.
+
 ## Approved card pricing, contacts and payments
 
 The 2026-12-03 proposal shortens each card's usage bar, adds an independently editable monthly USD amount, and makes the displayed GB allowance editable in place. The owner requested no visible tariff heading or dashed editing underline. Monthly fees are not derived from allowance and do not change when allowance changes. The website, local extension overview and hosted read-only projection must share card presentation components; platform data and permission adapters remain separate. Approved by the owner on 2026-12-03, including the follow-up contact association, payment tracking, compact layout and visible billing details. Contact association uses green for linked, amber for an unlinked recognized candidate and neutral for unset. Contact rows open on double-click or Enter without pencil controls. Card deletion belongs to the overview. Next-cycle payment records are scoped to card and billing cycle. Account usage and billing dates share one line above a thin usage meter.

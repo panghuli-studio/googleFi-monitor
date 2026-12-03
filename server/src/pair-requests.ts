@@ -3,6 +3,7 @@ import { msg, render, type Message } from "./i18n.ts";
 
 const TTL_MS = 10 * 60_000;
 const MAX_PENDING = 200;
+const MAX_CODE_ATTEMPTS = 5;
 const hash = (value: string) => createHash("sha256").update(value).digest();
 
 export type PairStatus = "pending" | "approved" | "denied";
@@ -13,6 +14,7 @@ interface PairRequest {
   secretHash: Buffer;
   expiresAt: number;
   owner: string | null;
+  codeAttempts: number;
   status: PairStatus;
   credential?: { token: string; clientId: string; botUsername?: string };
 }
@@ -44,7 +46,7 @@ export class PairRequests {
     const id = randomBytes(24).toString("hex");
     const deviceSecret = randomBytes(32).toString("base64url");
     const expiresAt = this.clock() + TTL_MS;
-    this.requests.set(id, { id, code, label: label.trim(), secretHash: hash(deviceSecret), expiresAt, owner: null, status: "pending" });
+    this.requests.set(id, { id, code, label: label.trim(), secretHash: hash(deviceSecret), expiresAt, owner: null, codeAttempts: 0, status: "pending" });
     return { id, code, deviceSecret, expiresAt: Math.floor(expiresAt / 1000), intervalSeconds: 5 };
   }
 
@@ -62,8 +64,16 @@ export class PairRequests {
     const r = this.find(id);
     if (r.expiresAt <= this.clock()) throw new PairError(410, "pair.expired");
     if (r.owner !== session) throw new PairError(r.owner ? 403 : 409, r.owner ? "pair.otherSession" : "pair.readFirst");
-    if (body?.code !== r.code || (approve && body?.confirmed !== true)) throw new PairError(400, "pair.confirmCode");
     if (r.status !== "pending") throw new PairError(409, "pair.handled");
+    if (approve && body?.code !== r.code) {
+      r.codeAttempts++;
+      if (r.codeAttempts >= MAX_CODE_ATTEMPTS) {
+        r.status = "denied";
+        throw new PairError(429, "pair.tooManyAttempts");
+      }
+      throw new PairError(400, "pair.confirmCode");
+    }
+    if (approve && body?.confirmed !== true) throw new PairError(400, "pair.confirmCode");
     return r;
   }
 
@@ -86,5 +96,5 @@ export class PairRequests {
     return r;
   }
 
-  private view(r: PairRequest) { return { id: r.id, code: r.code, label: r.label, status: r.status, expiresAt: Math.floor(r.expiresAt / 1000) }; }
+  private view(r: PairRequest) { return { id: r.id, label: r.label, status: r.status, expiresAt: Math.floor(r.expiresAt / 1000) }; }
 }

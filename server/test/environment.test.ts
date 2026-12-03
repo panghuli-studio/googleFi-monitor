@@ -53,7 +53,9 @@ test("pairing stores a working credential only after the signed-in admin approve
   assert.equal((await s.send(`/api/pair/${id}/approve`, { code: started.code, confirmed: true })).status, 401);
   assert.deepEqual(await s.relay.pollDevicePair(), { status: "pending", intervalSeconds: 5 });
   const cookie = await s.admin();
-  assert.equal((await s.send(`/api/pair/${id}`, undefined, cookie)).status, 200);
+  const viewed = await s.send(`/api/pair/${id}`, undefined, cookie);
+  assert.equal(viewed.status, 200);
+  assert.equal(Object.hasOwn(await viewed.json() as object, "code"), false);
   assert.equal((await s.send(`/api/pair/${id}/approve`, { code: "0000", confirmed: true }, cookie)).status, 400);
   assert.equal((await s.send(`/api/pair/${id}/approve`, { code: started.code, confirmed: true }, cookie)).status, 200);
   assert.equal(hostingEnabled(s.db), true);
@@ -68,7 +70,7 @@ test("a denied request leaves no credential", async () => {
   const started = await s.relay.startDevicePair(ORIGIN);
   const id = idOf(started.verificationUrl), cookie = await s.admin();
   await s.send(`/api/pair/${id}`, undefined, cookie);
-  await s.send(`/api/pair/${id}/deny`, { code: started.code }, cookie);
+  await s.send(`/api/pair/${id}/deny`, {}, cookie);
   assert.deepEqual(await s.relay.pollDevicePair(), { status: "denied" });
   assert.equal(getSetting(s.pluginDb, "telegram_relay_token"), null);
 });
