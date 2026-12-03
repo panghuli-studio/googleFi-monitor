@@ -12,6 +12,10 @@ The 2026-12-03 proposal shortens each card's usage bar, adds an independently ed
 
 Approved by the owner on 2026-12-03. `docs/design/mockups/selfhost/fi-login.html` places cancel and finish in the title row while retaining progress and automatic completion. `docs/design/mockups/telegram/broadcast.html` defines the private bot flow: compose, preview deduplicated reachable recipients, then explicitly confirm. Only the sender's administered accounts supply secondary-card recipients; the preview itself never sends.
 
+## Retained hosted overview prototype
+
+`docs/design/mockups/extension/hosted-overview.html` preserves the hosted toolbar and saved-bot notification states from local design work. Its companion document lists preview parameters. This static simulation does not change production components or send requests to Telegram.
+
 ## Current direction
 
 On 2026-11-25 the user provided screenshots of the Immersive Translate popup and settings and asked for the extension to be redone with its visual hierarchy: charcoal background, rounded groups, a rose primary action, and a separate settings page with left navigation. Usage Monitor for Google Fi™ keeps its own name and content.
