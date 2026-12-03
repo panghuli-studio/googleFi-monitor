@@ -110,7 +110,9 @@ export function applyHandover(db: DB, h: TelegramHandover, botUsername: string, 
   setSetting(db, "telegram_offset", null);
   setSetting(db, HOLDER, clientId);
   setSetting(db, "notify_enabled", h.enabled ? "1" : "0");
-  applyTelegramSettings(db, h);
+  // The first bot handover may follow web billing edits, whose prices are already authoritative.
+  const fees = new Map(loadConfig(db).cards.map((c) => [c.fiDeviceId, c.monthlyFeeCents]));
+  applyTelegramSettings(db, { ...h, cards: h.cards.map((c) => ({ ...c, monthlyFeeCents: fees.get(c.fiDeviceId) ?? c.monthlyFeeCents })) });
 }
 
 /**

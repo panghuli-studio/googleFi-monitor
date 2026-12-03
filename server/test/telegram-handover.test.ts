@@ -159,6 +159,25 @@ test("turning hosting on moves the bot, chat bindings and SIM settings to the se
   for (const line of s.logs) assert.doesNotMatch(line, /ABCDEFGHIJKLMNOPQRSTUVWX/);
 });
 
+test("first bot handover preserves monthly fees already saved on the server", async (t) => {
+  const s = await setup(t, (db) => {
+    const config = loadConfig(db); config.cards.find((c) => c.id === "data_a")!.monthlyFeeCents = 1299;
+    config.cards.find((c) => c.id === "data_b")!.monthlyFeeCents = 0;
+    saveConfig(db, config, currentVersion(db));
+  });
+  const config = loadConfig(s.db); config.cards.find((c) => c.id === "data_a")!.monthlyFeeCents = null;
+  config.cards.find((c) => c.id === "data_c")!.monthlyFeeCents = 750;
+  config.cards.find((c) => c.id === "data_b")!.monthlyFeeCents = 600;
+  saveConfig(s.db, config, currentVersion(s.db));
+  assert.equal((await s.hosting(true)).status, 200);
+  const cards = loadConfig(s.server).cards;
+  assert.equal(cards.find((c) => c.id === "data_a")!.monthlyFeeCents, 1299);
+  assert.equal(cards.find((c) => c.id === "data_c")!.monthlyFeeCents, 750);
+  assert.equal(cards.find((c) => c.id === "data_b")!.monthlyFeeCents, 0);
+  assert.ok(getSetting(s.server, "telegram_token"));
+  assert.deepEqual(contacts(s.server), contacts(s.db));
+});
+
 test("maintenance hands over a bot when hosting was enabled before handover support", async (t) => {
   const s = await setup(t);
   setSetting(s.db, "browser_hosting_enabled", "1");
