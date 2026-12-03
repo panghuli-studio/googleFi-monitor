@@ -17,7 +17,7 @@ import { purgeExpiredHistory } from "./retention.ts";
 import { flushOutbox, telegramSender, type Sender } from "./notifier.ts";
 import { localizedError, msg, tr } from "./i18n.ts";
 import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "./account-schedule.ts";
-import { boundAccountId, configReadiness, ensureAccount, getSetting, listAccounts, listCards, loadConfig, now, setLoginOk, setSetting, telegramEnabled, notifyEnabled } from "./store.ts";
+import { configReadiness, getSetting, hasAccount, listAccounts, listCards, loadConfig, now, registerAccount, setLoginOk, setSetting, telegramEnabled, notifyEnabled, UNBOUND_ACCOUNT } from "./store.ts";
 import { usageChartPng } from "./usage-chart.ts";
 
 /** Marks stale cards; runs on its own timer so a stuck collection loop is still detected. */
@@ -77,6 +77,7 @@ export class Service {
   lastRound: (RoundResult & { at: number }) | null = null;
   readonly bot: BotRunner;
   loginSession: LoginSession | null = null;
+  private loginAccountId: string | undefined;
   firefoxBin = "firefox-esr";
 
   constructor(opts: ServiceOptions) {
@@ -84,7 +85,7 @@ export class Service {
     this.dataDir = opts.dataDir;
     this.fetcher = opts.fetcher ?? fetchAccountPage;
     this.sender = opts.sender ?? telegramSender;
-    this.cardActions = opts.cardActions ?? createServerFiClient(() => this.loginStorageState());
+    this.cardActions = opts.cardActions ?? createServerFiClient((accountId) => this.loginStorageState(accountId));
     this.bot = new BotRunner(this.db, undefined, usageChartPng, this.cardActions.available ? (chat, text) => handleBotDisconnect(this, chat, text) : undefined);
     setSetting(this.db, "telegram_enabled", opts.telegram === false ? "0" : "1");
   }
@@ -188,20 +189,22 @@ export class Service {
     else void this.bot.stop();
   }
 
-  loginStorageState(): StorageState | null {
-    return loadStorageState(this.db);
+  loginStorageState(accountId?: string): StorageState | null {
+    return loadStorageState(this.db, accountId);
   }
 
   /** Validates a Google login by reading the account page once, then stores it. */
-  async acceptStorageState(state: StorageState): Promise<{ accountId: string; cards: number }> {
+  async acceptStorageState(state: StorageState, expectedAccountId?: string): Promise<{ accountId: string; cards: number }> {
     return this.exclusive(async () => {
+      if (expectedAccountId && !hasAccount(this.db, expectedAccountId)) throw localizedError(this.db, "error.accountMissing");
       const { parsed, fetched } = await readAccount(state, this.fetcher, loadConfig(this.db).timeoutMinutes * 60_000);
-      const bound = boundAccountId(this.db);
-      if (bound && bound !== parsed.accountId) throw localizedError(this.db, "error.wrongGoogleAccount");
+      if (expectedAccountId && expectedAccountId !== UNBOUND_ACCOUNT && expectedAccountId !== parsed.accountId) throw localizedError(this.db, "error.wrongGoogleAccount");
       this.db.transaction(() => {
-        saveStorageState(this.db, fetched.storageState);
-        setLoginOk(this.db, true);
-        closeIncident(this.db, "login", ensureAccount(this.db).id, msg("detail.relogged"));
+        registerAccount(this.db, parsed.accountId, 0);
+        saveStorageState(this.db, fetched.storageState, parsed.accountId);
+        if (!getSetting(this.db, "storage_state")) saveStorageState(this.db, fetched.storageState);
+        setLoginOk(this.db, true, parsed.accountId);
+        closeIncident(this.db, "login", parsed.accountId, msg("detail.relogged"));
       })();
       this.schedule();
       return { accountId: parsed.accountId, cards: parsed.cards.length };
@@ -210,27 +213,36 @@ export class Service {
 
   login = {
     current: () => this.loginSession,
-    start: async () => {
-      if (this.loginSession) return this.loginSession;
+    start: (accountId?: string) => this.exclusive(async () => {
+      if (this.loginSession) {
+        if (this.loginAccountId !== accountId) throw localizedError(this.db, "error.loginInProgress");
+        return this.loginSession;
+      }
       const session = new LoginSession({ onIdle: () => void this.login.cancel(), firefoxBin: this.firefoxBin });
       await session.start();
       this.loginSession = session;
+      this.loginAccountId = accountId;
       return session;
-    },
+    }),
     finish: async () => {
       const session = this.loginSession;
       if (!session) throw localizedError(this.db, "error.noLoginSession");
+      const expectedAccountId = this.loginAccountId;
       try {
         const state = await session.finish();
-        await this.acceptStorageState(state);
+        await this.acceptStorageState(state, expectedAccountId);
       } finally {
-        this.loginSession = null;
+        if (this.loginSession === session) {
+          this.loginSession = null;
+          this.loginAccountId = undefined;
+        }
         await session.close();
       }
     },
     cancel: async () => {
       const session = this.loginSession;
       this.loginSession = null;
+      this.loginAccountId = undefined;
       if (session) await session.close();
     },
   };

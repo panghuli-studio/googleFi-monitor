@@ -110,13 +110,13 @@ export interface CardActionDeps {
   db: DB;
   fetcher: PageFetcher;
   exclusive<T>(fn: () => Promise<T>): Promise<T>;
-  loginStorageState(): StorageState | null;
+  loginStorageState(accountId?: string): StorageState | null;
   cardActions?: FiCardActionClient;
 }
 
 /** One GET of the account page; says whether Fi still shows the card as connected. Never throws. */
 async function observe(deps: CardActionDeps, card: CardRow, authuser: number | null): Promise<Observed> {
-  const state = deps.loginStorageState();
+  const state = deps.loginStorageState(card.accountId);
   if (!state) return { kind: "unverifiable", reason: msg("readiness.notSignedIn") };
   try {
     const fetched = await deps.fetcher(state, loadConfig(deps.db).timeoutMinutes * 60_000, authuser ?? undefined);

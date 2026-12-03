@@ -102,7 +102,8 @@ Connected main-SIM and data-only SIM contacts can use `/remind` to see their sta
 ## Sign-in maintenance
 
 - When sign-in expires (the page shows the red notice 「Google 登录失效」 (Google sign-in expired) and admins get a Telegram notification), click 「重新登录」 (Sign in again) on the notice in the web overview and sign in in the browser that opens; it completes automatically on success.
-- Every collection round writes the cookies Google refreshed back to the database. Do not use the same sign-in session in another browser or another instance at the same time: Google rotates session cookies and the old copy may become invalid.
+- Add each Fi account through Add Fi account in the web overview. Each remote sign-in is verified and stored separately; the server does not copy the Google sign-in session from Chrome. Renew an existing account through its own sign-in control so a different identity is rejected.
+- Every collection round writes the cookies Google refreshed back to that account's session in the database. Adding or renewing one account does not replace another account's credentials. Do not use the same sign-in session in another browser or another instance at the same time: Google rotates session cookies and the old copy may become invalid.
 - Preloading a sign-in session (without a graphical UI):
 
   ```bash
@@ -113,7 +114,7 @@ Connected main-SIM and data-only SIM contacts can use `/remind` to see their sta
   kubectl exec <pod> -- rm /tmp/cookies.sqlite /tmp/cookies.sqlite-wal
   ```
 
-  Import opens the account page once to verify and does not save if the session is expired or the account does not match the binding. Add `--no-verify` to skip verification and save directly.
+  Import opens the account page once to verify and saves it against the identified account, adding the account if necessary (up to five). Expired or unreadable sessions are not saved. Add `--no-verify` to skip verification and replace only the primary account's session and the legacy import setting; other accounts' sessions are kept.
 
 ## Backup and restore
 

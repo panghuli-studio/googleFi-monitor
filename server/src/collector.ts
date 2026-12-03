@@ -16,13 +16,15 @@ export interface RoundResult {
   cards?: number;
 }
 
-export function loadStorageState(db: DB): StorageState | null {
-  const raw = getSetting(db, "storage_state");
+export function loadStorageState(db: DB, accountId = listAccounts(db)[0]?.id): StorageState | null {
+  const own = accountId ? db.prepare("SELECT storage_state FROM account_sessions WHERE account_id = ?").get(accountId) as { storage_state: string } | undefined : undefined;
+  const raw = own?.storage_state ?? getSetting(db, "storage_state");
   return raw ? parseStorageState(raw) : null;
 }
 
-export function saveStorageState(db: DB, state: StorageState) {
-  setSetting(db, "storage_state", JSON.stringify(state));
+export function saveStorageState(db: DB, state: StorageState, accountId?: string) {
+  if (accountId) db.prepare("INSERT INTO account_sessions (account_id, storage_state) VALUES (?, ?) ON CONFLICT(account_id) DO UPDATE SET storage_state = excluded.storage_state").run(accountId, JSON.stringify(state));
+  else setSetting(db, "storage_state", JSON.stringify(state));
 }
 
 const DEFAULT_LOGIN_ERROR = new LoginRequiredError().message;
@@ -62,8 +64,8 @@ function markCardsAttempt(db: DB, accountId: string, error: string) {
  * One collection round: every account is read in turn, each in its own round row and transaction, so one
  * account failing never rolls back or blocks another. The result is ok only when all accounts were.
  */
-export async function collectRound(db: DB, fetcher: PageFetcher, state = loadStorageState(db), accountIds?: readonly string[]): Promise<RoundResult> {
-  if (!state) {
+export async function collectRound(db: DB, fetcher: PageFetcher, state?: StorageState | null, accountIds?: readonly string[]): Promise<RoundResult> {
+  if (state === null || (state === undefined && !getSetting(db, "storage_state") && !db.prepare("SELECT 1 FROM account_sessions LIMIT 1").get())) {
     const roundId = Number(db.prepare("INSERT INTO rounds (started_at) VALUES (?)").run(now()).lastInsertRowid);
     const error = tr(db, "readiness.notSignedIn");
     db.prepare("UPDATE rounds SET finished_at = ?, ok = 0, error = ? WHERE id = ?").run(now(), error, roundId);
@@ -72,7 +74,7 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
   const accounts = listAccounts(db).filter((account) => accountIds === undefined || accountIds.includes(account.id));
   if (!accounts.length && accountIds === undefined) accounts.push(ensureAccount(db));
   const results: RoundResult[] = [];
-  for (const account of accounts) results.push(await collectAccount(db, fetcher, state, account));
+  for (const account of accounts) results.push(await collectAccount(db, fetcher, state === undefined ? loadStorageState(db, account.id) : state, account));
   const failed = results.filter((r) => !r.ok);
   return { ok: failed.length === 0, error: failed.length ? failed.map((r) => r.error).join("；") : undefined, cards: results.reduce((n, r) => n + (r.cards ?? 0), 0) };
 }
@@ -81,14 +83,14 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state = loadSto
 const inFlight = new WeakMap<DB, Set<string>>();
 export const isCollecting = (db: DB, accountId: string) => inFlight.get(db)?.has(accountId) ?? false;
 
-export async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }): Promise<RoundResult> {
+export async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState | null, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }): Promise<RoundResult> {
   const running = inFlight.get(db) ?? new Set<string>();
   inFlight.set(db, running.add(account.id));
   try { return await readAndStore(db, fetcher, state, account, prefetched); } finally { running.delete(account.id); }
 }
 
 /** Samples, the threshold events they produce and admin incidents are written in one transaction (outbox); sending happens elsewhere. */
-async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }): Promise<RoundResult> {
+async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState | null, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }): Promise<RoundResult> {
   let accountId = account.id;
   const roundId = Number(db.prepare("INSERT INTO rounds (started_at, account_id) VALUES (?, ?)").run(now(), accountId).lastInsertRowid);
   const finish = (ok: boolean, error?: string) =>
@@ -97,7 +99,8 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
   const cfg = loadConfig(db);
   let result: { parsed: ParsedAccount; fetched: FetchResult };
   try {
-    result = prefetched ?? await readAccount(state, fetcher, cfg.timeoutMinutes * 60_000, account.authuser ?? undefined);
+    if (!state && !prefetched) throw new LoginRequiredError();
+    result = prefetched ?? await readAccount(state!, fetcher, cfg.timeoutMinutes * 60_000, account.authuser ?? undefined);
   } catch (err) {
     // parser.ts must stay free of imports (extension-spike copies it), so its default login error is mapped here.
     const reason = err instanceof LoginRequiredError && err.message === DEFAULT_LOGIN_ERROR ? msg("error.loginRequired") : errorMessage(err);
@@ -120,10 +123,6 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
   const { parsed, fetched } = result;
   const t = now();
   const outcome = db.transaction((): RoundResult => {
-    saveStorageState(db, fetched.storageState);
-    setLoginOk(db, true, accountId);
-    closeIncident(db, "login", accountId, msg("detail.loginRead"));
-
     // The first successful read of an install with no identified account names it, so scanning needs no separate step.
     if (accountId === UNBOUND_ACCOUNT && !hasAccount(db, parsed.accountId)) {
       bindAccount(db, parsed.accountId);
@@ -137,6 +136,9 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState, a
       finish(false, error);
       return { ok: false, error };
     }
+    saveStorageState(db, fetched.storageState, accountId);
+    setLoginOk(db, true, accountId);
+    closeIncident(db, "login", accountId, msg("detail.loginRead"));
     closeIncident(db, "account_mismatch", accountId, msg("detail.accountMatches"));
     closeIncident(db, "inventory", accountId, msg("detail.inventoryOk"));
 

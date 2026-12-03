@@ -63,7 +63,7 @@ export async function handleBotDisconnect(deps: CardActionDeps, chatId: string, 
       const reply = await disconnectCard({
         db,
         fetcher: deps.fetcher,
-        loginStorageState: () => deps.loginStorageState(),
+        loginStorageState: (accountId) => deps.loginStorageState(accountId),
         exclusive: (fn) => deps.exclusive(() => {
           const changed = targetError(deps, chatId, pending);
           if (changed) throw new ConfirmationRejected(changed);

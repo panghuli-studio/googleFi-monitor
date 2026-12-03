@@ -266,6 +266,7 @@ const en: Messages = {
     autoDisconnect: "Automatic disconnect isn't available yet",
     loginBrowser: "Couldn't start the sign-in browser: {{reason}}",
     noLoginSession: "No sign-in in progress",
+    loginInProgress: "Another account sign-in is in progress. Finish or cancel it first",
     wrongGoogleAccount: "The Google account signed in differs from the bound Fi account; the sign-in wasn't saved",
     accountPageStatus: "The account page returned HTTP {{status}}",
     accountPageNoResponse: "The account page didn't respond",

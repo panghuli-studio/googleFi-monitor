@@ -3,9 +3,9 @@ import { LocalizedError, msg } from "./i18n.ts";
 import { RealFiClient } from "./fi-disconnect.ts";
 import type { StorageState } from "./storage-state.ts";
 
-export function createServerFiClient(storageState: () => StorageState | null): RealFiClient {
-  return new RealFiClient(async (action) => {
-    const state = storageState();
+export function createServerFiClient(storageState: (accountId: string) => StorageState | null): RealFiClient {
+  return new RealFiClient(async (action, target) => {
+    const state = storageState(target.accountId);
     if (!state) throw new LocalizedError("zh", msg("readiness.notSignedIn"));
     const context = await request.newContext({ storageState: state, timeout: 30_000 });
     try {

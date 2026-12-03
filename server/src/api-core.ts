@@ -47,7 +47,7 @@ export type CardStatus = "ok" | "warning" | "action" | "disconnected" | "unavail
 
 export interface LoginController {
   current(): LoginSession | null;
-  start(): Promise<LoginSession>;
+  start(accountId?: string): Promise<LoginSession>;
   finish(): Promise<void>;
   cancel(): Promise<void>;
 }
@@ -288,15 +288,18 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   });
 
   app.post("/api/scan", async (c) => {
-    const state = svc.loginStorageState();
+    const requested = (await c.req.json().catch(() => ({}))) as { authuser?: unknown; accountId?: unknown };
+    if (requested.accountId !== undefined && (typeof requested.accountId !== "string" || !hasAccount(db, requested.accountId))) return c.json({ error: t("error.accountMissing") }, 404);
+    const account = listAccounts(db).find((a) => a.id === requested.accountId);
+    const state = svc.loginStorageState(account?.id);
     if (!state) return c.json({ error: t("error.googleFirst") }, 400);
-    const requested = (await c.req.json().catch(() => ({}))) as { authuser?: unknown };
-    const authuser = Number.isInteger(requested.authuser) && (requested.authuser as number) >= 0 ? (requested.authuser as number) : undefined;
+    const authuser = account ? account.authuser ?? undefined : Number.isInteger(requested.authuser) && (requested.authuser as number) >= 0 ? (requested.authuser as number) : undefined;
     try {
       const result = await svc.exclusive(() => readAccount(state, svc.fetcher, loadConfig(db).timeoutMinutes * 60_000, authuser));
-      saveStorageState(db, result.fetched.storageState);
+      if (account && result.parsed.accountId !== account.id) return c.json({ error: t("error.wrongGoogleAccount") }, 409);
       // A page for an account that is not registered yet is a new account to add, not an error.
       const bound = hasAccount(db, result.parsed.accountId) ? result.parsed.accountId : null;
+      if (bound) saveStorageState(db, result.fetched.storageState, bound);
       if (bound) {
         setLoginOk(db, true, bound);
         closeIncident(db, "login", bound, msg("detail.loginRead"));
@@ -533,8 +536,10 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   });
 
   app.post("/api/login/start", async (c) => {
+    const requested = await c.req.json().catch(() => ({})) as { accountId?: unknown };
+    if (requested.accountId !== undefined && (typeof requested.accountId !== "string" || !hasAccount(db, requested.accountId))) return c.json({ error: t("error.accountMissing") }, 404);
     try {
-      const s = await login.start();
+      const s = await login.start(requested.accountId as string | undefined);
       return c.json({ id: s.id, wsPath: "/api/login/vnc" });
     } catch (err) {
       return c.json({ error: t("error.loginBrowser", { reason: errorText(err) }) }, 500);

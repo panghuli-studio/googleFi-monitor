@@ -3,7 +3,7 @@ import { redeemInvite, refreshTelegramUsername } from "./contacts.ts";
 import type { DB } from "./db.ts";
 import { languageOf, msg, readerOf, render, tr } from "./i18n.ts";
 import type { Language } from "./locale.ts";
-import { latestSample } from "./events.ts";
+import { accountLabel, latestSample } from "./events.ts";
 import { REMINDER_DAYS } from "./payment-reminder.ts";
 import { cycleDay, formatGb, percentOf } from "./rules.ts";
 import { deriveAdmin, getSetting, listCards, now, setSetting, type CardRow } from "./store.ts";
@@ -36,27 +36,35 @@ function collectedLine(db: DB, cards: CardRow[]): string[] {
   return last ? [render(readerOf(db), msg("bot.collectedAt", { at: { beijingTime: last } }))] : [];
 }
 
-/** SIMs normally share one cycle, so it is stated once above them; SIMs on another cycle get their own heading. */
 export function usageText(db: DB, cardIds: Set<string> | null): string {
   const cards = visibleCards(db, cardIds);
   const language = languageOf(db);
   if (!cards.length) return render(language, msg("bot.noCards"));
   const t = now();
-  const cycles = new Map<string, string[]>();
-  const unread: string[] = [];
+  const accounts = new Map<string, CardRow[]>();
   for (const card of cards) {
-    const s = latestSample(db, card.id);
-    if (!s) {
-      unread.push(render(language, msg("bot.noSample", { card: card.displayName })));
-      continue;
-    }
-    const span = { start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } };
-    const heading = render(language, s.cycle_end <= t ? msg("chart.previousPeriod", span) : msg("chart.period", { ...span, ...cycleDay(s.cycle_start, s.cycle_end, t) }));
-    const lines = cycles.get(heading) ?? [heading];
-    lines.push(render(language, msg("bot.usage", { card: card.displayName, used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0) })));
-    cycles.set(heading, lines);
+    const group = accounts.get(card.accountId) ?? [];
+    group.push(card);
+    accounts.set(card.accountId, group);
   }
-  return [...[...cycles.values()].flat(), ...unread, ...collectedLine(db, cards)].join("\n");
+  return [...accounts.entries()].map(([accountId, group]) => {
+    const cycles = new Map<string, string[]>();
+    const unread: string[] = [];
+    for (const card of group) {
+      const s = latestSample(db, card.id);
+      if (!s) {
+        unread.push(render(language, msg("bot.noSample", { card: card.displayName })));
+        continue;
+      }
+      const span = { start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } };
+      const heading = render(language, s.cycle_end <= t ? msg("chart.previousPeriod", span) : msg("chart.period", { ...span, ...cycleDay(s.cycle_start, s.cycle_end, t) }));
+      const lines = cycles.get(heading) ?? [heading];
+      lines.push(render(language, msg("bot.usage", { card: card.displayName, used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percentOf(s.usage_bytes, card.limitGb).toFixed(0) })));
+      cycles.set(heading, lines);
+    }
+    const heading = accounts.size > 1 ? [render(language, accountLabel(db, accountId))] : [];
+    return [...heading, ...[...cycles.values()].flat(), ...unread, ...collectedLine(db, group)].join("\n");
+  }).join("\n\n");
 }
 
 export function dailyText(db: DB, cardIds: Set<string> | null): string {
