@@ -314,6 +314,12 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE incidents ADD COLUMN detail_message TEXT;`,
   // Set only by the contact through the bot's /remind; off until they opt in.
   `ALTER TABLE contacts ADD COLUMN payment_reminder INTEGER NOT NULL DEFAULT 0;`,
+  `CREATE TABLE account_sessions (
+    account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    storage_state TEXT NOT NULL
+  );
+  INSERT INTO account_sessions (account_id, storage_state)
+    SELECT a.id, s.value FROM accounts a JOIN settings s ON s.key = 'storage_state';`,
 ];
 
 

@@ -10,7 +10,7 @@ import { chromium } from "playwright";
 import { createApp } from "../src/api.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
-import { configuredDb, fakeFetcher, FIXTURE } from "./helpers.ts";
+import { ACCOUNT, configuredDb, fakeFetcher, FIXTURE } from "./helpers.ts";
 
 const db = configuredDb();
 const svc = new Service({ db, dataDir: mkdtempSync(join(tmpdir(), "fi-paste-")), fetcher: fakeFetcher([FIXTURE]), sender: { async send() {} }, telegram: false });
@@ -73,9 +73,13 @@ const browser = await chromium.launch({ headless: true });
 try {
   const context = await browser.newContext({ locale: "zh-CN", permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
+  const loginTargets = [];
   page.setDefaultTimeout(8000);
   await page.route("**/auth/status", (route) => route.fulfill({ json: { authenticated: true } }));
-  await page.route("**/api/login/start", (route) => route.fulfill({ json: { id: "paste", wsPath: "/api/login/vnc" } }));
+  await page.route("**/api/login/start", (route) => {
+    loginTargets.push(route.request().postDataJSON());
+    return route.fulfill({ json: { id: "paste", wsPath: "/api/login/vnc" } });
+  });
   await page.route("**/api/login/status", (route) => route.fulfill({ json: { signedIn: false } }));
   await page.route("**/api/state", async (route) => {
     const state = await (await route.fetch()).json();
@@ -84,6 +88,7 @@ try {
   await page.goto(origin);
   const canvas = page.getByRole("dialog").locator("canvas");
   await canvas.waitFor();
+  assert.deepEqual(loginTargets.at(-1), {}, "a first sign-in may add a new account");
   await page.waitForTimeout(800);
   assert.equal(await page.getByRole("dialog").getByRole("textbox").count(), 0, "no separate text input");
   await page.evaluate(() => navigator.clipboard.writeText("a@b.cn\n"));
@@ -101,6 +106,18 @@ try {
   await page.keyboard.press("KeyZ");
   await page.waitForTimeout(300);
   assert.ok(keys.slice(before).some(([down, keysym]) => down && keysym === "z".codePointAt(0)), "regular keys are still forwarded");
+  await page.getByRole("dialog").getByRole("button", { name: "取消", exact: true }).click();
+  await page.unroute("**/api/state");
+  await page.reload();
+  await page.getByRole("button", { name: "添加 Fi 账号", exact: true }).waitFor();
+  await page.getByRole("button", { name: "已登录", exact: true }).click();
+  await page.getByRole("menuitem", { name: "重新登录", exact: true }).click();
+  await canvas.waitFor();
+  assert.deepEqual(loginTargets.at(-1), { accountId: ACCOUNT }, "renewal is bound to the selected account");
+  await page.getByRole("dialog").getByRole("button", { name: "取消", exact: true }).click();
+  await page.getByRole("button", { name: "添加 Fi 账号", exact: true }).click();
+  await canvas.waitFor();
+  assert.deepEqual(loginTargets.at(-1), {}, "adding an account must not inherit the prior renewal target");
   console.log("Remote login screen paste passed");
 } finally {
   await browser.close();

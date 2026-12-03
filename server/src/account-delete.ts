@@ -24,10 +24,14 @@ export function deleteAccount(db: DB, id: string): boolean {
     for (const table of ["incidents", "rounds", "ignored_cards"]) db.prepare(`DELETE FROM ${table} WHERE account_id = ?`).run(id);
     db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
 
-    if (!listAccounts(db).length) {
+    const remaining = listAccounts(db);
+    if (!remaining.length) {
       // Otherwise the next collection would read the same session and bind the account again.
       setSetting(db, "storage_state", null);
       setSetting(db, ACCOUNTS_REMOVED, "1");
+    } else {
+      const session = db.prepare("SELECT storage_state FROM account_sessions WHERE account_id = ?").get(remaining[0].id) as { storage_state: string } | undefined;
+      if (session) setSetting(db, "storage_state", session.storage_state);
     }
     return true;
   })();

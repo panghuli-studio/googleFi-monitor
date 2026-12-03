@@ -94,9 +94,9 @@ export function Overview({ state, goTo, focus, collect, refresh, addAccount, too
   focus?: CardFocus | null
   collect: () => void
   refresh: () => void
-  addAccount: () => void
+  addAccount: (accountId?: string) => void
   /** Set on the self-hosted page: offers Google sign-in where it is missing or expired. */
-  signIn?: () => void
+  signIn?: (accountId?: string) => void
   /** Replaces the sign-in button of the empty page. */
   empty?: React.ReactNode
 }) {
@@ -117,7 +117,7 @@ export function Overview({ state, goTo, focus, collect, refresh, addAccount, too
         <div key={i.key} role="alert" className="flex items-center gap-2 rounded-[10px] bg-(--bad-bg) px-3 py-2 text-[0.8125rem]">
           <span aria-hidden className="text-(--bad)">!</span>
           <span className="grow"><b>{i.title}</b> · {i.detail}</span>
-          {signIn && i.type === "login" && <Button size="sm" className="shrink-0" onClick={signIn}>{t("account.relogin")}</Button>}
+          {signIn && i.type === "login" && <Button size="sm" className="shrink-0" onClick={() => signIn(i.key.slice("login:".length))}>{t("account.relogin")}</Button>}
         </div>
       ))}
       {(worst || allClear || noContact.length > 0) && (
@@ -136,12 +136,12 @@ export function Overview({ state, goTo, focus, collect, refresh, addAccount, too
       {accounts.length === 0 && (
         <section className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-4 py-12 text-center">
           <h2 className="text-lg font-semibold">{t("overview.empty")}</h2>
-          {empty !== undefined ? empty : signIn && <Button onClick={signIn}>{t("overview.signIn")}</Button>}
+          {empty !== undefined ? empty : signIn && <Button onClick={() => signIn()}>{t("overview.signIn")}</Button>}
         </section>
       )}
 
       {accounts.map((account, i) => (
-        <AccountGroup key={account.id} state={state} account={account} index={i} focus={focus} onEdit={setEdit} refresh={refresh} relogin={addAccount} rescan={() => scanAccount ? scanAccount(account.id) : collect()} />
+        <AccountGroup key={account.id} state={state} account={account} index={i} focus={focus} onEdit={setEdit} refresh={refresh} relogin={() => addAccount(account.id)} rescan={() => scanAccount ? scanAccount(account.id) : collect()} />
       ))}
 
       {chosen && <DailyChart state={state} account={chosen} accounts={accounts} onPick={setChartAccount} />}

@@ -63,6 +63,8 @@ function Dashboard() {
     if (opts?.cardId) setFocus({ cardId: opts.cardId, nonce: Date.now() })
   }
   const [loginOpen, setLoginOpen] = useState(false)
+  const [loginAccountId, setLoginAccountId] = useState<string | undefined>()
+  const openLogin = (accountId?: string) => { setLoginAccountId(accountId); setLoginOpen(true) }
   // First use opens the sign-in by itself, once per tab; closing it must not bring it back.
   const [offered, setOffered] = useState(false)
   if (state && state.accounts.length === 0 && !offered && !/^\/pair/.test(tab)) {
@@ -166,10 +168,10 @@ function Dashboard() {
                   goTo={goTo}
                   focus={focus}
                   collect={() => void collect()}
-                  addAccount={() => setLoginOpen(true)}
-                  toolbar={<WebToolbar state={state} refresh={refresh} botRequest={botRequest} addAccount={() => setLoginOpen(true)} />}
+                  addAccount={openLogin}
+                  toolbar={<WebToolbar state={state} refresh={refresh} botRequest={botRequest} addAccount={() => openLogin()} />}
                   scanAccount={(accountId) => void scan(accountId)}
-                  signIn={() => setLoginOpen(true)}
+                  signIn={openLogin}
                 />
               </TabsContent>
               {state.telegram.enabled && (
@@ -181,7 +183,7 @@ function Dashboard() {
           )}
         </main>
       </Tabs>
-      <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} onDone={() => { refresh(); void collect() }} />
+      <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} accountId={loginAccountId} onDone={() => { refresh(); void collect() }} />
       {state && <ScanDialog state={state} result={scanResult} onClose={() => setScanResult(null)} onApplied={refresh} />}
     </>
   )

@@ -54,7 +54,7 @@ export function prepareFiDisconnect(html: string, target: DisconnectTarget): FiD
   return { url: url.href, body: JSON.stringify([null, null, action]), pageToken };
 }
 
-export type FiDisconnectTransport = (request: FiDisconnectRequest) => Promise<{ status: number }>;
+export type FiDisconnectTransport = (request: FiDisconnectRequest, target: DisconnectTarget) => Promise<{ status: number }>;
 
 export class RealFiClient {
   readonly available = true;
@@ -67,7 +67,7 @@ export class RealFiClient {
     try { request = prepareFiDisconnect(page.html, target); }
     catch { return { outcome: "failed", message: msg("disconnect.credentials") }; }
     try {
-      const { status } = await this.send(request);
+      const { status } = await this.send(request, target);
       if ([400, 401, 403, 404].includes(status)) return { outcome: "failed", message: msg("disconnect.rejected", { status }) };
       return { outcome: "unknown", message: msg("disconnect.checkStatus", { status }) };
     } catch { return { outcome: "unknown", message: msg("disconnect.unconfirmed") }; }

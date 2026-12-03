@@ -16,13 +16,13 @@ type Phase = "starting" | "ready" | "finishing" | "error"
 // Both sides of Control, Meta, Super and Alt: noVNC sends the Mac ⌘ key as Alt.
 const MODIFIERS = [[0xffe3, "ControlLeft"], [0xffe4, "ControlRight"], [0xffe7, "MetaLeft"], [0xffe8, "MetaRight"], [0xffe9, "MetaLeft"], [0xffea, "MetaRight"], [0xffeb, "MetaLeft"], [0xffec, "MetaRight"]] as const
 
-export function LoginDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
+export function LoginDialog({ open, onOpenChange, onDone, accountId }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void; accountId?: string }) {
   // Closing (×, Esc, outside click) only detaches this viewer: other tabs may share the same
   // server-side browser mid-login. Only the Cancel button stops it; idle sessions stop after 15 minutes.
-  return <Dialog open={open} onOpenChange={onOpenChange}>{open && <LoginBody onClose={() => onOpenChange(false)} onDone={onDone} />}</Dialog>
+  return <Dialog open={open} onOpenChange={onOpenChange}>{open && <LoginBody accountId={accountId} onClose={() => onOpenChange(false)} onDone={onDone} />}</Dialog>
 }
 
-function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+function LoginBody({ onClose, onDone, accountId }: { onClose: () => void; onDone: () => void; accountId?: string }) {
   const { t } = useTranslation()
   const screen = useRef<HTMLDivElement>(null)
   const rfb = useRef<RFBType | null>(null)
@@ -35,7 +35,7 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
     let cancelled = false
     ;(async () => {
       try {
-        const { wsPath } = await api<{ wsPath: string }>("/api/login/start", { method: "POST" })
+        const { wsPath } = await api<{ wsPath: string }>("/api/login/start", { method: "POST", body: accountId ? { accountId } : {} })
         // noVNC touches `window` at import time, so it is loaded only in the browser.
         const { default: RFB } = await import("@novnc/novnc")
         if (cancelled || !screen.current) return
@@ -57,7 +57,7 @@ function LoginBody({ onClose, onDone }: { onClose: () => void; onDone: () => voi
       cancelled = true
       rfb.current?.disconnect()
     }
-  }, [])
+  }, [accountId])
 
   // x11vnc's clipboard sync is unreliable for Firefox's CLIPBOARD selection, so pasted text is typed as keystrokes.
   const typeText = (value: string) => {

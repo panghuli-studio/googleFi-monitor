@@ -267,6 +267,7 @@ const zh = {
     autoDisconnect: "自动下线功能尚未上线",
     loginBrowser: "无法启动登录浏览器：{{reason}}",
     noLoginSession: "没有进行中的登录",
+    loginInProgress: "已有另一个账号的登录正在进行，请先完成或取消",
     wrongGoogleAccount: "登录的 Google 账号与已绑定的 Fi 账号不同，登录态未保存",
     accountPageStatus: "账户页返回 HTTP {{status}}",
     accountPageNoResponse: "账户页没有响应",

@@ -8,6 +8,7 @@ import { createApp } from "./api.ts";
 import { createAuth } from "./auth.ts";
 import { createOpsApp } from "./api-core.ts";
 import { storageStateFromFirefoxCookies } from "./cookies.ts";
+import { saveStorageState } from "./collector.ts";
 import { openDataDb } from "./db.ts";
 import { parseStorageState } from "./fetcher.ts";
 import { createMetrics } from "./metrics.ts";
@@ -145,9 +146,9 @@ async function importStorageState(file: string | undefined, verify: boolean) {
     const r = await svc.acceptStorageState(state);
     console.log(`Login state is valid and saved: account ${r.accountId.slice(0, 3)}…, ${r.cards} cards`);
   } else {
-    db.prepare("INSERT INTO settings (key, value) VALUES ('storage_state', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(
-      JSON.stringify(state),
-    );
+    saveStorageState(db, state);
+    const account = primaryAccount(db);
+    if (account) saveStorageState(db, state, account.id);
     console.log(`Saved ${state.cookies.length} cookies (not verified)`);
   }
   db.close();
