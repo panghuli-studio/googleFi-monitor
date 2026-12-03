@@ -1,6 +1,8 @@
 import type { Messages } from "./zh.ts";
 
 const en: Messages = {
+  broadcast: {"title": "Main-card broadcast", "menu": "Broadcast to linked secondary-card contacts", "help": "/broadcast TEXT — preview recipients and confirm sending", "usage": "Use /broadcast TEXT to preview a message (up to 3500 characters). Sending requires confirmation.", "preview": "Broadcast preview\nAccounts: {{accounts}}\nRecipients: {{count}} (deduplicated private chats)\nSkipped {{skipped}} unconnected cards\n\n{{text}}\n\nConfirm: /broadcast confirm {{id}}\nCancel: /broadcast cancel {{id}}", "confirm": "Confirm send", "cancel": "Cancel", "expired": "This preview expired or does not exist. Create a new /broadcast TEXT preview.", "changed": "Recipients or your account permissions changed. Preview again before confirming.", "cancelled": "Broadcast cancelled.", "alreadyQueued": "This broadcast was already confirmed and will not be queued twice.", "notificationsOff": "Notifications are off. Enable them before confirming.", "empty": "No connected secondary-card contacts can receive this message. Skipped {{count}} unconnected cards.", "queued": "Confirmed: {{count}} recipients queued. A delivery summary will follow.", "result": "Broadcast complete: {{sent}} sent, {{failed}} failed or cancelled. Sent means accepted by Telegram, not read."},
+  payment: { cycleChanged: "The billing cycle changed. Refresh before recording payment.", invalid: "Choose a payment status", received: "Next-cycle fee marked received", unpaid: "Next-cycle fee marked unpaid" },
   list: { semicolon: "; ", comma: ", ", clause: ", " },
   role: { main: "Main SIM", data_only: "data-only SIM" },
   account: { first: "My Fi", numbered: "Fi account {{n}}" },
@@ -104,6 +106,7 @@ const en: Messages = {
     account: "A SIM must belong to an account",
     displayName: "Display name can't be empty",
     limit: "The limit must be a positive number",
+    monthlyFee: "The monthly fee must be a non-negative whole number of USD cents",
     warning: "The alert level must be above 0 and below 100",
     autoDisconnect: "Automatic disconnect must be on or off",
     alerts: "Alerts must be on or off",
@@ -114,6 +117,7 @@ const en: Messages = {
     accountExists: "This account already exists",
   },
   summary: {
+    monthlyFee: "monthly USD fee",
     admins: "Admin (follows the Main SIM's contact)",
     interval: "Collection interval {{from}}→{{to}} h",
     timeout: "Collection timeout {{from}}→{{to}} min",
@@ -149,6 +153,14 @@ const en: Messages = {
     botFirst: "Set the Telegram bot token first",
   },
   bot: {
+    menuAlerts: "View or change usage alerts",
+    helpAlerts: "/alerts — view or change usage alerts (on by default)",
+    alertsHead: "Usage alerts:",
+    alertsCard: "{{n}}. {{card}}: {{state}}",
+    alertsOn: "on",
+    alertsOff: "off",
+    alertsUsage: "Use /alerts on NUMBER or /alerts off NUMBER, for example /alerts off 1.",
+
     notInvited: "Please connect to this bot through an invite link.",
     disconnectNotReleased: "Disconnecting isn't available yet.",
     disconnectUsage: "Send /disconnect SIM name (or a card ID below), then confirm the specific SIM.\nAvailable data-only SIMs:\n{{cards}}",
@@ -387,6 +399,7 @@ const en: Messages = {
     finishFailed: "Couldn't finish connecting",
     detectFailed: "Couldn't check the Google Fi sign-in",
     verifyFailed: "Couldn't verify the Google Fi sign-in",
+    accountMoved: "The browser's accounts changed order. Open Add Fi account again",
     authuserInvalid: "Invalid account number",
     forbidden: "This page isn't allowed to access local monitoring data",
     permissionNeeded: "Allow access to this address to connect",

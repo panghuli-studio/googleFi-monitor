@@ -1,6 +1,6 @@
 # Chrome Web Store — Usage Monitor for Google Fi™
 
-Last Updated: 2026-12-02
+Last Updated: 2026-12-03
 
 This is the draft listing for the self-hosted edition: the extension works on its own or connects to a server the user deploys. There is no official hosting. Items the publisher must decide are listed under "Publisher decisions before submission".
 
@@ -165,3 +165,7 @@ Official references: [Publish](https://developer.chrome.com/docs/webstore/publis
 ## Publisher contact
 
 The store's current publisher display name is `panghuli-studio`. The public contact email `googlefi@panghuli.tech` is verified in the store and forwarded by Cloudflare Email Routing to the operator's admin mailbox. The developer sign-in account is separate from the public email. The email rule is named `Google Fi Monitor contact alias`; the domain keeps its existing MX and its mail service is unchanged.
+
+## Pending card settings update
+
+The existing local database also stores monthly USD fees and cycle-scoped manual payment records. Shared website/extension card controls edit allowance and contact association, and `/alerts` updates the same persisted alert setting. Hosted card snapshots carry monthly fee and next-cycle payment status, and the paired management bridge updates those settings on the server. No new Chrome permissions are required; the existing Fi, Telegram and optional paired-server origin permissions retain the reasons above. No additional host access, analytics or external storage service is introduced. This update has not been submitted to the store.

@@ -353,22 +353,18 @@ function renameDialog(a) {
   });
 }
 function editCardDialog(c) {
-  const a = D.accounts.find((x) => x.id === c.acct);
-  const opts = [...D.contacts].sort((x, y) => Number(!!y.isMain) - Number(!!x.isMain));
   const d = openDialog(`<form method="dialog" class="stack" novalidate><h2>${t("edit")} ${esc(c.name)}</h2><p class="muted sm">${t("card.nameSync")}</p>
     <div class="field"><label for="lim">${t("set.cards.limit")}</label><input id="lim" class="num" type="number" min="0" step="0.1" value="${c.limit}"><span class="err" id="lim-e" role="alert" hidden>${t("card.limitBad")}</span></div>
     <div class="field"><label for="wn">${t("set.cards.warn")}</label><input id="wn" class="num" type="number" min="1" max="100" value="${c.warn}"></div>
-    <div class="field"><label for="ct">${t("set.cards.contact")}</label><select id="ct">${opts.map((x) => `<option value="${x.key}" ${x.key === c.contact ? "selected" : ""}>${esc(x.name)}</option>`).join("")}${c.role === "main" ? "" : `<option value="" ${c.contact ? "" : "selected"}>${t("card.nocontact")}</option>`}</select></div>
     <div class="row"><button type="button" role="switch" class="sw" id="ad" aria-checked="${c.autoDisc}" aria-labelledby="ad-l"><i></i></button><label id="ad-l" for="ad">${t("card.autodisc")}</label></div>
-    <div class="row dfoot">${c.role === "data" ? `<button type="button" class="btn icon ghost i32" data-del aria-label="${t("card.remove")} ${esc(c.name)}" title="${t("card.remove")}" style="margin-right:auto">${ic("trash")}</button>` : ""}<button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("set.save")}</button></div></form>`, null, { x: true });
+    <div class="row dfoot"><button class="btn" value="cancel" formnovalidate>${t("cancel")}</button><button class="btn primary" value="ok">${t("set.save")}</button></div></form>`, null, { x: true });
   const sw = d.querySelector("#ad");
   sw.onclick = () => sw.setAttribute("aria-checked", String(sw.getAttribute("aria-checked") !== "true"));
-  d.querySelector("[data-del]")?.addEventListener("click", () => delCardDialog(c));
   d.querySelector("form").addEventListener("submit", (e) => {
     if (e.submitter?.value !== "ok") return;
     const lim = Number(d.querySelector("#lim").value);
     if (!(lim > 0) || d.querySelector("#lim").value.trim() === "") { e.preventDefault(); const er = d.querySelector("#lim-e"); er.hidden = false; d.querySelector("#lim").setAttribute("aria-invalid", "true"); d.querySelector("#lim").focus(); return; }
-    c.limit = lim; c.warn = Number(d.querySelector("#wn").value); c.contact = d.querySelector("#ct").value || null; c.autoDisc = sw.getAttribute("aria-checked") === "true";
+    c.limit = lim; c.warn = Number(d.querySelector("#wn").value); c.autoDisc = sw.getAttribute("aria-checked") === "true";
     setTimeout(render, 0); toastMsg(t("card.saved"));
   });
 }
@@ -533,6 +529,7 @@ app.addEventListener("click", (e) => {
   }
   else if (a === "add-acct") addAccount();
   else if (a === "edit-card") editCardDialog(cardOf(el));
+  else if (a === "remove-card") delCardDialog(cardOf(el));
   else if (a === "add-tg") { const c = cardOf(el), h = tgOf(c); const ct = { key: "tg" + Date.now(), name: h, tg: h, connected: false, pending: false }; D.contacts.push(ct); c.contact = ct.key; render(); toastMsg(t("rec.added", { name: h })); }
   else if (a === "dc") dcDialog(cardOf(el));
   else if (a === "restore") { D.removed = D.removed.filter((x) => x !== el.dataset.k); render(); }
@@ -573,13 +570,13 @@ app.addEventListener("change", (e) => {
   else if (act === "iv-unit") { const n = Number(ivValue); if (ivValue.trim() && Number.isFinite(n)) ivValue = String(Number((e.target.value === "hour" ? n / 60 : n * 60).toFixed(4))); ivUnit = e.target.value; ivError = ""; render(); }
 });
 app.addEventListener("pointermove", chartHover);
-matchMedia("(max-width: 760px)").addEventListener("change", render);
+matchMedia("(max-width: 760px)").addEventListener("change", () => render());
 addEventListener("resize", () => { if (route() === "usage") render(); });
 app.addEventListener("keydown", chartKey);
 app.addEventListener("focusout", (e) => { const w = e.target.closest?.(".chartwrap"); if (w) hideTip(w); });
 app.addEventListener("pointerleave", (e) => { const w = e.target.closest?.(".chartwrap"); if (w && document.activeElement !== w) hideTip(w); }, true);
-window.addEventListener("hashchange", render);
-document.addEventListener("proto:state", render);
+window.addEventListener("hashchange", () => render());
+document.addEventListener("proto:state", () => render());
 document.addEventListener("proto:state", () => P.detect());
 control(); render(); P.detect();
 

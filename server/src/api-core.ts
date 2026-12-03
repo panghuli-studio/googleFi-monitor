@@ -1,3 +1,4 @@
+import { nextCyclePayment, setNextCyclePayment } from "./card-payments.ts";
 import { deleteAccount } from "./account-delete.ts";
 import { ACCOUNT_COLLECTION_INTERVALS, accountIntervalMinutes, cardIsStale, accountCollectionAt } from "./account-schedule.ts";
 import { cardActionState, disconnectCard, type FiCardActionClient } from "./card-actions.ts";
@@ -122,6 +123,7 @@ export function buildState(svc: ApiService) {
     }
     return {
       ...card,
+      nextCyclePayment: nextCyclePayment(db, card.id, t),
       // A reading from an ended cycle is not this cycle's usage: it counts toward neither the card nor the account total.
       usageBytes: current?.usage_bytes ?? null,
       usageGb: current ? Number(formatGb(current.usage_bytes)) : null,
@@ -529,6 +531,40 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
   });
 
   app.put("/api/auto-disconnect", (c) => c.json({ error: t("error.autoDisconnect") }, 409));
+  app.put("/api/cards/:id/settings", async (c) => {
+    const input = await body<{ baseVersion: number; settings: Partial<Pick<CardRow, "limitGb" | "monthlyFeeCents" | "contact" | "alertsEnabled">> }>(c);
+    if (!input || !Number.isSafeInteger(input.baseVersion) || input.baseVersion < 0 || !input.settings || typeof input.settings !== "object" || Array.isArray(input.settings) || Object.keys(input.settings).some((key) => !["limitGb", "monthlyFeeCents", "contact", "alertsEnabled"].includes(key))) return c.json({ error: t("payment.invalid") }, 400);
+    try {
+      const version = await svc.exclusive(async () => {
+        const config = loadConfig(db);
+        const card = config.cards.find((item) => item.id === c.req.param("id"));
+        if (!card) throw new ConfigError({ cardId: t("error.cardMissing") });
+        Object.assign(card, input.settings);
+        const version = saveConfig(db, config, input.baseVersion, { allowIncomplete: true });
+        reevaluateAll(db);
+        return version;
+      });
+      void svc.flush(); void svc.bot.syncCommands();
+      return c.json({ version });
+    } catch (error) {
+      if (error instanceof VersionConflictError) return c.json({ error: error.message }, 409);
+      if (error instanceof ConfigError) return c.json({ error: error.message, fields: error.fields }, 400);
+      throw error;
+    }
+  });
+  app.put("/api/cards/:id/payment", async (c) => {
+    const input = await body<{ baseVersion: number; cycleStart: number; received: boolean }>(c);
+    if (!input || !Number.isSafeInteger(input.baseVersion) || input.baseVersion < 0 || !Number.isSafeInteger(input.cycleStart) || typeof input.received !== "boolean") return c.json({ error: t("payment.invalid") }, 400);
+    try {
+      const version = await svc.exclusive(async () => setNextCyclePayment(db, c.req.param("id"), input));
+      return c.json({ version });
+    } catch (error) {
+      if (error instanceof VersionConflictError) return c.json({ error: error.message }, 409);
+      if (error instanceof ConfigError) return c.json({ error: error.message, fields: error.fields }, 400);
+      throw error;
+    }
+  });
+
   app.post("/api/cards/:id/disconnect", async (c) => {
     const b = await body<{ confirm?: unknown }>(c);
     const reply = await disconnectCard(svc, c.req.param("id"), b.confirm);

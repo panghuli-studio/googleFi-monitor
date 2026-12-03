@@ -1,12 +1,13 @@
+import { broadcastCommand } from "./broadcast.ts";
 import { Bot, InputFile, type ApiClientOptions } from "grammy";
 import { redeemInvite, refreshTelegramUsername } from "./contacts.ts";
 import type { DB } from "./db.ts";
 import { languageOf, msg, readerOf, render, tr } from "./i18n.ts";
 import type { Language } from "./locale.ts";
-import { accountLabel, latestSample } from "./events.ts";
+import { accountLabel, latestSample, reevaluateAll } from "./events.ts";
 import { REMINDER_DAYS } from "./payment-reminder.ts";
 import { cycleDay, formatGb, percentOf } from "./rules.ts";
-import { deriveAdmin, getSetting, listCards, now, setSetting, type CardRow } from "./store.ts";
+import { currentVersion, deriveAdmin, getSetting, listCards, loadConfig, now, saveConfig, setSetting, type CardRow } from "./store.ts";
 import { handleRelayMessage, refreshRelayUsername } from "./relay.ts";
 
 
@@ -118,8 +119,26 @@ export function splitMessage(text: string, limit = 4000): string[] {
   return parts;
 }
 
+function alertsReply(db: DB, chatId: string, args: string[]): string {
+  const role = roleOf(db, chatId);
+  if (role.kind === "none") return tr(db, "bot.notInvited");
+  const keys = new Set((db.prepare("SELECT key FROM contacts WHERE chat_id = ?").all(chatId) as { key: string }[]).map((c) => c.key));
+  const cards = listCards(db).filter((card) => !card.disconnected && (role.cardIds.has(card.id) || (card.contact !== null && keys.has(card.contact))));
+  if (!cards.length) return tr(db, "bot.noCards");
+  if (args.length) {
+    const index = args[1] === undefined && cards.length === 1 ? 0 : /^\d+$/.test(args[1] ?? "") ? Number(args[1]) - 1 : -1;
+    if (!["on", "off"].includes(args[0]) || args.length > 2 || !cards[index]) return tr(db, "bot.alertsUsage");
+    const config = loadConfig(db);
+    config.cards.find((card) => card.id === cards[index].id)!.alertsEnabled = args[0] === "on";
+    saveConfig(db, config, currentVersion(db), { allowIncomplete: true });
+    reevaluateAll(db);
+  }
+  const current = new Map(listCards(db).map((card) => [card.id, card.alertsEnabled]));
+  return [tr(db, "bot.alertsHead"), ...cards.map((card, i) => tr(db, "bot.alertsCard", { n: i + 1, card: card.displayName, state: msg(current.get(card.id) ? "bot.alertsOn" : "bot.alertsOff") })), tr(db, "bot.alertsUsage")].join("\n");
+}
+
 function helpText(language: Language, role: Role, disconnectAvailable = false): string {
-  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", disconnectAvailable ? "bot.helpDisconnectReady" : "bot.helpDisconnect", "bot.helpRemind", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpRemind", "bot.helpHelp"];
+  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", disconnectAvailable ? "bot.helpDisconnectReady" : "bot.helpDisconnect", "bot.helpAlerts", "broadcast.help", "bot.helpRemind", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpAlerts", "bot.helpRemind", "bot.helpHelp"];
   return lines.map((code) => render(language, msg(code, { days: REMINDER_DAYS }))).join("\n");
 }
 
@@ -134,6 +153,8 @@ export function commandsFor(role: Role["kind"], language: Language = "zh", disco
     { command: "daily", description: t(role === "main" ? "bot.menuDailyAll" : "bot.menuDailyMine") },
   ];
   if (role === "main") cmds.push({ command: "disconnect", description: t(disconnectAvailable ? "bot.menuDisconnectReady" : "bot.menuDisconnect") });
+  cmds.push({ command: "alerts", description: t("bot.menuAlerts") });
+  if (role === "main") cmds.push({ command: "broadcast", description: t("broadcast.menu") });
   cmds.push({ command: "remind", description: t("bot.menuRemind") });
   cmds.push({ command: "help", description: t("bot.menuHelp") });
   return cmds;
@@ -200,6 +221,10 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
       return dailyText(db, role.cardIds);
     case "/disconnect":
       return tr(db, role.kind === "main" ? "bot.disconnectNotReleased" : "bot.noPermission");
+    case "/broadcast":
+      return broadcastCommand(db, chatId, text.trim().replace(/^\/broadcast(?:@\w+)?\s*/i, ""), nowSec).text;
+    case "/alerts":
+      return alertsReply(db, chatId, args);
     case "/remind":
       return remindReply(db, chatId, args[0]);
     default:
@@ -211,7 +236,7 @@ export function handleIncomingMessage(db: DB, chatId: string, text: string, nowS
   refreshTelegramUsername(db, chatId, username);
   refreshRelayUsername(db, chatId, username);
   // Relay contacts cannot subscribe, so a chat that is also a local contact only answers for its local SIMs.
-  if (/^\/remind(?:@\w+)?(?:\s|$)/i.test(text.trim()) && roleOf(db, chatId).kind !== "none") return handleMessage(db, chatId, text, nowSec, username, disconnectAvailable);
+  if (/^\/(?:remind|alerts)(?:@\w+)?(?:\s|$)/i.test(text.trim()) && roleOf(db, chatId).kind !== "none") return handleMessage(db, chatId, text, nowSec, username, disconnectAvailable);
   const remote = handleRelayMessage(db, chatId, text, nowSec, username);
   if (remote === null) return handleMessage(db, chatId, text, nowSec, username, disconnectAvailable);
   if (!/^\/(?:usage|daily)(?:@\w+)?(?:\s|$)/i.test(text.trim()) || roleOf(db, chatId).kind === "none") return remote;
@@ -279,7 +304,22 @@ export class BotRunner {
       if (ctx.chat.type === "private") return next();
       if (ctx.chat.type === "group" || ctx.chat.type === "supergroup") await ctx.leaveChat().catch(() => undefined);
     });
+    bot.on("callback_query:data", async (ctx) => {
+      if (ctx.chat?.type !== "private" || String(ctx.from.id) !== String(ctx.chat.id)) { await ctx.answerCallbackQuery(); return; }
+      const match = /^broadcast:(confirm|cancel):([a-zA-Z0-9-]{1,50})$/.exec(ctx.callbackQuery.data);
+      if (!match) return;
+      const reply = broadcastCommand(this.db, String(ctx.from.id), `${match[1]} ${match[2]}`);
+      await ctx.answerCallbackQuery();
+      await ctx.editMessageText(reply.text);
+    });
     bot.on("message:text", async (ctx) => {
+      if (/^\/broadcast(?:@\w+)?(?:\s|$)/i.test(ctx.message.text.trim())) {
+        refreshTelegramUsername(this.db, String(ctx.chat.id), ctx.from.username);
+        const reply = broadcastCommand(this.db, String(ctx.chat.id), ctx.message.text.trim().replace(/^\/broadcast(?:@\w+)?\s*/i, ""));
+        await ctx.reply(reply.text, reply.draftId ? { reply_markup: { inline_keyboard: [[{ text: tr(this.db, "broadcast.confirm"), callback_data: `broadcast:confirm:${reply.draftId}` }, { text: tr(this.db, "broadcast.cancel"), callback_data: `broadcast:cancel:${reply.draftId}` }]] } } : {});
+        return;
+      }
+
       if (this.disconnect && /^\/disconnect(?:@\w+)?(?:\s|$)/i.test(ctx.message.text.trim())) {
         refreshTelegramUsername(this.db, String(ctx.chat.id), ctx.from.username);
         refreshRelayUsername(this.db, String(ctx.chat.id), ctx.from.username);
@@ -297,7 +337,7 @@ export class BotRunner {
     bot.catch((err) => console.error("Telegram bot failed to handle a message", err.message));
     this.bot = bot;
     void this.syncCommands();
-    void bot.start({ drop_pending_updates: false, allowed_updates: ["message"] }).catch((err: unknown) => {
+    void bot.start({ drop_pending_updates: false, allowed_updates: ["message", "callback_query"] }).catch((err: unknown) => {
       console.error("Telegram bot long polling stopped", err instanceof Error ? err.message : err);
       if (this.bot !== bot) return;
       this.bot = null;

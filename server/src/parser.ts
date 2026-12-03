@@ -327,6 +327,16 @@ function checkDayStarts(dayStarts: number[]) {
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
+/**
+ * The signed-in Google account's email, used only to tell accounts apart when adding one. Google pages carry it in
+ * WIZ_global_data (`oPEP7c`) and in the account button's label; returns null when neither is present.
+ */
+export function parseAccountEmail(html: string): string | null {
+  const email = /"oPEP7c":"([^"\\]+@[^"\\]+)"/.exec(html)?.[1]
+    ?? /aria-label="Google Account:[^"]*?\(\s*([^\s()"]+@[^\s()"]+)\s*\)"/.exec(html)?.[1];
+  return email ?? null;
+}
+
 export function parseAccountIdentity(html: string, finalUrl = "https://fi.google.com/account"): { accountId: string; cards: Pick<ParsedCard, "fiDeviceId" | "name" | "role" | "statusText">[] } {
   if (looksLikeLoginPage(finalUrl, html)) throw new LoginRequiredError();
   const data = extractPageData(html);

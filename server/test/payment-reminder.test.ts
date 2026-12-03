@@ -180,8 +180,8 @@ test("config saves keep the subscription and a different chat redeeming the invi
 
 test("menus and help offer /remind to both main and data-only contacts; relay-only chats remain unsupported", () => {
   const db = configuredDb();
-  assert.deepEqual(commandsFor("contact").map((c) => c.command), ["usage", "daily", "remind", "help"]);
-  assert.deepEqual(commandsFor("main").map((c) => c.command), ["usage", "daily", "disconnect", "remind", "help"]);
+  assert.deepEqual(commandsFor("contact").map((c) => c.command), ["usage", "daily", "alerts", "remind", "help"]);
+  assert.deepEqual(commandsFor("main").map((c) => c.command), ["usage", "daily", "disconnect", "alerts", "broadcast", "remind", "help"]);
   assert.match(handleMessage(db, "1002", "/help"), /\/remind on\|off 订阅或取消付款提醒（下期开始前 3 天）/);
   assert.match(handleMessage(db, "1001", "/help"), /\/remind/);
   db.prepare("INSERT INTO relay_clients (id, token_hash, name) VALUES ('p', 'h', '电脑')").run();

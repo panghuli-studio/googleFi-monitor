@@ -1,6 +1,8 @@
 // Chinese text of server messages: events, Telegram and desktop notifications, and errors the pages show.
 // Every key must exist in en.ts; the Messages type enforces it. Placeholders use {{name}}; `count` selects English plurals.
 const zh = {
+  broadcast: {"title": "主卡广播", "menu": "向关联副卡联系人广播", "help": "/broadcast 内容 — 预览收件人数并确认发送", "usage": "用 /broadcast 公告内容 创建预览（最多 3500 字），确认后才发送。", "preview": "主卡广播预览\n账号：{{accounts}}\n收件人数：{{count}}（按 Telegram 私聊去重）\n跳过 {{skipped}} 张未连接的卡\n\n{{text}}\n\n确认发送：/broadcast confirm {{id}}\n取消：/broadcast cancel {{id}}", "confirm": "确认发送", "cancel": "取消", "expired": "预览已过期或不存在，请重新输入 /broadcast 内容。", "changed": "联系人或管理权限已变化，请重新预览收件人数后再确认。", "cancelled": "广播已取消。", "alreadyQueued": "这条广播已经确认，不会重复加入发送队列。", "notificationsOff": "通知已关闭，请开启通知后再确认发送。", "empty": "没有可接收广播的副卡联系人，跳过 {{count}} 张未连接的卡。", "queued": "已确认，{{count}} 位收件人已加入发送队列；完成后会收到发送结果。", "result": "广播发送完成：成功 {{sent}} 人，失败或已取消 {{failed}} 人。成功表示 Telegram 已接收，不表示已读。"},
+  payment: { cycleChanged: "账期已更新，请刷新后重新记账", invalid: "请选择到账状态", received: "下周期月费已记账", unpaid: "下周期月费改为未到账" },
   list: { semicolon: "；", comma: "、", clause: "，" },
   role: { main: "主卡", data_only: "副卡" },
   account: { first: "我的 Fi", numbered: "Fi 账号 {{n}}" },
@@ -104,6 +106,7 @@ const zh = {
     account: "卡必须属于一个账号",
     displayName: "显示名不能为空",
     limit: "限额必须是正数",
+    monthlyFee: "月费须为非负的整数美分",
     warning: "提醒须大于 0 且小于 100",
     autoDisconnect: "自动断开须为开或关",
     alerts: "告警须为开或关",
@@ -114,6 +117,7 @@ const zh = {
     accountExists: "该账号已存在",
   },
   summary: {
+    monthlyFee: "美元月费",
     admins: "管理员（随主卡联系人）",
     interval: "采集间隔 {{from}}→{{to}} 小时",
     timeout: "采集超时 {{from}}→{{to}} 分钟",
@@ -149,6 +153,14 @@ const zh = {
     botFirst: "请先设置 Telegram bot token",
   },
   bot: {
+    menuAlerts: "查看或开关流量告警",
+    helpAlerts: "/alerts — 查看或开关流量告警（默认开启）",
+    alertsHead: "流量告警：",
+    alertsCard: "{{n}}. {{card}}：{{state}}",
+    alertsOn: "开启",
+    alertsOff: "关闭",
+    alertsUsage: "用 /alerts on 编号 或 /alerts off 编号 修改一张卡，例如 /alerts off 1。",
+
     notInvited: "请使用邀请链接接通本机器人。",
     disconnectNotReleased: "下线功能尚未上线。",
     disconnectUsage: "发送 /disconnect 卡名（或下方卡片 ID），再按提示确认。\n可断开的副卡：\n{{cards}}",
@@ -388,6 +400,7 @@ const zh = {
     finishFailed: "无法完成连接",
     detectFailed: "无法校验 Google Fi 登录状态",
     verifyFailed: "无法验证 Google Fi 登录状态",
+    accountMoved: "浏览器里的账号顺序变了，请重新打开「添加 Fi 账号」",
     authuserInvalid: "账号序号无效",
     forbidden: "请求来源无权访问本机监控数据",
     permissionNeeded: "需要允许访问这个地址才能连接",

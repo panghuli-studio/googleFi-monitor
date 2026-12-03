@@ -24,6 +24,7 @@ import { isFaqHash } from "@/lib/faq-route";
 import { api, useAppState, type AppState, type ScanResult } from "@/lib/api";
 import type { CardFocus, GoTo } from "@/lib/usage-view";
 import { BrowserLogin } from "./login-dialog";
+import { AccountPicker } from "./account-picker";
 import { useTheme } from "./theme";
 
 const sections = [{ id: "overview" }, { id: "contacts" }, { id: "events" }, { id: "faq" }] as const;
@@ -128,6 +129,7 @@ export function Options() {
   };
   const [login, setLogin] = useState(false);
   const refresh = useCallback(() => void mutate(), [mutate]);
+  const [picker, setPicker] = useState(false);
   const collect = async () => {
     try {
       const result = await api<{ ok: boolean; error?: string; cards?: number }>(
@@ -232,7 +234,7 @@ export function Options() {
                         state={state}
                         refresh={refresh}
                         telegramError={browserStatus?.telegramError}
-                        addAccount={() => setLogin(true)}
+                        addAccount={() => setPicker(true)}
                       />
                     }
                     scanAccount={(id) => void scanAccount(id)}
@@ -268,6 +270,7 @@ export function Options() {
               onApplied={refresh}
             />
           )}
+          <AccountPicker open={picker} onOpenChange={setPicker} onDone={refresh} onNoneFound={() => setLogin(true)} />
           <BrowserLogin
             open={login || Boolean(wantsLogin && state && !state.hosting?.enabled && needsLogin(state, fi.phase))}
             onOpenChange={(open) => {

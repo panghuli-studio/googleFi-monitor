@@ -97,7 +97,8 @@ db.close();
   await detectedPopup.getByText("Data SIM A", { exact: true }).waitFor();
   assert.equal(await detectedPopup.getByRole("button", { name: "扫描卡片", exact: true }).count(), 0);
   assert.equal(await detectedPopup.getByRole("button", { name: "连接 Google Fi", exact: true }).count(), 0);
-  assert.deepEqual(await worker.evaluate(() => globalThis.fiSessionReads), ["1"]);
+  // First use reads the open tab's account, then probes the other indexes for more Fi accounts; redirects do not end the probe.
+  assert.deepEqual(await worker.evaluate(() => globalThis.fiSessionReads), ["1", "0", "2", "3", "4", "5", "6", "7", "8", "9"]);
   await detectedPopup.screenshot({ path: join(output, "popup-detected-session.png") });
   await detectedPopup.close();
   const pairingPage = await context.newPage();
@@ -269,80 +270,28 @@ try {
   await groups[1].getByRole("table").waitFor({ state: "visible" });
   await firstFold.click();
   await groups[0].getByRole("table").waitFor({ state: "visible" });
-  assert.equal(await options.getByRole("button", { name: "删除 Data SIM C", exact: true }).count(), 0);
+  assert.equal(await options.getByRole("button", { name: "删除 Data SIM C", exact: true }).count(), 1, "removal is exposed in the overview");
   {
     const periodState = (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data;
-    const tip = options.locator("[data-slot=tooltip-content][data-open]");
     const bars = options.getByTestId("period-bar");
-    assert.equal(await bars.count(), periodState.accounts.filter((a) => a.cycle).length, "one period usage bar per account with a billing period");
+    assert.equal(await bars.count(), periodState.accounts.filter((a) => a.cycle).length);
     for (const [i, account] of periodState.accounts.entries()) {
       const cards = periodState.cards.filter((c) => c.accountId === account.id);
-      const cents = cards.reduce((sum, c) => sum + Math.round((c.usageGb ?? 0) * 100), 0);
-      const limit = cards.reduce((sum, c) => sum + c.limitGb, 0);
-      const used = (cents / 100).toFixed(2);
-      const pct = Math.round(cents / 100 / limit * 100);
-      const left = Math.max(0, Math.ceil((account.cycle.end - periodState.now) / 86400));
+      const used = (cards.reduce((sum, c) => sum + Math.round((c.usageGb ?? 0) * 100), 0) / 100).toFixed(2);
+      const limit = account.planGb ?? cards.reduce((sum, c) => sum + c.limitGb, 0);
+      const pct = Math.round(Number(used) / limit * 100);
       const bar = bars.nth(i);
-      assert.equal(await bar.getAttribute("role"), "progressbar");
-      assert.equal(await bar.getAttribute("aria-valuenow"), String(Math.min(pct, 100)));
-      assert.equal(await bar.getAttribute("aria-label"), `周期用量 ${used} / ${limit} GB，${pct}%，剩余 ${left} 天`);
-      await bar.hover();
-      await tip.filter({ hasText: `${used} / ${limit} GB（${pct}%）` }).waitFor();
-      const lines = (await tip.innerText()).split("\n").map((t) => t.trim()).filter(Boolean);
-      assert.equal(lines[0], `${used} / ${limit} GB（${pct}%）`, "tooltip first line: used / limit (percent)");
-      assert.match(lines.slice(1).join(" "), new RegExp(`^\\d{1,2}/\\d{1,2}–\\d{1,2}/\\d{1,2} · ${left} 天$`), "tooltip second line: date range · days left");
-      assert.equal(await tip.locator("svg.lucide-calendar-days").count() + await tip.locator("svg.lucide-hourglass").count(), 2, "calendar and hourglass icons");
-      await options.mouse.move(0, 0);
-      await tip.waitFor({ state: "hidden" });
-      await groups[i].getByRole("button", { name: /^重命名 / }).focus();
-      for (let n = 0; n < 4; n++) {
-        await options.keyboard.press("Tab");
-        if (await bar.evaluate((el) => el === document.activeElement)) break;
-      }
-      await bar.and(options.locator(":focus")).waitFor();
-      await tip.filter({ hasText: `${used} / ${limit} GB（${pct}%）` }).waitFor();
-      await options.keyboard.press("Escape");
-      await tip.waitFor({ state: "hidden" });
-      const box = await bar.boundingBox();
-      console.log(`Period usage bar (1280) account ${i + 1}: ${Math.round(box.width)}x${Math.round(box.height)}, ${used} / ${limit} GB, ${pct}%, ${left} days left`);
-      assert.ok(box.width >= 160 && box.width <= 240, `bar width 160–240px: ${box.width}`);
+      assert.match(await bar.innerText(), new RegExp(`${used} / ${limit} GB`));
+      assert.equal(await bar.getByRole("progressbar").getAttribute("aria-valuenow"), String(Math.min(pct, 100)));
+      assert.equal(await bar.locator("svg.lucide-calendar-days,svg.lucide-hourglass").count(), 2);
+      assert.equal(await bar.getByRole("progressbar").evaluate((el) => el.getBoundingClientRect().height), 10);
     }
-    const groupsNow = await options.getByRole("tabpanel", { name: "概览", exact: true }).locator("section").filter({ has: options.getByRole("button", { name: /^重命名 / }) }).all();
-    assert.equal(await groupsNow[0].getByText(/本账期|还剩/).count(), 0, "header no longer has billing period or days-left text");
-    const header = await groupsNow[0].evaluate((el) => {
-      const r = (node) => { const b = node.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
-      return { name: r(el.querySelector("h2")), bar: r(el.querySelector("[data-testid=period-bar]")), login: r(el.querySelector("button[aria-label^='已登录'],button[aria-label^='登录已失效']")) };
-    });
-    assert.ok(Math.abs((header.name.y + header.name.h / 2) - (header.bar.y + header.bar.h / 2)) < 12, `1280px bar shares a line with the account name: ${JSON.stringify(header)}`);
-    assert.ok(header.bar.x + header.bar.w <= header.login.x, "1280px bar is left of the icon buttons");
-    const columns = await options.locator("table").evaluateAll((tables) => tables.map((t) => [...t.querySelectorAll("th")].map((th) => Math.round(th.getBoundingClientRect().x))));
-    assert.deepEqual(columns[1], columns[0], `card table columns align across accounts: ${JSON.stringify(columns)}`);
     await options.setViewportSize({ width: 375, height: 812 });
-    await options.waitForFunction(() => getComputedStyle(document.querySelector("tbody tr")).display === "grid");
     await options.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
-    const narrow = await groupsNow[0].evaluate((el) => {
-      const r = (node) => { const b = node.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
-      return { section: r(el), name: r(el.querySelector("h2")), bar: r(el.querySelector("[data-testid=period-bar]")), login: r(el.querySelector("button[aria-label^='已登录'],button[aria-label^='登录已失效']")), scroll: document.documentElement.scrollWidth };
-    });
-    console.log(`Period usage bar (375): ${JSON.stringify(narrow)}`);
-    assert.ok(narrow.bar.y >= narrow.name.y + narrow.name.h, "375px bar takes the second header line alone");
-    assert.ok(narrow.login.y >= narrow.bar.y + narrow.bar.h - 1, "375px icon buttons sit on the line below the bar");
-    assert.ok(narrow.bar.w >= narrow.section.w - 48 - 2, `375px bar fills the width: ${narrow.bar.w} vs ${narrow.section.w - 48}`);
-    assert.ok(narrow.scroll <= 375, "375px has no horizontal overflow");
     await options.screenshot({ path: join(output, "period-bar-375.png"), fullPage: true });
-    const reading = /^\d+\.\d{2} \/ \d+ GB（\d+%）/;
-    await bars.nth(0).tap();
-    await tip.filter({ hasText: reading }).waitFor();
-    await bars.nth(0).tap();
-    await tip.waitFor({ state: "hidden" });
-    await bars.nth(0).tap();
-    await tip.filter({ hasText: reading }).waitFor();
-    await options.screenshot({ path: join(output, "period-bar-375-tip.png") });
-    await options.touchscreen.tap(8, 400);
-    await tip.waitFor({ state: "hidden" });
     await options.setViewportSize({ width: 1280, height: 800 });
-    await options.waitForFunction(() => getComputedStyle(document.querySelector("tbody tr")).display !== "grid");
   }
+
   {
     const tip = options.locator("[data-slot=tooltip-content][data-open]");
     const strip = options.getByRole("region", { name: "状态", exact: true });
@@ -510,12 +459,12 @@ try {
   {
     const contactsPanel = options.getByRole("tabpanel", { name: "联系人" });
     assert.equal(await contactsPanel.getByRole("heading").count(), 0, "no duplicate heading inside the contacts card");
-    const rows = contactsPanel.getByRole("row").filter({ has: options.getByRole("button", { name: /^编辑 / }) });
+    const rows = contactsPanel.locator("tbody tr");
     assert.equal(await rows.count(), 3, "one row per contact");
-    for (let i = 0; i < 3; i++) assert.equal(await rows.nth(i).getByRole("button", { name: /^编辑 / }).count(), 1, "one edit entry per row");
+    for (let i = 0; i < 3; i++) assert.equal(await rows.nth(i).getByRole("button", { name: /^编辑 / }).count(), 0, "row editing needs no pencil button");
     const readContacts = async () => (await options.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).data.contacts;
     const waitContact = async (key, check) => { let c; for (let i = 0; i < 50; i++) { c = (await readContacts()).find((x) => x.key === key); if (check(c)) break; await options.waitForTimeout(100); } return c; };
-    await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "编辑 联系人 1", exact: true }).click();
+    await contactsPanel.getByTestId("contact-row-c1").getByRole("cell").first().dblclick();
     const edit = options.getByRole("dialog");
     await edit.getByRole("textbox", { name: "Telegram", exact: true }).fill("@Typed_User");
     await edit.getByRole("button", { name: "保存", exact: true }).click();
@@ -524,7 +473,7 @@ try {
     assert.equal(typed.telegramUsername, "typed_user");
     assert.equal(typed.telegramSource, "manual", "manually entered username is marked manual in the extension");
     await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button").filter({ hasText: "@typed_user" }).waitFor();
-    await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button", { name: "编辑 联系人 1", exact: true }).click();
+    await contactsPanel.getByTestId("contact-row-c1").getByRole("cell").first().dblclick();
     await edit.getByRole("textbox", { name: "Telegram", exact: true }).fill("");
     await edit.getByRole("button", { name: "保存", exact: true }).click();
     await edit.waitFor({ state: "hidden" });
@@ -538,20 +487,21 @@ try {
     const dialog = options.getByRole("dialog");
     await dialog.getByLabel("限额（GB）", { exact: true }).fill("12.5");
     await dialog.getByLabel("提醒 %", { exact: true }).fill("85.5");
-    await dialog.getByRole("combobox", { name: "联系人", exact: true }).click();
-    await options.getByRole("option", { name: "管理员", exact: true }).waitFor();
-    assert.deepEqual(await options.getByRole("option").allTextContents(), ["管理员", "联系人 1", "联系人 2", "未知"], "data SIM contact select lists the main SIM contact first and allows clearing");
-    await options.getByRole("option", { name: "管理员", exact: true }).click();
+    assert.equal(await dialog.getByRole("combobox").count(), 0, "contact association belongs to the overview");
     await dialog.getByRole("button", { name: "保存", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    await options.getByTestId("contact-data_a").click();
+    await options.getByRole("option", { name: "管理员", exact: true }).click();
     const saved = await waitCard((card) => card.contact === "admin" && card.limitGb === 12.5 && card.warningPercent === 85.5);
     assert.equal(saved.contact, "admin", "data SIM contact can be the main SIM contact");
     assert.equal(saved.limitGb, 12.5, "limit saved from the card dialog");
     assert.equal(saved.warningPercent, 85.5, "alert threshold saved from the card dialog");
     await dialog.waitFor({ state: "hidden" });
-    await options.getByRole("tabpanel", { name: "概览", exact: true }).getByRole("combobox", { name: "联系人 Data SIM A", exact: true }).filter({ hasText: "管理员" }).waitFor();
+    await options.getByTestId("contact-data_a").and(options.locator('[aria-label*="管理员"]')).waitFor();
   }
   await options.getByRole("button", { name: "添加 Fi 账号", exact: true }).click();
-  await options.getByRole("dialog").getByRole("button", { name: "前往 Google Fi 登录" }).waitFor();
+  // Adding first lists the Fi accounts signed in to the browser (account-picker-browser.mjs covers picking).
+  await options.getByRole("dialog", { name: "添加 Fi 账号" }).getByRole("button", { name: "扫描" }).waitFor();
   assert.equal(await options.getByRole("dialog").getByRole("spinbutton").count(), 0);
   await options.keyboard.press("Escape");
   assert.equal(await options.getByRole("tab", { name: /^基本设置/ }).count(), 0);
@@ -672,6 +622,8 @@ try {
   await options.getByRole("tab", { name: "概览", exact: true }).click();
   await options.getByRole("button", { name: "编辑 Data SIM C" }).first().click();
   assert.equal(await options.getByRole("dialog").getByLabel("显示名").count(), 0);
+  assert.equal(await options.getByRole("dialog").getByRole("button", { name: "删除 Data SIM C" }).count(), 0);
+  await options.keyboard.press("Escape");
   await options.getByRole("button", { name: "删除 Data SIM C" }).click();
   await options.getByRole("alertdialog").getByRole("button", { name: "删除", exact: true }).click();
   await options.getByText("已删除「Data SIM C」").waitFor();

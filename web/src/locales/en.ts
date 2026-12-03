@@ -1,6 +1,7 @@
 import type { Messages } from "./zh"
 
 const en: Messages = {
+  pricing: {"unset": "Set fee", "perMonth": "${{amount}}/mo", "allowance": "Allowance (GB)", "monthlyFee": "Monthly fee (USD)", "edit": "Edit {{field}} for {{name}}", "allowanceError": "Enter a GB allowance greater than zero", "feeError": "Enter a non-negative USD amount with at most two decimal places", "saved": "Saved", "contact": {"linked": "Linked to {{name}}. Select a contact", "candidate": "Recognized {{name}}. Select a contact", "unset": "Not linked. Select a contact"}, "payment": {"column": "Next-cycle payment", "paid": "Next-cycle fee received. Mark unpaid", "unpaid": "Next-cycle fee not received. Mark paid", "noCycle": "Collect this billing cycle before recording payment"}, "editContact": "Double-click or press Enter to edit contact: {{name}}"},
   language: {
     label: "Language",
     auto: "Match browser",
@@ -11,6 +12,8 @@ const en: Messages = {
     test: "Test",
   },
   tips: {
+    payment_paid: { tip: "Fee received", desc: "Next-cycle payment recorded manually; click to undo" },
+    payment_unpaid: { tip: "Fee not received", desc: "Next-cycle payment not recorded; click to mark received" },
     hosted_data_source: { tip: "Server data: {{n}}", desc: "Contacts and alert history share the website's server records." },
     hosted_data_refresh: { tip: "Sync server data", desc: "Read contacts, connection states and alert history again." },
     hosted_sync_on: { tip: "Auto sync on · last synced {{n}}; click to turn off", desc: "The extension reads the latest usage from the server every 30 seconds." },
@@ -53,14 +56,8 @@ const en: Messages = {
       tip: "Main SIM",
       desc: "The account's main SIM; it can't be disconnected",
     },
-    rec_ok: {
-      tip: "Matched",
-      desc: "The SIM name has tg-username and matches a contact",
-    },
-    rec_add: {
-      tip: "Add contact",
-      desc: "The SIM name has tg-username but isn't in your contacts; click to add",
-    },
+    rec_ok: { tip: "Contact linked", desc: "Green means linked, whether automatically or manually" },
+    rec_add: { tip: "Link a contact", desc: "Select the person icon to choose a contact. Amber means a recognized candidate; gray means none" },
     login_ok: {
       tip: "Sign-in OK",
       desc: "Google sign-in status; open to sign in again",
@@ -161,10 +158,7 @@ const en: Messages = {
       tip: "Add contact",
       desc: "Add a contact, then create an invite link",
     },
-    period_bar: {
-      tip: "Cycle usage",
-      desc: "Data used this cycle against plan data (or the sum of SIM limits if no plan is set). Green to amber to red; the tick is the alert level. Hover for numbers and dates",
-    },
+    period_bar: { tip: "Cycle usage", desc: "Account totals, billing dates and days remaining stay visible; the percentage is beside the thin meter" },
     regen_link: {
       tip: "New link",
       desc: "Create a new Telegram confirmation link",
@@ -407,30 +401,19 @@ const en: Messages = {
     },
   },
   faq: {
-    alert: {
-      q: "What happens when I turn alerts off?",
-      a: "This SIM stops sending alerts: no Telegram message, no alert bar, nothing in the alert log. Account-level problems such as an expired sign-in or a failed update still show.",
-    },
-    rec: {
-      q: "How are contacts matched?",
-      a: "When a SIM name contains tg-username, it's matched to, or added as, a contact with that name. SIM names are changed in Google Fi, not here.",
-    },
-    unknown: {
-      q: "Why is the contact “Unknown”?",
-      a: "The SIM has no contact yet, so its alerts go nowhere. Pick one from the list, or click the match icon to add one.",
-    },
+    cardremove: {"q": "Where do I remove a card?", "a": "Use the trash action at the end of a secondary-card row and confirm. Removing monitoring differs from disconnecting through the plug action. Main cards have no removal action."},
+    contactedit: {"q": "How do I edit a contact?", "a": "Double-click a contact row, or focus the row and press Enter, to open its editor. The trash action deletes a contact. The main-card administrator contact cannot be deleted directly."},
+    payment: {"q": "What does the accounting icon mean?", "a": "It records whether the next billing cycle fee was received. The administrator toggles gray accounting (not received) and green check (received). It does not collect or charge money. Payment records are persisted by card and next billing cycle."},
+    pricing: {"q": "How do I edit allowance and monthly fees?", "a": "Select the GB allowance or monthly fee in the overview. Enter or blur saves; Escape cancels. Fees are independent USD/month amounts, not calculated from data allowance. Zero shows as $0/mo; clearing means unset. Settings are saved in the active collector database."},
+    alert: {"q": "How do I control usage alerts?", "a": "Usage alerts default to on. Toggle the bell in the overview. Use /alerts to list your cards, then /alerts on NUMBER or /alerts off NUMBER. Disabling usage alerts does not disable account sign-in or collection error reports."},
+    rec: {"q": "What do contact icon colors mean?", "a": "Green means a contact is linked, whether automatically or manually. Amber means a candidate was recognized but is not linked. Gray means no candidate or link. Select the person icon beside the card name to choose a contact. A link does not mean the contact has connected to Telegram."},
+    unknown: {"q": "How do I link or change a card contact?", "a": "Select the person icon beside the card name in the overview. This is the single contact association entry point; it is not repeated in the card edit dialog."},
     delay: {
       q: "Why is usage delayed?",
       a: "Google Fi data lags about a day, and the last two days may still change. Updating more often won't make it fresher.",
     },
-    period: {
-      q: "What's a billing cycle?",
-      a: "Fi bills by cycle and usage resets when a new one starts. The cycle dates and days left are in the cycle usage bar's tooltip.",
-    },
-    stats: {
-      q: "What does the cycle usage bar show?",
-      a: "The share of plan data this account has used this cycle, or of the sum of SIM limits if no plan is set. It goes green to amber to red, and the tick is the alert level. Hover or tap for used/limit, cycle dates and days left.",
-    },
+    period: {"q": "Where are billing dates and days remaining?", "a": "Total usage, billing dates and days remaining appear beside the account title. The thin meter below shows its percentage on the right; no hover is required."},
+    stats: {"q": "What does the cycle usage bar show?", "a": "It shows account usage as a share of plan data for the billing cycle, or the sum of card allowances when no plan is set. The tick marks the alert threshold. Account summaries and cards share the same thin meter style."},
     tgcolor: {
       q: "What do the Telegram colors mean?",
       a: "Green: connected. Amber: waiting for you to confirm in Telegram, or for a contact to tap Start. Gray: not connected. Red: unreachable.",
@@ -480,6 +463,8 @@ const en: Messages = {
     collectFailed: "Update failed: {{error}}",
     collected_one: "Updated, read {{count}} SIM",
     collected_other: "Updated, read {{count}} SIMs",
+    accountsAdded_one: "Added {{count}} Fi account",
+    accountsAdded_other: "Added {{count}} Fi accounts",
   },
   page: {
     loadTimeout: "Loading timed out",
@@ -790,6 +775,14 @@ const en: Messages = {
   },
   meta: {
     title: "Google Fi usage monitor",
+  },
+  accountPicker: {
+    title: "Add Fi account",
+    found: "Fi accounts signed in to this browser",
+    checking: "Looking for Fi accounts signed in to this browser",
+    added: "Added",
+    scan: "Scan",
+    limit: "Up to {{max}} Fi accounts",
   },
   fiLogin: {
     waitingTitle: "Finish signing in on Google Fi",

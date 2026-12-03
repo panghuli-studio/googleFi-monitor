@@ -1,3 +1,4 @@
+import { paymentRecords } from "../../server/src/card-payments.ts";
 import { Mutex } from "async-mutex";
 import type { DB } from "../../server/src/db.ts";
 import type { HostingStatus, BrowserHostingState, TelegramHandover, HostedCache } from "../../server/src/hosting-protocol.ts";
@@ -21,7 +22,7 @@ export function telegramHandover(db: DB): TelegramHandover | null {
     enabled: telegramEnabled(db),
     offset: Number(getSetting(db, "telegram_offset") ?? 0),
     contacts: contacts.map((c) => ({ key: c.key, name: c.name, chatId: c.chat_id, connectedAt: c.connected_at, telegramUsername: c.tg_id, telegramSource: c.tg_source, paymentReminder: c.payment_reminder === 1 })),
-    cards: listCards(db).map((c) => ({ fiDeviceId: c.fiDeviceId, limitGb: c.limitGb, warningPercent: c.warningPercent, alertsEnabled: c.alertsEnabled, contact: c.contact })),
+    cards: listCards(db).map((c) => ({ fiDeviceId: c.fiDeviceId, limitGb: c.limitGb, monthlyFeeCents: c.monthlyFeeCents ?? null, payments: paymentRecords(db, c.id), warningPercent: c.warningPercent, alertsEnabled: c.alertsEnabled, contact: c.contact })),
   };
 }
 
@@ -66,7 +67,7 @@ export class BrowserHosting {
         const data = await this.relay.call<HostingStatus>("/relay/hosting");
         if (data.version !== 1 || data.enabled !== true || !Array.isArray(data.accounts) || !Array.isArray(data.cards) || !Number.isFinite(data.now) || !Number.isFinite(data.intervalHours) || !Number.isFinite(data.timeoutMinutes) || data.cards.some((c) => !Number.isInteger(c.accountIndex)) || data.accounts.some((a) => !Array.isArray(a.daily))) throw localizedError(this.db, "extension.hostingIncompatible");
         if (connection !== this.connection()) throw localizedError(this.db, "extension.connectionChanged");
-        if (this.enabled() && getSetting(this.db, HANDED_OVER) !== getSetting(this.db, "telegram_relay_client") && getSetting(this.db, "telegram_handover_connection") !== connection) {
+        if (this.enabled() && (data.telegramConfigured === false || (getSetting(this.db, HANDED_OVER) !== getSetting(this.db, "telegram_relay_client") && getSetting(this.db, "telegram_handover_connection") !== connection))) {
           const handover = telegramHandover(this.db);
           if (handover) {
             await this.relay.pauseForHosting();

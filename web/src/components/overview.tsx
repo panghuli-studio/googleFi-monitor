@@ -1,24 +1,19 @@
 "use client"
 
+import { CardTable } from "@/components/card-table"
+
 import { Button } from "@/components/ui/button"
 import { useEffect, useId, useState } from "react"
-import { Plus, TriangleAlert } from "lucide-react"
+import { Plus } from "lucide-react"
 
 import { AccountHeader } from "@/components/account-header"
-import { IgnoredList, RecMark } from "@/components/account-controls"
-import { CardAlertToggle } from "@/components/card-alert-toggle"
-import { CardConnectionStatus } from "@/components/card-connection-status"
+import { IgnoredList } from "@/components/account-controls"
 import { CardEditDialog } from "@/components/card-edit-dialog"
-import { CardName } from "@/components/card-name"
 import { DailyChart } from "@/components/daily-chart"
-import { toast } from "sonner"
 
-import { IconButton, IconTip, tipText } from "@/components/icon-tip"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { UsageBar } from "@/components/usage-bar"
+import { IconButton, IconTip } from "@/components/icon-tip"
 import { cn } from "cn"
-import { fmtAgo, saveConfig, type AccountView, type AppState, type CardView } from "@/lib/api"
-import { formatGb } from "@/lib/format-gb"
+import { type AccountView, type AppState, type CardView } from "@/lib/api"
 import { accountName, bySeverity, listedCards, cardsWithoutContact, levelOf, type CardFocus, type GoTo, isAllClear } from "@/lib/usage-view"
 import { useTranslation } from "@/lib/i18n"
 
@@ -37,54 +32,7 @@ function Chip({ tone, title, children }: { tone: keyof typeof CHIP; title?: stri
   )
 }
 
-function ContactSelect({ state, card, refresh }: { state: AppState; card: CardView; refresh: () => void }) {
-  const { t } = useTranslation()
-  const [saving, setSaving] = useState(false)
-  const [chosen, setChosen] = useState<{ value: string; from: string | null } | null>(null)
-  const isMain = card.role === "main"
-  // A main card's contact is the administrator and cannot be cleared; the current value stays visible even when unconnected.
-  const items = [...state.contacts]
-    .sort((a, b) => Number(b.isMain) - Number(a.isMain))
-    .map((c) => ({ value: c.key, label: c.name, disabled: isMain && !c.connected && c.key !== card.contact }))
-  if (!isMain) items.push({ value: "", label: t("card.noContact"), disabled: false })
-  // Keep the chosen value after saving until a refresh brings the new card.contact, so the old one does not flash back.
-  const value = chosen && chosen.from === card.contact ? chosen.value : card.contact ?? ""
-  const change = async (v: string | null) => {
-    const next = v ?? ""
-    if (next === value) return
-    setChosen({ value: next, from: card.contact })
-    setSaving(true)
-    try {
-      await saveConfig(state, (cfg) => {
-        cfg.cards[state.cards.findIndex((x) => x.id === card.id)].contact = next || null
-      })
-      refresh()
-    } catch (e) {
-      setChosen(null)
-      toast.error(e instanceof Error ? e.message : String(e))
-    } finally {
-      setSaving(false)
-    }
-  }
-  return (
-    <Select items={items} value={value} disabled={saving} onValueChange={(v) => void change(v)}>
-      <SelectTrigger size="sm" aria-label={t("overview.contactFor", { name: card.displayName })} aria-busy={saving} className={cn(value === "" && "border-(--warn) bg-(--warn-bg) text-(--warn)")}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((c) => <SelectItem key={c.value} value={c.value} disabled={c.disabled} title={c.disabled ? t("overview.needTelegram") : undefined} className="data-disabled:pointer-events-auto">{c.label}</SelectItem>)}
-      </SelectContent>
-    </Select>
-  )
-}
 
-function IconTh({ tip, className }: { tip: "th_smartphone" | "th_gauge" | "th_user" | "th_wrench"; className?: string }) {
-  return (
-    <th className={cn("h-0 p-0", className)}>
-      <span className="sr-only">{tipText(tip)}</span>
-    </th>
-  )
-}
 
 export function Overview({ state, goTo, focus, collect, refresh, addAccount, toolbar, scanAccount, signIn, empty }: {
   toolbar: React.ReactNode
@@ -151,7 +99,7 @@ export function Overview({ state, goTo, focus, collect, refresh, addAccount, too
   )
 }
 
-function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, rescan }: {
+export function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, rescan }: {
   state: AppState
   account: AccountView
   index: number
@@ -161,7 +109,6 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
   relogin: () => void
   rescan: () => void
 }) {
-  const { t } = useTranslation()
   const [expanded, setExpanded] = useState(true)
   const tableId = useId()
   const cards = listedCards(state, account)
@@ -189,49 +136,7 @@ function AccountGroup({ state, account, index, focus, onEdit, refresh, relogin, 
     <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
       <AccountHeader state={state} account={account} index={index} expanded={expanded} tableId={tableId} onToggle={() => setExpanded(!expanded)} refresh={refresh} relogin={relogin} rescan={rescan} />
       <div id={tableId} hidden={!expanded} className="overflow-x-auto">
-        <table className="w-full border-collapse md:table-fixed">
-          <thead className="max-md:hidden">
-            <tr>
-              <IconTh tip="th_smartphone" className="w-[30%] min-w-[190px]" />
-              <IconTh tip="th_gauge" className="w-[34%]" />
-              {state.telegram.enabled && <IconTh tip="th_user" className="hidden w-[24%] md:table-cell" />}
-              <IconTh tip="th_wrench" className="w-28 text-center" />
-            </tr>
-          </thead>
-          <tbody>
-            {bySeverity(cards).map((c) => (
-              <tr key={c.id} id={`card-${c.id}`} data-focused={flashed === c.id || undefined} className="border-b last:border-b-0 data-focused:bg-secondary max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-2 max-md:px-1 max-md:py-3">
-                <td className="min-w-0 whitespace-nowrap p-3 font-semibold max-md:col-start-1 max-md:row-start-1 max-md:p-0">
-                  <button type="button" className="inline-flex min-w-0 max-w-full rounded-md text-left hover:underline" aria-label={t("common.editName", { name: c.displayName })} onClick={() => onEdit(c)}>
-                    <CardName card={c} index={state.cards.indexOf(c)} />
-                  </button>
-                  {c.status === "unavailable" && <IconTip id="unavail" className="ml-2 align-middle text-(--warn)"><TriangleAlert className="size-[18px]" /></IconTip>}
-                  <RecMark state={state} card={c} account={account} refresh={refresh} />
-                </td>
-                <td className="p-3 max-md:col-span-2 max-md:row-start-2 max-md:p-0">
-                  <div className="mb-1 flex justify-between gap-3 text-[0.8125rem] tabular-nums">
-                    <span className="whitespace-nowrap">{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span>
-                    <span className="whitespace-nowrap text-muted-foreground">{c.percent === null ? "" : `${Math.round(c.percent)}%`}</span>
-                  </div>
-                  <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={t("card.barLabel", { name: c.displayName, percent: c.warningPercent })}
- />
-                  {c.status === "unavailable" && c.statusReason && <p className="mt-1 text-xs text-muted-foreground">{c.statusReason}</p>}
-                </td>
-                {state.telegram.enabled && (
-                  <td className="hidden p-3 md:table-cell">
-                    <ContactSelect state={state} card={c} refresh={refresh} />
-                  </td>
-                )}
-                <td className="p-3 text-center max-md:col-start-2 max-md:row-start-1 max-md:p-0">
-                  <span className="inline-flex items-center justify-end">
-                    <CardAlertToggle state={state} card={c} refresh={refresh} />
-                    <CardConnectionStatus card={c} control={state.cardControl} refresh={refresh} />
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <CardTable state={state} account={account} cards={cards} flashed={flashed} onEdit={onEdit} refresh={refresh} />
       </div>
     </section>
   )

@@ -1,10 +1,11 @@
 import { ACCOUNTS_REMOVED } from "../../server/src/account-delete.ts";
-import { getSetting, listAccounts, primaryAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
+import { getSetting, listAccounts, MAX_ACCOUNTS, primaryAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
 import { LoginRequiredError } from "../../server/src/parser.ts";
 import { errorMessage, languageOf, localizedError, render, tr } from "../../server/src/i18n.ts";
 import type { BrowserMonitor } from "./service.ts";
 
-const FIRST_USE_ACCOUNTS = 5;
+// Google allows at most ten accounts signed in to one browser.
+const SIGNED_IN_LIMIT = 10;
 
 interface PendingLogin { fiTabId: number; returnTabId: number | null; expiresAt: number }
 export interface LoginTabs {
@@ -70,16 +71,69 @@ export class LoginFlow {
       }
     };
     for (const authuser of candidates) await read(authuser);
-    // On first use the Fi account may not be the browser's first Google account.
-    if (!accounts.length && !connected) {
-      for (let authuser = 0; authuser < FIRST_USE_ACCOUNTS; authuser++) {
-        if (candidates.has(authuser)) continue;
-        const result = await read(authuser);
-        if (result !== "unreadable") break;
-      }
+    // On first use any of the browser's Google accounts may be a Fi account, and several may be.
+    if (!accounts.length) {
+      const found = await this.probe(candidates);
+      connected ||= found.added > 0;
+      if (!connected) unavailable ??= found.unavailable;
     }
     if (!connected && unavailable !== null) throw localizedError(this.svc.db, "extension.checkLogin", { reason: unavailable });
     return { connected };
+  }
+
+  /** Lists the Fi accounts signed in to this browser, marking those already added. Adds nothing. */
+  async signedIn() {
+    if (this.svc.hosting.enabled()) throw localizedError(this.svc.db, "extension.hostedLogin");
+    const added = new Set(listAccounts(this.svc.db).map((account) => account.id));
+    const accounts: { authuser: number; accountId: string; email: string | null; cards: string[]; added: boolean }[] = [];
+    for (let authuser = 0; authuser < SIGNED_IN_LIMIT; authuser++) {
+      try {
+        const found = await this.svc.peekAccount(authuser);
+        // An account seen at an earlier index means Google is serving a fallback account: reading on would only repeat it.
+        if (accounts.some((account) => account.accountId === found.accountId)) break;
+        accounts.push({ authuser, ...found, added: added.has(found.accountId) });
+      } catch (error) {
+        // Offline makes every later read fail the same way.
+        if (error instanceof TypeError) {
+          if (!accounts.length) throw localizedError(this.svc.db, "extension.checkLogin", { reason: tr(this.svc.db, "extension.networkFailed") });
+          break;
+        }
+        // A redirect (LoginRequiredError) is not the end of the list: a Google account without Fi is redirected away
+        // from the account page too, and it may come before the Fi accounts. Anything else is also skipped.
+      }
+    }
+    return { accounts };
+  }
+
+  /** Adds the picked accounts; each index must still serve the account the user picked. */
+  async addSignedIn(picks: { authuser: number; accountId: string }[]) {
+    let added = 0;
+    for (const pick of picks) {
+      await this.svc.useAccount(pick.authuser, { expect: pick.accountId });
+      added++;
+    }
+    return { added };
+  }
+
+  private async probe(skip: Set<number>) {
+    let added = 0;
+    let offline = false;
+    let unavailable: string | null = null;
+    for (let authuser = 0; authuser < SIGNED_IN_LIMIT && listAccounts(this.svc.db).length < MAX_ACCOUNTS; authuser++) {
+      if (skip.has(authuser)) continue;
+      try {
+        const result = await this.svc.useAccount(authuser, { onlyNew: true });
+        // A known account at another index means Google is serving a fallback account (or the order changed): reading on would only repeat it.
+        if ("known" in result) break;
+        added++;
+      } catch (error) {
+        // A redirect may be a Google account without Fi before the Fi accounts, so it does not end the probe.
+        if (error instanceof LoginRequiredError) continue;
+        unavailable ??= error instanceof TypeError ? tr(this.svc.db, "extension.networkFailed") : render(languageOf(this.svc.db), errorMessage(error));
+        if (error instanceof TypeError) { offline = true; break; }
+      }
+    }
+    return { added, offline, unavailable };
   }
 
   pending(): PendingLogin | null {

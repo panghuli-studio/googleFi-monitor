@@ -320,6 +320,29 @@ export const MIGRATIONS: string[] = [
   );
   INSERT INTO account_sessions (account_id, storage_state)
     SELECT a.id, s.value FROM accounts a JOIN settings s ON s.key = 'storage_state';`,
+  `ALTER TABLE cards ADD COLUMN monthly_fee_cents INTEGER CHECK (monthly_fee_cents IS NULL OR (typeof(monthly_fee_cents) = 'integer' AND monthly_fee_cents >= 0));`,
+  `CREATE TABLE card_payments (
+    fi_device_id TEXT NOT NULL,
+    cycle_start INTEGER NOT NULL CHECK (cycle_start > 0),
+    received INTEGER NOT NULL CHECK (received IN (0, 1)),
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY(fi_device_id, cycle_start)
+  );`,
+  `CREATE TABLE broadcast_drafts (
+    id TEXT PRIMARY KEY,
+    owner_chat TEXT NOT NULL,
+    text TEXT NOT NULL,
+    audience TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('draft', 'queued', 'cancelled')),
+    receipt_id INTEGER
+  );
+  CREATE TABLE broadcast_targets (
+    draft_id TEXT NOT NULL REFERENCES broadcast_drafts(id) ON DELETE CASCADE,
+    outbox_id INTEGER NOT NULL UNIQUE,
+    chat_id TEXT NOT NULL,
+    PRIMARY KEY (draft_id, chat_id)
+  );`,
 ];
 
 

@@ -1,3 +1,4 @@
+import { broadcastDeliveryValid, queueBroadcastReceipts } from "./broadcast.ts";
 import { Api, GrammyError, HttpError } from "grammy";
 import type { DB } from "./db.ts";
 import { closeIncident, isIncidentOpen, openIncident, outboxText } from "./events.ts";
@@ -56,6 +57,8 @@ interface OutboxRow {
 
 /** Cancels a pending message whose recipient is no longer responsible for it. */
 function stillValid(db: DB, row: OutboxRow): boolean {
+  const broadcast = broadcastDeliveryValid(db, row.id);
+  if (broadcast !== null) return broadcast;
   if (row.target_kind === "admin") {
     if (row.account_id ? adminContact(db, row.account_id) !== row.contact_key : !allAdminContacts(db).includes(row.contact_key)) return false;
   } else if (row.card_id) {
@@ -130,6 +133,7 @@ export async function flushOutbox(db: DB, sender: Sender = telegramSender, nowSe
     }
     await persist?.();
   }
+  queueBroadcastReceipts(db, nowSec);
   return sent;
 }
 

@@ -51,12 +51,12 @@ try {
   assert.equal(state.cards.length, 4);
   assert.deepEqual(state.cards.map((c) => c.usageBytes), [0, 536870912, 67108864, 16777216]);
   assert.ok(state.cards.every((c) => c.status !== "unavailable"));
-  assert.deepEqual(await worker.evaluate(() => globalThis.rolloverReads), ["1"]);
+  assert.deepEqual(await worker.evaluate(() => globalThis.rolloverReads), ["1", "0"], "first-use discovery checks other indices and stops at the duplicate identity");
   assert.equal(state.accounts[0].cycle.start, 1795593600);
   assert.equal(state.accounts[0].cycle.end, 1798185600);
   await mkdir(".scratch", { recursive: true });
   await popup.screenshot({ path: ".scratch/extension-rollover-popup.png" });
-  console.log("Billing period rollover regression passed: signed in, 4 cards, current period usage correct, single account page GET.");
+  console.log("Billing period rollover regression passed: signed in, 4 cards, current period usage correct, one GET per discovered index.");
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

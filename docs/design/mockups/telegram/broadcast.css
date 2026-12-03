@@ -1,0 +1,15 @@
+.broadcast { max-inline-size: 600px; margin-inline: auto; padding: var(--s5) var(--s4); display: flex; flex-direction: column; gap: var(--s5); }
+.broadcast h1 { font-size: var(--t-lg); }
+.message { inline-size: fit-content; max-inline-size: 92%; padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.message.me { margin-inline-start: auto; background: var(--surface-2); }
+.message p { white-space: pre-wrap; }
+.message .actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-block-start: var(--s3); }
+.message .actions button { min-block-size: 40px; }
+#composer { padding-block-start: var(--s4); border-block-start: 1px solid var(--line); }
+#composer textarea { inline-size: 100%; resize: vertical; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3); }
+#composer textarea:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+#composer button { align-self: flex-end; }
+#scenarios { display: flex; flex-wrap: wrap; gap: var(--s2); border-block-start: 1px solid var(--line); padding-block-start: var(--s4); }
+#scenarios a { min-block-size: 36px; display: inline-flex; align-items: center; padding-inline: var(--s3); color: var(--fg-2); border-radius: var(--r); text-decoration: none; }
+#scenarios a[aria-current] { color: var(--brand-text); background: var(--surface-2); }
+.message .sender { color: var(--fg-2); font-size: var(--t-sm); margin-block-end: var(--s1); }

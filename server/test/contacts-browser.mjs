@@ -87,12 +87,11 @@ const geometry = async (label) => {
   const rows = panel().getByRole("row");
   const lastRow = await rows.last().boundingBox();
   const ops = await rows.last().getByRole("button", { name: /^删除 / }).boundingBox();
-  const edit = await rows.last().getByRole("button", { name: /^编辑 / }).boundingBox();
   const head = await page.getByRole("columnheader", { name: "操作" }).locator("svg").boundingBox();
-  const numbers = { addX: center(add).x, deleteX: center(ops).x, addY: add.y, lastRowBottom: lastRow.y + lastRow.height, headX: center(head).x, groupCenterX: (edit.x + ops.x + ops.width) / 2 };
+  const numbers = { addX: center(add).x, deleteX: center(ops).x, addY: add.y, lastRowBottom: lastRow.y + lastRow.height, headX: center(head).x, groupCenterX: center(ops).x };
   assert.ok(add.y >= numbers.lastRowBottom - 1, `${label}: + sits below the last row`);
   assert.ok(Math.abs(numbers.addX - numbers.deleteX) <= 1, `${label}: + aligns with the delete icon ${JSON.stringify(numbers)}`);
-  assert.ok(Math.abs(numbers.headX - numbers.groupCenterX) <= 1.5, `${label}: header wrench is centered over [edit][delete] ${JSON.stringify(numbers)}`);
+  assert.ok(Math.abs(numbers.headX - numbers.groupCenterX) <= 1.5, `${label}: header wrench is centered over delete ${JSON.stringify(numbers)}`);
   console.log(label, JSON.stringify(Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, Math.round(v * 10) / 10]))));
 };
 
@@ -108,8 +107,8 @@ try {
   assert.equal(await panel().getByRole("row").count(), rows + 1);
   for (const c of state.contacts) {
     const row = rowOf(c.name);
-    assert.equal(await row.getByRole("button", { name: `编辑 ${c.name}`, exact: true }).count(), 1, `${c.name} has a single edit entry`);
-    assert.equal(await row.locator("svg.lucide-pencil").count(), 1, `${c.name} row has a single pencil`);
+    assert.equal(await row.getByRole("button", { name: `编辑 ${c.name}`, exact: true }).count(), 0, `${c.name} uses row editing`);
+    assert.equal(await row.locator("svg.lucide-pencil").count(), 0, `${c.name} row has no pencil`);
     assert.equal(await row.getByRole("cell").first().getByRole("button").count(), 0, "nickname cell has no button");
     assert.equal(await row.getByRole("cell").nth(1).locator("svg.lucide-pencil").count(), 0, "Telegram cell has no pencil");
   }
@@ -140,8 +139,11 @@ try {
   await mainDelete.click({ force: true });
   assert.equal(requests.filter((r) => r.method === "DELETE").length, 0, "deleting the main SIM contact sends no request");
   await tipOf(mainDelete, "主卡联系人，先给主卡换联系人");
-  await rowOf("管理员").getByRole("button", { name: "编辑 管理员", exact: true }).focus();
-  await page.keyboard.press("Tab");
+  await rowOf("管理员").focus();
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.press("Tab");
+    if (await mainDelete.evaluate((el) => el === document.activeElement)) break;
+  }
   await page.getByText("主卡联系人，先给主卡换联系人", { exact: true }).first().waitFor({ state: "visible" });
   await page.keyboard.press("Escape");
   await page.screenshot({ path: join(output, "contacts-light-1280.png"), fullPage: true });
@@ -164,7 +166,7 @@ try {
   await openContacts();
 
   // Edit dialog: manual usernames are editable; @ and spaces are stripped and lowercased; one-line validation error.
-  await rowOf("手填联系人").getByRole("button", { name: "编辑 手填联系人", exact: true }).click();
+  await rowOf("手填联系人").getByRole("cell").first().dblclick();
   let dialog = page.getByRole("dialog");
   await dialog.getByRole("heading", { name: "编辑 手填联系人" }).waitFor();
   assert.equal(await dialog.getByRole("textbox").count(), 2, "dialog has two inputs: nickname and Telegram");
@@ -188,7 +190,7 @@ try {
   assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1), { method: "PUT", path: "/api/contacts/c1", body: { name: "手填联系人", telegramUsername: "", baseVersion: state.configVersion } }, "clearing sends an empty string");
   await rowOf("手填联系人").getByRole("button", { name: /邀请 手填联系人$/ }).getByText("—", { exact: true }).waitFor();
 
-  await rowOf("无用户名").getByRole("button", { name: "编辑 无用户名", exact: true }).click();
+  await rowOf("无用户名").getByRole("cell").first().dblclick();
   dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "昵称", exact: true }).fill("新昵称");
   await dialog.getByRole("textbox", { name: "Telegram", exact: true }).fill("@New_Name1");
@@ -203,7 +205,7 @@ try {
   await page.mouse.move(0, 0);
 
   // The dialog stays open when the server rejects the change.
-  await rowOf("新昵称").getByRole("button", { name: "编辑 新昵称", exact: true }).click();
+  await rowOf("新昵称").getByRole("cell").first().dblclick();
   dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Telegram", exact: true }).fill("taken_name");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
@@ -213,7 +215,7 @@ try {
   await dialog.waitFor({ state: "hidden" });
 
   // Renaming only omits telegramUsername; a verified username is read-only with a lock.
-  await rowOf("已验证").getByRole("button", { name: "编辑 已验证", exact: true }).click();
+  await rowOf("已验证").getByRole("cell").first().dblclick();
   dialog = page.getByRole("dialog");
   const lockedTg = dialog.getByRole("textbox", { name: "Telegram", exact: true });
   assert.equal(await lockedTg.inputValue(), "verified_user");
@@ -230,7 +232,7 @@ try {
   await rowOf("已验证改名").waitFor();
 
   // The main contact is editable.
-  await rowOf("管理员").getByRole("button", { name: "编辑 管理员", exact: true }).click();
+  await rowOf("管理员").getByRole("cell").first().dblclick();
   assert.equal(await page.getByRole("dialog").getByRole("heading", { name: "编辑 管理员" }).count(), 1);
   await page.keyboard.press("Escape");
 
@@ -269,7 +271,7 @@ try {
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "contacts-light-375.png"), fullPage: true });
   await geometry("375 + and actions column");
-  await rowOf("手填联系人").getByRole("button", { name: "编辑 手填联系人", exact: true }).click();
+  await rowOf("手填联系人").getByRole("cell").first().dblclick();
   await page.getByRole("dialog").waitFor();
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 });
   await page.screenshot({ path: join(output, "contacts-edit-375.png") });

@@ -6,8 +6,8 @@ import { BrowserMonitor } from "../../extension/src/service.ts";
 import { LoginFlow } from "../../extension/src/login-flow.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { buildState } from "../src/api-core.ts";
-import { FIXTURE, variant } from "./helpers.ts";
-import { currentVersion, loadConfig, registerAccount, saveConfig, setSetting } from "../src/store.ts";
+import { ACCOUNT, FIXTURE, variant } from "./helpers.ts";
+import { currentVersion, listAccounts, loadConfig, registerAccount, saveConfig, setSetting } from "../src/store.ts";
 
 async function setup(read: (authuser: number) => void = () => {}, html = FIXTURE) {
   const db = await openPortableDb();
@@ -27,7 +27,7 @@ test("opening the popup detects an already signed-in Fi account without a pendin
   const { db, svc, flow, calls } = await setup();
   assert.equal(buildState(svc).account.loginStored, false);
   assert.deepEqual(await flow.detect(["https://fi.google.com/account?authuser=1#plan"]), { connected: true });
-  assert.deepEqual(calls, [1]);
+  assert.deepEqual(calls, [1, 0]);
   assert.equal(buildState(svc).account.loginOk, true);
   assert.equal(buildState(svc).cards.length, 4);
   assert.ok(buildState(svc).cards.every((card) => card.usageBytes !== null));
@@ -51,7 +51,7 @@ test("session detection synchronizes a signed-in account on the first day of a n
   const { db, svc, flow, calls } = await setup(() => {}, html);
   try {
     assert.deepEqual(await flow.detect(["https://fi.google.com/account?authuser=1"]), { connected: true });
-    assert.deepEqual(calls, [1]);
+    assert.deepEqual(calls, [1, 0]);
     const state = buildState(svc);
     assert.equal(state.account.loginOk, true);
     assert.equal(state.cards.length, 2);
@@ -84,7 +84,7 @@ test("automatic detection respects disabled auto-scan and does not restore manua
 test("session detection only uses Fi account URLs and reads each authuser once", async () => {
   const { db, flow, calls } = await setup();
   await flow.detect(["https://example.com/account?authuser=8", "https://fi.google.com/shop?authuser=7", "https://fi.google.com/account?authuser=1", "https://fi.google.com/account?authuser=1#plan"]);
-  assert.deepEqual(calls, [1]);
+  assert.deepEqual(calls, [1, 0]);
   db.close();
 });
 
@@ -103,7 +103,7 @@ test("a signed-out session invalidates the cached login marker", async () => {
 test("a closed Fi tab does not prevent checking the browser session", async () => {
   const { db, flow, calls } = await setup();
   assert.deepEqual(await flow.detect([]), { connected: true });
-  assert.deepEqual(calls, [0]);
+  assert.deepEqual(calls, [0, 1]);
   db.close();
 });
 
@@ -142,15 +142,21 @@ test("a remembered sign-out is re-checked at once, even though the account is no
 test("first use finds a Fi account that is not the browser's first Google account", async () => {
   const { db, flow, calls } = await setup((authuser) => { if (authuser < 2) throw new Error("not a Fi account"); });
   assert.deepEqual(await flow.detect([]), { connected: true });
-  assert.deepEqual(calls, [0, 1, 2]);
+  assert.deepEqual(calls, [0, 1, 2, 3]);
   db.close();
 });
 
-test("first use stops probing as soon as the browser is signed out or offline", async () => {
-  for (const failure of [new LoginRequiredError(), new TypeError("Failed to fetch")]) {
-    const { db, flow, calls } = await setup(() => { throw failure; });
+test("first use stops probing when offline, but reads past redirects up to the signed-in limit", async () => {
+  {
+    const { db, flow, calls } = await setup(() => { throw new TypeError("Failed to fetch"); });
     await flow.detect([]).catch(() => undefined);
     assert.deepEqual(calls, [0]);
+    db.close();
+  }
+  {
+    const { db, flow, calls } = await setup(() => { throw new LoginRequiredError(); });
+    assert.deepEqual(await flow.detect([]), { connected: false });
+    assert.deepEqual(calls, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     db.close();
   }
 });
@@ -199,5 +205,81 @@ test("overlapping Telegram syncs share one request instead of queueing", async (
   telegram.waiting.shift()!();
   await Promise.race([Promise.all(syncs), new Promise((_, reject) => setTimeout(reject, 1000, new Error("a second request was queued")))]);
   assert.equal(telegram.waiting.length, 0);
+  db.close();
+});
+
+const SECOND_ACCOUNT = "200000000002";
+const secondPage = variant((text) => text.replaceAll(ACCOUNT, SECOND_ACCOUNT).replaceAll("device-1000000000000000", "device-2000000000000000"));
+
+function browserWith(pages: Record<number, string>, redirected: number[] = []) {
+  return (authuser: number) => {
+    if (authuser >= 8 || redirected.includes(authuser)) throw new LoginRequiredError();
+    if (!(authuser in pages)) throw new Error("not a Fi account");
+  };
+}
+
+async function setupPages(pages: Record<number, string>, redirected: number[] = []) {
+  const db = await openPortableDb();
+  const calls: number[] = [];
+  const present = browserWith(pages, redirected);
+  const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, {
+    async accountFetcher(authuser) {
+      calls.push(authuser);
+      present(authuser);
+      return { html: pages[authuser]!, finalUrl: "https://fi.google.com/account", status: 200, storageState: { cookies: [], origins: [] } };
+    },
+  });
+  const flow = new LoginFlow(svc, { async open() { assert.fail("detection must not open a login tab"); }, async returnTo() { assert.fail("detection must not switch tabs"); } });
+  return { db, svc, flow, calls };
+}
+
+test("first use adds every Fi account signed in to the browser, not just the first", async () => {
+  const { db, flow } = await setupPages({ 1: FIXTURE, 6: secondPage });
+  assert.deepEqual(await flow.detect([]), { connected: true });
+  assert.deepEqual(listAccounts(db).map((account) => [account.id, account.authuser]).sort(), [[ACCOUNT, 1], [SECOND_ACCOUNT, 6]]);
+  db.close();
+});
+
+test("adding a Fi account lists every signed-in Fi account, marks added ones and adds nothing by itself", async () => {
+  const { db, svc, flow, calls } = await setupPages({ 1: FIXTURE, 6: secondPage });
+  await svc.useAccount(1);
+  calls.length = 0;
+  const { accounts } = await flow.signedIn();
+  assert.deepEqual(accounts.map((a) => [a.authuser, a.accountId, a.added]), [[1, ACCOUNT, true], [6, SECOND_ACCOUNT, false]]);
+  assert.equal(listAccounts(db).length, 1);
+  assert.deepEqual(await flow.addSignedIn([{ authuser: 6, accountId: SECOND_ACCOUNT }]), { added: 1 });
+  assert.deepEqual(listAccounts(db).map((account) => [account.id, account.authuser]).sort(), [[ACCOUNT, 1], [SECOND_ACCOUNT, 6]]);
+  db.close();
+});
+
+test("listing stops when an index serves an account already listed", async () => {
+  const { db, flow, calls } = await setupPages({ 1: FIXTURE, 2: FIXTURE, 3: secondPage });
+  const { accounts } = await flow.signedIn();
+  assert.deepEqual(accounts.map((a) => a.authuser), [1]);
+  assert.deepEqual(calls, [0, 1, 2]);
+  db.close();
+});
+
+test("adding refuses an index that no longer serves the picked account", async () => {
+  const { db, flow } = await setupPages({ 1: FIXTURE, 6: secondPage });
+  await assert.rejects(flow.addSignedIn([{ authuser: 1, accountId: SECOND_ACCOUNT }]), /顺序/);
+  assert.equal(listAccounts(db).length, 0);
+  db.close();
+});
+
+test("listing while offline reports the network instead of an empty list", async () => {
+  const db = await openPortableDb();
+  const svc = new BrowserMonitor(db, { async persist() {}, async alarm() {}, async clearAlarm() {}, async openFi() {} }, { async accountFetcher() { throw new TypeError("Failed to fetch"); } });
+  const flow = new LoginFlow(svc, { async open() { return {}; }, async returnTo() {} });
+  await assert.rejects(flow.signedIn(), /网络/);
+  db.close();
+});
+
+test("a Google account without Fi that redirects does not hide the Fi accounts after it", async () => {
+  const { db, flow } = await setupPages({ 1: FIXTURE, 2: secondPage }, [0]);
+  assert.deepEqual(await flow.detect([]), { connected: true });
+  assert.deepEqual(listAccounts(db).map((account) => account.authuser).sort(), [1, 2]);
+  const { accounts } = await flow.signedIn();
+  assert.deepEqual(accounts.map((a) => [a.authuser, a.added]), [[1, true], [2, true]]);
   db.close();
 });

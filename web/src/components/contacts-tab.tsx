@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react"
 import { toast } from "sonner"
-import { Check, CardSim, Copy, Hourglass, Pencil, Plus, Send, Trash2, User, Wrench } from "lucide-react"
+import { Check, CardSim, Copy, Hourglass, Plus, Send, Trash2, User, Wrench } from "lucide-react"
 
 import { CardName } from "@/components/card-name"
 import { ContactEditDialog } from "@/components/contact-edit-dialog"
@@ -96,7 +96,7 @@ export function ContactsTab({ state, refresh, goTo, readOnly = false, hosted = f
                 const source = c.telegramSource === "verified" ? null : (c.telegramSource ?? (handle ? "name" : null))
                 const note = source ? UNVERIFIED_TIP[source] : undefined
                 return (
-                  <TableRow key={c.key} className="text-[0.9375rem] hover:bg-transparent">
+                  <TableRow key={c.key} data-testid={`contact-row-${c.key}`} tabIndex={readOnly ? undefined : 0} aria-label={t("pricing.editContact", { name: c.name })} title={t("pricing.editContact", { name: c.name })} className="text-[0.9375rem] hover:bg-transparent focus-visible:outline focus-visible:outline-ring" onDoubleClick={(e) => { if (!readOnly && !(e.target as HTMLElement).closest("button, a, input, select")) setEditing({ contact: c, version: state.configVersion }) }} onKeyDown={(e) => { if (!readOnly && e.target === e.currentTarget && e.key === "Enter") { e.preventDefault(); setEditing({ contact: c, version: state.configVersion }) } }}>
                     <TableCell className="p-3 max-md:px-2"><span className="block max-w-36 truncate font-semibold">{c.name}</span></TableCell>
                     <TableCell className="p-3 max-md:px-2">
                       {c.connected ? (
@@ -122,7 +122,6 @@ export function ContactsTab({ state, refresh, goTo, readOnly = false, hosted = f
                     </TableCell>
                     <TableCell className="w-px p-3 max-md:px-2">
                       <div className="flex items-center justify-end">
-                        <IconButton label={t("common.editName", { name: c.name })} tip="edit" icon={<Pencil className="size-[18px]" />} disabled={readOnly} onClick={() => setEditing({ contact: c, version: state.configVersion })} />
                         {c.isMain
                           ? <IconButton label={t("contacts.deleteMain", { name: c.name })} tip="del_main" icon={<Trash2 className="size-[18px]" />} disabled />
                           : <IconButton label={t("common.deleteName", { name: c.name })} tip="del" icon={<Trash2 className="size-[18px]" />} danger disabled={readOnly || deleting} onClick={() => hosted ? setRemoving({ contact: c, version: state.configVersion }) : void remove(c)} />}

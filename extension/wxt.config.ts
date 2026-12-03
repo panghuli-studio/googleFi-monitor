@@ -18,6 +18,9 @@ export default defineConfig({
     "@/components": resolve(import.meta.dirname, "../web/src/components"),
     "@/lib": resolve(import.meta.dirname, "../web/src/lib"),
     "@/locales": resolve(import.meta.dirname, "../web/src/locales"),
+    // The shared <Toaster> under ../web would otherwise load web/node_modules/sonner while extension code calls
+    // toast() from the root copy: two stores, and toasts raised by the extension never show.
+    sonner: resolve(import.meta.dirname, "../web/node_modules/sonner"),
   },
   manifest: ({ mode }) => ({
     // Name and description come from public/_locales; Chrome picks the browser's language and falls back to English.

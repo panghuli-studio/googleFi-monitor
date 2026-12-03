@@ -19,6 +19,7 @@
     "lint:baseline": "node scripts/lint-baseline.mjs",
     "test": "node --test --test-reporter=spec 'server/test/**/*.test.ts'",
     "test:design": "npm run build:extension && node server/test/design-compare.mjs",
+    "test:card-pricing-prototype": "node server/test/card-pricing-prototype-browser.mjs",
     "test:extension": "npm run build:extension && node server/test/extension-browser.mjs",
     "serve": "node server/src/cli.ts serve",
     "build:extension:local": "npm run build:extension && node scripts/sync-local-extension.mjs",
@@ -27,7 +28,9 @@
     "store:promo": "node scripts/store-promo.mjs",
     "store:video": "npm run build:extension:production && node scripts/store-video.mjs",
     "build:site": "npm --prefix site run build",
-    "test:site": "npm --prefix site run check"
+    "test:site": "npm --prefix site run check",
+    "test:account-picker": "npm run build:extension && node server/test/account-picker-browser.mjs",
+    "test:card-settings": "node server/test/card-settings-browser.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

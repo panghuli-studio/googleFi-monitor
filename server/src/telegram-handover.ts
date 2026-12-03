@@ -1,3 +1,4 @@
+import { paymentRecords, importPaymentRecords } from "./card-payments.ts";
 import type { DB } from "./db.ts";
 import type { TelegramHandover, TelegramHandoverContact, TelegramRelease, TelegramSettings } from "./hosting-protocol.ts";
 import { currentVersion, getSetting, listContacts, loadConfig, saveConfig, setSetting } from "./store.ts";
@@ -24,7 +25,9 @@ function validSettings(body: Record<string, unknown>): boolean {
     keys.add(c.key);
   }
   for (const card of body.cards) {
-    if (!isObject(card) || !exactKeys(card, ["fiDeviceId", "limitGb", "warningPercent", "alertsEnabled", "contact"])) return false;
+    if (!isObject(card) || !exactKeys(card, ["fiDeviceId", "limitGb", "warningPercent", "alertsEnabled", "contact", ...("monthlyFeeCents" in card ? ["monthlyFeeCents"] : []), ...("payments" in card ? ["payments"] : [])])) return false;
+    if (card.payments !== undefined && (!Array.isArray(card.payments) || card.payments.length > 240 || card.payments.some((p) => !isObject(p) || !exactKeys(p, ["cycleStart", "received", "updatedAt"]) || !Number.isSafeInteger(p.cycleStart) || Number(p.cycleStart) <= 0 || typeof p.received !== "boolean" || !Number.isSafeInteger(p.updatedAt) || Number(p.updatedAt) < 0))) return false;
+    if (card.monthlyFeeCents !== undefined && card.monthlyFeeCents !== null && (!Number.isSafeInteger(card.monthlyFeeCents) || (card.monthlyFeeCents as number) < 0)) return false;
     if (!str(card.fiDeviceId, 200) || typeof card.limitGb !== "number" || typeof card.warningPercent !== "number" || typeof card.alertsEnabled !== "boolean") return false;
     if (!(card.contact === null || (typeof card.contact === "string" && keys.has(card.contact)))) return false;
   }
@@ -81,7 +84,8 @@ export function applyTelegramSettings(db: DB, s: Pick<TelegramSettings, "contact
   const settings = new Map(s.cards.map((card) => [card.fiDeviceId, card]));
   for (const card of cfg.cards) {
     const other = settings.get(card.fiDeviceId);
-    if (other) Object.assign(card, { limitGb: other.limitGb, warningPercent: other.warningPercent, alertsEnabled: other.alertsEnabled, contact: other.contact });
+    if (other?.payments) importPaymentRecords(db, card.id, other.payments);
+    if (other) Object.assign(card, { limitGb: other.limitGb, ...(other.monthlyFeeCents !== undefined ? { monthlyFeeCents: other.monthlyFeeCents } : {}), warningPercent: other.warningPercent, alertsEnabled: other.alertsEnabled, contact: other.contact });
     if (card.contact && !contacts.has(card.contact)) card.contact = null;
   }
   saveConfig(db, cfg, currentVersion(db), { allowIncomplete: true });
@@ -117,7 +121,7 @@ export function applyHandover(db: DB, h: TelegramHandover, botUsername: string, 
 export function releaseHandover(db: DB, offset: number): TelegramRelease {
   const contacts = (db.prepare("SELECT key, name, chat_id, connected_at, tg_id, tg_source, payment_reminder FROM contacts ORDER BY key").all() as { key: string; name: string; chat_id: string | null; connected_at: number | null; tg_id: string | null; tg_source: TelegramHandoverContact["telegramSource"]; payment_reminder: number }[])
     .map((c) => ({ key: c.key, name: c.name, chatId: c.chat_id, connectedAt: c.connected_at, telegramUsername: c.tg_id, telegramSource: c.tg_source, paymentReminder: c.payment_reminder === 1 }));
-  const cards = loadConfig(db).cards.map((c) => ({ fiDeviceId: c.fiDeviceId, limitGb: c.limitGb, warningPercent: c.warningPercent, alertsEnabled: c.alertsEnabled, contact: c.contact }));
+  const cards = loadConfig(db).cards.map((c) => ({ fiDeviceId: c.fiDeviceId, limitGb: c.limitGb, monthlyFeeCents: c.monthlyFeeCents ?? null, payments: paymentRecords(db, c.id), warningPercent: c.warningPercent, alertsEnabled: c.alertsEnabled, contact: c.contact }));
   const release = { enabled: getSetting(db, "notify_enabled") !== "0", offset, contacts, cards };
   for (const key of ["telegram_token", "telegram_bot_username", "telegram_offset", HOLDER, "bot_command_chats"]) setSetting(db, key, null);
   db.prepare("UPDATE contacts SET chat_id = NULL, connected_at = NULL").run();
