@@ -53,7 +53,7 @@ export function createHostingApi(svc: BrowserMonitor) {
     return c.json(await svc.hosting.readManagement<HostedEvent[]>("events"));
   });
   app.use("/api/*", async (c, next) => {
-    const managed = /^\/api\/contacts(?:\/[A-Za-z0-9_-]{1,100}(?:\/invite)?)?$/.test(c.req.path) || c.req.path === "/api/telegram/test";
+    const managed = /^\/api\/contacts(?:\/[A-Za-z0-9_-]{1,100}(?:\/invite)?)?$/.test(c.req.path) || c.req.path === "/api/telegram/test" || /^\/api\/cards\/[A-Za-z0-9_-]{1,100}\/(?:settings|payment)$/.test(c.req.path);
     if (!svc.hosting.enabled() || !managed || !["POST", "PUT", "DELETE"].includes(c.req.method)) return next();
     try {
       const body = await c.req.json().catch(() => undefined);

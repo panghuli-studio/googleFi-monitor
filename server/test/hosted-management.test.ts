@@ -130,3 +130,24 @@ test("only active hosted clients reach the explicit management routes", async (t
     assert.equal((await s.relay("/relay/hosting/contacts")).status, 409);
   }
 });
+
+test("hosted card settings and accounting write the server database without overwriting local configuration", async (t) => {
+  const { collectRound } = await import("../src/collector.ts");
+  const { loadConfig } = await import("../src/store.ts");
+  const { nextCyclePayment } = await import("../src/card-payments.ts");
+  const s = await setup(t);
+  await collectRound(s.server, fakeFetcher([FIXTURE]));
+  const version = currentVersion(s.server);
+  assert.equal((await s.request("/api/cards/data_a/settings", "PUT", { baseVersion: version, settings: { monthlyFeeCents: 2500, contact: "c2", limitGb: 15 } })).status, 200);
+  assert.equal(loadConfig(s.server).cards.find((c) => c.id === "data_a")?.monthlyFeeCents, 2500);
+  assert.equal(loadConfig(s.server).cards.find((c) => c.id === "data_a")?.contact, "c2");
+  assert.equal(loadConfig(s.db).cards.length, 0);
+  assert.equal((await s.request("/api/cards/data_a/settings", "PUT", { baseVersion: version, settings: { monthlyFeeCents: 0 } })).status, 409);
+  const target = nextCyclePayment(s.server, "data_a")!;
+  assert.equal((await s.request("/api/cards/data_a/payment", "PUT", { baseVersion: currentVersion(s.server), cycleStart: target.cycleStart, received: true })).status, 200);
+  assert.equal(nextCyclePayment(s.server, "data_a")?.received, true);
+  const path = "/relay/hosting/cards/data_a/settings";
+  assert.equal((await s.relay(path, "PUT", { baseVersion: currentVersion(s.server), settings: { monthlyFeeCents: 0 } }, "invalid-token")).status, 401);
+  s.server.prepare("UPDATE relay_clients SET hosting = 0 WHERE id = ?").run(s.client.clientId);
+  assert.equal((await s.relay(path, "PUT", { baseVersion: currentVersion(s.server), settings: { monthlyFeeCents: 0 } })).status, 409);
+});

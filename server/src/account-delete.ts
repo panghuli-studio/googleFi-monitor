@@ -8,7 +8,10 @@ export const ACCOUNTS_REMOVED = "accounts_removed";
 export function deleteAccount(db: DB, id: string): boolean {
   return db.transaction(() => {
     if (!listAccounts(db).some((account) => account.id === id)) return false;
-    const cards = listCards(db).filter((card) => card.accountId === id).map((card) => card.id);
+    const ownedCards = listCards(db).filter((card) => card.accountId === id);
+    const devices = new Set([...ownedCards.map((card) => card.fiDeviceId), ...(db.prepare("SELECT fi_device_id FROM ignored_cards WHERE account_id = ?").all(id) as { fi_device_id: string }[]).map((card) => card.fi_device_id)]);
+    for (const device of devices) db.prepare("DELETE FROM card_payments WHERE fi_device_id = ?").run(device);
+    const cards = ownedCards.map((card) => card.id);
     const config = loadConfig(db);
     config.cards = config.cards.filter((card) => !cards.includes(card.id));
     saveConfig(db, config, currentVersion(db), { allowIncomplete: true });

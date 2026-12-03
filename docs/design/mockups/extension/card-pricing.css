@@ -1,0 +1,75 @@
+.pricing-table { table-layout: fixed; }
+.table.pricing-table th.c-card { inline-size: auto; min-inline-size: 0; }
+.table.pricing-table th.c-use { inline-size: 272px; }
+.table.pricing-table th.c-price { inline-size: 100px; }
+.table.pricing-table th.c-ct { inline-size: 120px; }
+.pricing-table td.nm { overflow: hidden; }
+.pricing-table td.nm .cardlink { max-inline-size: 100%; }
+.pricing-table td.nm b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pricing-table .usage-compact { inline-size: 248px; max-inline-size: 100%; }
+.pricing-table .usage-meter { display: flex; align-items: center; gap: var(--s2); margin-block-start: 0; }
+.pricing-table .usage-meter > .bar { inline-size: 160px; max-inline-size: 100%; flex: none; }
+.pricing-table .usage-meter > span { font-size: var(--t-sm); line-height: 14px; }
+.pricing-table .usage-actions { display: inline-flex; align-items: center; flex: none; gap: 0; }
+.pricing-table .usage-compact > .row { justify-content: flex-start; gap: var(--s1); }
+.pricing-table .usage-compact > .row > span:first-child { display: inline-flex; align-items: center; white-space: nowrap; }
+.pricing-table .inline-edit { min-block-size: 36px; padding: 0; border: 0; background: transparent; color: inherit; text-align: start; cursor: pointer; font: inherit; max-inline-size: 100%; overflow-wrap: anywhere; }
+.pricing-table .inline-edit:hover { color: var(--brand-text); }
+.pricing-table .inline-edit:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.pricing-table .price-cell .inline-edit { font-size: var(--t-sm); }
+.pricing-table .inline-input { inline-size: 100%; min-inline-size: 0; min-block-size: 36px; padding: 0 var(--s1); font: inherit; border: 1px solid var(--brand-text); border-radius: 6px; background: var(--surface); color: var(--fg); }
+.pricing-table .usage-compact .inline-input { inline-size: 72px; }
+
+.pricing-table .inline-error { display: block; color: var(--bad); font-size: var(--t-sm); }
+@media (max-width: 760px) {
+  .table.pricing-table tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .table.pricing-table td.nm { grid-column: 1 / -1; }
+  .table.pricing-table td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .table.pricing-table td.price-cell { grid-column: 2; grid-row: 3; max-inline-size: 112px; }
+  .pricing-table .usage-compact { inline-size: 100%; }
+  .pricing-table .usage-meter > .bar { inline-size: 144px; }
+  .pricing-table .price-cell { text-align: end; }
+  .pricing-table .price-cell .inline-edit { text-align: end; }
+}
+
+.table.pricing-table th.c-remove { inline-size: 48px; }
+.pricing-table .remove-cell { text-align: end; }
+@media (max-width: 760px) {
+  .table.pricing-table td.remove-cell { grid-column: 1; grid-row: 3; }
+}
+
+.pricing-table .contact-control { position: relative; display: inline-flex; align-items: center; justify-content: center; inline-size: 36px; block-size: 36px; flex: none; vertical-align: middle; }
+.pricing-table .contact-linked { color: var(--ok); }
+.pricing-table .contact-candidate { color: var(--warn); }
+.pricing-table .contact-unset { color: var(--fg-2); }
+.pricing-table .contact-picker { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: pointer; }
+.pricing-table .contact-control:focus-within { outline: 2px solid var(--brand-text); border-radius: 6px; }
+
+.pricing-table .card-identity { display: inline-flex; align-items: center; gap: var(--s1); max-inline-size: 100%; vertical-align: middle; }
+.pricing-table .card-identity .cardlink { min-inline-size: 0; }
+.pricing-table .contact-control svg { inline-size: 18px; block-size: 18px; }
+
+.account-meter { padding: 0; }
+.account-meter .bar { height: 10px; inline-size: 160px; flex: none; }
+.account-meter-details { display: flex; flex-direction: column; gap: var(--s1); color: var(--fg); font-size: var(--t-sm); line-height: 16px; }
+.account-meter-details > b { font-weight: 500; }
+.account-meter-row { display: flex; align-items: center; gap: var(--s2); }
+.account-meter-details .ptip { display: flex; align-items: center; gap: var(--s1); color: var(--fg-2); font-size: 11px; }
+.account-meter-details svg { inline-size: 12px; block-size: 12px; flex: none; }
+@media (max-width: 760px) { .account-meter .bar { inline-size: 144px; } }
+.table.pricing-table th.c-payment { inline-size: 40px; }
+.pricing-table .payment-cell { padding-inline: 0; text-align: center; }
+@media (max-width: 760px) {
+  .table.pricing-table tr { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .table.pricing-table td.price-cell { grid-column: 1; text-align: start; max-inline-size: none; }
+  .table.pricing-table td.price-cell .inline-edit { text-align: start; }
+  .table.pricing-table td.payment-cell { grid-column: 2; grid-row: 3; }
+  .table.pricing-table td.remove-cell { grid-column: 3; grid-row: 3; }
+}
+
+.account-meter { inline-size: 300px; }
+.account-meter-details { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s3); align-items: center; }
+.account-meter-details > b { grid-column: 1; grid-row: 1; }
+.account-meter-details > .ptip { grid-column: 2; grid-row: 1; }
+.account-meter-row { grid-column: 1 / -1; grid-row: 2; }
+.contact-edit-row:focus-visible { outline: 2px solid var(--brand-text); outline-offset: -2px; }

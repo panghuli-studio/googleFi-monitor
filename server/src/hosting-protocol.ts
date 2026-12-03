@@ -1,5 +1,7 @@
 export interface HostingStatus {
   version: 1;
+  cardSettings?: boolean;
+  telegramConfigured?: boolean;
   enabled: boolean;
   now: number;
   ready: boolean;
@@ -15,6 +17,8 @@ export interface HostingStatus {
     alertsEnabled: boolean;
     role: "main" | "data_only";
     limitGb: number;
+    monthlyFeeCents?: number | null;
+    nextCyclePayment?: { cycleStart: number; received: boolean } | null;
     usageBytes: number | null;
     cycleStart: number | null;
     cycleEnd: number | null;
@@ -54,7 +58,7 @@ export interface TelegramSettings {
   offset: number;
   contacts: TelegramHandoverContact[];
   /** Matched to the other side's cards by Fi device id: the two sides number their cards independently. */
-  cards: { fiDeviceId: string; limitGb: number; warningPercent: number; alertsEnabled: boolean; contact: string | null }[];
+  cards: { fiDeviceId: string; limitGb: number; monthlyFeeCents?: number | null; payments?: { cycleStart: number; received: boolean; updatedAt: number }[]; warningPercent: number; alertsEnabled: boolean; contact: string | null }[];
 }
 
 /** What the extension sends when hosting takes over its own bot: the token goes only to the server it paired with. */

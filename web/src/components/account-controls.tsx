@@ -3,16 +3,16 @@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog"
 import { useState, useRef } from "react"
 import { toast } from "sonner"
-import { Undo2, LogIn, Pencil, ScanFace, ShieldAlert, ShieldCheck, UserCheck, UserPlus, Trash2 } from "lucide-react"
+import { Undo2, LogIn, Pencil, ScanFace, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react"
 
-import { IconButton, IconTip } from "@/components/icon-tip"
+import { IconButton } from "@/components/icon-tip"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { api, isExtensionRuntime, type AccountView, type AppState, type CardView } from "@/lib/api"
-import { accountName, telegramIdOf } from "@/lib/usage-view"
+import { api, isExtensionRuntime, type AccountView, type AppState } from "@/lib/api"
+import { accountName } from "@/lib/usage-view"
 import { useTranslation } from "@/lib/i18n"
 
 const MENU = "w-auto min-w-40 whitespace-nowrap"
@@ -116,31 +116,6 @@ export function LoginMenu({ account, refresh, relogin }: { account: AccountView;
     </DropdownMenu>
   )
 }
-
-/** Shows whether a card's `tg-<id or username>` name is already a contact (check) or still waits to be added (plus button). */
-export function RecMark({ state, card, account, refresh }: { state: AppState; card: CardView; account: AccountView; refresh: () => void }) {
-  const { t } = useTranslation()
-  const tg = telegramIdOf(card.displayName)
-  if (!account.detectContacts || !tg) return null
-  const recognized = <IconTip id="rec_ok" label={t("account.recognized")} className="ml-2 text-(--ok)"><UserCheck className="size-[18px]" /></IconTip>
-  // A main card's contact is the administrator. A typed username does not count: recognised only when verified or read from the card name.
-  if (card.role === "main" && card.contact) {
-    const owner = state.contacts.find((c) => c.key === card.contact)
-    return owner?.telegramUsername === tg && owner.telegramSource !== "manual" ? recognized : null
-  }
-  if (card.contact) return recognized
-  const label = t("account.recognizedNew", { tg: `tg-${tg}` })
-  const add = async () => {
-    try {
-      await api(`/api/accounts/${account.id}/link-contacts`, { method: "POST", body: { cardId: card.id } })
-      refresh()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e))
-    }
-  }
-  return <IconButton tip="rec_add" label={label} icon={<UserPlus className="size-[18px]" />} className="ml-1 align-middle" onClick={() => void add()} />
-}
-
 
 export function IgnoredList({ state, refresh }: { state: AppState; refresh: () => void }) {
   const { t } = useTranslation()

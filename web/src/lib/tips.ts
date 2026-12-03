@@ -5,6 +5,10 @@ export type TipItem = { icon: string; faq?: FaqId }
 
 export const FAQ_ENTRIES = [
   { id: "alert" },
+  { id: "pricing" },
+  { id: "payment" },
+  { id: "contactedit" },
+  { id: "cardremove" },
   { id: "rec" },
   { id: "unknown" },
   { id: "delay" },
@@ -22,6 +26,8 @@ export const FAQ_ENTRIES = [
 export type FaqId = (typeof FAQ_ENTRIES)[number]["id"]
 
 export const TIP_ITEMS = {
+  payment_paid: { icon: "check", faq: "payment" },
+  payment_unpaid: { icon: "clipboard", faq: "payment" },
   hosted_data_source: { icon: "server" },
   hosted_data_refresh: { icon: "refresh" },
   hosted_sync_on: { icon: "refresh" },
@@ -131,4 +137,4 @@ export const TIP_ITEMS = {
 export type TipId = keyof typeof TIP_ITEMS
 
 /** The legend lists icons in this order. */
-export const TIP_DOC: readonly TipId[] = ["th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "acct_del", "add_acct", "theme_system", "lang_auto", "alert_on", "alert_off", "conn_off", "unavail", "pend", "edit_nick", "edit_tg", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]
+export const TIP_DOC: readonly TipId[] = ["payment_paid", "payment_unpaid", "th_smartphone", "th_gauge", "th_user", "th_wrench", "th_sim", "period_bar", "main", "rec_ok", "rec_add", "login_ok", "login_bad", "rec_on", "update", "acct_del", "add_acct", "theme_system", "lang_auto", "alert_on", "alert_off", "conn_off", "unavail", "pend", "del", "del_main", "tg_ok", "tg_settings", "ev_ok", "ev_warn", "ev_bad", "open_overview", "faq", "theme_light", "theme_dark", "fold_open", "acct", "tg_verified", "ico_info", "copy", "close", "paste", "confirm_me", "hosted", "host_last", "scan_cards"]

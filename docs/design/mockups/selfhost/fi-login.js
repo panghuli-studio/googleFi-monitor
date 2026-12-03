@@ -19,7 +19,8 @@ function fiDialog(phase = "waiting") {
   const screen = phase === "failed" ? `<div class="remote" role="alert">${t("fi.lost")}</div>` : `<div class="remote" role="img" aria-label="${t("login.dlg.screen")}">${t("login.dlg.screen")}</div>`;
   const status = phase === "detected" ? `<span class="spin"></span>${t("fi.reading")}` : phase === "failed" ? "" : `${t("fi.auto")} <button type="button" class="link sm" data-fi="success">${t("fi.demo")}</button>`;
   const busy = phase === "detected" ? "disabled" : "";
-  const d = openDialog(`<form method="dialog" class="stack"><h2>${t("login.dlg.t")}</h2>${screen}<p class="fi-status" role="status">${status}</p><div class="row" style="justify-content:flex-end"><button class="btn icon" value="cancel" aria-label="${t("cancel")}" ${busy}>${ic("x")}</button><button type="button" class="btn icon primary" data-fi="success" aria-label="${t("login.dlg.done")}" ${busy || (phase === "failed" ? "disabled" : "")}>${ic("check")}</button></div></form>`, null, { cls: "w896" });
+  const d = openDialog(`<form method="dialog" class="stack"><div class="fi-header"><h2>${t("login.dlg.t")}</h2><div class="row fi-actions"><button class="btn icon" value="cancel" aria-label="${t("cancel")}" title="${t("cancel")}" autofocus ${busy}>${ic("x")}</button><button type="button" class="btn icon primary" data-fi="success" aria-label="${t("login.dlg.done")}" title="${t("login.dlg.done")}" ${busy || (phase === "failed" ? "disabled" : "")}>${phase === "detected" ? '<span class="spin"></span>' : ic("check")}</button></div></div>${screen}<p class="fi-status" role="status">${status}</p></form>`, null, { cls: "w896 fi-login" });
+  d.setAttribute("aria-label", t("login.dlg.t"));
   d.addEventListener("click", (e) => { if (e.target.closest('[data-fi="success"]')) { d.close(); fiDetected(); } });
 }
 function fiDetected() {

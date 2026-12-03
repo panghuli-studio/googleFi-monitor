@@ -1,6 +1,7 @@
 // Chinese UI copy. Every key here must exist in en.ts; the Messages type enforces it at type-check time.
 // Language names (language.zh / language.en) are written in their own language in both catalogs so people can find theirs from either UI.
 const zh = {
+  pricing: {"unset": "设置月费", "perMonth": "${{amount}}/月", "allowance": "流量限额（GB）", "monthlyFee": "美元月费", "edit": "编辑{{name}}的{{field}}", "allowanceError": "请输入大于 0 的 GB 数值", "feeError": "请输入非负美元月费，最多两位小数", "saved": "已保存", "contact": {"linked": "已关联：{{name}}，点击更换联系人", "candidate": "已识别：{{name}}，点击关联联系人", "unset": "未关联，点击选择联系人"}, "payment": {"column": "下周期月费到账", "paid": "下周期月费已到账，点击改为未到账", "unpaid": "下周期月费未到账，点击标记到账", "noCycle": "尚无本账期数据，请先采集"}, "editContact": "双击或按 Enter 编辑联系人：{{name}}"},
   language: {
     label: "语言",
     auto: "跟随浏览器",
@@ -11,6 +12,8 @@ const zh = {
     test: "测试环境",
   },
   tips: {
+    payment_paid: { tip: "已到账", desc: "下个账期的月费已手动记账，点击可撤销" },
+    payment_unpaid: { tip: "未到账", desc: "下个账期的月费尚未记账，点击标记到账" },
     hosted_data_source: { tip: "服务器数据：{{n}}", desc: "联系人和提醒记录与网页版共用服务器数据。" },
     hosted_data_refresh: { tip: "同步服务器数据", desc: "重新读取联系人、接通状态和提醒记录。" },
     hosted_sync_on: { tip: "自动同步已开启 · 最近同步 {{n}}，点击关闭", desc: "插件每 30 秒从服务器读取一次最新用量。" },
@@ -53,14 +56,8 @@ const zh = {
       tip: "主卡",
       desc: "账号的主卡，不能断开",
     },
-    rec_ok: {
-      tip: "已识别",
-      desc: "卡名含 tg-用户名，已匹配到联系人",
-    },
-    rec_add: {
-      tip: "添加联系人",
-      desc: "卡名含 tg-用户名但还不在联系人里，点击添加",
-    },
+    rec_ok: { tip: "已关联联系人", desc: "已关联联系人，自动识别和手动关联都显示绿色" },
+    rec_add: { tip: "关联联系人", desc: "点击卡名旁的小人图标选择联系人；黄色为识别到候选，灰色为尚未识别" },
     login_ok: {
       tip: "登录正常",
       desc: "Google 登录状态，点开可重新登录",
@@ -161,10 +158,7 @@ const zh = {
       tip: "添加联系人",
       desc: "添加联系人，随后生成邀请链接",
     },
-    period_bar: {
-      tip: "周期用量",
-      desc: "本周期已用占套餐流量，未设置套餐时按各卡限额之和计算，颜色由绿到黄到红，竖线是提醒阈值；悬停看数值和周期日期",
-    },
+    period_bar: { tip: "周期用量", desc: "账号总用量、账期和剩余天数直接显示，细进度条右侧显示百分比" },
     regen_link: {
       tip: "重新生成链接",
       desc: "重新生成 Telegram 确认链接",
@@ -407,30 +401,19 @@ const zh = {
     },
   },
   faq: {
-    alert: {
-      q: "关闭告警会怎样？",
-      a: "这张卡不再发提醒：不发 Telegram，不进顶部提醒条，提醒记录也不记。登录失效、采集失败这类账号级异常不受影响。",
-    },
-    rec: {
-      q: "识别联系人怎么识别？",
-      a: "卡名含 tg-用户名 时，自动匹配或添加同名联系人。卡名在 Google Fi 里改，这里不能改。",
-    },
-    unknown: {
-      q: "为什么联系人是「未知」？",
-      a: "这张卡还没指定联系人，提醒发不出去。在下拉里选一个，或点识别小人添加。",
-    },
+    cardremove: {"q": "在哪里删除卡片？", "a": "副卡行末的垃圾桶用于从监控列表删除卡片，操作前会确认。删除监控记录与插头的断开连接操作不同；主卡不提供删除入口。"},
+    contactedit: {"q": "如何修改联系人？", "a": "在联系人列表双击对应行，或用键盘聚焦该行后按 Enter，打开编辑面板。行末垃圾桶用于删除；主卡管理员联系人仍不能直接删除。"},
+    payment: {"q": "记账图标表示什么？", "a": "表示下一个账期的月费是否到账，由管理员手动切换：灰色记账图标为未到账，绿色对勾为已到账。这不是自动收款或扣费；到账状态按卡片和下个账期分别保存。"},
+    pricing: {"q": "每张卡的流量限额和月费如何设置？", "a": "在概览点击 GB 限额或月费数值编辑，Enter 或失焦保存，Escape 取消。月费按美元/月独立设置，不由流量推算；0 显示为 $0/月，清空表示未设置。设置保存到当前采集端的数据库。"},
+    alert: {"q": "流量告警如何开关？", "a": "流量告警默认开启，可在概览点击铃铛切换。通过 /alerts 查看卡片编号，再用 /alerts on 编号 或 /alerts off 编号 切换。关闭后，这张卡不再发送流量提醒；账号登录失效、采集失败等异常不受影响。"},
+    rec: {"q": "联系人图标的颜色是什么意思？", "a": "绿色表示已关联联系人，自动识别或手动关联都一样；黄色表示从卡名识别到候选但尚未关联；灰色表示未识别、未关联。点击卡名旁的小人图标选择联系人。关联联系人不等于对方已连接 Telegram。"},
+    unknown: {"q": "如何关联或更换卡片联系人？", "a": "在概览点击卡名旁的小人图标选择联系人。联系人设置集中在这里，卡片编辑面板不再重复提供。"},
     delay: {
       q: "流量为什么有延迟？",
       a: "Google Fi 的数据约延迟一天，最近两天还会变。更勤地更新不会更及时。",
     },
-    period: {
-      q: "账期是什么？",
-      a: "Fi 按账期结算，到期用量归零。周期日期和剩余天数在周期用量进度条的提示里。",
-    },
-    stats: {
-      q: "周期用量进度条是什么意思？",
-      a: "本周期该账号已用流量占套餐流量的比例；未设置套餐时按各卡限额之和计算，颜色由绿到黄到红，竖线是提醒阈值。悬停或点按可看已用/限额和周期日期、剩余天数。",
-    },
+    period: {"q": "账期和剩余天数在哪里看？", "a": "账号标题旁直接显示总用量、账期和剩余天数，下方细进度条右侧显示百分比，无需悬停。"},
+    stats: {"q": "周期用量进度条是什么意思？", "a": "表示该账号本账期已用流量占套餐流量的比例；未设置套餐时按各卡限额之和计算。竖线表示提醒阈值。账号汇总与各卡采用相同的细进度条样式。"},
     tgcolor: {
       q: "Telegram 的颜色是什么意思？",
       a: "绿：已连接。黄：等你在 Telegram 确认，或等联系人点开始。灰：未连接。红：连不上。",
@@ -480,6 +463,8 @@ const zh = {
     collectFailed: "采集失败：{{error}}",
     collected_one: "采集完成，读到 {{count}} 张卡",
     collected_other: "采集完成，读到 {{count}} 张卡",
+    accountsAdded_one: "已加入 {{count}} 个 Fi 账号",
+    accountsAdded_other: "已加入 {{count}} 个 Fi 账号",
   },
   page: {
     loadTimeout: "加载超时",
@@ -790,6 +775,14 @@ const zh = {
   },
   meta: {
     title: "Google Fi 流量监控",
+  },
+  accountPicker: {
+    title: "添加 Fi 账号",
+    found: "浏览器里已登录的 Fi 账号",
+    checking: "正在查找浏览器里已登录的 Fi 账号",
+    added: "已添加",
+    scan: "扫描",
+    limit: "最多添加 {{max}} 个 Fi 账号",
   },
   fiLogin: {
     waitingTitle: "在 Google Fi 完成登录",

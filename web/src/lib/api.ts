@@ -11,6 +11,7 @@ export interface CardConfig {
   displayName: string
   role: Role
   limitGb: number
+  monthlyFeeCents?: number | null
   warningPercent: number
   autoDisconnect: boolean
   alertsEnabled: boolean
@@ -18,6 +19,7 @@ export interface CardConfig {
 }
 
 export interface CardView extends CardConfig {
+  nextCyclePayment?: { cycleStart: number; received: boolean } | null
   action?: { state: "disconnecting" | "failed" | "unknown"; message: string | null; at: number } | null
   firstConfiguredAt: number
   disconnected: boolean
@@ -225,6 +227,7 @@ export function configFromState(s: AppState): BusinessConfig {
       displayName: c.displayName,
       role: c.role,
       limitGb: c.limitGb,
+      monthlyFeeCents: c.monthlyFeeCents,
       warningPercent: c.warningPercent,
       autoDisconnect: c.autoDisconnect,
       alertsEnabled: c.alertsEnabled,
@@ -237,6 +240,10 @@ export async function saveConfig(s: AppState, mutate: (cfg: BusinessConfig) => v
   const cfg = configFromState(s)
   mutate(cfg)
   return api<{ version: number }>("/api/config", { method: "PUT", body: { baseVersion: s.configVersion, config: cfg } })
+}
+
+export function saveCardSettings(state: AppState, cardId: string, settings: Partial<Pick<CardConfig, "limitGb" | "monthlyFeeCents" | "contact" | "alertsEnabled">>) {
+  return api<{ version: number }>(`/api/cards/${encodeURIComponent(cardId)}/settings`, { method: "PUT", body: { baseVersion: state.configVersion, settings } })
 }
 
 const FI_TZ = "America/Los_Angeles"

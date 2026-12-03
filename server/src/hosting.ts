@@ -1,3 +1,4 @@
+import { nextCyclePayment } from "./card-payments.ts";
 import { cardIsStale } from "./account-schedule.ts";
 import { cycleAndDaily } from "./api-core.ts";
 import type { DB } from "./db.ts";
@@ -36,6 +37,8 @@ export function hostingStatus(db: DB, t = now()): HostingStatus {
       alertsEnabled: card.alertsEnabled,
       role: card.role,
       limitGb: card.limitGb,
+      monthlyFeeCents: card.monthlyFeeCents ?? null,
+      nextCyclePayment: nextCyclePayment(db, card.id, t),
       usageBytes: current?.usage_bytes ?? null,
       cycleStart: current?.cycle_start ?? null,
       cycleEnd: current?.cycle_end ?? null,
@@ -45,5 +48,5 @@ export function hostingStatus(db: DB, t = now()): HostingStatus {
       stale: cardIsStale(db, card, lastSuccessAt, t),
     };
   });
-  return { version: 1, enabled: true, intervalHours: cfg.intervalHours, timeoutMinutes: cfg.timeoutMinutes, now: t, ready: readiness.ready, missing: readiness.missing, accounts, cards };
+  return { version: 1, cardSettings: true, telegramConfigured: Boolean(getSetting(db, "telegram_token")), enabled: true, intervalHours: cfg.intervalHours, timeoutMinutes: cfg.timeoutMinutes, now: t, ready: readiness.ready, missing: readiness.missing, accounts, cards };
 }

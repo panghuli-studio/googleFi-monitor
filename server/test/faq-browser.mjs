@@ -97,26 +97,28 @@ try {
   assert.match(await tooltip.textContent(), /重命名/);
   await page.keyboard.press("Escape");
   await tooltip.waitFor({ state: "hidden" });
-  const usage = page.getByRole("progressbar", { name: /^周期用量/ });
+  const usage = page.getByRole("button", { name: /^识别联系人：/ });
   await usage.hover();
   await tooltip.waitFor();
   const more = tooltip.getByRole("link", { name: "了解更多" });
   await more.click();
-  await page.waitForURL("**#/faq/stats");
+  await page.waitForURL("**#/faq/rec");
   const faq = page.getByRole("tabpanel", { name: "常见问题", exact: true });
-  const question = faq.getByRole("button", { name: "周期用量进度条是什么意思？", exact: true });
+  const question = faq.getByRole("button", { name: "联系人图标的颜色是什么意思？", exact: true });
   assert.equal(await question.getAttribute("aria-expanded"), "true");
-  assert.match(await faq.textContent(), /未设置套餐时按各卡限额之和计算/);
+  assert.match(await faq.textContent(), /绿色表示已关联联系人/);
   await question.click();
   assert.equal(await question.getAttribute("aria-expanded"), "false");
   await question.focus();
   await page.keyboard.press("Enter");
   assert.equal(await question.getAttribute("aria-expanded"), "true");
   await page.getByRole("tab", { name: "概览", exact: true }).click();
-  await usage.tap();
-  await tooltip.waitFor();
-  await tooltip.getByRole("link", { name: "了解更多" }).tap();
-  await page.waitForURL("**#/faq/stats");
+  await page.getByRole("tab", { name: "常见问题", exact: true }).tap();
+  await question.waitFor();
+  const beforeTouch = await question.getAttribute("aria-expanded");
+  await question.tap();
+  await page.waitForFunction(({ name, before }) => [...document.querySelectorAll("button")].find((b) => b.textContent === name)?.getAttribute("aria-expanded") !== before, { name: "联系人图标的颜色是什么意思？", before: beforeTouch });
+  assert.notEqual(await question.getAttribute("aria-expanded"), beforeTouch);
   await page.goto(`chrome-extension://${id}/options.html#/faq/hosting`);
   await page.getByRole("button", { name: "什么是托管？", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "什么是托管？", exact: true }).getAttribute("aria-expanded"), "true");
@@ -136,7 +138,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log(`FAQ: focus tooltip, Esc close, mouse and touch links inside tooltips, deep links, keyboard collapse and ${rows} icon legend rows passed; no horizontal overflow at 375/1280 in light and dark`);
+  console.log(`FAQ: focus tooltip, Esc close, mouse tooltip links and touch FAQ controls, deep links, keyboard collapse and ${rows} icon legend rows passed; no horizontal overflow at 375/1280 in light and dark`);
 } finally {
   await context.close();
   await rm(profile, { recursive: true, force: true });

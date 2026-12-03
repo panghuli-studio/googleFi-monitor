@@ -119,7 +119,7 @@ test("moving the main card to another connected contact moves the admin, the com
   assert.deepEqual([...loadConfig(db).adminContacts].sort(), ["c1"], "both accounts' main cards belong to c1, so the admins dedupe to one");
   assert.equal(configReadiness(db).missing.some((m) => m.includes("主卡")), false);
   const plan = commandPlan(db);
-  assert.deepEqual(plan.set.get("1002")!.map((c) => c.command), ["usage", "daily", "disconnect", "remind", "help"]);
+  assert.deepEqual(plan.set.get("1002")!.map((c) => c.command), ["usage", "daily", "disconnect", "alerts", "broadcast", "remind", "help"]);
   const relay = new TelegramRelay(db, async () => {}, fetch);
   const flags = Object.fromEntries(relay["snapshot"]().contacts.map((c) => [c.key, c.isMain]));
   assert.deepEqual(flags, { admin: false, c1: true, c2: false });

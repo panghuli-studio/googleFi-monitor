@@ -173,6 +173,20 @@ test("maintenance hands over a bot when hosting was enabled before handover supp
   assert.equal(s.requests.filter((r) => r.path === "/relay/client/telegram").length, count, "successful handover is not repeated on every maintenance tick");
 });
 
+test("a stale successful handover marker cannot hide a server that no longer has the bot", async (t) => {
+  const s = await setup(t);
+  assert.equal((await s.hosting(true)).status, 200);
+  const count = s.requests.filter((r) => r.path === "/relay/client/telegram").length;
+  for (const key of ["telegram_token", "telegram_bot_username", "telegram_token_client"]) setSetting(s.server, key, null);
+  s.server.prepare("UPDATE contacts SET chat_id = NULL, connected_at = NULL").run();
+  await s.ext.maintain();
+  assert.equal(getSetting(s.server, "telegram_token"), token);
+  assert.deepEqual(contacts(s.server), contacts(s.db));
+  assert.equal(s.requests.filter((r) => r.path === "/relay/client/telegram").length, count + 1);
+  await s.ext.maintain();
+  assert.equal(s.requests.filter((r) => r.path === "/relay/client/telegram").length, count + 1);
+});
+
 test("a failed upgrade handover stays visible and is delivered on the next maintenance", async (t) => {
   const s = await setup(t);
   setSetting(s.db, "browser_hosting_enabled", "1");

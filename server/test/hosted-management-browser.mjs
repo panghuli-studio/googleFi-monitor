@@ -90,14 +90,14 @@ try {
   const oldName = db.prepare("SELECT name FROM contacts WHERE key = 'c1'").get().name;
   await go("contacts"); await row(oldName).waitFor();
   assert.equal(await page.getByText("托管中的联系人请在网页版后台管理。", { exact: true }).count(), 0);
-  await row(oldName).getByRole("button", { name: `编辑 ${oldName}`, exact: true }).click();
+  await row(oldName).getByRole("cell").first().dblclick();
   await page.locator("#contact-name").fill("Updated from extension");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await row("Updated from extension").waitFor();
   assert.equal(db.prepare("SELECT name FROM contacts WHERE key = 'c1'").get().name, "Updated from extension");
   const changed = await app.request("/api/contacts/c1", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Updated from website", baseVersion: currentVersion(db) }) });
   assert.equal(changed.status, 200); await refresh(); await row("Updated from website").waitFor();
-  await row("Updated from website").getByRole("button", { name: "编辑 Updated from website", exact: true }).click();
+  await row("Updated from website").getByRole("cell").first().dblclick();
   await page.locator("#contact-name").fill("Unsaved draft");
   await app.request("/api/contacts/c1", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Newer website change", baseVersion: currentVersion(db) }) });
   await page.getByRole("button", { name: "保存", exact: true }).click();
@@ -169,8 +169,8 @@ try {
   await go("contacts"); await row("Newer website change").waitFor();
   await stopServer(); online = false; await refresh();
   await page.getByText("无法连接服务器，显示上次结果；暂不能修改。", { exact: true }).waitFor();
-  assert.equal(await row("Newer website change").getByRole("button", { name: "编辑 Newer website change", exact: true }).getAttribute("aria-disabled"), "true");
-  await row("Newer website change").getByRole("button", { name: "编辑 Newer website change", exact: true }).click({ force: true });
+  assert.equal(await row("Newer website change").getAttribute("tabindex"), null);
+  await row("Newer website change").getByRole("cell").first().dblclick();
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.deepEqual(errors, []);
   console.log("Hosted management passed: real extension/server reads and writes, website changes, conflict draft, invitation, confirmed delete, server history, offline cache, 24 screenshots and accessibility checks (Firefox/WebKit message bridge simulated; Chromium uses the real extension)");

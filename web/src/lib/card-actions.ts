@@ -7,7 +7,7 @@ import { api, saveConfig, type AppState, type BusinessConfig, type CardConfig, t
 export async function removeCard(state: AppState, card: CardView, onChanged: () => void) {
   const removed: CardConfig = {
     id: card.id, accountId: card.accountId, fiDeviceId: card.fiDeviceId, displayName: card.displayName, role: card.role,
-    limitGb: card.limitGb, warningPercent: card.warningPercent, autoDisconnect: card.autoDisconnect, alertsEnabled: card.alertsEnabled, contact: card.contact,
+    limitGb: card.limitGb, monthlyFeeCents: card.monthlyFeeCents ?? null, warningPercent: card.warningPercent, autoDisconnect: card.autoDisconnect, alertsEnabled: card.alertsEnabled, contact: card.contact,
   }
   try {
     await saveConfig(state, (cfg) => { cfg.cards = cfg.cards.filter((c) => c.id !== card.id) })

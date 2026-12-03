@@ -74,7 +74,7 @@ try {
     assert.equal(await actionCell.locator("svg.lucide-send, svg.lucide-link-2").count(), 0, "actions column has no send/invite icon");
     assert.equal(await actionCell.getByRole("button", { name: /邀请|发测试消息|确认本人身份/ }).count(), 0, "actions column has no invite or send action");
   }
-  assert.deepEqual(await uninvited.getByRole("cell").last().getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["编辑 联系人 1", "删除 联系人 1"], "actions column has only edit and delete");
+  assert.deepEqual(await uninvited.getByRole("cell").last().getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["删除 联系人 1"], "actions column has only delete; editing is on the row");
   assert.equal(await uninvited.getByRole("cell").last().getByRole("button", { name: "删除 联系人 1", exact: true }).count(), 1);
   assert.equal(await page.getByText("已接通", { exact: true }).count(), 0);
   const colorOf = (locator) => locator.evaluate((el) => getComputedStyle(el).color);

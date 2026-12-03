@@ -8,7 +8,7 @@ export function usageSnapshot(page) {
     const barLabel = section.querySelector("[data-testid=period-bar]")?.getAttribute("aria-label") ?? "";
     const total = texts.find((t) => /^\d+\.\d{2}\s*GB$/.test(t)) ?? barLabel.match(/^周期用量 (\d+\.\d{2}) \//)?.[1];
     if (!total) return [];
-    return [{ total: total.replace(/\s*GB$/, ""), cards: texts.filter((t) => /^(\d+\.\d{2}|—) \/ [\d.]+ GB$/.test(t)).map((t) => t.split(" / ")[0]).filter((v) => v !== "—") }];
+    return [{ total: total.replace(/\s*GB$/, ""), cards: [...section.querySelectorAll("p,span")].filter((el) => !el.closest("[data-testid=period-bar]")).map((el) => (el.textContent ?? "").trim()).filter((t) => /^(\d+\.\d{2}|—) \/ [\d.]+ GB$/.test(t)).map((t) => t.split(" / ")[0]).filter((v) => v !== "—") }];
   }));
 }
 

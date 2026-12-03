@@ -1,5 +1,13 @@
 # Usage Monitor for Google Fi™ UI design
 
+## Approved card pricing, contacts and payments
+
+The 2026-12-03 proposal shortens each card's usage bar, adds an independently editable monthly USD amount, and makes the displayed GB allowance editable in place. The owner requested no visible tariff heading or dashed editing underline. Monthly fees are not derived from allowance and do not change when allowance changes. The website, local extension overview and hosted read-only projection must share card presentation components; platform data and permission adapters remain separate. Approved by the owner on 2026-12-03, including the follow-up contact association, payment tracking, compact layout and visible billing details. Contact association uses green for linked, amber for an unlinked recognized candidate and neutral for unset. Contact rows open on double-click or Enter without pencil controls. Card deletion belongs to the overview. Next-cycle payment records are scoped to card and billing cycle. Account usage and billing dates share one line above a thin usage meter.
+
+## Approved sign-in actions and broadcast
+
+Approved by the owner on 2026-12-03. `docs/design/mockups/selfhost/fi-login.html` places cancel and finish in the title row while retaining progress and automatic completion. `docs/design/mockups/telegram/broadcast.html` defines the private bot flow: compose, preview deduplicated reachable recipients, then explicitly confirm. Only the sender's administered accounts supply secondary-card recipients; the preview itself never sends.
+
 ## Current direction
 
 On 2026-11-25 the user provided screenshots of the Immersive Translate popup and settings and asked for the extension to be redone with its visual hierarchy: charcoal background, rounded groups, a rose primary action, and a separate settings page with left navigation. Usage Monitor for Google Fi™ keeps its own name and content.

@@ -118,8 +118,13 @@ function LoginBody({ onClose, onDone, accountId }: { onClose: () => void; onDone
 
   return (
     <DialogContent showCloseButton={false} className="sm:max-w-4xl">
-      <DialogHeader>
+      <DialogHeader className="flex-row items-center justify-between gap-3">
         <DialogTitle>{t("remoteLogin.title")}</DialogTitle>
+        <div className="flex justify-end gap-2">
+        <IconButton tip="close" label={t("common.cancel")} variant="outline" icon={<X />} onClick={cancel} />
+        <IconButton tip="login_done" label={t("remoteLogin.finish")}
+ variant="default" disabled={phase !== "ready"} aria-busy={phase === "finishing"} icon={phase === "finishing" ? <LoaderCircle className="animate-spin" /> : <Check />} onClick={finish} />
+        </div>
       </DialogHeader>
       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border bg-muted">
         <div ref={screen} className="absolute inset-0" onKeyDownCapture={keepPasteShortcut} onPaste={paste} />
@@ -134,11 +139,7 @@ function LoginBody({ onClose, onDone, accountId }: { onClose: () => void; onDone
       {remoteCopy && (
         <Input aria-label={t("remoteLogin.copied")} readOnly value={remoteCopy} onFocus={(e) => e.target.select()} />
       )}
-      <div className="flex justify-end gap-2">
-        <IconButton tip="close" label={t("common.cancel")} variant="outline" icon={<X />} onClick={cancel} />
-        <IconButton tip="login_done" label={t("remoteLogin.finish")}
- variant="default" disabled={phase !== "ready"} aria-busy={phase === "finishing"} icon={phase === "finishing" ? <LoaderCircle className="animate-spin" /> : <Check />} onClick={finish} />
-      </div>
+
     </DialogContent>
   )
 }

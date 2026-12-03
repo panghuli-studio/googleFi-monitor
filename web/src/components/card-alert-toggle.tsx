@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { Bell, BellOff } from "lucide-react"
 
 import { IconButton } from "@/components/icon-tip"
-import { saveConfig, type AppState, type CardView } from "@/lib/api"
+import { saveCardSettings, type AppState, type CardView } from "@/lib/api"
 import { useTranslation } from "@/lib/i18n"
 
 /** Per-card alert switch, applied at once: off silences the card completely. */
@@ -18,9 +18,7 @@ export function CardAlertToggle({ state, card, refresh }: { state: AppState; car
     const next = !on
     setChosen({ value: next, from: card.alertsEnabled })
     try {
-      await saveConfig(state, (cfg) => {
-        cfg.cards[state.cards.findIndex((x) => x.id === card.id)].alertsEnabled = next
-      })
+      await saveCardSettings(state, card.id, { alertsEnabled: next })
       refresh()
     } catch (e) {
       setChosen(null)

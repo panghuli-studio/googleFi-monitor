@@ -7,9 +7,9 @@ import { closeIncident, eventText, openIncident, reevaluateAll } from "../../ser
 import { languageOf, localizedError, msg, readerOf } from "../../server/src/i18n.ts";
 import { flushOutbox, type Sender } from "../../server/src/notifier.ts";
 import { queuePaymentReminders } from "../../server/src/payment-reminder.ts";
-import { LoginRequiredError, parseAccountIdentity } from "../../server/src/parser.ts";
+import { LoginRequiredError, parseAccountEmail, parseAccountIdentity } from "../../server/src/parser.ts";
 import { accountCollectionAt, accountIntervalMinutes, accountReadiness, cardIsStale, dueAccountIds } from "../../server/src/account-schedule.ts";
-import { getSetting, telegramEnabled, listAccounts, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
+import { getSetting, hasAccount, telegramEnabled, listAccounts, listCards, loadConfig, now, primaryAccount, registerAccount, setLoginOk, setSetting } from "../../server/src/store.ts";
 import type { PortableDatabase } from "./database.ts";
 import { DirectTelegram, telegramErrorText } from "./direct-telegram.ts";
 export { telegramErrorText } from "./direct-telegram.ts";
@@ -99,12 +99,28 @@ export class BrowserMonitor implements ApiService {
     return { html: await res.text(), finalUrl: res.url, status: res.status, storageState: browserState };
   }
 
-  async useAccount(authuser: number) {
+  /** Reads which Fi account an `authuser` index serves, without adding it. */
+  async peekAccount(authuser: number) {
+    if (!this.localActive()) throw localizedError(this.db, "extension.hostingPausedCollect");
+    const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
+    const parsed = parseAccountIdentity(page.html, page.finalUrl);
+    return { accountId: parsed.accountId, email: parseAccountEmail(page.html), cards: parsed.cards.map((card) => card.name) };
+  }
+
+  /**
+   * With `onlyNew`, an account that is already added is left untouched and reported as `known`.
+   * With `expect`, the index must still serve that account: Google renumbers accounts when one signs in or out.
+   */
+  async useAccount(authuser: number, options?: { expect?: string }): Promise<{ ok: true; cards: number; collectionOk: boolean }>;
+  async useAccount(authuser: number, options: { onlyNew: boolean }): Promise<{ ok: true; cards: number; collectionOk: boolean } | { ok: true; known: true }>;
+  async useAccount(authuser: number, { onlyNew = false, expect }: { onlyNew?: boolean; expect?: string } = {}) {
     if (!Number.isInteger(authuser) || authuser < 0 || authuser > 99) throw localizedError(this.db, "extension.authuserRange");
     const verified = await this.exclusive(async () => {
       if (!this.localActive()) throw localizedError(this.db, "extension.hostingPausedCollect");
       const page = await this.accountFetcher(authuser, loadConfig(this.db).timeoutMinutes * 60_000);
       const parsed = parseAccountIdentity(page.html, page.finalUrl);
+      if (expect !== undefined && parsed.accountId !== expect) throw localizedError(this.db, "extension.accountMoved");
+      if (onlyNew && hasAccount(this.db, parsed.accountId)) return null;
       registerAccount(this.db, parsed.accountId, authuser);
       setSetting(this.db, "storage_state", JSON.stringify(browserState));
       setLoginOk(this.db, true, parsed.accountId);
@@ -114,9 +130,10 @@ export class BrowserMonitor implements ApiService {
       const result = await collectAccount(this.db, async () => page, browserState, account);
       return { cards: parsed.cards.length, collectionOk: result.ok };
     });
+    if (!verified) return { ok: true as const, known: true as const };
     await this.schedule();
     void this.telegramTask(() => this.telegram.sync());
-    return { ok: true, ...verified };
+    return { ok: true as const, ...verified };
   }
 
   loginStorageState() { return getSetting(this.db, "storage_state") ? browserState : null; }

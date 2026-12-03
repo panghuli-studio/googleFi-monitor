@@ -101,6 +101,17 @@ async function initialize() {
       return c.json({ error: error instanceof Error ? errorText(error) : tr(db, "extension.detectFailed") }, 503);
     }
   });
+  app.post("/api/browser/signed-in", async (c) => {
+    try { return c.json(await flow.signedIn()); }
+    catch (error) { return c.json({ error: error instanceof Error ? errorText(error) : tr(db, "extension.detectFailed") }, 503); }
+  });
+  app.post("/api/browser/signed-in/add", async (c) => {
+    try {
+      const { accounts } = await c.req.json<{ accounts: { authuser: number; accountId: string }[] }>();
+      if (!Array.isArray(accounts) || accounts.some((a) => !Number.isInteger(a?.authuser) || a.authuser < 0 || a.authuser > 99 || typeof a.accountId !== "string")) return c.json({ error: tr(db, "extension.authuserInvalid") }, 400);
+      return c.json(await flow.addSignedIn(accounts));
+    } catch (error) { return c.json({ error: error instanceof Error ? errorText(error) : tr(db, "extension.verifyFailed") }, 400); }
+  });
   app.post("/api/browser/login", async (c) => {
     const { returnTabId } = await c.req.json<{ returnTabId?: number }>();
     await flow.begin(Number.isInteger(returnTabId) ? returnTabId! : null);

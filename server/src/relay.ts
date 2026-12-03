@@ -109,7 +109,7 @@ export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, hos
   app.get("/hosting", (c) => hostingEnabled(db) ? c.json(hostingStatus(db)) : c.json({ error: tr(db, "relay.hostingOff") }, 404));
   app.use("/hosting/*", async (c, next) => {
     const path = c.req.path.replace(/^\/relay(?=\/)/, "");
-    if (!["/hosting/contacts", "/hosting/events", "/hosting/telegram/test"].includes(path) && !/^\/hosting\/contacts\/[A-Za-z0-9_-]{1,100}(?:\/invite)?$/.test(path)) return next();
+    if (!["/hosting/contacts", "/hosting/events", "/hosting/telegram/test"].includes(path) && !/^\/hosting\/contacts\/[A-Za-z0-9_-]{1,100}(?:\/invite)?$/.test(path) && !/^\/hosting\/cards\/[A-Za-z0-9_-]{1,100}\/(?:settings|payment)$/.test(path)) return next();
     const client = db.prepare("SELECT hosting FROM relay_clients WHERE id = ?").get(c.get("clientId")) as { hosting: number };
     if (!client.hosting || !hostingEnabled(db)) return c.json({ error: tr(db, "relay.enableHostingInExtension") }, 409);
     return next();
@@ -118,12 +118,13 @@ export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, hos
   app.all("/hosting/*", async (c) => {
     const path = c.req.path.replace(/^\/relay(?=\/)/, "");
     const method = c.req.method;
+    const cardSettings = /^\/hosting\/cards\/[A-Za-z0-9_-]{1,100}\/(?:settings|payment)$/.test(path) && method === "PUT";
     const events = path === "/hosting/events" && method === "GET";
     const test = path === "/hosting/telegram/test" && method === "POST";
     const create = path === "/hosting/contacts" && method === "POST";
     const update = /^\/hosting\/contacts\/[A-Za-z0-9_-]{1,100}$/.test(path) && ["PUT", "DELETE"].includes(method);
     const invite = /^\/hosting\/contacts\/[A-Za-z0-9_-]{1,100}\/invite$/.test(path) && method === "POST";
-    if (!hostingHandler || !(events || test || create || update || invite)) return c.json({ error: tr(db, "relay.contactMissing") }, 404);
+    if (!hostingHandler || !(events || test || create || update || invite || cardSettings)) return c.json({ error: tr(db, "relay.contactMissing") }, 404);
     const input = events ? undefined : await c.req.json().catch(() => null) as Record<string, unknown> | null;
     if (create || update) {
       if (!input || !Number.isSafeInteger(input.baseVersion) || Number(input.baseVersion) < 0) return c.json({ error: tr(db, "contacts.badVersion") }, 400);

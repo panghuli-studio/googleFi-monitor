@@ -17,6 +17,7 @@ export interface CardConfig {
   displayName: string;
   role: Role;
   limitGb: number;
+  monthlyFeeCents?: number | null;
   warningPercent: number;
   autoDisconnect: boolean;
   /** Off silences the card completely: no threshold or limit events, so no Telegram, desktop notification or alert strip. */
@@ -219,6 +220,7 @@ interface CardDbRow {
   display_name: string;
   role: Role;
   limit_gb: number;
+  monthly_fee_cents: number | null;
   warning_percent: number;
   auto_disconnect: number;
   alerts_enabled: number;
@@ -235,6 +237,7 @@ export function listCards(db: DB): CardRow[] {
     displayName: r.display_name,
     role: r.role,
     limitGb: r.limit_gb,
+    monthlyFeeCents: r.monthly_fee_cents,
     warningPercent: r.warning_percent,
     autoDisconnect: r.auto_disconnect === 1,
     alertsEnabled: r.alerts_enabled === 1,
@@ -296,6 +299,7 @@ export function loadConfig(db: DB): BusinessConfig {
       displayName: r.displayName,
       role: r.role,
       limitGb: r.limitGb,
+      monthlyFeeCents: r.monthlyFeeCents,
       warningPercent: r.warningPercent,
       autoDisconnect: r.autoDisconnect,
       alertsEnabled: r.alertsEnabled,
@@ -354,6 +358,7 @@ export function validateConfig(cfg: BusinessConfig, language: Language = "zh"): 
     if (!c.accountId) errors[`${p}.accountId`] = t("config.account");
     if (!c.displayName?.trim()) errors[`${p}.displayName`] = t("config.displayName");
     if (!finite(c.limitGb) || c.limitGb <= 0) errors[`${p}.limitGb`] = t("config.limit");
+    if (c.monthlyFeeCents !== undefined && c.monthlyFeeCents !== null && (!Number.isSafeInteger(c.monthlyFeeCents) || c.monthlyFeeCents < 0)) errors[`${p}.monthlyFeeCents`] = t("config.monthlyFee");
     if (!finite(c.warningPercent) || !(c.warningPercent > 0 && c.warningPercent < 100)) {
       errors[`${p}.warningPercent`] = t("config.warning");
     }
@@ -390,6 +395,7 @@ function summarize(language: Language, before: BusinessConfig, after: BusinessCo
     if (o.fiDeviceId !== c.fiDeviceId) diff.push(t("summary.device"));
     if (o.displayName !== c.displayName) diff.push(t("summary.name", { name: c.displayName }));
     if (o.limitGb !== c.limitGb) diff.push(t("summary.limit", { from: o.limitGb, to: c.limitGb }));
+    if (o.monthlyFeeCents !== c.monthlyFeeCents) diff.push(t("summary.monthlyFee"));
     if (o.warningPercent !== c.warningPercent) diff.push(t("summary.warning", { from: o.warningPercent, to: c.warningPercent }));
     if (o.autoDisconnect !== c.autoDisconnect) diff.push(t(c.autoDisconnect ? "summary.autoDisconnectOn" : "summary.autoDisconnectOff"));
     if (o.alertsEnabled !== c.alertsEnabled) diff.push(t(c.alertsEnabled ? "summary.alertsOn" : "summary.alertsOff"));
@@ -413,6 +419,8 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
     const before = loadConfig(db);
     const t = now();
     // Clients from before the switch existed omit it; they must not turn a silenced card back on.
+    const previous = new Map(before.cards.map((c) => [c.id, c]));
+    cfg = { ...cfg, cards: cfg.cards.map((c) => ({ ...c, monthlyFeeCents: c.monthlyFeeCents === undefined ? previous.get(c.id)?.monthlyFeeCents ?? null : c.monthlyFeeCents })) };
     const wasOn = new Map(before.cards.map((c) => [c.id, c.alertsEnabled]));
     for (const c of cfg.cards) c.alertsEnabled ??= wasOn.get(c.id) ?? true;
 
@@ -435,10 +443,10 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
     }
     for (const c of cfg.cards) db.prepare("DELETE FROM ignored_cards WHERE fi_device_id = ?").run(c.fiDeviceId);
     const upsert = db.prepare(`
-      INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, warning_percent, auto_disconnect, alerts_enabled, contact, first_configured_at)
-      VALUES (@id, @accountId, @fiDeviceId, @displayName, @role, @limitGb, @warningPercent, @autoDisconnect, @alertsEnabled, @contact, @t)
+      INSERT INTO cards (id, account_id, fi_device_id, display_name, role, limit_gb, monthly_fee_cents, warning_percent, auto_disconnect, alerts_enabled, contact, first_configured_at)
+      VALUES (@id, @accountId, @fiDeviceId, @displayName, @role, @limitGb, @monthlyFeeCents, @warningPercent, @autoDisconnect, @alertsEnabled, @contact, @t)
       ON CONFLICT(id) DO UPDATE SET fi_device_id = excluded.fi_device_id, display_name = excluded.display_name,
-        role = excluded.role, limit_gb = excluded.limit_gb, warning_percent = excluded.warning_percent,
+        role = excluded.role, limit_gb = excluded.limit_gb, monthly_fee_cents = excluded.monthly_fee_cents, warning_percent = excluded.warning_percent,
         auto_disconnect = excluded.auto_disconnect, alerts_enabled = excluded.alerts_enabled, contact = excluded.contact`);
     const addAccount = db.prepare("INSERT OR IGNORE INTO accounts (id, created_at) VALUES (?, ?)");
     for (const id of new Set(cfg.cards.map((c) => c.accountId))) addAccount.run(id, t);

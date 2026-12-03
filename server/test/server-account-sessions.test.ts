@@ -97,7 +97,7 @@ test("deleting one server account erases only its session and keeps the remainin
 });
 
 test("the session migration preserves legacy shared Google sessions for all existing accounts", () => {
-  const db = openDb(":memory:", MIGRATIONS.length - 1);
+  const db = openDb(":memory:", MIGRATIONS.findIndex((sql) => sql.includes("CREATE TABLE account_sessions")));
   try {
     registerAccount(db, ACCOUNT);
     registerAccount(db, SECOND);

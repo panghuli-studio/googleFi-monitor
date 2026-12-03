@@ -1,18 +1,22 @@
 "use client"
 
 import { useState } from "react"
+import useSWR from "swr"
+import type { HostedCache, HostedContactsData } from "../../../server/src/hosting-protocol"
 import { ExternalLink, RefreshCw, Server } from "lucide-react"
 import { toast } from "sonner"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { IconButton, IconTip } from "@/components/icon-tip"
 import { cn } from "cn"
+import { CardTable } from "@/components/card-table"
+import { AccountPeriodBar } from "@/components/account-period-bar"
 import { UsageBar } from "@/components/usage-bar"
 import { DailyChart } from "@/components/daily-chart"
 import { api, fmtAgo, fmtTime, type AppState } from "@/lib/api"
 import { formatGb } from "@/lib/format-gb"
 import { useTranslation } from "@/lib/i18n"
 
-/** Read-only projection: remote readings never enter the local sample or configuration tables. */
+/** Remote readings must not enter the local sample or configuration tables. */
 export function hostedAppState(local: AppState): AppState {
   const snapshot = local.hosting?.snapshot
   if (!snapshot) return { ...local, accounts: [], cards: [], contacts: [], incidents: [], daily: [] }
@@ -25,7 +29,7 @@ export function hostedAppState(local: AppState): AppState {
       const usage = current ? c.usageBytes : null
       const percent = usage === null ? null : usage / (c.limitGb * 1024 ** 3) * 100
       const stale = c.stale || c.lastSuccessAt === null || t - c.lastSuccessAt > snapshot.intervalHours * 7200 + snapshot.timeoutMinutes * 60
-      return { id: c.id, accountId: `host-${c.accountIndex}`, fiDeviceId: "", displayName: c.name, role: c.role, limitGb: c.limitGb, warningPercent: c.warningPercent, alertsEnabled: c.alertsEnabled, autoDisconnect: false, contact: null, firstConfiguredAt: 0, disconnected: c.disconnected, usageBytes: usage, usageGb: usage === null ? null : usage / 1024 ** 3, percent, displayText: null, sampleFromPreviousCycle: !current, status: c.disconnected ? "disconnected" : c.collectionOk === false || stale || !current ? "unavailable" : percent !== null && c.alertsEnabled ? percent >= 100 ? "action" : percent >= c.warningPercent ? "warning" : "ok" : "ok", stale, lastSuccessAt: c.lastSuccessAt, lastError: null, statusReason: null }
+      return { id: c.id, accountId: `host-${c.accountIndex}`, fiDeviceId: "", displayName: c.name, role: c.role, limitGb: c.limitGb, monthlyFeeCents: c.monthlyFeeCents ?? null, nextCyclePayment: c.nextCyclePayment ?? null, warningPercent: c.warningPercent, alertsEnabled: c.alertsEnabled, autoDisconnect: false, contact: null, firstConfiguredAt: 0, disconnected: c.disconnected, usageBytes: usage, usageGb: usage === null ? null : usage / 1024 ** 3, percent, displayText: null, sampleFromPreviousCycle: !current, status: c.disconnected ? "disconnected" : c.collectionOk === false || stale || !current ? "unavailable" : percent !== null && c.alertsEnabled ? percent >= 100 ? "action" : percent >= c.warningPercent ? "warning" : "ok" : "ok", stale, lastSuccessAt: c.lastSuccessAt, lastError: null, statusReason: null }
     }),
   }
 }
@@ -53,7 +57,17 @@ export function HostedOverview({ state, refresh, compact = false }: { state: App
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
   const [accountIndex, setAccountIndex] = useState(0)
-  const projected = hostedAppState(state)
+  const connection = JSON.stringify([state.hosting?.backendUrl, state.hosting?.paired, state.hosting?.clientId])
+  const management = useSWR<HostedCache<HostedContactsData>>(!compact ? ["/api/browser/hosting/contacts", connection] : null, ([path]: [string, string]) => api(path), { refreshInterval: 30_000, shouldRetryOnError: false })
+  const data = management.data?.data
+  const projected = hostedAppState(data ? { ...state, hosting: { ...state.hosting!, snapshot: data.snapshot } } : state)
+  if (data) {
+    projected.configVersion = data.configVersion
+    projected.contacts = data.contacts
+    projected.telegram = { ...projected.telegram, ...data.telegram }
+    projected.cards = projected.cards.map((card) => ({ ...card, contact: data.contacts.find((contact) => contact.cardIds.includes(card.id))?.key ?? null }))
+  }
+  const refreshCards = () => { void management.mutate(); refresh() }
   const hosting = state.hosting!
   const sync = async () => {
     setBusy(true)
@@ -79,12 +93,13 @@ export function HostedOverview({ state, refresh, compact = false }: { state: App
     </section>}
     {!hosting.snapshot ? <p role="status">{t("hosted.noCache")}</p> : !projected.cards.length ? <p role="status">{t("hosted.noCards")}</p> : projected.accounts.map((a) => <section key={a.id} className="rounded-[14px] bg-card p-4">
       <h2 className="mb-3 font-semibold">{a.name ?? t("hosted.account", { n: a.id.replace("host-", "") })}</h2>
-      <div className="flex flex-col gap-4">{projected.cards.filter((c) => c.accountId === a.id && !c.disconnected).map((c) => <div key={c.id} className="flex flex-col gap-1">
+      {!compact && <AccountPeriodBar account={a} cards={projected.cards.filter((c) => c.accountId === a.id)} now={projected.now} />}
+      {!compact ? <CardTable state={projected} account={a} cards={projected.cards.filter((c) => c.accountId === a.id && !c.disconnected)} refresh={refreshCards} readOnly={!data?.snapshot.cardSettings || Boolean(management.data?.error)} canRemove={false} /> : <div className="flex flex-col gap-4">{projected.cards.filter((c) => c.accountId === a.id && !c.disconnected).map((c) => <div key={c.id} className="flex flex-col gap-1">
         <div className="flex flex-wrap justify-between gap-2 text-sm"><span>{c.displayName}</span><span>{c.usageGb === null ? "—" : formatGb(c.usageGb)} / {c.limitGb} GB</span></div>
         <UsageBar percent={c.percent} warningPercent={c.warningPercent} label={c.displayName} />
         <p className="text-xs text-muted-foreground">{t("hosted.collected", { ago: fmtAgo(c.lastSuccessAt, projected.now) })}{c.status === "unavailable" && !c.stale && !c.sampleFromPreviousCycle ? ` · ${t("hosted.lastFailed")}` : c.stale || c.sampleFromPreviousCycle ? ` · ${t("hosted.stale")}` : ""}</p>
 
-      </div>)}</div>
+      </div>)}</div>}
     </section>)}
     {!compact && account?.daily.length > 0 && <DailyChart state={projected} account={account} accounts={projected.accounts} onPick={(id) => setAccountIndex(projected.accounts.findIndex((a) => a.id === id))} />}
   </div>
