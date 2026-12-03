@@ -34,12 +34,16 @@ try {
         await page.goto(origin);
         const fee = page.getByTestId("monthlyFeeCents-data_a"); await fee.waitFor();
         await fee.click();
-        await page.getByRole("spinbutton", { name: "美元月费", exact: true }).fill("30.5");
+        const editor = page.getByRole("textbox", { name: "美元月费", exact: true });
+        await editor.fill("30.5"); await editor.press("ArrowUp");
+        assert.equal(await editor.inputValue(), "30.5", "arrow keys must not step a fee");
+        assert.equal(await editor.getAttribute("inputmode"), "decimal");
+        if (width === 1280 && theme === "dark") await page.screenshot({ path: join(output, `${name}-manual-entry.png`), fullPage: true });
         await page.keyboard.press("Enter");
         await page.waitForFunction(() => document.querySelector('[data-testid="monthlyFeeCents-data_a"]')?.textContent === "$30.5/月");
         assert.equal(loadConfig(db).cards.find((c) => c.id === "data_a").monthlyFeeCents, 3050);
         await page.getByTestId("limitGb-data_a").click();
-        await page.getByRole("spinbutton", { name: "流量限额（GB）", exact: true }).fill("20"); await page.keyboard.press("Enter");
+        await page.getByRole("textbox", { name: "流量限额（GB）", exact: true }).fill("20"); await page.keyboard.press("Enter");
         await page.waitForFunction(() => document.querySelector('[data-testid="limitGb-data_a"]')?.textContent === "20 GB");
         assert.equal(loadConfig(db).cards.find((c) => c.id === "data_a").monthlyFeeCents, 3050);
         const payment = page.getByTestId("payment-data_a"); const before = await payment.getAttribute("aria-pressed"); await payment.click();
@@ -54,7 +58,7 @@ try {
         const language = page.locator("header").getByRole("button", { name: "语言", exact: true }); await language.click(); await page.getByRole("menuitemradio", { name: "English", exact: true }).click();
         await page.locator("header").getByRole("button", { name: "Language", exact: true }).waitFor();
         assert.equal(await fee.textContent(), "$30.5/mo");
-        await fee.click(); await page.getByRole("spinbutton", { name: "Monthly fee (USD)", exact: true }).fill("99"); await page.keyboard.press("Escape"); assert.equal(await fee.textContent(), "$30.5/mo");
+        await fee.click(); await page.getByRole("textbox", { name: "Monthly fee (USD)", exact: true }).fill("99"); await page.keyboard.press("Escape"); assert.equal(await fee.textContent(), "$30.5/mo");
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         await page.mouse.move(0, 0); await page.keyboard.press("Tab");
         await page.screenshot({ path: join(output, `${name}-${width}-${theme}.png`), fullPage: true });

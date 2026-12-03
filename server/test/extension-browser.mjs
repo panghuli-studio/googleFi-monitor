@@ -204,10 +204,12 @@ let context = await launch();
 try {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
+  await cutOffFi(worker);
   const page = await context.newPage();
   await page.goto(`chrome-extension://${id}/options.html`);
   await page.getByRole("heading", { name: "概览", exact: true }).waitFor();
   assert.equal((await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).status, 200);
+  await settleFiCheck(page);
   await page.close();
   await worker.evaluate(async (data) => {
     await new Promise((resolve, reject) => {

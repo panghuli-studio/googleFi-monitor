@@ -47,10 +47,9 @@ function finishEdit(card, editor, save, focus = false) {
 function editorView(card, editor) {
   const field = editor.field;
   const wrapper = document.createElement("span"); wrapper.className = "inline-control";
-  const input = document.createElement("input"); input.className = "inline-input"; input.type = "number";
+  const input = document.createElement("input"); input.className = "inline-input"; input.type = "text"; input.inputMode = "decimal";
   input.dataset.field = field; input.dataset.card = card.id; input.value = editor.value;
   input.setAttribute("aria-label", t(field === "limit" ? "pricing.allowanceInput" : "pricing.feeInput"));
-  input.min = "0"; input.step = field === "limit" ? "any" : "0.01";
   if (field === "price") input.placeholder = t("pricing.feePlaceholder");
   input.addEventListener("input", () => { editor.value = input.value; editor.badInput = input.validity.badInput; });
   input.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === "Escape") { event.preventDefault(); finishEdit(card, editor, event.key === "Enter", true); } });

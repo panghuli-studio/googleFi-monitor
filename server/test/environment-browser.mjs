@@ -47,6 +47,7 @@ try {
     await popup.goto(`chrome-extension://${id}/popup.html`);
     const footer = popup.locator("footer").first();
     await footer.getByText(/^V \d/).waitFor();
+    if (environment === "test") await footer.getByText(/· 测试环境/).waitFor();
     for (const [where, locator] of [["options header", header], ["popup footer", footer]]) {
       const text = await locator.innerText();
       if (environment === "test") assert.match(text, /· 测试环境/, `${where} of the test build shows the tag`);
