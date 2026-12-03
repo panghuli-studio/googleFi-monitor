@@ -109,7 +109,7 @@ export class TelegramRelay implements TelegramBridge {
     return this.adopt(url, data, telegram);
   }
 
-  /** Hosting pairing confirmed on the website: the device secret never leaves this extension, the user only compares the four-digit code. */
+  /** Hosting pairing confirmed on the website: the device secret never leaves this extension, the user types the four-digit code on the website. */
   async startDevicePair(value: string, label = tr(this.db, "extension.extensionName")) {
     const origin = relayOrigin(value);
     const options = { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(15_000) } as const;

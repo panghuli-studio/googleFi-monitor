@@ -30,6 +30,10 @@ The image also sets `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` (browser install l
 
 The password is fixed at deployment and cannot be set or changed in the web UI. If `ADMIN_PASSWORD` is set it is used; otherwise the generated one in `DATA_DIR/admin-password` is used, and the log prints only the file path (inside the container: `kubectl exec <pod> -- cat /data/admin-password` or `docker exec <container> cat /data/admin-password`). To change the password, change the environment variable or that file and restart; all old sessions become invalid. Sessions expire after 7 days idle or 30 days total, and a remote sign-in screen opened by an expired session disconnects within 5 seconds. Password sign-in is limited to 5 attempts per minute per connection source; behind a reverse proxy everyone shares one source, so the limit is global. Authentication data is in `DATA_DIR/auth.sqlite`, which the `backup` command does not include. `/relay/*` still uses pairing credentials, and `/healthz` needs no sign-in.
 
+## Connect a browser extension
+
+Turn on hosting in the extension and enter the server address. The extension displays a four-digit pairing code with a copy button and opens the server's confirmation page. Sign in to the server if needed, type or paste the code, then select Connect. Approval opens the overview directly. Closing the confirmation rejects the request. Codes expire after ten minutes and a request closes after five incorrect attempts; start again from the extension in either case. Server restarts also discard pending requests. This does not alter already paired clients, Google sessions, bot configuration or billing records.
+
 ## Data update interval
 
 In basic settings, enter a value, choose a unit (minutes or hours) and save; the converted value must be an integer number of minutes from 1 to 1440 (for example 5 hours, 30 minutes, 1.5 hours). The default is 1 hour, and saved configurations are unchanged; pressing Enter also saves. The web app and the Chrome extension use the same configuration; internally `intervalHours` is still stored in hours (minutes divided by 60), so no database migration is needed. After saving, the extension updates its collection schedule; nothing is collected while Chrome is closed or the device is asleep. The web app no longer has a basic settings page, so this setting is currently only in the extension.
@@ -59,7 +63,7 @@ The image entry point is `node server/src/cli.ts` with default argument `serve`;
 | `/relay/*` | Extension pairing and sync; requests after pairing must carry a separate client credential |
 | `/auth/status`, `/auth/login` | Admin sign-in |
 | `/api/login/status` | Whether the sign-in cookie has appeared in the remote browser |
-| `/relay/info`, `/relay/pair/start`, `/api/pair/:id` | The extension starts a connection; the admin approves after checking the 4-digit code on the web page |
+| `/relay/info`, `/relay/pair/start`, `/api/pair/:id` | The extension starts a connection; the admin types the extension's 4-digit code on the web page |
 | `/api/notify` | Notification switch (`PUT {"enabled":false}`), on by default; when off, no Telegram alerts are generated or sent, and contacts and settings are kept; state is in `telegram.notify` of `/api/state` |
 | `/api/hosting` | Hosting state switch for the admin page (`GET` to read, `PUT {"enabled":true}` to write), off by default; design in [hosting design](hosting.md) |
 | `/relay/hosting` | Read-only hosting state, requires a client credential; returns 404 when the switch is off |

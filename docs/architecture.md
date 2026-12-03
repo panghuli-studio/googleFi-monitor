@@ -230,6 +230,14 @@ When connecting Google Fi, the extension opens a tab on the Fi site and saves th
 SIM display names follow the value Google Fi returns on every successful collection, including for accounts with auto-add of new SIMs turned off. Name sync does not change SIM ids, limits, warning ratios or contacts; identical names do not create duplicate configuration versions. The extension no longer offers a SIM rename input.
 
 
+### Browser pairing
+
+The extension's hosted-mode write guard permits only POST and DELETE on the exact `/api/browser/hosting/pair` path, so a hosted browser can start or cancel a replacement connection. These handlers are registered after the guard; without this exception, both operations return 409 before reaching them. Other local configuration writes remain blocked while hosted. Cancelling a pending replacement preserves the active connection.
+
+The extension receives a four-digit code and separate device secret from `/relay/pair/start`. The admin-only `/api/pair/:id` view omits the code; the signed-in owner must type the code shown in the extension. Reading a request claims it for that admin session but never approves it. Approval checks owner, pending state, expiry, typed code and explicit confirmation before creating a relay credential. Five incorrect codes deny only that request. Rejection requires the owning session but no code. The device secret authenticates polling and an approved credential is returned once. Pending requests remain in memory for ten minutes; a restart requires starting again.
+
+The website goes directly to the overview on approval or rejection. The extension's copy control writes only the code after a user gesture and announces success; it never copies the device secret, bot token or server credential. Both surfaces use the existing shared InputGroup, Input, Button and tooltip components with translated labels.
+
 ### Hosted contact management and alert history
 
 Hosting clients use the existing paired credential for a narrow set of server operations:

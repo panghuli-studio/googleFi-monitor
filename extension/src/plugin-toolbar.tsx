@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, ExternalLink, LoaderCircle, Plus, Server } from "lucide-react";
+import { ArrowLeftRight, Check, Copy, ExternalLink, Plus, Server } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -47,6 +48,7 @@ export function PluginToolbar({
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [pair, setPair] = useState<PairRequest | null>(null);
+  const [copied, setCopied] = useState(false);
   const [pairError, setPairError] = useState<string | null>(null);
   const hosted = Boolean(state.hosting?.enabled);
   const backendUrl = state.hosting?.backendUrl ?? "";
@@ -89,11 +91,13 @@ export function PluginToolbar({
   const closeDialog = () => {
     if (pair) void api("/api/browser/hosting/pair", { method: "DELETE" }).catch(() => undefined);
     setPair(null);
+    setCopied(false);
     setPairError(null);
     setDialog(null);
   };
   const connect = async () => {
     setBusy(true);
+    setCopied(false);
     setPairError(null);
     try {
       setPair(await api<PairRequest>("/api/browser/hosting/pair", { method: "POST", body: { url: address.trim() } }));
@@ -105,6 +109,7 @@ export function PluginToolbar({
   };
   const openHosting = (mode: "hosting" | "hostingOff") => {
     setPair(null);
+    setCopied(false);
     setPairError(null);
     setAddress(backendUrl);
     setDialog(mode);
@@ -183,11 +188,11 @@ export function PluginToolbar({
       >
         <DialogContent
           showCloseButton={false}
-          className="rounded-[20px] sm:max-w-sm"
+          className={pair ? "gap-2 rounded-xl border-0 p-4 sm:max-w-[304px]" : "rounded-[20px] sm:max-w-sm"}
         >
-          <DialogHeader>
+          <DialogHeader className={pair ? "sr-only" : undefined}>
             <DialogTitle>
-              {dialog === "hostingOff" ? t("hosting.offTitle") : hosted ? t("hosting.change") : t("hosting.onTitle")}
+              {pair ? t("pair.codeLabel") : dialog === "hostingOff" ? t("hosting.offTitle") : hosted ? t("hosting.change") : t("hosting.onTitle")}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {t("hosting.connectYours")}
@@ -196,35 +201,17 @@ export function PluginToolbar({
           {dialog === "hosting" ? (
             pair ? (
               <>
-                <div className="flex flex-col gap-1">
-                  <span className="text-sm text-muted-foreground">{t("pair.codeLabel")}</span>
-                  <span
-                    aria-label={t("hosting.codeAria", { code: pair.code })}
-                    className="font-mono text-3xl font-semibold tracking-[0.3em]"
-                  >
-                    {pair.code}
-                  </span>
+                <Label className="h-[22.4px] text-sm font-medium leading-[22.4px] text-muted-foreground" htmlFor="hosting-pair-code">{t("pair.codeLabel")}</Label>
+                <div className="flex items-center gap-2">
+                  <InputGroup className="h-12 min-w-0 flex-1 rounded-lg p-1 pl-3">
+                    <InputGroupInput id="hosting-pair-code" readOnly value={pair.code} onFocus={(event) => event.target.select()} className="min-w-0 p-0 text-[28px] font-semibold leading-9 tracking-[.12em] tabular-nums md:text-[28px]" />
+                    <InputGroupAddon align="inline-end" className="p-0">
+                      <IconButton tip={copied ? "copied" : "copy"} label={copied ? t("common.copied") : t("pair.copyCode")} content={copied ? t("common.copied") : t("pair.copyCode")} icon={copied ? <Check className="text-(--ok)" /> : <Copy className="text-muted-foreground" />} className={cn("size-9 rounded-md", copied && "text-(--ok)")} onClick={() => void navigator.clipboard.writeText(pair.code).then(() => setCopied(true), () => toast.error(t("pair.copyFailed")))} />
+                    </InputGroupAddon>
+                  </InputGroup>
+                  <Button nativeButton={false} render={<a href={pair.verificationUrl} target="_blank" rel="noreferrer" />} className="h-12 shrink-0 rounded-md px-3 text-sm">{t("pair.openWebsite")}</Button>
                 </div>
-                <p
-                  role="status"
-                  className="flex items-center gap-2 text-sm text-muted-foreground"
-                >
-                  <LoaderCircle className="size-4 animate-spin" />
-                  {t("hosting.waiting")}
-                </p>
-                <DialogFooter className="sm:justify-between">
-                  <a
-                    className="self-center text-sm text-primary underline"
-                    href={pair.verificationUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {t("hosting.reopen")}
-                  </a>
-                  <Button variant="outline" onClick={closeDialog}>
-                    {t("common.cancel")}
-                  </Button>
-                </DialogFooter>
+                <span className="sr-only" role="status">{copied ? t("common.copied") : ""}</span>
               </>
             ) : (
               <form
