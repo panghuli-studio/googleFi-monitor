@@ -1,6 +1,10 @@
 # Store reviewer instructions
 
-Paste the "Notes for the reviewer" block below into the developer dashboard's test instructions field.
+Paste the "Dashboard summary" below into the developer dashboard's Other instructions field (500 characters maximum). The linked full instructions provide the detailed review steps.
+
+## Dashboard summary
+
+Fi usage requires a paid US Google Fi account; no test account is provided. Without one, test popup/settings, English/Chinese, themes and FAQ. With Fi, Add Fi account selects signed-in Fi accounts; edit limits/USD monthly fees and manual paid markers. Hosting uses a copied four-digit code entered on the user's server. No payment processing. Full steps: https://github.com/panghuli-studio/googleFi-monitor/blob/main/docs/store/reviewer-instructions.md
 
 ## Notes for the reviewer
 
