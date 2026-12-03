@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { URL } from "node:url";
 import { chromium } from "playwright";
 import { runAxe } from "./axe.mjs";
+import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setLoginOk, setSetting } from "../src/store.ts";
@@ -50,9 +51,11 @@ try {
   {
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
     const id = new URL(worker.url()).host;
+    await cutOffFi(worker);
     const page = await context.newPage();
     await page.goto(`chrome-extension://${id}/options.html`);
     await page.getByRole("heading", { name: "概览", exact: true }).waitFor();
+    await settleFiCheck(page);
     await page.close();
     await worker.evaluate(async (data) => {
       await new Promise((done, fail) => {
