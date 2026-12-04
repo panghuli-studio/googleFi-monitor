@@ -1,6 +1,6 @@
 import { Resvg } from "@resvg/resvg-js";
 import type { DB } from "./db.ts";
-import { latestSample } from "./events.ts";
+import { accountLabel, latestSample } from "./events.ts";
 import { msg, readerOf, render, type Reader } from "./i18n.ts";
 import { cycleDay, formatGb, percentOf } from "./rules.ts";
 import { now, type CardRow } from "./store.ts";
@@ -70,28 +70,49 @@ ${fill}
 
 /** The chart as SVG; exported for tests, which check the text without decoding pixels. */
 export function usageChartSvg(db: DB, cards: CardRow[], t = now()): string | null {
-  const data = groups(db, cards, t);
-  if (!data) return null;
+  const accounts = new Map<string, CardRow[]>();
+  for (const card of cards) {
+    const list = accounts.get(card.accountId) ?? [];
+    list.push(card);
+    accounts.set(card.accountId, list);
+  }
+  const sections = [...accounts].map(([accountId, list]) => ({ accountId, cards: list, data: groups(db, list, t) }));
+  if (!sections.some((section) => section.data)) return null;
   const reader = readerOf(db);
-  const single = data.groups.length === 1;
+  const multiple = accounts.size > 1;
   const parts: string[] = [`<text x="${PAD}" y="${PAD + 26}" font-size="26" font-weight="700" fill="${COLORS.fg}">${esc(render(reader, msg("chart.title")))}</text>`];
   let y = PAD + 58;
   const line = (text: string) => {
     parts.push(`<text x="${PAD}" y="${y}" font-size="18" fill="${COLORS.muted}">${esc(text)}</text>`);
     y += 14;
   };
-  // One cycle (the usual case) fits on the header line; several cycles each get their own line above their cards.
-  if (single) line(periodText(reader, data.groups[0], t, data.collectedAt));
-  else line(render(reader, msg("chart.collected", { at: { beijingTime: data.collectedAt } })));
   let id = 0;
-  for (const group of data.groups) {
-    if (!single) {
+  for (const section of sections) {
+    if (multiple) {
       y += 18;
-      line(periodText(reader, group, t));
+      parts.push(`<text x="${PAD}" y="${y}" font-size="21" font-weight="700" fill="${COLORS.fg}">${esc(render(reader, accountLabel(db, section.accountId)))}</text>`);
+      y += 28;
     }
-    for (const row of group.rows) {
-      parts.push(rowSvg(row, y, id++, reader));
-      y += ROW;
+    const data = section.data;
+    if (!data) {
+      for (const card of section.cards) {
+        parts.push(rowSvg({ name: card.displayName, used: null, limit: card.limitGb, percent: null, warning: card.warningPercent }, y, id++, reader));
+        y += ROW;
+      }
+      continue;
+    }
+    const single = data.groups.length === 1;
+    if (single) line(periodText(reader, data.groups[0], t, data.collectedAt));
+    else line(render(reader, msg("chart.collected", { at: { beijingTime: data.collectedAt } })));
+    for (const group of data.groups) {
+      if (!single) {
+        y += 18;
+        line(periodText(reader, group, t));
+      }
+      for (const row of group.rows) {
+        parts.push(rowSvg(row, y, id++, reader));
+        y += ROW;
+      }
     }
   }
   const height = y + 8;

@@ -142,3 +142,45 @@ test("the running bot sends the chart through sendPhoto", async (t) => {
   assert.deepEqual(calls.find((c) => c.method === "sendPhoto"), { method: "sendPhoto", chat: "1002", photo: true });
   assert.ok(!calls.some((c) => c.method === "sendMessage"), "no duplicate text reply");
 });
+
+for (const language of ["zh", "en"] as const) test(`usage chart separates accounts sharing a cycle and card name (${language})`, () => {
+  const db = configuredDb((cfg) => {
+    cfg.cards[0].displayName = "Shared phone";
+    cfg.cards.push({ ...cfg.cards[0], id: "second_main", accountId: "200000000002", fiDeviceId: "device-second" });
+  });
+  try {
+    writeLocale(db, { preference: language, language });
+    sample(db, "main", GiB);
+    sample(db, "data_a", 3 * GiB);
+    sample(db, "second_main", 9 * GiB);
+    const first = language === "zh" ? "我的 Fi" : "My Fi";
+    const second = language === "zh" ? "Fi 账号 2" : "Fi account 2";
+    const lines = texts(usageChartSvg(db, listCards(db), NOW)!);
+    assert.ok(lines.indexOf(first) > 0, "the first account has a heading");
+    assert.ok(lines.indexOf(second) > lines.indexOf("Shared phone 1.00 / 10 GB"));
+    assert.ok(lines.indexOf("Shared phone 9.00 / 10 GB") > lines.indexOf(second));
+    assert.ok(lines.indexOf("副卡 B " + (language === "zh" ? "暂无读数" : "No reading yet")) < lines.indexOf(second), "unread cards stay in their account");
+    db.prepare("UPDATE accounts SET name = 'Family' WHERE id = ?").run("200000000002");
+    assert.ok(texts(usageChartSvg(db, listCards(db), NOW)!).includes("Family"));
+    assert.ok(!texts(usageChartSvg(db, listCards(db).filter((c) => c.id === "data_a"), NOW)!).includes("Family"));
+  } finally { db.close(); }
+});
+
+test("an account without readings keeps its own heading, and a contact only sees their authorized cards", () => {
+  const db = configuredDb((cfg) => {
+    cfg.cards.push({ ...cfg.cards[0], id: "second_main", accountId: "200000000002", fiDeviceId: "device-second", displayName: "Unread second phone" });
+  });
+  try {
+    sample(db, "data_a", GiB);
+    const lines = texts(usageChartSvg(db, listCards(db), NOW)!);
+    assert.ok(lines.indexOf("Unread second phone 暂无读数") > lines.indexOf("Fi 账号 2"));
+    let visible: string[] = [];
+    const reply = incomingReply(db, "1002", "/usage", NOW, null, (database, cards, time) => {
+      visible = texts(usageChartSvg(database, cards, time)!);
+      return usageChartPng(database, cards, time);
+    });
+    assert.ok(reply.chart);
+    assert.ok(visible.includes("副卡 A 1.00 / 10 GB"));
+    assert.ok(!visible.some((line) => /Unread second phone|Fi 账号 2|我的 Fi/.test(line)));
+  } finally { db.close(); }
+});
