@@ -1,0 +1,7 @@
+gradle.beforeProject { project ->
+    ['com.android.application', 'com.android.library'].each { pluginId ->
+        project.plugins.withId(pluginId) {
+            project.android.buildToolsVersion = '37.0.0'
+        }
+    }
+}

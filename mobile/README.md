@@ -1,0 +1,65 @@
+# Mobile preview
+
+This local experiment wraps the existing `web/` static export with Capacitor 9.0.0 (MIT). It adds no separate mobile UI or business logic. The demo serves the existing authenticated Hono API and SQLite persistence with two fictional Fi accounts and eight cards, using the redacted parser fixtures.
+
+This is a development preview, not a production mobile app. The Capacitor `server.url` option loads a local development server; it must be replaced before store distribution. Production server selection, mobile session handling, real Google sign-in, push notifications, signing, and store submission are outside this experiment. No production credentials are copied.
+
+## Prepare and run
+
+Use Node.js 26, Xcode for iOS, and Java 21 plus the Android SDK for Android. From the repository root:
+
+```sh
+npm ci
+npm --prefix web ci
+npm --prefix mobile ci
+npm run mobile:prepare
+npm run mobile:demo
+```
+
+Open `http://localhost:8877`; the public demo password is `fi-monitor-demo`. Start the demo server before launching the native app. It listens only on loopback and stores local data under `.scratch/mobile-preview/`. Changing a card limit, monthly fee, or payment status uses the real API and database. Google sign-in, bot configuration, invitations, broadcasts, and disconnect actions are blocked. The collector reads fixtures, not Google Fi; no bot polling or delivery worker starts.
+
+The demo uses plain HTTP only on the local machine. This configuration is unsuitable for a real account or a remote deployment.
+
+## iOS simulator
+
+```sh
+npm run mobile:ios
+xcrun simctl install <booted-simulator-id> .scratch/mobile-ios/Build/Products/Debug-iphonesimulator/App.app
+xcrun simctl launch <booted-simulator-id> tech.panghuli.googlefimonitor.preview
+```
+
+The build disables code signing and does not require an Apple Developer membership. `contentInset: automatic` keeps the shared page below the system status area. Device installation and TestFlight require separate signing and account verification.
+
+## Android
+
+Install SDK platform `platforms;android-37.0` and `build-tools;37.0.0`. The preview init script selects those build tools explicitly. Set `ANDROID_HOME` if the SDK is outside `~/Library/Android/sdk`.
+
+```sh
+npm run mobile:android
+adb reverse tcp:8877 tcp:8877
+adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n tech.panghuli.googlefimonitor.preview/.MainActivity
+```
+
+`adb reverse` routes the emulator/device's loopback port to the local demo. The debug APK is not a store upload.
+
+If this network returns HTTP 403 from Maven Central, the optional Google-hosted Central mirror can be selected for this build only:
+
+```sh
+MOBILE_MAVEN_MIRROR=google npm run mobile:android
+```
+
+The init script changes only Maven Central URLs; Google Maven and TLS verification stay unchanged. See the [mirror documentation](https://storage-download.googleapis.com/maven-central/index.html), including its support limitations.
+
+If the Gradle wrapper cannot download its distribution, `GRADLE_BINARY` can point to a separately downloaded official Gradle executable. Use the version in `mobile/android/gradle/wrapper/gradle-wrapper.properties`, download it from `services.gradle.org`, and verify its SHA-256 against the vendor's checksum before running it. Do not disable certificate validation.
+
+## Checks and generated files
+
+```sh
+npm --prefix mobile run check
+npm --prefix mobile test
+```
+
+The test verifies authentication, account isolation, limit/fee/payment/contact persistence across a server restart, and blocking external actions. Root `lint` and `test` include these checks.
+
+`mobile/ios/` and `mobile/android/` are generated, ignored preview projects. Recreate them with `mobile:prepare`; Capacitor configuration and build adaptations live in tracked files. Native changes beyond configuration will need an explicit source-generation strategy before this becomes a maintained product.
