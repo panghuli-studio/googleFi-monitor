@@ -111,3 +111,23 @@ After exporting the web app, run `npm --prefix mobile run test:connect` to check
 HTTPS validation, navigation to an isolated customer-server fixture, remembered
 addresses after returning to the local page, narrow-screen layout, and English
 labels. The test makes no request to a real customer server.
+
+### iPhone X UI automation
+
+`mobile/scripts/prepare-device-ui.py --profile /path/to/development.mobileprovision`
+prepares Appium WebDriverAgent 17.1.11 (Apache-2.0) using the official real-device
+archive and a matching local development signing identity. It writes only under
+`.scratch/mobile-device-ui/`. `--archive /path/to/runner.zip` reuses an existing
+archive. The profile and private signing key must not be committed.
+
+The official prebuilt runner targets iOS 13 and can be installed on the tested
+iPhone X / iOS 16.7.16. Xcode 27's locally generated runner targets iOS 17 even
+when the test bundle deployment target is overridden, and installation is
+rejected on this phone. Installation of the signed prebuilt runner was verified;
+its test-plan initialization still needs an unlocked-device acceptance run.
+See Appium's [prebuilt runner guide](https://appium.github.io/appium-xcuitest-driver/latest/guides/run-prebuilt-wda/).
+
+After installing the generated app using `pymobiledevice3 apps install`, start it
+with `pymobiledevice3 developer dvt xcuitest tech.panghuli.googlefimonitor.uitest.xctrunner`.
+Pass the intended device's `--udid` to both commands. The phone must be unlocked.
+The optional runner is only a local debugging tool, not a mobile app dependency.
