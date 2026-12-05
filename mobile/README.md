@@ -30,6 +30,14 @@ xcrun simctl launch <booted-simulator-id> tech.panghuli.googlefimonitor.preview
 
 The build disables code signing and does not require an Apple Developer membership. `contentInset: automatic` keeps the shared page below the system status area. Device installation and TestFlight require separate signing and account verification.
 
+For a signed device experiment connected to an existing HTTPS server:
+
+```sh
+IOS_DEVICE=1 DEVELOPMENT_TEAM=<your-team-id> MOBILE_SERVER_URL=https://your-server.example npm run mobile:ios
+```
+
+This copies the shared assets and writes the server override into the generated iOS project only. The app uses the existing server's login and data; the demo password does not apply. Build output is `.scratch/mobile-ios-device/Build/Products/Debug-iphoneos/App.app`. Automatic signing needs an authenticated Xcode account, a registered device, and an appropriate provisioning profile. The remote web view remains an evaluation build, not a store-ready delivery strategy.
+
 ## Android
 
 Install SDK platform `platforms;android-37.0` and `build-tools;37.0.0`. The preview init script selects those build tools explicitly. Set `ANDROID_HOME` if the SDK is outside `~/Library/Android/sdk`.
