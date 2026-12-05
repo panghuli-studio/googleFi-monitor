@@ -38,6 +38,15 @@ IOS_DEVICE=1 DEVELOPMENT_TEAM=<your-team-id> MOBILE_SERVER_URL=https://your-serv
 
 This copies the shared assets and writes the server override into the generated iOS project only. The app uses the existing server's login and data; the demo password does not apply. Build output is `.scratch/mobile-ios-device/Build/Products/Debug-iphoneos/App.app`. Automatic signing needs an authenticated Xcode account, a registered device, and an appropriate provisioning profile. The remote web view remains an evaluation build, not a store-ready delivery strategy.
 
+For devices unsupported by the current Xcode device manager, register the device in the developer portal and generate a development profile containing that device and this Mac's existing development certificate. Set `IOS_PROVISIONING_PROFILE=/path/to/downloaded.mobileprovision` alongside the variables above. The script installs that profile into Xcode's user profile directory and selects manual signing. Never commit the profile or a private signing key.
+
+Install and verify that build on a paired USB device using the existing `uv` tool and the PyPI `pymobiledevice3` package:
+
+```sh
+uvx --from pymobiledevice3 pymobiledevice3 apps install --udid <device-id> --developer .scratch/mobile-ios-device/Build/Products/Debug-iphoneos/App.app
+uvx --from pymobiledevice3 pymobiledevice3 apps query --udid <device-id> tech.panghuli.googlefimonitor.preview
+```
+
 ## Android
 
 Install SDK platform `platforms;android-37.0` and `build-tools;37.0.0`. The preview init script selects those build tools explicitly. Set `ANDROID_HOME` if the SDK is outside `~/Library/Android/sdk`.

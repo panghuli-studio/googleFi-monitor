@@ -1,5 +1,7 @@
-import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 const mobile = fileURLToPath(new URL("../", import.meta.url));
 const platform = process.argv[2];
@@ -17,7 +19,23 @@ if (platform === "ios") {
     config.server = { url: url.href, cleartext: false };
     writeFileSync(path, `${JSON.stringify(config, null, 2)}\n`);
   }
-  const signing = device ? ["CODE_SIGN_STYLE=Automatic", `DEVELOPMENT_TEAM=${process.env.DEVELOPMENT_TEAM}`, "-allowProvisioningUpdates"] : ["CODE_SIGNING_ALLOWED=NO"];
+  let signing = device ? ["CODE_SIGN_STYLE=Automatic", `DEVELOPMENT_TEAM=${process.env.DEVELOPMENT_TEAM}`, "-allowProvisioningUpdates"] : ["CODE_SIGNING_ALLOWED=NO"];
+  const projectPath = `${mobile}/ios/App/App.xcodeproj/project.pbxproj`;
+  const project = JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", projectPath], { encoding: "utf8" }));
+  execFileSync("plutil", ["-convert", "xml1", projectPath]);
+  const appConfigurations = Object.entries(project.objects).filter(([, value]) => value.buildSettings?.PRODUCT_BUNDLE_IDENTIFIER);
+  for (const [id, value] of appConfigurations) {
+    if (value.buildSettings.PROVISIONING_PROFILE_SPECIFIER) execFileSync("plutil", ["-remove", `objects.${id}.buildSettings.PROVISIONING_PROFILE_SPECIFIER`, projectPath]);
+  }
+  if (device && process.env.IOS_PROVISIONING_PROFILE) {
+    const decoded = execFileSync("security", ["cms", "-D", "-i", process.env.IOS_PROVISIONING_PROFILE]);
+    const uuid = execFileSync("plutil", ["-extract", "UUID", "raw", "-o", "-", "-"], { input: decoded, encoding: "utf8" }).trim();
+    const profiles = join(homedir(), "Library/Developer/Xcode/UserData/Provisioning Profiles");
+    mkdirSync(profiles, { recursive: true });
+    copyFileSync(process.env.IOS_PROVISIONING_PROFILE, join(profiles, `${uuid}.mobileprovision`));
+    for (const [id] of appConfigurations) execFileSync("plutil", ["-insert", `objects.${id}.buildSettings.PROVISIONING_PROFILE_SPECIFIER`, "-string", uuid, projectPath]);
+    signing = ["CODE_SIGN_STYLE=Manual", "CODE_SIGN_IDENTITY=Apple Development", `DEVELOPMENT_TEAM=${process.env.DEVELOPMENT_TEAM}`];
+  }
   result = spawnSync("xcodebuild", ["-project", "ios/App/App.xcodeproj", "-scheme", "App", "-configuration", "Debug", "-sdk", device ? "iphoneos" : "iphonesimulator", "-destination", device ? "generic/platform=iOS" : "generic/platform=iOS Simulator", "-derivedDataPath", device ? "../.scratch/mobile-ios-device" : "../.scratch/mobile-ios", ...signing, "build"], { cwd: mobile, stdio: "inherit" });
 } else if (platform === "android") {
   const sdk = process.env.ANDROID_HOME ?? `${process.env.HOME}/Library/Android/sdk`;
