@@ -2,7 +2,7 @@
 
 This local experiment wraps the existing `web/` static export with Capacitor 9.0.0 (MIT). It adds no separate mobile UI or business logic. The demo serves the existing authenticated Hono API and SQLite persistence with two fictional Fi accounts and eight cards, using the redacted parser fixtures.
 
-This is a development preview, not a production mobile app. The Capacitor `server.url` option loads a local development server; it must be replaced before store distribution. Production server selection, mobile session handling, real Google sign-in, push notifications, signing, and store submission are outside this experiment. No production credentials are copied.
+This is a development preview, not a production mobile app. Both platforms start with the bundled server-address page. Store-ready mobile session handling, real Google sign-in, push notifications, and store submission remain outside this experiment. No production credentials are copied.
 
 ## Prepare and run
 
@@ -16,7 +16,7 @@ npm run mobile:prepare
 npm run mobile:demo
 ```
 
-Open `http://localhost:8877`; the public demo password is `fi-monitor-demo`. Start the demo server before launching the native app. It listens only on loopback and stores local data under `.scratch/mobile-preview/`. Changing a card limit, monthly fee, or payment status uses the real API and database. Google sign-in, bot configuration, invitations, broadcasts, and disconnect actions are blocked. The collector reads fixtures, not Google Fi; no bot polling or delivery worker starts.
+Open `http://localhost:8877`; the public demo password is `fi-monitor-demo`. This HTTP demo is browser-only; the native connection form accepts HTTPS servers. It listens only on loopback and stores local data under `.scratch/mobile-preview/`. Changing a card limit, monthly fee, or payment status uses the real API and database. Google sign-in, bot configuration, invitations, broadcasts, and disconnect actions are blocked. The collector reads fixtures, not Google Fi; no bot polling or delivery worker starts.
 
 The demo uses plain HTTP only on the local machine. This configuration is unsuitable for a real account or a remote deployment.
 
@@ -30,13 +30,13 @@ xcrun simctl launch <booted-simulator-id> tech.panghuli.googlefimonitor.preview
 
 The build disables code signing and does not require an Apple Developer membership. `contentInset: automatic` keeps the shared page below the system status area. Device installation and TestFlight require separate signing and account verification.
 
-For a signed device experiment connected to an existing HTTPS server:
+For a signed device preview with customer server selection:
 
 ```sh
-IOS_DEVICE=1 DEVELOPMENT_TEAM=<your-team-id> MOBILE_SERVER_URL=https://your-server.example npm run mobile:ios
+IOS_DEVICE=1 DEVELOPMENT_TEAM=<your-team-id> npm run mobile:ios
 ```
 
-This copies the shared assets and writes the server override into the generated iOS project only. The app uses the existing server's login and data; the demo password does not apply. Build output is `.scratch/mobile-ios-device/Build/Products/Debug-iphoneos/App.app`. Automatic signing needs an authenticated Xcode account, a registered device, and an appropriate provisioning profile. The remote web view remains an evaluation build, not a store-ready delivery strategy.
+This copies the shared assets. Enter the server address in the app, then use that server's login; the demo password does not apply. For iOS navigation QA only, `MOBILE_SERVER_URL=https://your-server.example` bypasses the connection form in the generated project. Build output is `.scratch/mobile-ios-device/Build/Products/Debug-iphoneos/App.app`. Automatic signing needs an authenticated Xcode account, a registered device, and an appropriate provisioning profile. The remote web view remains an evaluation build, not a store-ready delivery strategy.
 
 For devices unsupported by the current Xcode device manager, register the device in the developer portal and generate a development profile containing that device and this Mac's existing development certificate. Set `IOS_PROVISIONING_PROFILE=/path/to/downloaded.mobileprovision` alongside the variables above. The script installs that profile into Xcode's user profile directory and selects manual signing. Never commit the profile or a private signing key.
 
@@ -53,12 +53,11 @@ Install SDK platform `platforms;android-37.0` and `build-tools;37.0.0`. The prev
 
 ```sh
 npm run mobile:android
-adb reverse tcp:8877 tcp:8877
 adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n tech.panghuli.googlefimonitor.preview/.MainActivity
 ```
 
-`adb reverse` routes the emulator/device's loopback port to the local demo. The debug APK is not a store upload.
+The Android app opens the same bundled server-address form. The debug APK is not a store upload.
 
 If this network returns HTTP 403 from Maven Central, the optional Google-hosted Central mirror can be selected for this build only:
 
@@ -88,3 +87,26 @@ The tracked wrapper preserves Capacitor's navigation delegate, exposes loading/f
 The default iOS template previously had no native loading/error view. These two states use system SwiftUI `ProgressView`, `Text`, and `Button`, without duplicating the shared dashboard. Fresh-install network permission and real-device idle behavior still require device acceptance in addition to the state test.
 
 `mobile/ios/` and `mobile/android/` are generated, ignored preview projects. Recreate them with `mobile:prepare`; Capacitor configuration and build adaptations live in tracked files. The iOS build copies the tracked entry point and page wrapper from `native/ios/` into the generated project. Debug builds keep the screen awake while the app is active and restore normal idle behavior when it becomes inactive. Release builds do not change idle behavior.
+
+
+### Customer server selection
+
+The default iOS and Android builds open the bundled `/connect.html` page, using
+one shared Next.js/shadcn form. Enter an HTTPS server origin to continue to that
+server's existing password login. The address is remembered in local WebView
+storage; passwords are handled only by the selected server. A cold app launch
+returns to the connection page with the saved address so it can be changed.
+No customer server URL is embedded in the default build. `MOBILE_SERVER_URL`
+remains an explicit iOS QA override and must be omitted for customer previews.
+Remote navigation is allowed for customer-selected domains; only connect to a
+server you trust. This preview has not been released to either app store.
+
+Build 2 introduces the connection page. Both platform build commands copy the
+current exported web assets before compiling. Rebuild the web export after
+changing the shared form. The iOS error recovery uses the configured start path,
+including the bundled connection page.
+
+After exporting the web app, run `npm --prefix mobile run test:connect` to check
+HTTPS validation, navigation to an isolated customer-server fixture, remembered
+addresses after returning to the local page, narrow-screen layout, and English
+labels. The test makes no request to a real customer server.

@@ -54,7 +54,7 @@ private struct HostedPage: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> CAPBridgeViewController {
         let controller = CAPBridgeViewController()
         controller.loadViewIfNeeded()
-        state.initialURL = controller.bridge?.config.serverURL
+        state.initialURL = controller.bridge?.config.appStartServerURL
         if let webView = controller.webView {
             state.webView = webView
             context.coordinator.original = webView.navigationDelegate
