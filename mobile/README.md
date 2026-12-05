@@ -151,3 +151,50 @@ native read-only hosting policy and keeps browser hosting operable. Its 24 cases
 cover iOS/Android/web, Chinese/English, 375/1280px, and Chromium/WebKit, with
 isolated fictional data. The previous toolbar fails the native switch assertion;
 the updated toolbar passes. Screenshots are under `.scratch/mobile-hosting-policy/`.
+
+## App Store build preparation
+
+The store build uses the same web UI, Capacitor 9.0.0, and tracked native wrapper.
+Fastlane 2.242.0 (MIT) orchestrates Xcode's Release archive/export and App Store
+Connect upload; it is a build tool, not an additional app runtime. Store preparation
+uses the existing `@resvg/resvg-js` dependency to render the brand icon at 1024px.
+
+Install the repository's normal dependencies and the pinned Fastlane version in
+`Gemfile`, then run from `mobile/`:
+
+```sh
+bundle install
+DEVELOPMENT_TEAM=<your-team-id> IOS_VERSION=1.0.0 IOS_BUILD_NUMBER=1 bundle exec fastlane ios archive
+```
+
+This generates the ignored iOS project, copies current web assets, sets the store
+identity `tech.panghuli.googlefimonitor` / `Fi Usage Monitor`, and exports
+`.scratch/ios-store/FiUsageMonitor.ipa`. It never changes the preview configuration.
+The default preview build resets the generated project using Capacitor's copy step.
+The store entry point stays `/connect.html`; `MOBILE_SERVER_URL` is rejected.
+Standard OS-provided HTTPS is declared exempt from encryption documentation.
+
+For an unsigned Release compilation check only, set `IOS_STORE_UNSIGNED=1`.
+That produces an archive, not an uploadable IPA. A valid distribution certificate,
+matching App Store profile, registered bundle identifier, and Apple account access
+are required for the signed export.
+
+After signing, an Xcode account with App Store Connect access can upload the archive:
+
+```sh
+bundle exec fastlane ios upload_xcode
+```
+
+An app record with the matching bundle identifier must already exist in App Store Connect. Alternatively, upload the binary using API credentials supplied outside Git:
+
+```sh
+ASC_API_KEY_ID=<key-id> ASC_API_ISSUER_ID=<issuer-id> ASC_API_KEY_PATH=/protected/key.p8 bundle exec fastlane ios upload
+```
+
+An individual API key can omit its issuer; a team key requires its issuer. The
+upload lane uploads only the binary and does not submit for review. The metadata
+files are prepared separately; before submission, verify the app record, screenshots,
+privacy disclosure, availability, review contact, and an isolated review server.
+Never supply a personal production server or real Fi contacts as review data.
+
+The store package has not been uploaded or submitted merely by running an archive.

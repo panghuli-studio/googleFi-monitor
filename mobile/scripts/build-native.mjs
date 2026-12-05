@@ -28,7 +28,10 @@ if (platform === "ios") {
   const project = JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", projectPath], { encoding: "utf8" }));
   execFileSync("plutil", ["-convert", "xml1", projectPath]);
   const appConfigurations = Object.entries(project.objects).filter(([, value]) => value.buildSettings?.PRODUCT_BUNDLE_IDENTIFIER);
+  const previewConfig = JSON.parse(readFileSync(new URL("../capacitor.config.json", import.meta.url), "utf8"));
+  execFileSync("plutil", ["-replace", "CFBundleDisplayName", "-string", previewConfig.appName, `${mobile}/ios/App/App/Info.plist`]);
   for (const [id, value] of appConfigurations) {
+    execFileSync("plutil", ["-replace", `objects.${id}.buildSettings.PRODUCT_BUNDLE_IDENTIFIER`, "-string", previewConfig.appId, projectPath]);
     if (value.buildSettings.PROVISIONING_PROFILE_SPECIFIER) execFileSync("plutil", ["-remove", `objects.${id}.buildSettings.PROVISIONING_PROFILE_SPECIFIER`, projectPath]);
   }
   if (device && process.env.IOS_PROVISIONING_PROFILE) {

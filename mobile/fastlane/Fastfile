@@ -1,0 +1,51 @@
+default_platform(:ios)
+
+platform :ios do
+  lane :archive do
+    team = ENV.fetch('DEVELOPMENT_TEAM')
+    version = ENV.fetch('IOS_VERSION', '1.0.0')
+    number = ENV.fetch('IOS_BUILD_NUMBER', '1')
+    UI.user_error!('Invalid development team') unless team.match?(/\A[A-Z0-9]{10}\z/)
+    UI.user_error!('Invalid version') unless version.match?(/\A\d+\.\d+\.\d+\z/) && number.match?(/\A\d+\z/)
+    sh('node', File.expand_path('../scripts/prepare-ios-store.mjs', __dir__))
+    unsigned = ENV['IOS_STORE_UNSIGNED'] == '1'
+    build_app(
+      project: File.expand_path('../ios/App/App.xcodeproj', __dir__),
+      scheme: 'App',
+      configuration: 'Release',
+      destination: 'generic/platform=iOS',
+      archive_path: File.expand_path('../../.scratch/ios-store/FiUsageMonitor.xcarchive', __dir__),
+      output_directory: File.expand_path('../../.scratch/ios-store', __dir__),
+      output_name: 'FiUsageMonitor.ipa',
+      skip_codesigning: unsigned,
+      skip_package_ipa: unsigned,
+      export_method: 'app-store',
+      export_team_id: team,
+      xcargs: "DEVELOPMENT_TEAM=#{team} MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{number} CODE_SIGN_STYLE=Automatic #{unsigned ? '' : '-allowProvisioningUpdates'}"
+    )
+  end
+
+  lane :upload do
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch('ASC_API_KEY_ID'),
+      issuer_id: ENV['ASC_API_ISSUER_ID'],
+      key_filepath: ENV.fetch('ASC_API_KEY_PATH'),
+      in_house: false
+    )
+    upload_to_app_store(
+      api_key: api_key,
+      app_identifier: 'tech.panghuli.googlefimonitor',
+      ipa: File.expand_path('../../.scratch/ios-store/FiUsageMonitor.ipa', __dir__),
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: false
+    )
+  end
+  lane :upload_xcode do
+    sh('xcodebuild', '-exportArchive',
+       '-archivePath', File.expand_path('../../.scratch/ios-store/FiUsageMonitor.xcarchive', __dir__),
+       '-exportOptionsPlist', File.expand_path('ExportUpload.plist', __dir__),
+       '-allowProvisioningUpdates')
+  end
+
+end
