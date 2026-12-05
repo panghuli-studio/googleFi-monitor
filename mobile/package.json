@@ -1,0 +1,24 @@
+{
+  "name": "googlefi-monitor-mobile-preview",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "prepare:preview": "node scripts/prepare-preview.mjs",
+    "demo": "node demo-server.mjs",
+    "test": "node --test demo-server.test.mjs native-state.test.mjs config.test.mjs",
+    "build:ios": "node scripts/build-native.mjs ios",
+    "build:android": "node scripts/build-native.mjs android",
+    "check": "node --check demo-server.mjs && node --check demo-server.test.mjs && node --check scripts/prepare-preview.mjs && node --check scripts/build-native.mjs && node --check scripts/test-connect.mjs && node --check config.test.mjs && node --check scripts/test-hosting-policy.mjs",
+    "test:connect": "node scripts/test-connect.mjs",
+    "test:hosting": "node scripts/test-hosting-policy.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/ios": "9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0"
+  }
+}

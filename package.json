@@ -15,9 +15,9 @@
     "build:extension:production": "npm --workspace extension run build:production",
     "test:plugin-ui": "npm run build:extension && node server/test/plugin-approved-browser.mjs",
     "typecheck": "tsc -p tsconfig.json && npm --workspace extension run typecheck",
-    "lint": "eslint server extension && npm --prefix web run lint && node scripts/lint-baseline.mjs && npm --prefix site run check:syntax",
+    "lint": "eslint server extension && npm --prefix web run lint && node scripts/lint-baseline.mjs && npm --prefix site run check:syntax && npm --prefix mobile run check",
     "lint:baseline": "node scripts/lint-baseline.mjs",
-    "test": "node --test --test-reporter=spec 'server/test/**/*.test.ts'",
+    "test": "node --test --test-reporter=spec 'server/test/**/*.test.ts' && npm --prefix mobile test",
     "test:design": "npm run build:extension && node server/test/design-compare.mjs",
     "test:card-pricing-prototype": "node server/test/card-pricing-prototype-browser.mjs",
     "test:extension": "npm run build:extension && node server/test/extension-browser.mjs",
@@ -30,7 +30,11 @@
     "build:site": "npm --prefix site run build",
     "test:site": "npm --prefix site run check",
     "test:account-picker": "npm run build:extension && node server/test/account-picker-browser.mjs",
-    "test:card-settings": "node server/test/card-settings-browser.mjs"
+    "test:card-settings": "node server/test/card-settings-browser.mjs",
+    "mobile:prepare": "npm --prefix mobile run prepare:preview",
+    "mobile:demo": "npm --prefix mobile run demo",
+    "mobile:ios": "npm --prefix mobile run build:ios",
+    "mobile:android": "npm --prefix mobile run build:android"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

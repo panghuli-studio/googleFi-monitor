@@ -1,0 +1,14 @@
+{
+  "appId": "tech.panghuli.googlefimonitor.preview",
+  "appName": "Fi Monitor Preview",
+  "webDir": "../web/out",
+  "server": {
+    "appStartPath": "/connect.html",
+    "allowNavigation": [
+      "*"
+    ]
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

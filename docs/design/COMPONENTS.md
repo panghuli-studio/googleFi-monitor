@@ -79,3 +79,14 @@ Shared card presentation: `card-table.tsx`, `card-number-field.tsx` and `card-co
 ## Pairing code controls
 
 The approved compact pairing panels use shadcn `InputGroup`, `InputGroupInput` and `InputGroupAddon` with the existing `Button`, `Field` and tooltip controls. The extension groups its read-only code and copy icon beside the website action; the website insets Connect within the input group and uses a top-right rejection icon. Hidden dialog titles retain accessible names. Copy success replaces the icon with Check and announces the result. No second component system or clipboard manifest permission is introduced. Reference: `mockups/selfhost/pair-device-code.md`.
+
+## Native mobile hosting status
+
+In Capacitor iOS and Android, the overview toolbar uses the existing shadcn
+`Badge` (`secondary`) with a lucide `Server` icon and the localized text
+“服务器托管” / “Server hosted”. It is read-only, has `role="status"`, and does
+not mount `HostSwitch` or its disconnect dialog. The native runtime is detected
+with Capacitor's platform API, independent of locale, theme and viewport width.
+Browser and extension hosting controls keep their existing behavior. This follows
+the owner's explicit mobile-only requirement: phone clients rely on the hosted
+server instead of obtaining browser sessions themselves.

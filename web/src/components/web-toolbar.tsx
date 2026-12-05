@@ -1,13 +1,15 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
+import { Capacitor } from "@capacitor/core"
 import useSWR from "swr"
-import { Copy, Plus, Unplug } from "lucide-react"
+import { Copy, Plus, Server, Unplug } from "lucide-react"
 import { toast } from "sonner"
 
 import { IconButton, IconTip } from "@/components/icon-tip"
 import { NotifySwitch } from "@/components/notify-switch"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -24,7 +26,7 @@ export function WebToolbar({ state, refresh, botRequest, addAccount }: { state: 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-4">
-        <HostSwitch />
+        <HostingControl />
         <NotifySwitch
           state={state}
           refresh={refresh}
@@ -41,6 +43,15 @@ export function WebToolbar({ state, refresh, botRequest, addAccount }: { state: 
       </Button>
     </div>
   )
+}
+
+const subscribePlatform = () => () => {}
+
+function HostingControl() {
+  const { t } = useTranslation()
+  const platform = useSyncExternalStore(subscribePlatform, () => Capacitor.getPlatform(), () => null)
+  if (platform === "web") return <HostSwitch />
+  return <Badge variant="secondary" role="status"><Server aria-hidden />{t("hosting.mobileStatus")}</Badge>
 }
 
 function HostSwitch() {

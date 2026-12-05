@@ -87,3 +87,5 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: Mobile hosting policy
+        run: npm --prefix mobile run test:hosting
