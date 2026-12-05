@@ -1,0 +1,18 @@
+import Foundation
+
+var recovery = NavigationRecovery()
+assert(!recovery.resumeForAccessChange())
+assert(recovery.failed(NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet)))
+assert(recovery.waitingForNetwork)
+assert(recovery.resumeForAccessChange())
+assert(!recovery.resumeForAccessChange())
+assert(recovery.failed(NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet)))
+recovery.reset()
+assert(!recovery.resumeForAccessChange())
+assert(!recovery.failed(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled)))
+assert(!recovery.waitingForNetwork)
+assert(recovery.failed(NSError(domain: NSURLErrorDomain, code: NSURLErrorSecureConnectionFailed)))
+assert(!recovery.resumeForAccessChange())
+assert(recovery.failed(NSError(domain: "OtherDomain", code: NSURLErrorNotConnectedToInternet)))
+assert(!recovery.resumeForAccessChange())
+print("PASS: initial offline navigation resumes once after access changes; cancelled, TLS, and unrelated failures do not resume")

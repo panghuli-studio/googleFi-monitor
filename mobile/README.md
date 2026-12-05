@@ -77,6 +77,14 @@ npm --prefix mobile run check
 npm --prefix mobile test
 ```
 
-The test verifies authentication, account isolation, limit/fee/payment/contact persistence across a server restart, and blocking external actions. Root `lint` and `test` include these checks.
+The tests verify authentication, account isolation, limit/fee/payment/contact persistence across a server restart, and blocking external actions. On macOS, a Swift test also checks initial-offline navigation recovery and excludes cancellation/TLS/unrelated errors from automatic recovery. Root `lint` and `test` include these checks.
 
-`mobile/ios/` and `mobile/android/` are generated, ignored preview projects. Recreate them with `mobile:prepare`; Capacitor configuration and build adaptations live in tracked files. Native changes beyond configuration will need an explicit source-generation strategy before this becomes a maintained product.
+### Initial network permission
+
+An iPhone X running iOS 16.7.16 initially blocked this app's Wi-Fi access before its first network permission was granted. The device archive recorded Wi-Fi blocked at 09:36:56, a provisional navigation failure `NSURLErrorNotConnectedToInternet` (`-1009`) at 09:36:57, and Wi-Fi/cellular access granted at 09:36:58 (2026-12-05, UTC+8). Capacitor's default delegate logged the failure but left an empty view and did not restart the initial request when access changed.
+
+The tracked wrapper preserves Capacitor's navigation delegate, exposes loading/failure states, and resumes a pending offline navigation on network availability or app activation. This consumes the pending state once; it does not add a timer, increase a timeout, retry TLS errors, or bypass network permissions. A failed first navigation can have no committed URL, so recovery explicitly loads the configured initial URL in that case. The retry button is also available for other connection failures.
+
+The default iOS template previously had no native loading/error view. These two states use system SwiftUI `ProgressView`, `Text`, and `Button`, without duplicating the shared dashboard. Fresh-install network permission and real-device idle behavior still require device acceptance in addition to the state test.
+
+`mobile/ios/` and `mobile/android/` are generated, ignored preview projects. Recreate them with `mobile:prepare`; Capacitor configuration and build adaptations live in tracked files. The iOS build copies the tracked entry point and page wrapper from `native/ios/` into the generated project. Debug builds keep the screen awake while the app is active and restore normal idle behavior when it becomes inactive. Release builds do not change idle behavior.

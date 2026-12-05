@@ -7,6 +7,10 @@ const mobile = fileURLToPath(new URL("../", import.meta.url));
 const platform = process.argv[2];
 let result;
 if (platform === "ios") {
+  copyFileSync(new URL("../native/ios/App.swift", import.meta.url), new URL("../ios/App/App/App.swift", import.meta.url));
+  const viewSource = readFileSync(new URL("../native/ios/CapacitorView.swift", import.meta.url), "utf8");
+  const recoverySource = readFileSync(new URL("../native/ios/NavigationRecovery.swift", import.meta.url), "utf8");
+  writeFileSync(new URL("../ios/App/App/CapacitorView.swift", import.meta.url), `${viewSource}\n${recoverySource}`);
   const device = process.env.IOS_DEVICE === "1";
   if (device && !process.env.DEVELOPMENT_TEAM) throw new Error("Set DEVELOPMENT_TEAM for a signed device build");
   const copy = spawnSync("npx", ["cap", "copy", "ios"], { cwd: mobile, stdio: "inherit" });
