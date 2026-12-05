@@ -29,6 +29,15 @@ on:
       - scripts/selfhost-smoke.sh
       - .github/workflows/selfhost.yml
   workflow_dispatch:
+    inputs:
+      web_runtime_image:
+        description: Pinned existing runtime image for a web-only update
+        required: false
+        type: string
+      web_runtime_ref:
+        description: Source commit of the existing runtime image
+        required: false
+        type: string
 
 concurrency:
   group: selfhost-${{ github.ref }}
@@ -40,6 +49,7 @@ permissions:
 # Public repositories must run on hosted runners: fork pull requests execute code from outside.
 jobs:
   quickstart:
+    if: github.event_name != 'workflow_dispatch' || inputs.web_runtime_image == ''
     name: README quick start (docker compose)
     runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","Linux","X64","panghuli-lxd"]' || '"ubuntu-latest"') }}
     timeout-minutes: 45
@@ -49,3 +59,44 @@ jobs:
       - if: github.event.repository.private
         run: docker builder prune -af
       - run: scripts/selfhost-smoke.sh
+
+  web-image:
+    if: github.event_name == 'workflow_dispatch' && inputs.web_runtime_image != ''
+    name: Publish web-only runtime update
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","Linux","X64","panghuli-lxd"]' || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Verify unchanged runtime
+        env:
+          BASE_REF: ${{ inputs.web_runtime_ref }}
+          BASE_IMAGE: ${{ inputs.web_runtime_image }}
+        run: node scripts/check-web-runtime.mjs
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image tag
+        id: tag
+        run: echo "value=web-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.web
+          platforms: linux/amd64,linux/arm64
+          build-args: RUNTIME_IMAGE=${{ inputs.web_runtime_image }}
+          tags: ghcr.io/panghuli-studio/googlefi-monitor:${{ steps.tag.outputs.value }}
+          push: true
+          cache-from: type=gha,scope=web-runtime
+          cache-to: type=gha,scope=web-runtime,mode=max

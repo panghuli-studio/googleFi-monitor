@@ -233,3 +233,18 @@ remain lint/typecheck/test/build and browser regressions. Image PRs build amd64
 without publishing; main and version tags build both amd64 and arm64 before
 publishing the manifest. Each architecture is built once; CI does not upload
 unused OCI archives. README/Compose startup tests run when their inputs change.
+
+
+## Web-only runtime update
+
+For frontend-only releases, the `Self-host` workflow accepts `web_runtime_image`
+(a digest-pinned production image) and `web_runtime_ref` (its source commit).
+The guard checks that server sources, the root dependency lock and package
+configuration other than scripts are unchanged. `Dockerfile.web` builds the
+current shared web export on top of that runtime and publishes `web-<commit>`
+for amd64 and arm64. Use the full image workflow when any runtime input changes.
+
+Pull the selected image onto the production node and verify it is cached before
+changing a single-instance Recreate deployment. Then pin its published digest in
+the deployment repository and reconcile Flux. Do not stop the old container to
+wait for a large browser-dependency layer to download.
