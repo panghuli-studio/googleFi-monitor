@@ -131,3 +131,23 @@ After installing the generated app using `pymobiledevice3 apps install`, start i
 with `pymobiledevice3 developer dvt xcuitest tech.panghuli.googlefimonitor.uitest.xctrunner`.
 Pass the intended device's `--udid` to both commands. The phone must be unlocked.
 The optional runner is only a local debugging tool, not a mobile app dependency.
+
+
+### Mobile hosting control
+
+The shared overview detects the Capacitor runtime through `@capacitor/core`
+9.1.0 (`getPlatform`), using the existing native bridge in the 9.0.0 preview
+wrappers. iOS and Android display a read-only hosted-status badge; they never
+mount the web hosting switch, its disconnect dialog or its hosting API queries.
+The phone relies on the server for collection and cannot replace its sessions
+with a local Chrome session. This policy is independent of language and screen
+size. Browser/extension controls and the server's relay setting are unchanged.
+
+The app loads the dashboard from the chosen server, so this shared web change
+must be deployed there before it can appear in an already installed app.
+
+After exporting the web app, `npm --prefix mobile run test:hosting` checks the
+native read-only hosting policy and keeps browser hosting operable. Its 24 cases
+cover iOS/Android/web, Chinese/English, 375/1280px, and Chromium/WebKit, with
+isolated fictional data. The previous toolbar fails the native switch assertion;
+the updated toolbar passes. Screenshots are under `.scratch/mobile-hosting-policy/`.

@@ -759,6 +759,7 @@ const zh = {
     addAccount: "添加 Fi 账号",
   },
   hosting: {
+    mobileStatus: "服务器托管",
     label: "托管",
     offTitle: "关闭托管？",
     onTitle: "开启托管",

@@ -759,6 +759,7 @@ const en: Messages = {
     addAccount: "Add Fi account",
   },
   hosting: {
+    mobileStatus: "Server hosted",
     label: "Hosting",
     offTitle: "Turn off hosting?",
     onTitle: "Turn on hosting",
