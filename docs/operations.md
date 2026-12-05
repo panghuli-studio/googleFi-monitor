@@ -13,6 +13,8 @@ The image runs `serve` by default.
 
 Upgrade: after `git pull`, run `docker compose up -d --build` again. The database migrates automatically on start; back it up before upgrading.
 
+HTML entry points use `Cache-Control: no-cache` so browsers and native WebViews revalidate them after an upgrade instead of retaining references to removed JavaScript chunks. Hashed static assets retain their normal caching behavior. Clients that cached an HTML response from an older release without this header may need one refresh to replace it; cookies and saved settings do not need to be cleared.
+
 ## Environment variables (`serve`)
 
 | Variable | Default | Description |

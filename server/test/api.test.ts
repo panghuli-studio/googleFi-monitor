@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, beforeEach, mock, test } from "node:test";
@@ -127,4 +127,30 @@ test("scanning a page of an account that is not registered offers it as a new ac
   const rows = db2.prepare("SELECT id, authuser FROM accounts ORDER BY created_at, id").all();
   assert.deepEqual(rows, [{ id: ACCOUNT, authuser: null }, { id: "200000000002", authuser: 1 }]);
   assert.equal(loadConfig(db2).cards.filter((c) => c.accountId === "200000000002").length, 4);
+});
+
+
+test("HTML entry points revalidate after deployment while versioned assets remain cacheable", async () => {
+  const root = mkdtempSync(join(tmpdir(), "gf-static-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "_next/static/chunks"), { recursive: true });
+  writeFileSync(join(root, "index.html"), '<script src="/_next/static/chunks/old.js"></script>');
+  writeFileSync(join(root, "connect.html"), "connect");
+  writeFileSync(join(root, "privacy.html"), "privacy");
+  writeFileSync(join(root, "_next/static/chunks/new.js"), "new release");
+  const { svc, db } = setup();
+  const app = createApp(svc, svc.login, createMetrics(db), root);
+  for (const path of ["/", "/index.html", "/connect.html", "/privacy", "/privacy/"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await app.request(path, { method });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-cache", `${method} ${path}`);
+      await response.text();
+    }
+  }
+  writeFileSync(join(root, "index.html"), '<script src="/_next/static/chunks/new.js"></script>');
+  assert.match(await (await app.request("/")).text(), /new\.js/);
+  const asset = await app.request("/_next/static/chunks/new.js");
+  assert.equal(asset.headers.get("cache-control"), null);
+  assert.equal(await asset.text(), "new release");
 });

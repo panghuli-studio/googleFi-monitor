@@ -46,6 +46,10 @@ export function createApp(svc: ApiService, login: LoginController, metrics: Metr
     releaseBot: async () => (await svc.bot.release?.()) ?? 0,
     telegramApi: opts.telegramApi,
   }));
+  app.use("/*", async (c, next) => {
+    await next();
+    if (c.res.headers.get("content-type")?.startsWith("text/html")) c.header("Cache-Control", "no-cache");
+  });
   app.use("/*", serveWeb(staticRoot));
   return opts.auth ? protect(app, opts.auth, svc.db) : app;
 }
