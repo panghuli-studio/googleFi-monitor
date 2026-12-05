@@ -101,7 +101,8 @@ remains an explicit iOS QA override and must be omitted for customer previews.
 Remote navigation is allowed for customer-selected domains; only connect to a
 server you trust. This preview has not been released to either app store.
 
-Build 2 introduces the connection page. Both platform build commands copy the
+Build 3 includes the connection page and an absolute start path required by
+Android (a relative path is concatenated to its local hostname). Both platform build commands copy the
 current exported web assets before compiling. Rebuild the web export after
 changing the shared form. The iOS error recovery uses the configured start path,
 including the bundled connection page.

@@ -3,7 +3,7 @@
   "appName": "Fi Monitor Preview",
   "webDir": "../web/out",
   "server": {
-    "appStartPath": "connect.html",
+    "appStartPath": "/connect.html",
     "allowNavigation": [
       "*"
     ]

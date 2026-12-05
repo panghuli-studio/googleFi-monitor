@@ -40,7 +40,7 @@ if (platform === "ios") {
     for (const [id] of appConfigurations) execFileSync("plutil", ["-insert", `objects.${id}.buildSettings.PROVISIONING_PROFILE_SPECIFIER`, "-string", uuid, projectPath]);
     signing = ["CODE_SIGN_STYLE=Manual", "CODE_SIGN_IDENTITY=Apple Development", `DEVELOPMENT_TEAM=${process.env.DEVELOPMENT_TEAM}`];
   }
-  result = spawnSync("xcodebuild", ["-project", "ios/App/App.xcodeproj", "-scheme", "App", "-configuration", "Debug", "-sdk", device ? "iphoneos" : "iphonesimulator", "-destination", device ? "generic/platform=iOS" : "generic/platform=iOS Simulator", "CURRENT_PROJECT_VERSION=2", "-derivedDataPath", device ? "../.scratch/mobile-ios-device" : "../.scratch/mobile-ios", ...signing, "build"], { cwd: mobile, stdio: "inherit" });
+  result = spawnSync("xcodebuild", ["-project", "ios/App/App.xcodeproj", "-scheme", "App", "-configuration", "Debug", "-sdk", device ? "iphoneos" : "iphonesimulator", "-destination", device ? "generic/platform=iOS" : "generic/platform=iOS Simulator", "CURRENT_PROJECT_VERSION=3", "-derivedDataPath", device ? "../.scratch/mobile-ios-device" : "../.scratch/mobile-ios", ...signing, "build"], { cwd: mobile, stdio: "inherit" });
 } else if (platform === "android") {
   const copy = spawnSync("npx", ["cap", "copy", "android"], { cwd: mobile, stdio: "inherit" });
   if (copy.status !== 0) process.exit(copy.status ?? 1);
