@@ -17,9 +17,9 @@ client or depend on browser sessions.
 Xcode Cloud is a supported alternative for building and TestFlight distribution,
 but does not remove the need to manage store metadata. Moving this generated
 Capacitor project to another build service is unnecessary for the current local
-release workflow. CI can later run the same lanes on a macOS runner with an
-ephemeral signing keychain and separately provisioned signing credentials. That
-CI signing/upload path is not configured or verified by this change.
+release workflow. The `iOS release` GitHub Actions workflow runs the same lanes on a hosted macOS
+runner with a temporary signing keychain and encrypted repository secrets.
+See the CI commands below and the acceptance section for verified stages.
 
 Sources:
 
@@ -93,8 +93,9 @@ IOS_VERSION=1.0.1 IOS_BUILD_NUMBER=2 bundle exec fastlane ios submit
   By default approval leaves it pending manual release. Set
   `ASC_AUTOMATIC_RELEASE=true` only when automatic public release is intended.
 
-Create the next App Store version before `metadata` or `submit`. Both refuse
-missing, submitted, approved and live versions; they do not withdraw an active
+`prepare_version` can create a new store version after verifying the exact valid
+build. It refuses another draft or active review instead of renaming it. Direct
+`metadata` and `submit` require the intended version to exist. Both refuse missing, submitted, approved and live versions; they do not withdraw an active
 review. Uploading a new TestFlight build can remain independent of review.
 The already submitted 1.0.0 release's existing automatic-release setting is not
 changed by any read-only acceptance test.
@@ -147,3 +148,94 @@ that same version before calling Deliver. The installed Deliver classifier also
 recognized the eight existing English/Chinese simulator screenshots as the
 appropriate iPhone and iPad display types. No new binary was uploaded, review
 withdrawn or store metadata changed during these acceptance checks.
+
+
+## GitHub Actions release
+
+Workflow: `.github/workflows/ios-release.yml`. It uses a hosted `macos-26` runner,
+Xcode 26.6, Ruby 3.4 and the locked Fastlane version. Release jobs share a single
+non-cancelling concurrency group. Pull requests never run signing or publishing.
+
+Provision credentials once from the signing Mac, with its private Fastlane env
+file loaded and an authenticated `gh` CLI:
+
+```sh
+cd mobile
+IOS_CERTIFICATE_ID='<existing-distribution-certificate-id>' \
+  bundle exec fastlane ios configure_ci
+```
+
+The lane exports only the selected keychain identity, verifies its fingerprint,
+obtains an App Store profile for this app and uploads secrets through stdin.
+macOS may require the account holder to approve private-key export. It does not
+create/revoke distribution certificates. Sigh does not enumerate unrelated local
+identities: the explicitly selected exported certificate is verified separately.
+Apple's certificate download hosts may be unavailable from a local network;
+the build still needs the relevant Apple trust chain and valid signing material.
+
+Secrets: `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, `ASC_API_KEY_BASE64`,
+`IOS_DEVELOPMENT_TEAM`, `IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`,
+`IOS_PROFILE_BASE64`, `ASC_REVIEW_DETAILS_JSON`. The last value is copied from
+existing Apple review details, never committed as public metadata. Review/demo
+credentials must remain current and the isolated demo service must stay available.
+
+Local exports live under ignored `.scratch/ios-ci-secrets/` (directory `0700`,
+private files `0600`). If export succeeded but later provisioning failed,
+`IOS_CI_REUSE_EXPORT=1` reuses the exported identity after fingerprint verification.
+For certificate renewal run without that flag on the signing Mac. Retain these
+files only in protected storage; delete temporary exports after successful setup.
+
+Read current Apple state:
+
+```sh
+gh workflow run ios-release.yml --ref main -f stage=status
+```
+
+Build and upload a new TestFlight build, without changing a review:
+
+```sh
+gh workflow run ios-release.yml --ref main \
+  -f stage=testflight -f version=1.0.1 -f build_number=2
+```
+
+A pushed tag such as `ios/v1.0.1+2` triggers the same TestFlight-only path; the tag
+must identify the reviewed commit. It does not submit for App Review.
+Build numbers must increase, including across marketing versions. Rerunning a
+successful upload with the same number fails before building/uploading again.
+After a processing timeout, query Apple before choosing another number: upload
+may have succeeded while processing remained incomplete.
+
+For one complete release, after explicitly authorizing that version/build:
+
+```sh
+gh workflow run ios-release.yml --ref main \
+  -f stage=full -f version=1.0.1 -f build_number=3 \
+  -f notes_en='Describe the changes in this version.' \
+  -f notes_zh='填写本次更新内容。' \
+  -f automatic_release=true
+```
+
+`full` first refuses protected store versions, then runs project checks,
+archive/signing, upload/processing, version preparation, review-detail sync,
+localized metadata sync and review submission. `automatic_release=true` asks
+Apple to publish after approval; the default is manual release after approval.
+For an already uploaded valid build, use `stage=appstore` with the same version,
+build and release notes; it skips rebuilding/uploading. Local equivalent:
+`bundle exec fastlane ios publish_all` or `ios publish_store` with the same env.
+
+Existing screenshots, pricing, territories, privacy declarations and legal
+agreements are retained. Updating them is separate from an ordinary binary update;
+the pipeline does not silently change business or legal declarations. To replace
+screenshots deliberately, run the `metadata` lane with `ASC_SCREENSHOTS_PATH`.
+The workflow does not accept remote screenshot URLs or execute arbitrary shell
+inputs. Release notes are passed as environment values to temporary metadata.
+
+On CI, credentials are decoded to private temporary files; Fastlane creates a
+temporary keychain and imports the existing certificate/profile. No signing assets
+are generated on the runner. Cleanup always removes decoded credentials and the
+keychain. Signed IPA artifacts are retained for seven days; private keys,
+review details and the certificate export are not uploaded as artifacts.
+
+A successful Actions run proves only its selected stage. Apple review approval,
+legal/tax/bank processing, demo-server uptime and signing renewal remain external
+requirements. Do not withdraw an active review to test the submission path.
