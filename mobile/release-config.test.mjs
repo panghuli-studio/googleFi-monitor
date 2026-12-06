@@ -169,3 +169,9 @@ test('public release requires Apple approval and the exact approved build', () =
     assert.notEqual(ruby(script, input).status, 0);
   }
 });
+
+test('store uploads reject SDKs that trigger the upcoming Apple requirement', () => {
+  const script = 'ReleaseConfig.ensure_sdk!(JSON.parse(STDIN.read))';
+  for (const sdk of ['iphoneos27.0', 'iphoneos27.2', 'iphoneos28.0']) assert.equal(ruby(script, sdk).status, 0);
+  for (const sdk of ['iphoneos26.5', 'iphonesimulator27.2', '', null]) assert.notEqual(ruby(script, sdk).status, 0);
+});

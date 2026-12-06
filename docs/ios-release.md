@@ -151,8 +151,8 @@ for this workflow's live verification evidence.
 
 ## GitHub Actions release
 
-Workflow: `.github/workflows/ios-release.yml`. It uses a hosted `macos-26` runner,
-Xcode 26.6, Ruby 3.4 and the locked Fastlane version. Release jobs share a single
+Workflow: `.github/workflows/ios-release.yml`. It uses a hosted `xcode-27` runner,
+Xcode 27.2, Ruby 3.4 and the locked Fastlane version. Release jobs share a single
 non-cancelling concurrency group. Pull requests never run signing or publishing.
 
 Provision credentials once from the signing Mac, with its private Fastlane env
@@ -199,6 +199,10 @@ gh workflow run ios-release.yml --ref main \
 
 A pushed tag such as `ios/v1.0.1+2` triggers the same TestFlight-only path; the tag
 must identify the reviewed commit. It does not submit for App Review.
+The workflow validates the selected iOS SDK before building, and the uploaded IPA's
+`DTSDKName` must be iOS 27 or later. This adopts the April 2027 requirement in
+Apple's `ITMS-90725` warning without raising the app's deployment target. The image's
+installed versions are listed in [the runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md).
 Build numbers must increase, including across marketing versions. Rerunning a
 successful upload with the same number fails before building/uploading again.
 After a processing timeout, query Apple before choosing another number: upload

@@ -1,3 +1,6 @@
 self-hosted-runner:
   labels:
     - panghuli-lxd
+    # Hosted label is GA, but not yet in this actionlint label registry.
+    # https://github.com/actions/runner-images/issues/15397
+    - xcode-27

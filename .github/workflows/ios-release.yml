@@ -36,11 +36,11 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       CI: 'true'
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       IOS_NOTES_EN: ${{ inputs.notes_en }}
       IOS_NOTES_ZH: ${{ inputs.notes_zh }}
       FASTLANE_SKIP_UPDATE_CHECK: 'true'
@@ -83,6 +83,11 @@ jobs:
           if [ "$RELEASE_STAGE" != status ]; then
             ruby -r ./mobile/fastlane/release_config -e 'ReleaseConfig.version; ReleaseConfig.build_number'
           fi
+      - name: Verify selected Xcode and iOS SDK
+        run: |
+          xcodebuild -version
+          fi_ios_sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          FI_IOS_SDK="$fi_ios_sdk" ruby -r ./mobile/fastlane/release_config -e 'ReleaseConfig.ensure_sdk!("iphoneos#{ENV.fetch("FI_IOS_SDK")}")'
       - name: Restore API credentials
         env:
           ASC_API_KEY_BASE64: ${{ secrets.ASC_API_KEY_BASE64 }}

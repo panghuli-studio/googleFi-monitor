@@ -147,6 +147,7 @@ platform :ios do
       actual = get_ipa_info_plist_value(ipa: ipa, key: key)
       UI.user_error!("IPA #{key} does not match the requested release") unless actual.to_s == expected
     end
+    ReleaseConfig.ensure_sdk!(get_ipa_info_plist_value(ipa: ipa, key: 'DTSDKName'))
     ReleaseConfig.ensure_new_build!(store_app.get_builds(limit: 200), ReleaseConfig.build_number)
     upload_to_testflight(
       api_key: api_key,

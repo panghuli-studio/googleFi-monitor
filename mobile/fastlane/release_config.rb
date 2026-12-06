@@ -73,4 +73,9 @@ module ReleaseConfig
     raise ArgumentError, 'Approved version does not contain the requested build' unless version.build && version.build.version == number
   end
 
+  def self.ensure_sdk!(sdk)
+    match = /\Aiphoneos(\d+)(?:\.\d+)*\z/.match(sdk.to_s)
+    raise ArgumentError, 'Store uploads require iOS SDK 27 or later' unless match && match[1].to_i >= 27
+  end
+
 end
