@@ -81,11 +81,16 @@ platform :ios do
   lane :status do
     authenticate
     app = store_app
-    UI.message(JSON.pretty_generate({
+    receipt = {
       app: ReleaseConfig::APP_IDENTIFIER,
-      versions: app.get_app_store_versions(filter: { platform: 'IOS' }).map { |v| { version: v.version_string, state: v.app_store_state } },
-      builds: app.get_builds(limit: 10).map { |b| { number: b.version, processing: b.processing_state } }
-    }))
+      versions: app.get_app_store_versions(filter: { platform: 'IOS' }).map { |v| { id: v.id, version: v.version_string, state: v.app_store_state, release_type: v.release_type } },
+      builds: app.get_builds(limit: 10, includes: 'preReleaseVersion').map { |b| { id: b.id, version: b.pre_release_version&.version, number: b.version, processing: b.processing_state } },
+      commit: ENV['GITHUB_SHA']
+    }
+    UI.message(JSON.pretty_generate(receipt))
+    if ENV['GITHUB_STEP_SUMMARY']
+      File.open(ENV.fetch('GITHUB_STEP_SUMMARY'), 'a') { |file| file.puts("### Apple release state\n```json\n#{JSON.pretty_generate(receipt)}\n```") }
+    end
   end
 
   lane :archive do
@@ -101,7 +106,7 @@ platform :ios do
       UI.user_error!('Unsigned store archives are not allowed on CI') if unsigned
       profile = FastlaneCore::ProvisioningProfile.parse(ENV.fetch('IOS_PROFILE_PATH'))
       ReleaseConfig.ensure_profile!(profile, team)
-      setup_ci(provider: 'github', timeout: 3600)
+      setup_ci(timeout: 3600)
       import_certificate(certificate_path: ENV.fetch('IOS_CERTIFICATE_PATH'),
                          certificate_password: ENV.fetch('IOS_CERTIFICATE_PASSWORD'),
                          keychain_name: ENV.fetch('MATCH_KEYCHAIN_NAME'),
@@ -270,6 +275,15 @@ platform :ios do
     ReleaseConfig.ensure_review_details!(JSON.parse(ENV.fetch('ASC_REVIEW_DETAILS_JSON')))
     release
     publish_store
+  end
+
+  desc 'Release an approved version that is waiting for manual publication'
+  lane :publish_approved do
+    authenticate
+    version = store_app.get_app_store_versions(filter: { platform: 'IOS' }).find { |v| v.version_string == ReleaseConfig.version }
+    ReleaseConfig.ensure_publishable!(version, ReleaseConfig.build_number)
+    version.create_app_store_version_release_request
+    status
   end
 
   lane :upload_xcode do

@@ -86,7 +86,7 @@ test('new versions cannot bypass an active review or rename another draft', () =
   for (const state of ['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PREPARE_FOR_SUBMISSION', 'PENDING_DEVELOPER_RELEASE']) {
     assert.notEqual(ruby(script, [state]).status, 0, state);
   }
-  assert.equal(ruby(script, ['READY_FOR_DISTRIBUTION']).status, 0);
+  assert.equal(ruby(script, ['READY_FOR_DISTRIBUTION', 'REPLACED_WITH_NEW_VERSION']).status, 0);
 });
 
 test('reused or older build numbers are refused before an upload', () => {
@@ -159,5 +159,13 @@ test('the frozen CI lockfile has checksums for every dependency', async () => {
   assert.ok(checksums, 'Bundler checksums must be present');
   for (const entry of checksums.split('\n').filter(line => line.trim())) {
     assert.match(entry, /sha256=[a-f0-9]{64}$/, entry);
+  }
+});
+
+test('public release requires Apple approval and the exact approved build', () => {
+  const script = 's=JSON.parse(STDIN.read); b=Struct.new(:version).new(s[1]); v=Struct.new(:app_store_state,:build).new(s[0],b); ReleaseConfig.ensure_publishable!(v,"3")';
+  assert.equal(ruby(script, ['PENDING_DEVELOPER_RELEASE', '3']).status, 0);
+  for (const input of [['WAITING_FOR_REVIEW', '3'], ['READY_FOR_DISTRIBUTION', '3'], ['PENDING_DEVELOPER_RELEASE', '2']]) {
+    assert.notEqual(ruby(script, input).status, 0);
   }
 });

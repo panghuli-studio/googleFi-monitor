@@ -219,6 +219,8 @@ gh workflow run ios-release.yml --ref main \
 archive/signing, upload/processing, version preparation, review-detail sync,
 localized metadata sync and review submission. `automatic_release=true` asks
 Apple to publish after approval; the default is manual release after approval.
+For an approved version awaiting manual publication, use `stage=publish` with
+the exact version and approved build number; it refuses all other review states.
 For an already uploaded valid build, use `stage=appstore` with the same version,
 build and release notes; it skips rebuilding/uploading. Local equivalent:
 `bundle exec fastlane ios publish_all` or `ios publish_store` with the same env.

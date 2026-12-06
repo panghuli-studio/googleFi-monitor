@@ -8,7 +8,7 @@ on:
       stage:
         description: Release stage
         type: choice
-        options: [status, testflight, appstore, full]
+        options: [status, testflight, appstore, full, publish]
         default: status
       version:
         description: Three-part app version (required for writes)
@@ -127,6 +127,10 @@ jobs:
         env:
           ASC_REVIEW_DETAILS_JSON: ${{ secrets.ASC_REVIEW_DETAILS_JSON }}
         run: bundle exec fastlane ios publish_store
+      - name: Publish an approved exact version
+        if: inputs.stage == 'publish'
+        working-directory: mobile
+        run: bundle exec fastlane ios publish_approved
       - name: Save signed IPA
         if: (env.RELEASE_STAGE == 'testflight' || env.RELEASE_STAGE == 'full') && success()
         uses: actions/upload-artifact@v6

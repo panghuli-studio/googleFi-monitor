@@ -54,7 +54,7 @@ module ReleaseConfig
   end
 
   def self.ensure_new_version!(versions)
-    blocking = versions.find { |v| !%w[READY_FOR_DISTRIBUTION READY_FOR_SALE REMOVED_FROM_SALE DEVELOPER_REMOVED_FROM_SALE].include?(v.app_store_state) }
+    blocking = versions.find { |v| !%w[READY_FOR_DISTRIBUTION READY_FOR_SALE REPLACED_WITH_NEW_VERSION REMOVED_FROM_SALE DEVELOPER_REMOVED_FROM_SALE].include?(v.app_store_state) }
     raise ArgumentError, "Version #{blocking.version_string} is #{blocking.app_store_state}; refusing to create another version" if blocking
   end
 
@@ -66,6 +66,11 @@ module ReleaseConfig
 
   def self.ensure_release_notes!(env = ENV)
     raise ArgumentError, 'English and Simplified Chinese release notes are required' unless %w[IOS_NOTES_EN IOS_NOTES_ZH].all? { |key| !env[key].to_s.strip.empty? }
+  end
+
+  def self.ensure_publishable!(version, number)
+    raise ArgumentError, 'Only an approved version awaiting manual release can be published' unless version && version.app_store_state == 'PENDING_DEVELOPER_RELEASE'
+    raise ArgumentError, 'Approved version does not contain the requested build' unless version.build && version.build.version == number
   end
 
 end
