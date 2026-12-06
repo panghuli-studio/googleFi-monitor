@@ -90,6 +90,9 @@ async function capture(lang, L) {
   for (const [key, chatId, username] of [["me", "1001", "me_example"], ["lin", "1002", "lin_example"], ["mom", "1003", "mom_example"]]) {
     db.prepare("UPDATE contacts SET chat_id = ?, connected_at = 1, tg_id = ?, tg_source = 'verified' WHERE key = ?").run(chatId, username, key);
   }
+  for (const [key, wechat] of [["lin", "lin_example_wx"], ["mom", "mom_example_wx"]]) {
+    db.prepare("UPDATE contacts SET wechat = ? WHERE key = ?").run(wechat, key);
+  }
   db.prepare("UPDATE accounts SET name = ?, plan_gb = 25 WHERE id = ?").run(L.account, ACCOUNT);
   db.prepare("UPDATE accounts SET name = ?, plan_gb = 25 WHERE id = ?").run(L.secondAccount, SECOND_ACCOUNT);
   setSetting(db, "storage_state", JSON.stringify({ cookies: [], origins: [] }));
