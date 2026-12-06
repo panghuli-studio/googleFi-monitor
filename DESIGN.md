@@ -124,3 +124,5 @@ Design source: `docs/design/mockups/extension/hosted-contacts-events.html`.
 The prior view-only rule is superseded for these two pages, approved by the owner on 2026-12-02 when requesting implementation and deployment. Server deployment remains separately authorized.
 
 On 2026-12-03 the owner approved removing native stepper arrows from the shared allowance and monthly-fee editors. Use manual decimal text entry; arrow keys and the mouse wheel must not change the value. Existing validation and save/cancel behavior remain.
+
+On 2026-12-07 the owner specified that contact card links and assignment choices show only cards currently in use (`disconnected === false`), matching Overview. Historical records remain stored.

@@ -35,7 +35,7 @@ async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined>
 function cardRefs(state: AppState, contact: ContactView) {
   return contact.cardIds.flatMap((id) => {
     const card = state.cards.find((c) => c.id === id)
-    if (!card) return []
+    if (!card || card.disconnected) return []
     const account = state.accounts.find((a) => a.id === card.accountId)
     const accountIndex = account ? state.accounts.indexOf(account) : -1
     return [{ id, name: card.displayName, label: `${account ? accountName(state, account) : ""} · ${card.displayName}`, accountIndex, accountTitle: account ? accountName(state, account) : "" }]
@@ -180,7 +180,7 @@ function AddForm({ state, onClose, onSaved, readOnly }: { readOnly: boolean; sta
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
-  const dataCards = state.cards.filter((c) => c.role === "data_only")
+  const dataCards = state.cards.filter((c) => c.role === "data_only" && !c.disconnected)
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   const submit = async (e: React.FormEvent) => {

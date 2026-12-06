@@ -188,7 +188,7 @@ export function buildState(svc: ApiService) {
         telegramUsername: row?.tg_id && !/^\d+$/.test(row.tg_id) ? row.tg_id : null,
         telegramSource: row?.tg_id && !/^\d+$/.test(row.tg_id) ? (row.tg_source ?? "name") : null,
         isMain: cfg.adminContacts.includes(ct.key),
-        cardIds: cfg.cards.filter((card) => card.contact === ct.key).map((card) => card.id),
+        cardIds: cards.filter((card) => card.contact === ct.key && !card.disconnected).map((card) => card.id),
         invitePending: invite.pending,
         inviteExpiresAt: invite.expiresAt,
       };

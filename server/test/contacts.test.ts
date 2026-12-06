@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
+import { buildState } from "../src/api-core.ts";
+import { Service } from "../src/service.ts";
 import { test } from "node:test";
 import { handleMessage } from "../src/bot.ts";
 import { render, msg } from "../src/i18n.ts";
@@ -183,4 +186,19 @@ test("a contact with no known identity still binds whoever opens the link", () =
   const db = scannedDb();
   const key = createContact(db, "Unknown", ["data_02"]);
   assert.equal(redeemInvite(db, issueInvite(db, key, T).token, "42", T + 1, "anyone_here").ok, true);
+});
+
+test("contact card references exclude disconnected cards and restore reconnected cards", () => {
+  const db = configuredDb();
+  try {
+    db.prepare("UPDATE cards SET contact = 'c1', display_name = 'same-name' WHERE id IN ('data_a', 'data_b')").run();
+    db.prepare("UPDATE cards SET disconnected = 1 WHERE id = 'data_b'").run();
+    const svc = new Service({ db, dataDir: tmpdir() });
+    const state = buildState(svc);
+    assert.deepEqual(state.contacts.find((c) => c.key === "c1")!.cardIds, ["data_a"]);
+    assert.equal(state.cards.find((c) => c.id === "data_b")!.disconnected, true);
+    assert.equal(loadConfig(db).cards.find((c) => c.id === "data_b")!.contact, "c1");
+    db.prepare("UPDATE cards SET disconnected = 0 WHERE id = 'data_b'").run();
+    assert.deepEqual(buildState(svc).contacts.find((c) => c.key === "c1")!.cardIds.sort(), ["data_a", "data_b"]);
+  } finally { db.close(); }
 });

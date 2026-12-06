@@ -28,6 +28,9 @@ state.contacts = [
   contact("c3", "已验证", { connected: true, connectedAt: 1, telegramUsername: "verified_user", telegramSource: "verified" }),
   contact("c4", "无用户名"),
 ];
+const retiredCard = { ...dataCards[0], id: "retired-data", disconnected: true, status: "disconnected" };
+state.cards.push(retiredCard);
+state.contacts[0].cardIds.push(retiredCard.id);
 const requests = [];
 const app = new Hono();
 app.get("/api/state", (c) => c.json(state));
@@ -241,6 +244,12 @@ try {
   await rowOf("已接通卡名").getByRole("button", { name: "删除 已接通卡名", exact: true }).click();
   await rowOf("已接通卡名").waitFor({ state: "detached" });
   assert.deepEqual(requests.filter((r) => r.method === "DELETE").map((r) => r.path), ["/api/contacts/c2"]);
+
+  assert.equal(await rowOf("管理员").getByRole("button", { name: /^查看 / }).count(), 1, "same-name retired card is hidden");
+  await panel().getByRole("button", { name: "添加联系人", exact: true }).click();
+  assert.equal(await page.getByRole("dialog").getByRole("checkbox").count(), dataCards.length, "retired cards cannot be assigned");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
 
   // Assigned cards: no color dot with one account; color dots with two.
   const cardBtn = rowOf("管理员").getByRole("button", { name: /^查看 / });
