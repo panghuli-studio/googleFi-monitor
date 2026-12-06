@@ -13,6 +13,8 @@ const en: Messages = {
     test: "Test",
   },
   tips: {
+    open_telegram: { tip: "Open Telegram chat", desc: "Open the chat using the username link" },
+    copy_wechat: { tip: "Copy WeChat ID", desc: "Copy the ID to search in WeChat" },
     payment_paid: { tip: "Fee received", desc: "Next-cycle payment recorded manually; click to undo" },
     payment_unpaid: { tip: "Fee not received", desc: "Next-cycle payment not recorded; click to mark received" },
     hosted_data_source: { tip: "Server data: {{n}}", desc: "Contacts and alert history share the website's server records." },
@@ -633,6 +635,10 @@ const en: Messages = {
     empty: "Nothing unusual recorded",
   },
   contacts: {
+    openTelegram: "Chat with @{{name}} in Telegram",
+    copyWechat: "Copy WeChat ID {{id}}",
+    wechatCopied: "WeChat ID copied",
+    wechat: "WeChat",
     testQueued: "Test message queued",
     testSent: "Test message sent",
     name: "Name",

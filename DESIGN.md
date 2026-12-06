@@ -126,3 +126,7 @@ The prior view-only rule is superseded for these two pages, approved by the owne
 On 2026-12-03 the owner approved removing native stepper arrows from the shared allowance and monthly-fee editors. Use manual decimal text entry; arrow keys and the mouse wheel must not change the value. Existing validation and save/cancel behavior remain.
 
 On 2026-12-07 the owner specified that contact card links and assignment choices show only cards currently in use (`disconnected === false`), matching Overview. Historical records remain stored.
+
+On 2026-12-07 the owner requested an optional WeChat ID column after Telegram in Contacts. Add and edit use the existing Input fields. On narrow screens show the WeChat ID below Telegram to keep actions visible. Empty values display an em dash; WeChat is stored as contact information.
+
+The owner approved this design on 2026-12-07 and chose Telegram username links to open chats, and WeChat IDs to copy to the clipboard. Username clicks do not send bot test messages. Contacts without a bot binding retain a separate invitation action beside the username.

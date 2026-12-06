@@ -139,8 +139,9 @@ try {
   assert.equal(await mainRow.getByRole("button", { name: /^邀请 / }).count(), 0, "main SIM contact shows no invite");
   assert.equal(await panel.getByRole("columnheader", { name: "昵称", exact: true }).count(), 1);
   assert.equal(await panel.getByRole("columnheader", { name: "Telegram", exact: true }).count(), 1);
-  const connected = mainRow.getByRole("button", { name: /发测试消息给 管理员$/ });
+  const connected = mainRow.getByRole("link", { name: "在 Telegram 中与 @verified_owner 聊天", exact: true });
   await connected.waitFor();
+  assert.equal(await connected.getAttribute("href"), "https://t.me/verified_owner");
   const colors = await connected.evaluate((el) => {
     const probe = document.createElement("span");
     probe.style.color = "var(--ok)";
@@ -160,10 +161,10 @@ try {
       return reply;
     };
   });
+  await connected.evaluate((link) => link.addEventListener("click", (event) => event.preventDefault(), { once: true }));
   await connected.click();
-  await page.waitForFunction(() => globalThis.__testReplies.length > 0);
   const replies = await page.evaluate(() => Promise.all(globalThis.__testReplies));
-  assert.deepEqual(replies.map((r) => [r.path, r.method]), [["/api/telegram/test", "POST"]], "clicking a connected username sends a test message request");
+  assert.deepEqual(replies, [], "clicking a connected username sends no bot test request");
   const cardsBefore = await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
   await mainRow.getByRole("cell").first().dblclick();
   const edit = page.getByRole("dialog");

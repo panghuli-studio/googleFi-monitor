@@ -51,3 +51,7 @@ Real screen readers, real Safari/iOS, physical touch and the actual Chrome toolb
 | New server and refresh icons | Keyboard users need the same explanations as hover users | Reuse the shared tooltip system; measured missing-tooltip count is zero | Verified |
 
 Contact card links and card assignment choices include only cards that are not disconnected, matching Overview. Keep historical card records for past usage and payments.
+
+Contacts include an optional WeChat ID after Telegram. Add/edit accepts up to 100 characters, trims surrounding whitespace, and supports clearing the value. The desktop table has a separate column; narrow screens place the ID below Telegram. Hosted writes and reads use the same field.
+
+Approved on 2026-12-07. Telegram usernames open `https://t.me/<username>`; browser/OS settings control handing off to the installed app. Clicking a WeChat ID copies it with success feedback. No messages are sent by these clicks.

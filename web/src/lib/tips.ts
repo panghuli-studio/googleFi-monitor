@@ -26,6 +26,8 @@ export const FAQ_ENTRIES = [
 export type FaqId = (typeof FAQ_ENTRIES)[number]["id"]
 
 export const TIP_ITEMS = {
+  open_telegram: { icon: "external" },
+  copy_wechat: { icon: "copy" },
   payment_paid: { icon: "check", faq: "payment" },
   payment_unpaid: { icon: "clipboard", faq: "payment" },
   hosted_data_source: { icon: "server" },

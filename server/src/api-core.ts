@@ -178,11 +178,12 @@ export function buildState(svc: ApiService) {
     timeoutMinutes: cfg.timeoutMinutes,
     adminContacts: cfg.adminContacts,
     contacts: cfg.contacts.map((ct) => {
-      const row = db.prepare("SELECT connected_at, tg_id, tg_source FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null; tg_id: string | null; tg_source: HostedContact["telegramSource"] } | undefined;
+      const row = db.prepare("SELECT connected_at, tg_id, tg_source, wechat FROM contacts WHERE key = ?").get(ct.key) as { connected_at: number | null; tg_id: string | null; tg_source: HostedContact["telegramSource"]; wechat: string | null } | undefined;
       const invite = svc.telegram?.inviteStatus(ct.key) ?? inviteStatus(db, ct.key, t);
       return {
         key: ct.key,
         name: ct.name,
+        wechat: row?.wechat ?? null,
         connected: Boolean(ct.chatId),
         connectedAt: row?.connected_at ?? null,
         telegramUsername: row?.tg_id && !/^\d+$/.test(row.tg_id) ? row.tg_id : null,
@@ -479,9 +480,9 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     }),
   );
   app.post("/api/contacts", async (c) => {
-    const b = await body<{ name: string; cardIds: string[] }>(c);
+    const b = await body<{ name: string; cardIds: string[]; wechat?: unknown }>(c);
     return contactRoute(c, () => {
-      const key = createContact(db, String(b.name ?? ""), b.cardIds ?? []);
+      const key = createContact(db, String(b.name ?? ""), b.cardIds ?? [], b.wechat);
       // A contact is useful without notifications; the invite link needs a bot and can be requested later.
       const hasBot = svc.telegram ? svc.telegram.state().configured : Boolean(getSetting(db, "telegram_bot_username"));
       if (!hasBot) return { contactKey: key, link: null };
@@ -489,10 +490,10 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
     });
   });
   app.put("/api/contacts/:key", async (c) => {
-    const b = await body<{ name: string; cardIds?: string[]; telegramUsername?: unknown }>(c);
+    const b = await body<{ name: string; cardIds?: string[]; telegramUsername?: unknown; wechat?: unknown }>(c);
     return contactRoute(c, () => {
       if (b.telegramUsername !== undefined && typeof b.telegramUsername !== "string") throw new ContactError(telegramUsernameHint(db));
-      updateContact(db, c.req.param("key"), String(b.name ?? ""), b.cardIds, b.telegramUsername);
+      updateContact(db, c.req.param("key"), String(b.name ?? ""), b.cardIds, b.telegramUsername, b.wechat);
     });
   });
   app.delete("/api/contacts/:key", (c) => contactRoute(c, () => deleteContact(db, c.req.param("key"))));

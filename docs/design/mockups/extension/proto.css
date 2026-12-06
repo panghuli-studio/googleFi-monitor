@@ -677,3 +677,6 @@ button.pickrow:focus-visible { outline: 2px solid var(--brand-text); outline-off
 .pickrow.on { color: var(--ok); background: var(--ok-bg); border-color: transparent; }
 .pickrow[aria-pressed="true"] { color: var(--warn); background: var(--warn-bg); border-color: transparent; }
 form:focus { outline: none; }
+
+.contact-wechat-mobile { display: none; }
+@media (max-width: 767px) { .contact-wechat-mobile { display: block; margin-top: var(--s1); font-size: var(--fs-sm); overflow-wrap: anywhere; } }

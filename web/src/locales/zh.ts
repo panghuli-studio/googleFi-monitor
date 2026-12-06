@@ -13,6 +13,8 @@ const zh = {
     test: "测试环境",
   },
   tips: {
+    open_telegram: { tip: "打开 Telegram 聊天", desc: "通过用户名链接打开聊天" },
+    copy_wechat: { tip: "复制微信号", desc: "复制后在微信中搜索联系人" },
     payment_paid: { tip: "已到账", desc: "下个账期的月费已手动记账，点击可撤销" },
     payment_unpaid: { tip: "未到账", desc: "下个账期的月费尚未记账，点击标记到账" },
     hosted_data_source: { tip: "服务器数据：{{n}}", desc: "联系人和提醒记录与网页版共用服务器数据。" },
@@ -633,6 +635,10 @@ const zh = {
     empty: "没有异常记录",
   },
   contacts: {
+    openTelegram: "在 Telegram 中与 @{{name}} 聊天",
+    copyWechat: "复制微信号 {{id}}",
+    wechatCopied: "微信号已复制",
+    wechat: "微信",
     testQueued: "测试消息已提交发送",
     testSent: "测试消息已发送",
     name: "昵称",

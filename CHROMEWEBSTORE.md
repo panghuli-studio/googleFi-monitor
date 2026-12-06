@@ -203,3 +203,7 @@ The existing local database also stores monthly USD fees and cycle-scoped manual
 ## Pending active contact cards update
 
 Contact card links and assignment choices exclude disconnected cards, matching Overview. Historical card records remain stored. This change adds no permissions; the permission justifications above still apply. This update has not been submitted to the store.
+
+## Pending contact WeChat update
+
+Contacts can store an optional WeChat ID, shown next to Telegram and editable in contact forms. It is stored locally or on the paired server with other contact details. This does not connect to WeChat or add permissions; the existing permission justifications remain valid. This update has not been submitted to the store.

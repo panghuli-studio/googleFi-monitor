@@ -1,5 +1,9 @@
 // All Chinese UI copy lives here. Names and numbers in the sample data are made up.
 window.I = {
+  "contacts.openChat": "打开 Telegram 聊天",
+  "contacts.copyWechat": "复制微信号",
+  "contacts.wechatCopied": "微信号已复制",
+  "contacts.wechat": "微信",
   "pricing.contact.linked": "已关联：{name}，点击更换联系人",
   "pricing.contact.candidate": "已识别：{name}，点击关联联系人",
   "pricing.contact.unset": "未关联，点击选择联系人",

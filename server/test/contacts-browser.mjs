@@ -1,4 +1,4 @@
-/* global console, document, getComputedStyle, innerWidth, structuredClone */
+/* global console, document, getComputedStyle, innerWidth, structuredClone, window, navigator */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -40,6 +40,7 @@ app.put("/api/contacts/:key", async (c) => {
   const ct = state.contacts.find((x) => x.key === c.req.param("key"));
   if (body.telegramUsername === "taken_name") return c.json({ error: "该用户名已属于另一个联系人" }, 400);
   ct.name = body.name;
+  if (body.wechat !== undefined) ct.wechat = body.wechat || null;
   if (body.telegramUsername !== undefined) {
     ct.telegramUsername = body.telegramUsername || null;
     ct.telegramSource = body.telegramUsername ? "manual" : null;
@@ -102,7 +103,7 @@ try {
   await openContacts();
   assert.equal(await panel().getByRole("heading").count(), 0, "no duplicate contacts heading inside the card");
   const header = await page.getByRole("columnheader").allTextContents();
-  assert.equal(header.join(""), "昵称Telegram", "only the nickname and Telegram headers have text");
+  assert.equal(header.join(""), "昵称Telegram微信", "nickname, Telegram and WeChat headers have text");
   await page.getByRole("columnheader", { name: "负责的卡" }).waitFor();
   assert.equal(await page.getByRole("columnheader", { name: "操作" }).locator("svg.lucide-wrench").count(), 1, "actions column header is a wrench");
 
@@ -118,12 +119,12 @@ try {
   await geometry("1280 + and actions column");
 
   const colors = { ok: await cssColor("var(--ok)"), fg: await cssColor("var(--foreground)") };
-  const sendBtn = (name) => rowOf(name).getByRole("button", { name: /发测试消息给/ });
-  assert.equal(await colorOf(sendBtn("已验证")), colors.ok, "connected and verified is green");
-  assert.equal(await colorOf(sendBtn("管理员")), colors.ok);
-  assert.notEqual(await colorOf(sendBtn("已接通卡名")), colors.ok, "username from the card name is not green");
-  assert.equal(await colorOf(rowOf("手填联系人").getByRole("button", { name: /邀请 手填联系人$/ })), colors.fg, "manually entered username uses the normal text color");
-  assert.equal(await colorOf(sendBtn("无用户名")).catch(() => colors.ok), colors.ok);
+  const chatLink = (name) => rowOf(name).getByRole("link", { name: /在 Telegram 中与/ });
+  assert.equal(await colorOf(chatLink("已验证")), colors.ok, "connected and verified is green");
+  assert.equal(await colorOf(chatLink("管理员")), colors.ok);
+  assert.notEqual(await colorOf(chatLink("已接通卡名")), colors.ok, "username from the card name is not green");
+  assert.equal(await colorOf(chatLink("手填联系人")), colors.fg, "manually entered username uses the normal text color");
+  assert.equal(await chatLink("无用户名").count(), 0, "no chat target without a username");
 
   // Clicking the nickname cell does nothing.
   const before = requests.length;
@@ -172,7 +173,7 @@ try {
   await rowOf("手填联系人").getByRole("cell").first().dblclick();
   let dialog = page.getByRole("dialog");
   await dialog.getByRole("heading", { name: "编辑 手填联系人" }).waitFor();
-  assert.equal(await dialog.getByRole("textbox").count(), 2, "dialog has two inputs: nickname and Telegram");
+  assert.equal(await dialog.getByRole("textbox").count(), 3, "dialog has nickname, Telegram and WeChat inputs");
   const tg = dialog.getByRole("textbox", { name: "Telegram", exact: true });
   assert.equal(await tg.inputValue(), "manual_user");
   assert.equal(await tg.getAttribute("readonly"), null);
@@ -200,7 +201,7 @@ try {
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.deepEqual(requests.filter((r) => r.method === "PUT").at(-1).body, { name: "新昵称", telegramUsername: "new_name1", baseVersion: state.configVersion });
-  await rowOf("新昵称").getByRole("button", { name: /邀请 新昵称$/ }).getByText("@new_name1", { exact: true }).waitFor();
+  await rowOf("新昵称").getByRole("link").getByText("@new_name1", { exact: true }).waitFor();
   await rowOf("新昵称").getByRole("button", { name: /邀请 新昵称$/ }).hover();
   // Icon tips come from one dictionary entry per state (since the unified tooltips), so an unconnected contact's
   // invite tip no longer appends the username source; the source shows once they are connected (tg_manual).
@@ -250,6 +251,20 @@ try {
   assert.equal(await page.getByRole("dialog").getByRole("checkbox").count(), dataCards.length, "retired cards cannot be assigned");
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
+
+  await rowOf("管理员").getByRole("cell").first().dblclick();
+  dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "微信", exact: true }).fill(" fixture_wx ");
+  await dialog.getByRole("button", { name: "保存", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(requests.filter((r) => r.method === "PUT").at(-1).body.wechat, "fixture_wx");
+  await rowOf("管理员").getByRole("button", { name: "复制微信号 fixture_wx", exact: true }).first().waitFor();
+  await page.evaluate(() => { window.copiedWechat = null; Object.defineProperty(navigator.clipboard, "writeText", { configurable: true, value: async (value) => { window.copiedWechat = value; } }); });
+  await rowOf("管理员").getByRole("button", { name: "复制微信号 fixture_wx", exact: true }).first().click();
+  assert.equal(await page.evaluate(() => window.copiedWechat), "fixture_wx");
+  await page.getByText("微信号已复制", { exact: true }).waitFor();
+  assert.equal(await chatLink("管理员").getAttribute("href"), "https://t.me/owner_main");
+  assert.equal(requests.filter((r) => r.path === "/api/telegram/test").length, 0, "contact actions do not send bot tests");
 
   // Assigned cards: no color dot with one account; color dots with two.
   const cardBtn = rowOf("管理员").getByRole("button", { name: /^查看 / });
@@ -324,9 +339,10 @@ try {
   await panel().getByRole("button", { name: "添加联系人", exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "昵称", exact: true }).fill("小明");
+  await dialog.getByRole("textbox", { name: "微信", exact: true }).fill("new_wx");
   await dialog.getByRole("button", { name: "添加并生成邀请链接" }).click();
   await page.getByRole("dialog").getByRole("heading", { name: "邀请 小明" }).waitFor();
-  assert.deepEqual(requests.filter((r) => r.method === "POST").at(-1).body, { name: "小明", cardIds: [], baseVersion: state.configVersion });
+  assert.deepEqual(requests.filter((r) => r.method === "POST").at(-1).body, { name: "小明", cardIds: [], baseVersion: state.configVersion, wechat: "new_wx" });
   await axe("invite dialog");
   console.log("Contacts page passed: no duplicate heading, + at the table end aligned with the actions column, one edit entry per row, edit dialog and validation, verified read-only, main SIM delete dimmed, card color dots, 375px and accessibility.");
 } finally {

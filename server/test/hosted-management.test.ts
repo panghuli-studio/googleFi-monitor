@@ -151,3 +151,18 @@ test("hosted card settings and accounting write the server database without over
   s.server.prepare("UPDATE relay_clients SET hosting = 0 WHERE id = ?").run(s.client.clientId);
   assert.equal((await s.relay(path, "PUT", { baseVersion: currentVersion(s.server), settings: { monthlyFeeCents: 0 } })).status, 409);
 });
+
+test("hosted WeChat contact writes persist on the server and are returned to the extension", async (t) => {
+  const s = await setup(t);
+  const created = await s.request<{ contactKey: string }>("/api/contacts", "POST", { name: "WeChat contact", cardIds: [], wechat: " sample_wx ", baseVersion: currentVersion(s.server) });
+  assert.equal(created.status, 200);
+  const key = created.body.contactKey;
+  const read = async () => (await s.request<HostedCache<HostedContactsData>>("/api/browser/hosting/contacts")).body.data!.contacts.find((c) => c.key === key)!.wechat;
+  assert.equal(await read(), "sample_wx");
+  assert.equal((await s.request(`/api/contacts/${key}`, "PUT", { name: "WeChat contact", wechat: "edited_wx", baseVersion: currentVersion(s.server) })).status, 200);
+  assert.equal(await read(), "edited_wx");
+  assert.equal((await s.request(`/api/contacts/${key}`, "PUT", { name: "WeChat contact", wechat: 42, baseVersion: currentVersion(s.server) })).status, 400);
+  assert.equal(await read(), "edited_wx");
+  assert.equal((await s.request(`/api/contacts/${key}`, "PUT", { name: "WeChat contact", wechat: "", baseVersion: currentVersion(s.server) })).status, 200);
+  assert.equal(await read(), null);
+});

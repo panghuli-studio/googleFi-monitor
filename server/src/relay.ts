@@ -128,8 +128,8 @@ export function createRelayApi(db: DB, { onClientRevoked, onTelegramAdopted, hos
     const input = events ? undefined : await c.req.json().catch(() => null) as Record<string, unknown> | null;
     if (create || update) {
       if (!input || !Number.isSafeInteger(input.baseVersion) || Number(input.baseVersion) < 0) return c.json({ error: tr(db, "contacts.badVersion") }, 400);
-      const keys = method === "DELETE" ? ["baseVersion"] : ["baseVersion", "name", "cardIds", "telegramUsername"];
-      if (Object.keys(input).some((key) => !keys.includes(key)) || (method !== "DELETE" && (typeof input.name !== "string" || input.name.length > 100)) || (input.cardIds !== undefined && (!Array.isArray(input.cardIds) || input.cardIds.length > 1000 || input.cardIds.some((id) => typeof id !== "string" || id.length > 100))) || (input.telegramUsername !== undefined && typeof input.telegramUsername !== "string")) return c.json({ error: tr(db, "relay.badContact") }, 400);
+      const keys = method === "DELETE" ? ["baseVersion"] : ["baseVersion", "name", "cardIds", "telegramUsername", "wechat"];
+      if (Object.keys(input).some((key) => !keys.includes(key)) || (method !== "DELETE" && (typeof input.name !== "string" || input.name.length > 100)) || (input.cardIds !== undefined && (!Array.isArray(input.cardIds) || input.cardIds.length > 1000 || input.cardIds.some((id) => typeof id !== "string" || id.length > 100))) || (input.telegramUsername !== undefined && typeof input.telegramUsername !== "string") || (input.wechat !== undefined && (typeof input.wechat !== "string" || input.wechat.length > 100))) return c.json({ error: tr(db, "relay.badContact") }, 400);
     }
     const target = path.replace("/hosting/", "/api/");
     return hostingHandler(events ? `${target}?limit=200` : target, {
