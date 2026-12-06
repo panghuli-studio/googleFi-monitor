@@ -5,3 +5,5 @@ View usage across multiple Fi accounts, set each SIM's data limit, link contacts
 Requires an existing HTTPS Usage Monitor server. Enter your server address and sign in with its administrator password. Collection and Google sign-in remain on your server. Telegram alerts require a bot configured on that server.
 
 No advertising or analytics. Data stays on the server you choose. This independent app is not affiliated with Google. Google Fi is a trademark of Google LLC.
+
+One-time purchase for the client, with no app subscription. Google Fi service and server hosting are not included.

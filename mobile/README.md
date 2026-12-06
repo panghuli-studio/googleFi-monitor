@@ -198,3 +198,27 @@ privacy disclosure, availability, review contact, and an isolated review server.
 Never supply a personal production server or real Fi contacts as review data.
 
 The store package has not been uploaded or submitted merely by running an archive.
+
+
+### Isolated App Review demo
+
+The same fictional-data demo can run behind an HTTPS reverse proxy. It never starts
+real Google collection or Telegram polling, and provider login, configuration,
+invitations, broadcasts and SIM disconnection remain blocked. The production
+image includes only the redacted helper/fixture and demo entry point needed for it.
+Run the demo in a separate container with its own empty data volume, never with a
+production data directory:
+
+```sh
+DEMO_LISTEN_ADDR=0.0.0.0 DEMO_PUBLIC_URL=https://demo.example.com DEMO_DATA_DIR=/data node mobile/demo-server.mjs
+```
+
+The demo listens on port 8877. The public sample password is `fi-monitor-demo`;
+it protects no real account. Without these overrides, the local preview still
+listens only on loopback. Reverse-proxy authentication uses the configured public
+HTTPS origin and secure cookies. The demo's edits are sample data only and can
+be reset by replacing its disposable volume.
+
+The approved first release is a US$5.99 one-time paid download. There is no app
+subscription or in-app purchase. Free copies use Apple's App promotional codes,
+not a separate server whitelist or a custom payment-unlock mechanism.

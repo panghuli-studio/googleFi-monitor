@@ -1,10 +1,10 @@
 # Usage Monitor for Google Fi™ Privacy Policy
 
-Last updated: 2026-12-03
+Last updated: 2026-12-06
 
-Usage Monitor for Google Fi™ is a Chrome extension that monitors data usage for each SIM on your Google Fi account. It works on its own or connected to a server you deploy yourself.
+Usage Monitor for Google Fi™ includes a Chrome extension and the Fi Usage Monitor iOS client. They monitor data usage for SIMs on your Google Fi accounts. The extension works locally or with a server you deploy; the iOS client requires your HTTPS server.
 
-**The developer runs no servers and does not receive, store, or view any of your data.**
+**The developer does not operate a central collection service for your real Google Fi data or receive that data from the app.** The separate review demo contains fictional accounts only and never signs in to Google or sends Telegram messages.
 
 ## What data the extension handles
 
@@ -19,6 +19,14 @@ The extension reads the account page using the Google sign-in you already have i
 
 - The extension's data is stored in your browser's local database (IndexedDB).
 - If you deploy a server, its data is stored on your own machine, including the Google session obtained when you sign in through the server's browser. That session can access your entire Google account, so protect your server and its backups.
+
+## iOS client
+
+The iOS client stores the HTTPS server address you enter and that server's session cookies in the app's WebView storage. Your administrator password is sent only to the server you choose over HTTPS. The client displays the accounts, SIM usage, contacts, monthly fees and payment records returned by that server; edits are saved back to the same server. Google sessions and bot operations remain on your server.
+
+The iOS client has no advertising, analytics or tracking SDK. The developer does not receive your server password, contacts, usage or billing records. App Store purchases and promotional-code redemption are handled by Apple; the app does not collect payment-card or bank details. The app's purchase price is separate from the manual SIM monthly-fee records.
+
+Deleting the app removes its local storage but does not delete records on your server. Delete server records through its management interface or remove its data directory. Only connect the app to servers you trust.
 
 ## Who data is sent to
 

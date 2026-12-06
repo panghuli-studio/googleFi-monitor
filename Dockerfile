@@ -30,6 +30,9 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 RUN npx playwright install --with-deps firefox && rm -rf /var/lib/apt/lists/* /root/.npm
 COPY server/src ./server/src
+COPY mobile/demo-server.mjs ./mobile/demo-server.mjs
+COPY server/test/helpers.ts ./server/test/helpers.ts
+COPY server/test/fixtures/account-2026-11.html ./server/test/fixtures/account-2026-11.html
 COPY --from=web /app/web/out ./web/out
 RUN mkdir -p /data && chown node:node /data
 USER 1000:1000
