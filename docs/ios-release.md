@@ -1,6 +1,11 @@
 # iOS release automation
 
-## Selected approach
+## Current implementation
+
+This is a verified extension of the project's existing Fastlane tooling, not a
+completed comparative selection. ASC CLI and Expo's native-app EAS workflow are
+also credible candidates. See [release-tool comparison](ios-release-tool-comparison.md)
+for their capabilities and the remaining project-level verification.
 
 Use Fastlane 2.242.0 (MIT), the existing Xcode archive, and the official App Store
 Connect API. It is a build-time dependency; Capacitor and the shared web UI do not
