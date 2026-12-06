@@ -1,4 +1,10 @@
 require_relative 'release_config'
+require 'shellwords'
+require 'base64'
+require 'digest'
+require 'fileutils'
+require 'open3'
+require 'securerandom'
 
 default_platform(:ios)
 
@@ -19,15 +25,73 @@ platform :ios do
     version
   end
 
+  desc 'Provision encrypted GitHub release secrets from this Mac signing identity'
+  lane :configure_ci do
+    UI.user_error!('Run credential provisioning on the signing Mac, not CI') if ENV['CI'] == 'true'
+    api_key = authenticate
+    certificate = Spaceship::ConnectAPI::Certificate.all.find { |c| c.id == ENV.fetch('IOS_CERTIFICATE_ID') }
+    UI.user_error!('Choose an existing iOS distribution certificate') unless certificate && %w[IOS_DISTRIBUTION DISTRIBUTION].include?(certificate.certificate_type)
+    directory = File.expand_path('../../.scratch/ios-ci-secrets', __dir__)
+    FileUtils.mkdir_p(directory, mode: 0o700)
+    File.chmod(0o700, directory)
+    reuse = ENV['IOS_CI_REUSE_EXPORT'] == '1'
+    password = reuse ? File.read(File.join(directory, 'p12-password')) : SecureRandom.urlsafe_base64(32)
+    password_path = File.join(directory, 'p12-password.next')
+    fingerprint = Digest::SHA1.hexdigest(Base64.decode64(certificate.certificate_content)).upcase
+    unless reuse
+      File.write(password_path, password, mode: 'w', perm: 0o600)
+      sh('swift', File.expand_path('../scripts/export-signing.swift', __dir__), fingerprint,
+       password_path, File.join(directory, 'distribution.next.p12'))
+      File.rename(File.join(directory, 'distribution.next.p12'), File.join(directory, 'distribution.p12'))
+      File.rename(password_path, File.join(directory, 'p12-password'))
+    end
+    certificate_data, _error, certificate_status = Open3.capture3('openssl', 'pkcs12', '-legacy', '-in', File.join(directory, 'distribution.p12'), '-passin', "file:#{File.join(directory, 'p12-password')}", '-clcerts', '-nokeys')
+    UI.user_error!('Exported signing certificate does not match the selected certificate') unless certificate_status.success? && Digest::SHA1.hexdigest(OpenSSL::X509::Certificate.new(certificate_data).to_der).upcase == fingerprint
+    # The selected exported identity is verified above; sigh need not enumerate unrelated signing identities.
+    get_provisioning_profile(api_key: api_key,
+      app_identifier: ReleaseConfig::APP_IDENTIFIER, cert_id: certificate.id,
+      provisioning_name: 'Fi Usage Monitor CI App Store', skip_install: true,
+      skip_certificate_verification: true,
+      output_path: directory, filename: 'store.mobileprovision')
+    profile = lane_context[SharedValues::SIGH_PROFILE_PATH]
+    File.chmod(0o600, profile)
+    ReleaseConfig.ensure_profile!(FastlaneCore::ProvisioningProfile.parse(profile), ENV.fetch('DEVELOPMENT_TEAM'))
+    secrets = {
+      'ASC_API_KEY_ID' => ENV.fetch('ASC_API_KEY_ID'),
+      'ASC_API_ISSUER_ID' => ENV.fetch('ASC_API_ISSUER_ID'),
+      'ASC_API_KEY_BASE64' => Base64.strict_encode64(File.binread(ENV.fetch('ASC_API_KEY_PATH'))),
+      'IOS_DEVELOPMENT_TEAM' => ENV.fetch('DEVELOPMENT_TEAM'),
+      'IOS_CERTIFICATE_BASE64' => Base64.strict_encode64(File.binread(File.join(directory, 'distribution.p12'))),
+      'IOS_CERTIFICATE_PASSWORD' => password,
+      'IOS_PROFILE_BASE64' => Base64.strict_encode64(File.binread(profile))
+    }
+    review = store_app.get_app_store_versions(filter: { platform: 'IOS' }).first.fetch_app_store_review_detail
+    review_keys = %w[contact_first_name contact_last_name contact_phone contact_email demo_account_required demo_account_name demo_account_password notes]
+    details = review_keys.to_h { |key| [key, review.public_send(key)] }
+    ReleaseConfig.ensure_review_details!(details)
+    secrets['ASC_REVIEW_DETAILS_JSON'] = JSON.generate(details)
+    secrets.each do |name, value|
+      _out, _err, result = Open3.capture3('gh', 'secret', 'set', name,
+        '--repo', 'panghuli-studio/googleFi-monitor', stdin_data: value)
+      UI.user_error!("Failed to save GitHub secret #{name}") unless result.success?
+      UI.message("Saved encrypted GitHub secret #{name}")
+    end
+  end
+
   desc 'Read App Store and build status without changing anything'
   lane :status do
     authenticate
     app = store_app
-    UI.message(JSON.pretty_generate({
+    receipt = {
       app: ReleaseConfig::APP_IDENTIFIER,
-      versions: app.get_app_store_versions(filter: { platform: 'IOS' }).map { |v| { version: v.version_string, state: v.app_store_state } },
-      builds: app.get_builds(limit: 10).map { |b| { number: b.version, processing: b.processing_state } }
-    }))
+      versions: app.get_app_store_versions(filter: { platform: 'IOS' }).map { |v| { id: v.id, version: v.version_string, state: v.app_store_state, release_type: v.release_type } },
+      builds: app.get_builds(limit: 10, includes: 'preReleaseVersion').map { |b| { id: b.id, version: b.pre_release_version&.version, number: b.version, processing: b.processing_state } },
+      commit: ENV['GITHUB_SHA']
+    }
+    UI.message(JSON.pretty_generate(receipt))
+    if ENV['GITHUB_STEP_SUMMARY']
+      File.open(ENV.fetch('GITHUB_STEP_SUMMARY'), 'a') { |file| file.puts("### Apple release state\n```json\n#{JSON.pretty_generate(receipt)}\n```") }
+    end
   end
 
   lane :archive do
@@ -38,6 +102,25 @@ platform :ios do
     UI.user_error!('Invalid version') unless version.match?(/\A\d+\.\d+\.\d+\z/) && number.match?(/\A\d+\z/)
     sh('node', File.expand_path('../scripts/prepare-ios-store.mjs', __dir__))
     unsigned = ENV['IOS_STORE_UNSIGNED'] == '1'
+    signing = {}
+    if ENV['CI'] == 'true'
+      UI.user_error!('Unsigned store archives are not allowed on CI') if unsigned
+      profile = FastlaneCore::ProvisioningProfile.parse(ENV.fetch('IOS_PROFILE_PATH'))
+      ReleaseConfig.ensure_profile!(profile, team)
+      setup_ci(timeout: 3600)
+      import_certificate(certificate_path: ENV.fetch('IOS_CERTIFICATE_PATH'),
+                         certificate_password: ENV.fetch('IOS_CERTIFICATE_PASSWORD'),
+                         keychain_name: ENV.fetch('MATCH_KEYCHAIN_NAME'),
+                         keychain_password: ENV.fetch('MATCH_KEYCHAIN_PASSWORD'), log_output: false)
+      install_provisioning_profile(path: ENV.fetch('IOS_PROFILE_PATH'))
+      update_code_signing_settings(path: File.expand_path('../ios/App/App.xcodeproj', __dir__),
+        use_automatic_signing: false, targets: ['App'], build_configurations: ['Release'],
+        team_id: team, code_sign_identity: 'iPhone Distribution', profile_name: profile.fetch('Name'))
+      signing = {
+        xcargs: [],
+        export_options: { signingStyle: 'manual', provisioningProfiles: { ReleaseConfig::APP_IDENTIFIER => profile.fetch('UUID') } }
+      }
+    end
     build_app(
       project: File.expand_path('../ios/App/App.xcodeproj', __dir__),
       scheme: 'App',
@@ -50,7 +133,8 @@ platform :ios do
       skip_package_ipa: unsigned,
       export_method: 'app-store',
       export_team_id: team,
-      xcargs: "DEVELOPMENT_TEAM=#{team} MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{number} CODE_SIGN_STYLE=Automatic #{unsigned ? '' : '-allowProvisioningUpdates'}"
+      export_options: signing[:export_options],
+      xcargs: (["DEVELOPMENT_TEAM=#{team}", "MARKETING_VERSION=#{version}", "CURRENT_PROJECT_VERSION=#{number}"] + signing.fetch(:xcargs, ['CODE_SIGN_STYLE=Automatic', *(unsigned ? [] : ['-allowProvisioningUpdates'])])).shelljoin
     )
   end
 
@@ -63,18 +147,23 @@ platform :ios do
       actual = get_ipa_info_plist_value(ipa: ipa, key: key)
       UI.user_error!("IPA #{key} does not match the requested release") unless actual.to_s == expected
     end
+    ReleaseConfig.ensure_sdk!(get_ipa_info_plist_value(ipa: ipa, key: 'DTSDKName'))
+    ReleaseConfig.ensure_new_build!(store_app.get_builds(limit: 200), ReleaseConfig.build_number)
     upload_to_testflight(
       api_key: api_key,
       app_identifier: ReleaseConfig::APP_IDENTIFIER,
       ipa: ipa,
       skip_submission: true,
       distribute_external: false,
-      skip_waiting_for_build_processing: false
+      skip_waiting_for_build_processing: false,
+      wait_processing_timeout_duration: 1800
     )
   end
 
   desc 'Build and upload to TestFlight without submitting for App Review'
   lane :release do
+    authenticate
+    ReleaseConfig.ensure_new_build!(store_app.get_builds(limit: 200), ReleaseConfig.build_number)
     archive
     upload
     status
@@ -84,12 +173,23 @@ platform :ios do
   lane :metadata do
     api_key = authenticate
     editable_version
+    metadata_directory = File.expand_path('metadata', __dir__)
+    if ENV['IOS_NOTES_EN'] || ENV['IOS_NOTES_ZH']
+      ReleaseConfig.ensure_release_notes!
+      metadata_directory = File.expand_path('../../.scratch/ios-metadata', __dir__)
+      FileUtils.mkdir_p(metadata_directory)
+      FileUtils.cp_r(File.expand_path('metadata/.', __dir__), metadata_directory)
+      { 'en-US' => 'IOS_NOTES_EN', 'zh-Hans' => 'IOS_NOTES_ZH' }.each do |locale, key|
+        File.write(File.join(metadata_directory, locale, 'release_notes.txt'), ENV.fetch(key))
+      end
+    end
     upload_to_app_store(
       api_key: api_key,
       app_identifier: ReleaseConfig::APP_IDENTIFIER,
       app_version: ReleaseConfig.version,
-      metadata_path: File.expand_path('metadata', __dir__),
-      screenshots_path: ENV.fetch('ASC_SCREENSHOTS_PATH'),
+      metadata_path: metadata_directory,
+      screenshots_path: ENV['ASC_SCREENSHOTS_PATH'],
+      skip_screenshots: ENV['ASC_SCREENSHOTS_PATH'].to_s.empty?,
       skip_binary_upload: true,
       skip_app_version_update: true,
       overwrite_screenshots: false,
@@ -125,6 +225,69 @@ platform :ios do
     )
     status
   end
+
+  desc 'Refuse a store release that would replace another draft or active review'
+  lane :check_store_target do
+    authenticate
+    versions = store_app.get_app_store_versions(filter: { platform: 'IOS' })
+    target = versions.find { |v| v.version_string == ReleaseConfig.version }
+    target ? ReleaseConfig.ensure_editable!(target) : ReleaseConfig.ensure_new_version!(versions)
+  end
+
+  desc 'Prepare a new editable version without renaming or withdrawing another version'
+  lane :prepare_version do
+    authenticate
+    app = store_app
+    build = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: ReleaseConfig.version,
+      build_number: ReleaseConfig.build_number, platform: 'IOS').first
+    ReleaseConfig.ensure_valid_build!(build)
+    versions = app.get_app_store_versions(filter: { platform: 'IOS' })
+    target = versions.find { |v| v.version_string == ReleaseConfig.version }
+    if target
+      ReleaseConfig.ensure_editable!(target)
+    else
+      ReleaseConfig.ensure_new_version!(versions)
+      Spaceship::ConnectAPI.post_app_store_version(app_id: app.id,
+        attributes: { versionString: ReleaseConfig.version, platform: 'IOS' })
+    end
+  end
+
+  desc 'Sync tracked copy and submit an exact build; retain existing store screenshots'
+  lane :publish_store do
+    ReleaseConfig.ensure_release_notes!
+    ReleaseConfig.ensure_review_details!(JSON.parse(ENV.fetch('ASC_REVIEW_DETAILS_JSON')))
+    prepare_version
+    sync_review
+    metadata
+    submit
+  end
+
+  private_lane :sync_review do
+    details = JSON.parse(ENV.fetch('ASC_REVIEW_DETAILS_JSON'))
+    ReleaseConfig.ensure_review_details!(details)
+    version = editable_version
+    current = version.fetch_app_store_review_detail
+    current ? current.update(attributes: details) : version.create_app_store_review_detail(attributes: details)
+  end
+
+  desc 'Build, upload, sync store details and submit a new release'
+  lane :publish_all do
+    check_store_target
+    ReleaseConfig.ensure_release_notes!
+    ReleaseConfig.ensure_review_details!(JSON.parse(ENV.fetch('ASC_REVIEW_DETAILS_JSON')))
+    release
+    publish_store
+  end
+
+  desc 'Release an approved version that is waiting for manual publication'
+  lane :publish_approved do
+    authenticate
+    version = store_app.get_app_store_versions(filter: { platform: 'IOS' }).find { |v| v.version_string == ReleaseConfig.version }
+    ReleaseConfig.ensure_publishable!(version, ReleaseConfig.build_number)
+    version.create_app_store_version_release_request
+    status
+  end
+
   lane :upload_xcode do
     sh('xcodebuild', '-exportArchive',
        '-archivePath', File.expand_path('../../.scratch/ios-store/FiUsageMonitor.xcarchive', __dir__),

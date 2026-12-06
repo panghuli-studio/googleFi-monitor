@@ -1,0 +1,156 @@
+name: iOS release
+
+on:
+  push:
+    tags: ['ios/v*']
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Release stage
+        type: choice
+        options: [status, testflight, appstore, full, publish]
+        default: status
+      version:
+        description: Three-part app version (required for writes)
+        type: string
+      build_number:
+        description: Explicit build number (required for writes)
+        type: string
+      notes_en:
+        description: English release notes (store stages)
+        type: string
+      notes_zh:
+        description: Simplified Chinese release notes (store stages)
+        type: string
+      automatic_release:
+        description: Publish automatically after Apple approval
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-store-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      IOS_NOTES_EN: ${{ inputs.notes_en }}
+      IOS_NOTES_ZH: ${{ inputs.notes_zh }}
+      FASTLANE_SKIP_UPDATE_CHECK: 'true'
+      FASTLANE_HIDE_CHANGELOG: 'true'
+      FASTLANE_OPT_OUT_USAGE: 'true'
+      ASC_API_KEY_TYPE: team
+      ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+      ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+      DEVELOPMENT_TEAM: ${{ secrets.IOS_DEVELOPMENT_TEAM }}
+      RELEASE_STAGE: ${{ inputs.stage || 'testflight' }}
+      IOS_VERSION: ${{ inputs.version }}
+      IOS_BUILD_NUMBER: ${{ inputs.build_number }}
+      ASC_AUTOMATIC_RELEASE: ${{ inputs.automatic_release && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          working-directory: mobile
+      - name: Read tag release identity
+        if: github.event_name == 'push'
+        run: |
+          python3 - <<'PY'
+          import os, re
+          match = re.fullmatch(r'ios/v(\d+\.\d+\.\d+)\+([1-9]\d*)', os.environ['GITHUB_REF_NAME'])
+          if not match:
+              raise ValueError('Expected ios/vVERSION+BUILD tag')
+          with open(os.environ['GITHUB_ENV'], 'a') as output:
+              output.write(f'IOS_VERSION={match[1]}\nIOS_BUILD_NUMBER={match[2]}\n')
+          PY
+      - name: Validate release configuration
+        run: |
+          npm --prefix mobile run test:release
+          if [ "$RELEASE_STAGE" != status ]; then
+            ruby -r ./mobile/fastlane/release_config -e 'ReleaseConfig.version; ReleaseConfig.build_number'
+          fi
+      - name: Verify selected Xcode and iOS SDK
+        run: |
+          xcodebuild -version
+          fi_ios_sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          FI_IOS_SDK="$fi_ios_sdk" ruby -r ./mobile/fastlane/release_config -e 'ReleaseConfig.ensure_sdk!("iphoneos#{ENV.fetch("FI_IOS_SDK")}")'
+      - name: Restore API credentials
+        env:
+          ASC_API_KEY_BASE64: ${{ secrets.ASC_API_KEY_BASE64 }}
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: python3 mobile/scripts/ci-credentials.py restore
+      - name: Check current Apple state
+        working-directory: mobile
+        run: bundle exec fastlane ios status
+      - name: Check store target before a full release
+        if: inputs.stage == 'full'
+        working-directory: mobile
+        env:
+          ASC_REVIEW_DETAILS_JSON: ${{ secrets.ASC_REVIEW_DETAILS_JSON }}
+        run: |
+          ruby -r json -r ./fastlane/release_config -e 'ReleaseConfig.ensure_review_details!(JSON.parse(ENV.fetch("ASC_REVIEW_DETAILS_JSON"))); ReleaseConfig.ensure_release_notes!'
+          bundle exec fastlane ios check_store_target
+      - name: Install build dependencies
+        if: (env.RELEASE_STAGE == 'testflight' || env.RELEASE_STAGE == 'full')
+        run: |
+          npm ci
+          npm --prefix web ci
+          npm --prefix site ci
+          npm --prefix mobile ci
+      - name: Check application
+        if: (env.RELEASE_STAGE == 'testflight' || env.RELEASE_STAGE == 'full')
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Build, sign and upload TestFlight
+        if: (env.RELEASE_STAGE == 'testflight' || env.RELEASE_STAGE == 'full')
+        working-directory: mobile
+        env:
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+        run: bundle exec fastlane ios release
+      - name: Sync metadata and submit exact build
+        if: inputs.stage == 'appstore' || inputs.stage == 'full'
+        working-directory: mobile
+        env:
+          ASC_REVIEW_DETAILS_JSON: ${{ secrets.ASC_REVIEW_DETAILS_JSON }}
+        run: bundle exec fastlane ios publish_store
+      - name: Publish an approved exact version
+        if: inputs.stage == 'publish'
+        working-directory: mobile
+        run: bundle exec fastlane ios publish_approved
+      - name: Save signed IPA
+        if: (env.RELEASE_STAGE == 'testflight' || env.RELEASE_STAGE == 'full') && success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ios-${{ env.IOS_VERSION }}-${{ env.IOS_BUILD_NUMBER }}
+          path: .scratch/ios-store/FiUsageMonitor.ipa
+          if-no-files-found: error
+          retention-days: 7
+      - name: Read final Apple state
+        working-directory: mobile
+        run: bundle exec fastlane ios status
+      - name: Clean credentials and temporary keychain
+        if: always()
+        run: |
+          python3 mobile/scripts/ci-credentials.py cleanup
+          if [ -f "$HOME/Library/Keychains/fastlane_tmp_keychain-db" ]; then
+            security delete-keychain "$HOME/Library/Keychains/fastlane_tmp_keychain-db"
+          fi

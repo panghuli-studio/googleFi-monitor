@@ -12,6 +12,8 @@ See the root [README](../README.md) for the project overview and installation, a
 | [../extension/README.md](../extension/README.md) | Extension build, local data and verification |
 | [../mobile/README.md](../mobile/README.md) | Local Capacitor experiment, fictional data, native builds and limitations |
 | [../site/README.md](../site/README.md) | Public landing page and privacy page: source, build, browser checks and publication |
+| [ios-release.md](ios-release.md) | iOS cloud signing, TestFlight, localized metadata, review submission and approved-version publication |
+| [ios-release-tool-comparison.md](ios-release-tool-comparison.md) | Fastlane, ASC CLI and EAS capabilities and verification boundaries |
 | [ci.md](ci.md) | CI workflows and runners |
 | [../DESIGN.md](../DESIGN.md), [design/README.md](design/README.md) | Design tokens, UI change process |
 | [design/COMPONENTS.md](design/COMPONENTS.md), [design/deviations.md](design/deviations.md) | Component mapping, intentional deviations from the mockups |

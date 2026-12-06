@@ -2,7 +2,11 @@
 
 This local experiment wraps the existing `web/` static export with Capacitor 9.0.0 (MIT). It adds no separate mobile UI or business logic. The demo serves the existing authenticated Hono API and SQLite persistence with two fictional Fi accounts and eight cards, using the redacted parser fixtures.
 
-This is a development preview, not a production mobile app. Both platforms start with the bundled server-address page. Store-ready mobile session handling, real Google sign-in, push notifications, and store submission remain outside this experiment. No production credentials are copied.
+This README covers the development preview. For production iOS packaging, cloud
+signing, TestFlight and App Store publishing, use the [iOS release guide](../docs/ios-release.md).
+Both platforms start with the bundled server-address page. Native push notifications
+and a separate Google sign-in flow are not part of the preview. No production
+credentials are copied.
 
 ## Prepare and run
 

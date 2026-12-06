@@ -41,4 +41,41 @@ module ReleaseConfig
     raise ArgumentError, "Build is #{build.processing_state}, not VALID" unless build.processing_state == 'VALID'
     raise ArgumentError, 'The requested build has expired' if build.expired
   end
+  def self.ensure_profile!(profile, team)
+    raise ArgumentError, 'Provisioning profile belongs to another team' unless profile['TeamIdentifier'] == [team]
+    entitlements = profile.fetch('Entitlements')
+    raise ArgumentError, 'Provisioning profile does not match this app' unless entitlements['application-identifier'] == "#{profile.fetch('ApplicationIdentifierPrefix').first}.#{APP_IDENTIFIER}"
+    raise ArgumentError, 'An App Store distribution profile is required' if entitlements['get-task-allow'] || profile.key?('ProvisionedDevices') || profile['ProvisionsAllDevices']
+    raise ArgumentError, 'Provisioning profile has expired' unless profile.fetch('ExpirationDate').to_time > Time.now
+  end
+
+  def self.ensure_new_build!(builds, number)
+    raise ArgumentError, 'Build number must be greater than all uploaded builds' if builds.any? { |b| b.version.to_i >= number.to_i }
+  end
+
+  def self.ensure_new_version!(versions)
+    blocking = versions.find { |v| !%w[READY_FOR_DISTRIBUTION READY_FOR_SALE REPLACED_WITH_NEW_VERSION REMOVED_FROM_SALE DEVELOPER_REMOVED_FROM_SALE].include?(v.app_store_state) }
+    raise ArgumentError, "Version #{blocking.version_string} is #{blocking.app_store_state}; refusing to create another version" if blocking
+  end
+
+  def self.ensure_review_details!(details)
+    required = %w[contact_first_name contact_last_name contact_phone contact_email notes]
+    required += %w[demo_account_name demo_account_password] if details['demo_account_required']
+    raise ArgumentError, 'Review contact and demo credentials must be complete' unless required.all? { |key| !details[key].to_s.strip.empty? }
+  end
+
+  def self.ensure_release_notes!(env = ENV)
+    raise ArgumentError, 'English and Simplified Chinese release notes are required' unless %w[IOS_NOTES_EN IOS_NOTES_ZH].all? { |key| !env[key].to_s.strip.empty? }
+  end
+
+  def self.ensure_publishable!(version, number)
+    raise ArgumentError, 'Only an approved version awaiting manual release can be published' unless version && version.app_store_state == 'PENDING_DEVELOPER_RELEASE'
+    raise ArgumentError, 'Approved version does not contain the requested build' unless version.build && version.build.version == number
+  end
+
+  def self.ensure_sdk!(sdk)
+    match = /\Aiphoneos(\d+)(?:\.\d+)*\z/.match(sdk.to_s)
+    raise ArgumentError, 'Store uploads require iOS SDK 27 or later' unless match && match[1].to_i >= 27
+  end
+
 end
