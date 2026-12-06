@@ -25,6 +25,7 @@ module ReleaseConfig
     end
     path = File.expand_path(env.fetch('ASC_API_KEY_PATH'))
     raise ArgumentError, 'ASC_API_KEY_PATH must name a readable private key file' unless File.file?(path) && File.readable?(path)
+    raise ArgumentError, 'Private key permissions must exclude group and other users (chmod 600)' unless (File.stat(path).mode & 0o077).zero?
     { key_id: env.fetch('ASC_API_KEY_ID'), issuer_id: type == 'team' ? issuer : nil,
       key_filepath: path, in_house: false }
   end

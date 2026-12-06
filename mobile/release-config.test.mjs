@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -21,7 +21,7 @@ function ruby(source, input = {}) {
 test('team and individual keys require different issuer configuration', () => {
   const directory = mkdtempSync(join(tmpdir(), 'fi-release-'));
   const key = join(directory, 'key.p8');
-  writeFileSync(key, 'test fixture, not a private key');
+  writeFileSync(key, 'test fixture, not a private key', { mode: 0o600 });
   const env = { ASC_API_KEY_ID: 'EXAMPLE1234', ASC_API_KEY_PATH: key };
   const script = 'puts ReleaseConfig.api_key_options(JSON.parse(STDIN.read)).to_json';
   try {
@@ -37,6 +37,10 @@ test('team and individual keys require different issuer configuration', () => {
     assert.equal(JSON.parse(individual.stdout).issuer_id, null);
     assert.notEqual(ruby(script, { ...env, ASC_API_KEY_TYPE: 'individual', ASC_API_ISSUER_ID: issuer }).status, 0);
     assert.notEqual(ruby(script, env).status, 0);
+    chmodSync(key, 0o644);
+    const publicKeyFile = ruby(script, { ...env, ASC_API_KEY_TYPE: 'individual' });
+    assert.notEqual(publicKeyFile.status, 0);
+    assert.match(publicKeyFile.stderr, /Private key permissions/);
   } finally {
     rmSync(directory, { recursive: true });
   }

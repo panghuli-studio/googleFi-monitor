@@ -35,6 +35,8 @@ Supply credentials through the process environment or a private, untracked local
 environment file. Never put a `.p8`, JWT, Apple password, review contact, or signing
 certificate into Git, app resources, command arguments containing key contents,
 or public build artifacts. Base64 is an encoding, not encryption.
+The private key file must exclude group/other access (`chmod 600 /protected/AuthKey.p8`);
+both the release configuration and ASC CLI refuse a permissive key file.
 
 For local use, copy `mobile/fastlane/.env.example` to `.env.default` in the same
 directory, fill in the values, and make that private file readable only by its
