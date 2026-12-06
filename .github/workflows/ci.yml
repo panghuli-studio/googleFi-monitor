@@ -14,6 +14,20 @@ permissions:
 
 # Public repositories must run on hosted runners: fork pull requests execute code from outside.
 jobs:
+  ios-release-config:
+    name: iOS release configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+      - run: npm --prefix mobile run test:release
+
   checks:
     name: lint / typecheck / test / build
     runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","Linux","X64","panghuli-lxd"]' || '"ubuntu-latest"') }}

@@ -1,10 +1,39 @@
+require_relative 'release_config'
+
 default_platform(:ios)
 
 platform :ios do
+  private_lane :authenticate do
+    app_store_connect_api_key(**ReleaseConfig.api_key_options)
+  end
+
+  private_lane :store_app do
+    app = Spaceship::ConnectAPI::App.find(ReleaseConfig::APP_IDENTIFIER)
+    UI.user_error!('App record not found for this API key') unless app
+    app
+  end
+
+  private_lane :editable_version do
+    version = store_app.get_app_store_versions(filter: { platform: 'IOS' }).find { |item| item.version_string == ReleaseConfig.version }
+    ReleaseConfig.ensure_editable!(version)
+    version
+  end
+
+  desc 'Read App Store and build status without changing anything'
+  lane :status do
+    authenticate
+    app = store_app
+    UI.message(JSON.pretty_generate({
+      app: ReleaseConfig::APP_IDENTIFIER,
+      versions: app.get_app_store_versions(filter: { platform: 'IOS' }).map { |v| { version: v.version_string, state: v.app_store_state } },
+      builds: app.get_builds(limit: 10).map { |b| { number: b.version, processing: b.processing_state } }
+    }))
+  end
+
   lane :archive do
     team = ENV.fetch('DEVELOPMENT_TEAM')
-    version = ENV.fetch('IOS_VERSION', '1.0.0')
-    number = ENV.fetch('IOS_BUILD_NUMBER', '1')
+    version = ReleaseConfig.version
+    number = ReleaseConfig.build_number
     UI.user_error!('Invalid development team') unless team.match?(/\A[A-Z0-9]{10}\z/)
     UI.user_error!('Invalid version') unless version.match?(/\A\d+\.\d+\.\d+\z/) && number.match?(/\A\d+\z/)
     sh('node', File.expand_path('../scripts/prepare-ios-store.mjs', __dir__))
@@ -26,20 +55,75 @@ platform :ios do
   end
 
   lane :upload do
-    api_key = app_store_connect_api_key(
-      key_id: ENV.fetch('ASC_API_KEY_ID'),
-      issuer_id: ENV['ASC_API_ISSUER_ID'],
-      key_filepath: ENV.fetch('ASC_API_KEY_PATH'),
-      in_house: false
+    api_key = authenticate
+    ipa = File.expand_path('../../.scratch/ios-store/FiUsageMonitor.ipa', __dir__)
+    { 'CFBundleIdentifier' => ReleaseConfig::APP_IDENTIFIER,
+      'CFBundleShortVersionString' => ReleaseConfig.version,
+      'CFBundleVersion' => ReleaseConfig.build_number }.each do |key, expected|
+      actual = get_ipa_info_plist_value(ipa: ipa, key: key)
+      UI.user_error!("IPA #{key} does not match the requested release") unless actual.to_s == expected
+    end
+    upload_to_testflight(
+      api_key: api_key,
+      app_identifier: ReleaseConfig::APP_IDENTIFIER,
+      ipa: ipa,
+      skip_submission: true,
+      distribute_external: false,
+      skip_waiting_for_build_processing: false
     )
+  end
+
+  desc 'Build and upload to TestFlight without submitting for App Review'
+  lane :release do
+    archive
+    upload
+    status
+  end
+
+  desc 'Sync localized metadata and screenshots to an editable version'
+  lane :metadata do
+    api_key = authenticate
+    editable_version
     upload_to_app_store(
       api_key: api_key,
-      app_identifier: 'tech.panghuli.googlefimonitor',
-      ipa: File.expand_path('../../.scratch/ios-store/FiUsageMonitor.ipa', __dir__),
+      app_identifier: ReleaseConfig::APP_IDENTIFIER,
+      app_version: ReleaseConfig.version,
+      metadata_path: File.expand_path('metadata', __dir__),
+      screenshots_path: ENV.fetch('ASC_SCREENSHOTS_PATH'),
+      skip_binary_upload: true,
+      skip_app_version_update: true,
+      overwrite_screenshots: false,
+      submit_for_review: false,
+      force: true,
+      run_precheck_before_submit: false
+    )
+  end
+
+  desc 'Submit an explicit, processed build without replacing an active review'
+  lane :submit do
+    api_key = authenticate
+    app = store_app
+    editable_version
+    number = ReleaseConfig.build_number
+    build = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: ReleaseConfig.version,
+                                             build_number: number, platform: 'IOS').first
+    ReleaseConfig.ensure_valid_build!(build)
+    upload_to_app_store(
+      api_key: api_key,
+      app_identifier: ReleaseConfig::APP_IDENTIFIER,
+      app_version: ReleaseConfig.version,
+      build_number: number,
+      skip_binary_upload: true,
       skip_metadata: true,
       skip_screenshots: true,
-      submit_for_review: false
+      skip_app_version_update: true,
+      submit_for_review: true,
+      automatic_release: ENV.fetch('ASC_AUTOMATIC_RELEASE', 'false') == 'true',
+      reject_if_possible: false,
+      run_precheck_before_submit: false,
+      force: true
     )
+    status
   end
   lane :upload_xcode do
     sh('xcodebuild', '-exportArchive',
