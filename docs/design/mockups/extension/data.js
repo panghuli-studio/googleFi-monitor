@@ -35,10 +35,10 @@ window.DATA = {
   },
   // tg is the Telegram username; tgSrc is verified (recorded by the bot on connect) or manual (typed by the user, unverified). connected means they tapped Start; pending means an invite link was sent.
   contacts: [
-    { key: "me", name: "我", tg: "phenix_me", tgSrc: "verified", isMain: true, connected: true, pending: false },
-    { key: "c1", name: "alice_fi", tg: "alice_fi", tgSrc: "verified", connected: true, pending: false },
+    { key: "me", name: "我", wechat: "fi_owner", tg: "phenix_me", tgSrc: "verified", isMain: true, connected: true, pending: false },
+    { key: "c1", name: "alice_fi", wechat: "alice_wx", tg: "alice_fi", tgSrc: "verified", connected: true, pending: false },
     { key: "c2", name: "我妈", tg: null, connected: false, pending: true },
-    { key: "c3", name: "小王", tg: "xiaowang_88", tgSrc: "manual", connected: false, pending: false }
+    { key: "c3", name: "小王", wechat: "xiaowang_88", tg: "xiaowang_88", tgSrc: "manual", connected: false, pending: false }
   ],
   // Logs problems (alert level or limit reached, sign-in expired, collection failed or stale, notification failed, alert undeliverable) and their recovery, plus two exceptions the user kept: cycle change and a card removed in Google Fi (info row, unplug icon). Normal usage readings are not logged.
   events: [

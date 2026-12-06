@@ -343,6 +343,7 @@ export const MIGRATIONS: string[] = [
     chat_id TEXT NOT NULL,
     PRIMARY KEY (draft_id, chat_id)
   );`,
+  `ALTER TABLE contacts ADD COLUMN wechat TEXT;`,
 ];
 
 

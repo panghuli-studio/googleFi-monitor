@@ -474,7 +474,9 @@ try {
     const typed = await waitContact("c1", (c) => c?.telegramUsername === "typed_user");
     assert.equal(typed.telegramUsername, "typed_user");
     assert.equal(typed.telegramSource, "manual", "manually entered username is marked manual in the extension");
-    await contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("button").filter({ hasText: "@typed_user" }).waitFor();
+    const typedLink = contactsPanel.getByRole("row").filter({ hasText: "联系人 1" }).getByRole("link").filter({ hasText: "@typed_user" });
+    await typedLink.waitFor();
+    assert.equal(await typedLink.getAttribute("href"), "https://t.me/typed_user");
     await contactsPanel.getByTestId("contact-row-c1").getByRole("cell").first().dblclick();
     await edit.getByRole("textbox", { name: "Telegram", exact: true }).fill("");
     await edit.getByRole("button", { name: "保存", exact: true }).click();

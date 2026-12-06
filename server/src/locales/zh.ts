@@ -139,6 +139,7 @@ const zh = {
     none: "无变化",
   },
   contacts: {
+    wechatInvalid: "微信号须为不超过 100 个字符的文本",
     badVersion: "配置版本无效，请刷新后重试",
     notFound: "联系人不存在",
     scanFirst: "请先扫描卡片",

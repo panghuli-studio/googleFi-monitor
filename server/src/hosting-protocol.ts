@@ -70,6 +70,7 @@ export interface TelegramHandover extends TelegramSettings {
 export type TelegramRelease = TelegramSettings;
 
 export interface HostedContact {
+  wechat?: string | null;
   key: string;
   name: string;
   connected: boolean;
