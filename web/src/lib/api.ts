@@ -41,6 +41,7 @@ export interface Contact {
 }
 
 export interface ContactView extends Contact {
+  wechat?: string | null
   connected: boolean
   connectedAt: number | null
   telegramUsername: string | null

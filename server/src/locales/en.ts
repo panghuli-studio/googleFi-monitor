@@ -139,6 +139,7 @@ const en: Messages = {
     none: "No changes",
   },
   contacts: {
+    wechatInvalid: "WeChat ID must be text of at most 100 characters",
     badVersion: "Invalid configuration version. Refresh and try again.",
     notFound: "Contact doesn't exist",
     scanFirst: "Scan SIMs first",

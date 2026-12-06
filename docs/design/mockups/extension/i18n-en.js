@@ -1,5 +1,9 @@
 // English copy. Keys mirror i18n.js one to one; a missing key renders as ⟨key⟩.
 Object.assign(window.I_EN, {
+  "contacts.openChat": "Open Telegram chat",
+  "contacts.copyWechat": "Copy WeChat ID",
+  "contacts.wechatCopied": "WeChat ID copied",
+  "contacts.wechat": "WeChat",
   "pricing.contact.linked": "Linked to {name}. Select a contact",
   "pricing.contact.candidate": "Recognized {name}. Select a contact",
   "pricing.contact.unset": "Not linked. Select a contact",

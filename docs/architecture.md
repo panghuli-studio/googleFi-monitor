@@ -274,3 +274,7 @@ Hosting snapshots expose only whether the server currently has a Telegram token.
 The web API client propagates successful-response JSON read failures to SWR instead of substituting an empty object; incomplete state must never be rendered as an AppState. Error responses may still omit a JSON body and use their HTTP status message.
 
 First bot handover preserves monthly fees already configured on the server, including zero, matched by stable Fi device identity. Local fees initialize only unset server prices. Releasing hosting still mirrors the server's current settings back to the extension.
+
+### Contact WeChat IDs and chat links
+
+Contacts can store an optional WeChat ID (trimmed text, at most 100 characters). Contact forms update it through the existing version-checked contact API; hosted clients use the same field and server records. Unrelated configuration saves preserve the stored ID. Clicking it copies the ID, while Telegram usernames open their public `https://t.me/<username>` chat link without sending bot test messages. Browser and OS settings determine app handoff; missing usernames do not produce a chat link.
