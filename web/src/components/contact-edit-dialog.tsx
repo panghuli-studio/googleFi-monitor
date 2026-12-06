@@ -31,6 +31,8 @@ function EditForm({ contact, onClose, onSaved, baseVersion, readOnly }: { baseVe
   const verified = contact.telegramSource === "verified"
   const initialTg = contact.telegramUsername ?? ""
   const [name, setName] = useState(contact.name)
+  const initialWechat = contact.wechat ?? ""
+  const [wechat, setWechat] = useState(initialWechat)
   const [tg, setTg] = useState(initialTg)
   const [touched, setTouched] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,7 +46,8 @@ function EditForm({ contact, onClose, onSaved, baseVersion, readOnly }: { baseVe
     setBusy(true)
     setError(null)
     try {
-      const body: { name: string; telegramUsername?: string; baseVersion?: number } = { name: name.trim(), ...(baseVersion === undefined ? {} : { baseVersion }) }
+      const body: { name: string; telegramUsername?: string; wechat?: string; baseVersion?: number } = { name: name.trim(), ...(baseVersion === undefined ? {} : { baseVersion }) }
+      if (wechat.trim() !== initialWechat) body.wechat = wechat.trim()
       if (!verified && tg !== initialTg) body.telegramUsername = tg
       await api(`/api/contacts/${contact.key}`, { method: "PUT", body })
       toast.success(t("common.saved"))
@@ -86,6 +89,10 @@ function EditForm({ contact, onClose, onSaved, baseVersion, readOnly }: { baseVe
         </div>
         {touched && bad && <FieldError id="contact-tg-error">{t("contacts.tgHint")}</FieldError>
 }
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="contact-wechat">{t("contacts.wechat")}</FieldLabel>
+        <Input id="contact-wechat" maxLength={100} autoComplete="off" value={wechat} onChange={(e) => setWechat(e.target.value)} />
       </Field>
       {error && <FieldError>{error}</FieldError>}
       <DialogFooter>

@@ -83,13 +83,22 @@ function assignCards(db: DB, cfg: BusinessConfig, key: string, cardIds: string[]
   for (const id of wanted) if (!cfg.cards.some((c) => c.id === id)) throw new ContactError(tr(db, "contacts.cardMissing", { id }));
 }
 
-export function createContact(db: DB, name: string, cardIds: string[]): string {
+function wechatValue(db: DB, value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 100) throw new ContactError(tr(db, "contacts.wechatInvalid"));
+  return value.trim() || null;
+}
+
+export function createContact(db: DB, name: string, cardIds: string[], wechat?: unknown): string {
   if (!name.trim()) throw new ContactError(tr(db, "contacts.nameEmpty"));
+  const value = wechat === undefined ? null : wechatValue(db, wechat);
   const key = newKey(loadConfig(db), "contact");
-  save(db, (cfg) => {
-    cfg.contacts.push({ key, name: name.trim(), chatId: null });
-    assignCards(db, cfg, key, cardIds);
-  });
+  db.transaction(() => {
+    save(db, (cfg) => {
+      cfg.contacts.push({ key, name: name.trim(), chatId: null });
+      assignCards(db, cfg, key, cardIds);
+    });
+    db.prepare("UPDATE contacts SET wechat = ? WHERE key = ?").run(value, key);
+  })();
   return key;
 }
 
@@ -117,8 +126,9 @@ function setManualTelegramUsername(db: DB, key: string, raw: string) {
   db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'manual' WHERE key = ?").run(name, key);
 }
 
-export function updateContact(db: DB, key: string, name: string, cardIds: string[] | undefined, telegramUsername?: string) {
+export function updateContact(db: DB, key: string, name: string, cardIds: string[] | undefined, telegramUsername?: string, wechat?: unknown) {
   if (!name.trim()) throw new ContactError(tr(db, "contacts.nameEmpty"));
+  const value = wechat === undefined ? undefined : wechatValue(db, wechat);
   db.transaction(() => {
     save(db, (cfg) => {
       const c = cfg.contacts.find((x) => x.key === key);
@@ -126,6 +136,7 @@ export function updateContact(db: DB, key: string, name: string, cardIds: string
       c.name = name.trim();
       if (cardIds) assignCards(db, cfg, key, cardIds);
     });
+    if (value !== undefined) db.prepare("UPDATE contacts SET wechat = ? WHERE key = ?").run(value, key);
     if (telegramUsername !== undefined) setManualTelegramUsername(db, key, telegramUsername);
   })();
 }

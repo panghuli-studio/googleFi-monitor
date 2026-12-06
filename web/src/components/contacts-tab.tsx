@@ -64,10 +64,9 @@ export function ContactsTab({ state, refresh, goTo, readOnly = false, hosted = f
       if (r) { setInvite({ name: c.name, link: r.link, username: connectedHandle(state, c) }); refresh() }
     } finally { setInviting(null) }
   }
-  const test = async (c: ContactView) => {
-    if (readOnly) return
-    const result = await run(() => api<{ queued?: boolean }>("/api/telegram/test", { method: "POST", body: { contactKey: c.key } }))
-    if (result) toast.success(result.queued ? t("contacts.testQueued") : t("contacts.testSent"))
+  const copyWechat = async (value: string) => {
+    try { await navigator.clipboard.writeText(value); toast.success(t("contacts.wechatCopied")) }
+    catch { toast.error(t("contacts.copyFailed")) }
   }
   const remove = async (c: ContactView, baseVersion = state.configVersion) => {
     if (readOnly || deleting) return
@@ -86,6 +85,7 @@ export function ContactsTab({ state, refresh, goTo, readOnly = false, hosted = f
               <TableRow className="hover:bg-transparent">
                 <TableHead className={cn(hosted && "max-md:w-[28%]", "h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2")}>{t("contacts.name")}</TableHead>
                 <TableHead className={cn(hosted && "max-md:w-[44%]", "h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2")}>Telegram</TableHead>
+                <TableHead className="hidden h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground md:table-cell">{t("contacts.wechat")}</TableHead>
                 <TableHead className="hidden h-auto px-3 py-2 text-center text-[0.8125rem] text-muted-foreground md:table-cell"><IconTip id="th_sim"><CardSim className="size-4" /></IconTip></TableHead>
                 <TableHead className={cn(hosted && "max-md:w-[28%]", "h-auto w-px px-3 py-2 text-center text-[0.8125rem] text-muted-foreground max-md:px-2")}><IconTip id="th_wrench"><Wrench className="size-4" /></IconTip></TableHead>
               </TableRow>
@@ -95,21 +95,20 @@ export function ContactsTab({ state, refresh, goTo, readOnly = false, hosted = f
                 const handle = connectedHandle(state, c)
                 const source = c.telegramSource === "verified" ? null : (c.telegramSource ?? (handle ? "name" : null))
                 const note = source ? UNVERIFIED_TIP[source] : undefined
+                const wechat = c.wechat
+                const wechatButton = wechat ? <IconTip id="copy_wechat" label={t("contacts.copyWechat", { id: wechat })} render={<Button type="button" variant="ghost" size="sm" className="-ml-1 h-auto min-w-0 max-w-full rounded-md px-1 py-0.5 font-normal text-muted-foreground hover:bg-transparent hover:underline" onClick={() => void copyWechat(wechat)} />}><span className="truncate">{wechat}</span></IconTip> : null
                 return (
                   <TableRow key={c.key} data-testid={`contact-row-${c.key}`} tabIndex={readOnly ? undefined : 0} aria-label={t("pricing.editContact", { name: c.name })} title={t("pricing.editContact", { name: c.name })} className="text-[0.9375rem] hover:bg-transparent focus-visible:outline focus-visible:outline-ring" onDoubleClick={(e) => { if (!readOnly && !(e.target as HTMLElement).closest("button, a, input, select")) setEditing({ contact: c, version: state.configVersion }) }} onKeyDown={(e) => { if (!readOnly && e.target === e.currentTarget && e.key === "Enter") { e.preventDefault(); setEditing({ contact: c, version: state.configVersion }) } }}>
                     <TableCell className="p-3 max-md:px-2"><span className="block max-w-36 truncate font-semibold">{c.name}</span></TableCell>
                     <TableCell className="p-3 max-md:px-2">
-                      {c.connected ? (
-                        <IconTip id={source ? UNVERIFIED_TIP[source] : "tg_ok"} render={<Button type="button" variant="ghost" size="sm" className={cn(hosted && "min-h-9 min-w-9 max-w-full", "-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-medium hover:bg-transparent hover:underline", !note && "text-(--ok) hover:text-(--ok)")} disabled={readOnly} aria-label={`${handle ? `@${handle}${t("common.comma")}` : ""}${t("contacts.testLabel", { name: c.name })}`} onClick={() => void test(c)} />}><span className={hosted ? "truncate" : undefined}>{handle ? `@${handle}` : "—"}</span></IconTip>
-                      ) : (
-                        <span className="inline-flex items-center gap-1">
-                          <IconTip id={c.isMain ? "tg_confirm_me" : c.invitePending ? "tg_reinvite" : "tg_invite"} render={<Button type="button" variant="ghost" size="sm" className={cn(hosted && "min-h-9 min-w-9 max-w-full", "-ml-1 h-auto cursor-pointer rounded-md px-1 py-0.5 text-sm font-normal hover:bg-transparent hover:underline")} aria-label={`${c.telegramUsername ? `@${c.telegramUsername}${t("common.comma")}` : ""}${c.isMain ? t("contacts.confirmMe") : t("contacts.inviteLabel", { name: c.name })}`} disabled={readOnly || inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))} />}><span className={hosted ? "truncate" : undefined}>{c.telegramUsername ? `@${c.telegramUsername}` : "—"}</span></IconTip>
-                          {c.invitePending && (
-                            <IconTip id="pend" className="text-(--warn)"><Hourglass className="size-4" /></IconTip>
-                          )}
-                        </span>
-                      )}
+                      <span className="inline-flex max-w-full items-center gap-1">
+                        {handle ? <IconTip id="open_telegram" label={t("contacts.openTelegram", { name: handle })} render={<a href={`https://t.me/${encodeURIComponent(handle)}`} target="_blank" rel="noreferrer" className={cn("inline-flex min-w-0 items-center rounded-md px-1 py-0.5 text-sm hover:underline focus-visible:outline focus-visible:outline-ring", hosted && "min-h-9", c.connected && !note ? "font-medium text-(--ok)" : "text-foreground")} />}><span className="truncate">@{handle}</span></IconTip> : c.connected ? <span>—</span> : null}
+                        {!c.connected && <IconTip id={c.isMain ? "tg_confirm_me" : c.invitePending ? "tg_reinvite" : "tg_invite"} render={<Button type="button" variant="ghost" size="sm" className={cn(hosted && "min-h-9 min-w-9", "h-auto shrink-0 rounded-md px-1 py-0.5 hover:bg-transparent")} aria-label={c.isMain ? t("contacts.confirmMe") : t("contacts.inviteLabel", { name: c.name })} disabled={readOnly || inviting === c.key} aria-busy={inviting === c.key} onClick={() => (c.isMain || !state.telegram.configured ? goTo("settings") : void reinvite(c))} />}>{handle ? <Send aria-hidden className="size-4" /> : "—"}</IconTip>}
+                        {c.invitePending && <IconTip id="pend" className="text-(--warn)"><Hourglass className="size-4" /></IconTip>}
+                      </span>
+                      {wechatButton && <span className="mt-1 flex min-w-0 items-center text-xs text-muted-foreground md:hidden"><span className="shrink-0">{t("contacts.wechat")}：</span>{wechatButton}</span>}
                     </TableCell>
+                    <TableCell className="hidden max-w-48 p-3 md:table-cell">{wechatButton || "—"}</TableCell>
                     <TableCell className="hidden p-3 md:table-cell">
                       <div className="flex flex-col items-center gap-0.5">
                         {cardRefs(state, c).map((r) => (
@@ -176,6 +175,7 @@ function AddContactDialog({ open, onOpenChange, state, onSaved, readOnly }: {
 function AddForm({ state, onClose, onSaved, readOnly }: { readOnly: boolean; state: AppState; onClose: () => void; onSaved: (invite: PendingInvite | null) => void }) {
   const { t } = useTranslation()
   const [name, setName] = useState("")
+  const [wechat, setWechat] = useState("")
   const [baseVersion] = useState(state.configVersion)
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
@@ -190,7 +190,7 @@ function AddForm({ state, onClose, onSaved, readOnly }: { readOnly: boolean; sta
     if (readOnly) { setBusy(false); return }
     setError(null)
     try {
-      const body = { name: name.trim(), cardIds: [...picked], baseVersion }
+      const body = { name: name.trim(), cardIds: [...picked], baseVersion, ...(wechat.trim() ? { wechat: wechat.trim() } : {}) }
       const inv = await api<Omit<Invite, "link"> & { link: string | null }>("/api/contacts", { method: "POST", body })
       const username = state.cards.filter((c) => picked.has(c.id)).map((c) => telegramIdOf(c.displayName)).find((id) => id && !/^\d+$/.test(id))
       onSaved(inv.link ? { name: body.name, link: inv.link, username: username ?? null } : null)
@@ -205,6 +205,10 @@ function AddForm({ state, onClose, onSaved, readOnly }: { readOnly: boolean; sta
       <Field>
         <FieldLabel htmlFor="contact-name">{t("contacts.name")}</FieldLabel>
         <Input id="contact-name" required autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="contact-wechat">{t("contacts.wechat")}</FieldLabel>
+        <Input id="contact-wechat" maxLength={100} autoComplete="off" value={wechat} onChange={(e) => setWechat(e.target.value)} />
       </Field>
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
         <legend className="p-0 text-[0.8125rem] text-muted-foreground">{t("contacts.cards")}</legend>
