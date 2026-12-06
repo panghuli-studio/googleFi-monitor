@@ -49,3 +49,5 @@ Real screen readers, real Safari/iOS, physical touch and the actual Chrome toolb
 | Offline / revoked connection | Cached rows must remain identifiable and mutations must not activate | Disabled controls and guarded activation; revoked refresh is disabled | Fixed; offline pointer and keyboard guards checked |
 | Alert titles, dark theme | Keep primary titles on the primary text token | Explicit `var(--fg)` for titles; reviewed dark screenshots | Fixed |
 | New server and refresh icons | Keyboard users need the same explanations as hover users | Reuse the shared tooltip system; measured missing-tooltip count is zero | Verified |
+
+Contact card links and card assignment choices include only cards that are not disconnected, matching Overview. Keep historical card records for past usage and payments.

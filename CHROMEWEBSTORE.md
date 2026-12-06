@@ -199,3 +199,7 @@ The store's current publisher display name is `panghuli-studio`. The public cont
 ## Pending card settings update
 
 The existing local database also stores monthly USD fees and cycle-scoped manual payment records. Shared website/extension card controls edit allowance and contact association, and `/alerts` updates the same persisted alert setting. Hosted card snapshots carry monthly fee and next-cycle payment status, and the paired management bridge updates those settings on the server. No new Chrome permissions are required; the existing Fi, Telegram and optional paired-server origin permissions retain the reasons above. No additional host access, analytics or external storage service is introduced. This update has not been submitted to the store.
+
+## Pending active contact cards update
+
+Contact card links and assignment choices exclude disconnected cards, matching Overview. Historical card records remain stored. This change adds no permissions; the permission justifications above still apply. This update has not been submitted to the store.
