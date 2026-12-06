@@ -1,0 +1,9 @@
+Manage your Google Fi SIMs from your iPhone using your own Usage Monitor server.
+
+View usage across multiple Fi accounts, set each SIM's data limit, link contacts, and record monthly fees in USD. Mark whether the next billing cycle has been paid. Payment records are manual; this app does not collect payments.
+
+Requires an existing HTTPS Usage Monitor server. Enter your server address and sign in with its administrator password. Collection and Google sign-in remain on your server. Telegram alerts require a bot configured on that server.
+
+No advertising or analytics. Data stays on the server you choose. This independent app is not affiliated with Google. Google Fi is a trademark of Google LLC.
+
+One-time purchase for the client, with no app subscription. Google Fi service and server hosting are not included.

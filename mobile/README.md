@@ -151,3 +151,74 @@ native read-only hosting policy and keeps browser hosting operable. Its 24 cases
 cover iOS/Android/web, Chinese/English, 375/1280px, and Chromium/WebKit, with
 isolated fictional data. The previous toolbar fails the native switch assertion;
 the updated toolbar passes. Screenshots are under `.scratch/mobile-hosting-policy/`.
+
+## App Store build preparation
+
+The store build uses the same web UI, Capacitor 9.0.0, and tracked native wrapper.
+Fastlane 2.242.0 (MIT) orchestrates Xcode's Release archive/export and App Store
+Connect upload; it is a build tool, not an additional app runtime. Store preparation
+uses the existing `@resvg/resvg-js` dependency to render the brand icon at 1024px.
+
+Install the repository's normal dependencies and the pinned Fastlane version in
+`Gemfile`, then run from `mobile/`:
+
+```sh
+bundle install
+DEVELOPMENT_TEAM=<your-team-id> IOS_VERSION=1.0.0 IOS_BUILD_NUMBER=1 bundle exec fastlane ios archive
+```
+
+This generates the ignored iOS project, copies current web assets, sets the store
+identity `tech.panghuli.googlefimonitor` / `Fi Usage Monitor`, and exports
+`.scratch/ios-store/FiUsageMonitor.ipa`. It never changes the preview configuration.
+The default preview build resets the generated project using Capacitor's copy step.
+The store entry point stays `/connect.html`; `MOBILE_SERVER_URL` is rejected.
+Standard OS-provided HTTPS is declared exempt from encryption documentation.
+
+For an unsigned Release compilation check only, set `IOS_STORE_UNSIGNED=1`.
+That produces an archive, not an uploadable IPA. A valid distribution certificate,
+matching App Store profile, registered bundle identifier, and Apple account access
+are required for the signed export.
+
+After signing, an Xcode account with App Store Connect access can upload the archive:
+
+```sh
+bundle exec fastlane ios upload_xcode
+```
+
+An app record with the matching bundle identifier must already exist in App Store Connect. Alternatively, upload the binary using API credentials supplied outside Git:
+
+```sh
+ASC_API_KEY_ID=<key-id> ASC_API_ISSUER_ID=<issuer-id> ASC_API_KEY_PATH=/protected/key.p8 bundle exec fastlane ios upload
+```
+
+An individual API key can omit its issuer; a team key requires its issuer. The
+upload lane uploads only the binary and does not submit for review. The metadata
+files are prepared separately; before submission, verify the app record, screenshots,
+privacy disclosure, availability, review contact, and an isolated review server.
+Never supply a personal production server or real Fi contacts as review data.
+
+The store package has not been uploaded or submitted merely by running an archive.
+
+
+### Isolated App Review demo
+
+The same fictional-data demo can run behind an HTTPS reverse proxy. It never starts
+real Google collection or Telegram polling, and provider login, configuration,
+invitations, broadcasts and SIM disconnection remain blocked. The production
+image includes only the redacted helper/fixture and demo entry point needed for it.
+Run the demo in a separate container with its own empty data volume, never with a
+production data directory:
+
+```sh
+DEMO_LISTEN_ADDR=0.0.0.0 DEMO_PUBLIC_URL=https://demo.example.com DEMO_DATA_DIR=/data node mobile/demo-server.mjs
+```
+
+The demo listens on port 8877. The public sample password is `fi-monitor-demo`;
+it protects no real account. Without these overrides, the local preview still
+listens only on loopback. Reverse-proxy authentication uses the configured public
+HTTPS origin and secure cookies. The demo's edits are sample data only and can
+be reset by replacing its disposable volume.
+
+The approved first release is a US$5.99 one-time paid download. There is no app
+subscription or in-app purchase. Free copies use Apple's App promotional codes,
+not a separate server whitelist or a custom payment-unlock mechanism.

@@ -19,7 +19,7 @@ const SECOND = "200000000002";
 const first = withUsage({ "device-1000000000000000001": GiB, "device-1000000000000000002": 3 * GiB, "device-1000000000000000003": 7 * GiB }, FIXTURE);
 const second = variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000"), first);
 
-export async function createDemoServer({ dataDir, staticRoot, port = 8877 }) {
+export async function createDemoServer({ dataDir, staticRoot, port = 8877, hostname = "127.0.0.1", publicUrl = `http://localhost:${port}` }) {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const database = join(dataDir, "demo.db");
   if (!existsSync(database)) {
@@ -41,7 +41,6 @@ export async function createDemoServer({ dataDir, staticRoot, port = 8877 }) {
   for (const { id } of db.prepare("SELECT id FROM accounts").all()) saveStorageState(db, fixtureSession, id);
   const svc = new Service({ db, dataDir, fetcher: async (_state, _timeout, authuser) => ({ html: authuser === 1 ? second : first, finalUrl: "https://fi.google.com/account", status: 200, storageState: fixtureSession }), sender: { async send() { throw new Error("External delivery is disabled in this local preview"); } }, cardActions: new UnavailableClient() });
   await svc.collectNow();
-  const publicUrl = `http://localhost:${port}`;
   const auth = createAuth({ dataDir, publicUrl, password: DEMO_PASSWORD, log: () => {} });
   const app = new Hono();
   // The preview must not open a real provider session or send data outside this machine.
@@ -50,14 +49,14 @@ export async function createDemoServer({ dataDir, staticRoot, port = 8877 }) {
     await next();
   });
   app.route("/", createApp(svc, svc.login, createMetrics(db), staticRoot, { auth }));
-  const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port });
+  const server = serve({ fetch: app.fetch, hostname, port });
   await new Promise((done) => server.once("listening", done));
   return { server, db, async stop() { await svc.stop(); server.closeAllConnections(); await new Promise((done) => server.close(done)); auth.close(); db.close(); } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const root = fileURLToPath(new URL("../", import.meta.url));
-  const preview = await createDemoServer({ dataDir: join(root, ".scratch/mobile-preview"), staticRoot: join(root, "web/out") });
-  console.log("Local preview: http://localhost:8877 (fictional accounts only; password: fi-monitor-demo)");
+  const preview = await createDemoServer({ dataDir: process.env.DEMO_DATA_DIR ?? join(root, ".scratch/mobile-preview"), staticRoot: join(root, "web/out"), hostname: process.env.DEMO_LISTEN_ADDR ?? "127.0.0.1", publicUrl: process.env.DEMO_PUBLIC_URL });
+  console.log(`Demo: ${process.env.DEMO_PUBLIC_URL ?? "http://localhost:8877"} (fictional accounts only)`);
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, async () => { await preview.stop(); process.exit(0); });
 }

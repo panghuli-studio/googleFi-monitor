@@ -45,3 +45,28 @@ test("the native preview uses real auth and persists card settings without exter
     assert.equal(state.cards.find((value) => value.id === "data_a_second").monthlyFeeCents, 3000);
   } finally { await demo.stop(); await rm(dataDir, { recursive: true, force: true }); }
 });
+
+
+test("the review demo supports an HTTPS proxy origin without exposing provider actions", async () => {
+  const socket = createServer(); socket.listen(0, "127.0.0.1");
+  await new Promise((done) => socket.once("listening", done));
+  const port = socket.address().port;
+  await new Promise((done) => socket.close(done));
+  const dataDir = await mkdtemp(join(tmpdir(), "fi-review-test-"));
+  const publicUrl = "https://demo.example.test";
+  const demo = await createDemoServer({ dataDir, staticRoot: "../web/out", port, hostname: "0.0.0.0", publicUrl });
+  try {
+    const response = await fetch(`http://localhost:${port}/auth/login`, { method: "POST", headers: { origin: publicUrl, host: "demo.example.test", "content-type": "application/json" }, body: JSON.stringify({ password: DEMO_PASSWORD }) });
+    assert.equal(response.status, 200);
+    const cookies = response.headers.getSetCookie();
+    assert.ok(cookies.some((cookie) => /; Secure/i.test(cookie)));
+    const cookie = cookies.map((value) => value.split(";")[0]).join("; ");
+    const headers = { origin: publicUrl, host: "demo.example.test", cookie, "content-type": "application/json" };
+    const state = await (await fetch(`http://localhost:${port}/api/state`, { headers })).json();
+    assert.equal(state.accounts.length, 2);
+    assert.equal(state.cards.length, 8);
+    for (const path of ["/api/login/start", "/api/telegram/token", "/api/cards/data_a/disconnect", "/api/contacts/c1/invite"]) {
+      assert.equal((await fetch(`http://localhost:${port}${path}`, { method: "POST", headers, body: "{}" })).status, 409, path);
+    }
+  } finally { await demo.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
