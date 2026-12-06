@@ -142,12 +142,11 @@ Apple version still has its previous state. Uploading a future build, mutating a
 editable version's metadata/screenshots and actual review submission require a
 new release; read-only authentication does not establish that those writes passed.
 
-On 2026-12-06 the tracked `status` lane authenticated successfully, read version
-1.0.0 as `WAITING_FOR_REVIEW` and build 1 as `VALID`. The `metadata` lane refused
-that same version before calling Deliver. The installed Deliver classifier also
-recognized the eight existing English/Chinese simulator screenshots as the
-appropriate iPhone and iPad display types. No new binary was uploaded, review
-withdrawn or store metadata changed during these acceptance checks.
+Record the actual tagged Actions run and Apple build IDs in the implementation
+PR, including the original review state before and after acceptance. Cloud
+upload, processing, metadata writes, submission and public availability are
+separate results. See [the CI implementation PR](https://github.com/panghuli-studio/googleFi-monitor/pull/247)
+for this workflow's live verification evidence.
 
 
 ## GitHub Actions release
@@ -238,6 +237,7 @@ are generated on the runner. Cleanup always removes decoded credentials and the
 keychain. Signed IPA artifacts are retained for seven days; private keys,
 review details and the certificate export are not uploaded as artifacts.
 
-A successful Actions run proves only its selected stage. Apple review approval,
+Each status query records the source commit, Apple version/build IDs and states
+in the Actions job summary. A successful Actions run proves only its selected stage. Apple review approval,
 legal/tax/bank processing, demo-server uptime and signing renewal remain external
 requirements. Do not withdraw an active review to test the submission path.

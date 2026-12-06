@@ -37,9 +37,9 @@ platform :ios do
     reuse = ENV['IOS_CI_REUSE_EXPORT'] == '1'
     password = reuse ? File.read(File.join(directory, 'p12-password')) : SecureRandom.urlsafe_base64(32)
     password_path = File.join(directory, 'p12-password.next')
-    File.write(password_path, password, mode: 'w', perm: 0o600)
     fingerprint = Digest::SHA1.hexdigest(Base64.decode64(certificate.certificate_content)).upcase
     unless reuse
+      File.write(password_path, password, mode: 'w', perm: 0o600)
       sh('swift', File.expand_path('../scripts/export-signing.swift', __dir__), fingerprint,
        password_path, File.join(directory, 'distribution.next.p12'))
       File.rename(File.join(directory, 'distribution.next.p12'), File.join(directory, 'distribution.p12'))
@@ -54,6 +54,7 @@ platform :ios do
       skip_certificate_verification: true,
       output_path: directory, filename: 'store.mobileprovision')
     profile = lane_context[SharedValues::SIGH_PROFILE_PATH]
+    File.chmod(0o600, profile)
     ReleaseConfig.ensure_profile!(FastlaneCore::ProvisioningProfile.parse(profile), ENV.fetch('DEVELOPMENT_TEAM'))
     secrets = {
       'ASC_API_KEY_ID' => ENV.fetch('ASC_API_KEY_ID'),
