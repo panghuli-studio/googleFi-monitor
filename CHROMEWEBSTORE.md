@@ -144,7 +144,7 @@ Version 0.3.0 refreshes both language screenshot sets for the current account gr
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.4.0 | 2026-12-07 | Only active SIMs appear in contact associations; optional WeChat handles with click-to-copy; Telegram usernames open chats instead of sending bot test messages | Preparing release |
+| 0.4.0 | 2026-12-07 | Only active SIMs appear in contact associations; optional WeChat handles with click-to-copy; Telegram usernames open chats instead of sending bot test messages | Submitted for review (Public; automatic publication after approval) |
 | 0.3.0 | 2026-12-04 | Multi-account discovery and grouping; editable limits and USD monthly fees; next-cycle payment records; contact linking; confirmed main-contact broadcasts and per-contact alert commands on the server; typed pairing codes with copy controls; preserve server fees during bot handover | Published (Public; confirmed in the dashboard on 2026-12-07) |
 | 0.2.1 | 2026-12-02 | Fix hosted settings and popup website links logging component errors; preserve native link behavior and keyboard focus | Published; confirmed in the dashboard on 2026-12-04 |
 | 0.2.0 | 2026-12-02 | Complete pending Telegram handover for previously hosted installs; manage server contacts and invitations in the extension; read server alert history; connection-scoped offline cache and conflicting-edit protection | Published (Public; confirmed in the dashboard on 2026-12-02) |
@@ -214,3 +214,11 @@ Contacts can store an optional WeChat ID, shown next to Telegram and editable in
 ## 0.4.0 release preparation
 
 Prepared from the latest merged main branch on 2026-12-07. Contact links show active SIMs only. WeChat handles are optional contact data and are copied on click; Telegram usernames link to their public chat URL. No new manifest permissions or remote code. The unapproved UI direction samples are excluded from this release. Both contact screenshots are regenerated using fictional WeChat handles.
+
+## 0.4.0 submission record
+
+Version 0.4.0 was rebuilt from merged commit `4df9b83b93444c32fc320a950c93b2ecf04c1235`, uploaded to the existing item `oamlgbandmlhnepfjennbkakemkpoimk` and submitted on 2026-12-07. The package page showed draft 0.4.0 alongside published 0.3.0; after submission, the dashboard showed Pending review and confirmed that the extension had been submitted. The automatic-publication checkbox remained selected. Public availability depends on store approval.
+
+Production ZIP: `extension/dist/googlefi-monitor-extension-0.4.0-chrome-production.zip`; SHA-256: `fe917d7fc76aecf259972cd1131cdb439eeb0db43358ee3c485cedfd24083ac7`. Both languages retain five screenshots, with the third image replaced by the updated contact view. Both descriptions include WeChat copy and Telegram chat links. Existing permissions and data-category disclosures are unchanged.
+
+The policy site was deployed with the updated contact-data and clipboard disclosure (Worker deployment `79d4686ddee74ee28ada76949d64ab42`). The public `/privacy` returned HTTP 200, showed the 2026-12-07 policy date, and contained the WeChat/clipboard disclosure without page script errors. Lint, typecheck, 472 server tests, 4 mobile tests, complete builds, package-environment checks, 16 website checks and all PR #248 checks passed before submission. The unapproved UI direction samples are not part of the extension package.
