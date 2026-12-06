@@ -159,6 +159,9 @@ Fastlane 2.242.0 (MIT) orchestrates Xcode's Release archive/export and App Store
 Connect upload; it is a build tool, not an additional app runtime. Store preparation
 uses the existing `@resvg/resvg-js` dependency to render the brand icon at 1024px.
 
+See [iOS release automation](../docs/ios-release.md) for API authentication,
+localized metadata/screenshots, explicit review submission and acceptance limits.
+
 Install the repository's normal dependencies and the pinned Fastlane version in
 `Gemfile`, then run from `mobile/`:
 
@@ -188,10 +191,11 @@ bundle exec fastlane ios upload_xcode
 An app record with the matching bundle identifier must already exist in App Store Connect. Alternatively, upload the binary using API credentials supplied outside Git:
 
 ```sh
-ASC_API_KEY_ID=<key-id> ASC_API_ISSUER_ID=<issuer-id> ASC_API_KEY_PATH=/protected/key.p8 bundle exec fastlane ios upload
+ASC_API_KEY_TYPE=team ASC_API_KEY_ID=<key-id> ASC_API_ISSUER_ID=<issuer-id> ASC_API_KEY_PATH=/protected/key.p8 IOS_VERSION=1.0.0 IOS_BUILD_NUMBER=1 bundle exec fastlane ios upload
 ```
 
-An individual API key can omit its issuer; a team key requires its issuer. The
+An individual API key uses `ASC_API_KEY_TYPE=individual` and must omit its issuer;
+a team key requires its issuer. The
 upload lane uploads only the binary and does not submit for review. The metadata
 files are prepared separately; before submission, verify the app record, screenshots,
 privacy disclosure, availability, review contact, and an isolated review server.
