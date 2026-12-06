@@ -151,3 +151,13 @@ test('profile expiration accepts the DateTime returned by Fastlane', () => {
   const result = ruby('require "date"; profile={"TeamIdentifier"=>["TEAM123456"],"ApplicationIdentifierPrefix"=>["PREFIX1234"],"Entitlements"=>{"application-identifier"=>"PREFIX1234.tech.panghuli.googlefimonitor"},"ExpirationDate"=>DateTime.new(2099,1,1)}; ReleaseConfig.ensure_profile!(profile,"TEAM123456")');
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('the frozen CI lockfile has checksums for every dependency', async () => {
+  const { readFileSync } = await import('node:fs');
+  const lock = readFileSync(new URL('Gemfile.lock', import.meta.url), 'utf8');
+  const checksums = lock.split('CHECKSUMS\n')[1]?.split('\n\n')[0];
+  assert.ok(checksums, 'Bundler checksums must be present');
+  for (const entry of checksums.split('\n').filter(line => line.trim())) {
+    assert.match(entry, /sha256=[a-f0-9]{64}$/, entry);
+  }
+});
