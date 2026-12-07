@@ -22,3 +22,22 @@ test('A receipt must contain the exact artifact version and a non-rejected lifec
  const result=ruby(`valid={releases:[{active_artifacts:[{version_code:'2'}],release_lifecycle_state:'PUBLISHED'}]}; AndroidRelease.exact_release!(valid,2); begin; AndroidRelease.exact_release!(valid,1); abort 'accepted a different artifact'; rescue ArgumentError; end; rejected={releases:[{active_artifacts:[{version_code:'2'}],release_lifecycle_state:'NOT_APPROVED'}]}; begin; AndroidRelease.exact_release!(rejected,2); abort 'accepted rejection'; rescue ArgumentError; end`);
  assert.equal(result.status,0,result.stderr);
 });
+
+test('upload and promotion options are accepted by the locked Fastlane Supply version',()=>{
+ const result=ruby(`require 'fastlane'; require 'supply'; require 'tempfile'; ENV['ANDROID_VERSION']='1.0.0'; ENV['ANDROID_VERSION_CODE']='1'; ENV['PLAY_PRODUCTION_APPROVED']='true'; def AndroidRelease.client; nil; end; harness=Class.new do
+   attr_reader :lanes
+   def initialize; @lanes={}; end
+   def platform(*); yield; end
+   def desc(*); end
+   def lane(name,&block); @lanes[name]=block; end
+   def sh(*); end
+   def upload_to_play_store(**options)
+     Tempfile.create(['fi-release-', '.aab']) do |artifact|
+       values=options.key?(:aab) ? options.merge(aab:artifact.path) : options
+       FastlaneCore::Configuration.create(Supply::Options.available_options,values)
+     end
+     throw :options_validated, options
+   end
+ end.new; path=File.expand_path('fastlane/AndroidFastfile'); harness.instance_eval(File.read(path),path); [:upload,:promote].each { |name| result=catch(:options_validated) { harness.instance_exec(&harness.lanes.fetch(name)); nil }; abort 'lane did not validate Supply options' unless result }`);
+ assert.equal(result.status,0,result.stderr || result.stdout);
+});
