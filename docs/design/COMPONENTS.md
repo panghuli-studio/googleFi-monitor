@@ -90,3 +90,11 @@ with Capacitor's platform API, independent of locale, theme and viewport width.
 Browser and extension hosting controls keep their existing behavior. This follows
 the owner's explicit mobile-only requirement: phone clients rely on the hosted
 server instead of obtaining browser sessions themselves.
+
+## Approved native mobile layout
+
+The iOS and Android shell uses shared shadcn Tabs, Button, Dialog, Select and existing language/appearance/notification controls. `useNativeClient` uses Capacitor platform detection, independent of language and viewport. Website and extension layouts remain separate adapters of the shared business components.
+
+Native bottom navigation has Overview, Contacts, Alerts and Settings. The short header shows only the app name and read-only hosting status. Account metadata stays above a thin usage bar. Native SIM rows rearrange the same CardTable controls into name/contact/fee/payment and usage/actions lines. Delete stays directly visible for eligible secondary SIMs. Existing-record editors require double-tap, with keyboard activation retained. Native dialogs use the existing Base UI focus handling and a bottom-sheet presentation with safe-area padding and scrollable content. No second component framework is added.
+
+Card editing uses the existing versioned config API and preserves unrelated values. Monthly fees remain integer cents; contacts, allowance and cycle-scoped payment persistence remain owned by existing server APIs. Contact rows expose WeChat on phones and open on double-tap. Native settings never mount the hosting switch.

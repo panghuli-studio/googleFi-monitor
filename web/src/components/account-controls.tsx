@@ -48,7 +48,7 @@ export function AccountName({ state, account, refresh }: { state: AppState; acco
   )
 }
 
-function AccountForm({ account, name, onClose, refresh }: { account: AccountView; name: string; onClose: () => void; refresh: () => void }) {
+export function AccountForm({ account, name, onClose, refresh }: { account: AccountView; name: string; onClose: () => void; refresh: () => void }) {
   const { t } = useTranslation()
   const [value, setValue] = useState(name)
   const [plan, setPlan] = useState(account.planGb === null ? "" : String(account.planGb))
