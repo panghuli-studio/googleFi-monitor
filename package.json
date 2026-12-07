@@ -35,7 +35,8 @@
     "mobile:prepare": "npm --prefix mobile run prepare:preview",
     "mobile:demo": "npm --prefix mobile run demo",
     "mobile:ios": "npm --prefix mobile run build:ios",
-    "mobile:android": "npm --prefix mobile run build:android"
+    "mobile:android": "npm --prefix mobile run build:android",
+    "web:screenshots": "npm --prefix web run build && node scripts/web-screenshots.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
