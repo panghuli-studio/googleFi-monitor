@@ -108,8 +108,62 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
+  ios:
+    needs: plan
+    if: needs.plan.outputs.ios != ''
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+            mobile/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: mobile
+      # The app opens the local demo server directly instead of the server-address page.
+      - name: Build the simulator app
+        env:
+          MOBILE_SERVER_URL: https://localhost:8877
+        run: |
+          npm run mobile:prepare
+          npm run mobile:ios
+      - name: Appium
+        run: |
+          npm install --global --no-audit --no-fund appium@4.0.2
+          appium driver install xcuitest@13.8.6
+          appium driver run xcuitest download-wda -- --outdir="$RUNNER_TEMP/wda" --kind=sim --platform=ios
+          echo "WDA_PATH=$RUNNER_TEMP/wda/WebDriverAgentRunner-Runner.app" >> "$GITHUB_ENV"
+      - env:
+          SCENES: ${{ needs.plan.outputs.ios }}
+        run: |
+          appium --address 127.0.0.1 --port 4723 --log "$RUNNER_TEMP/appium.log" &
+          for _ in $(seq 60); do curl -sf http://127.0.0.1:4723/status > /dev/null && break; sleep 1; done
+          node capture/ios.mjs --scenes "$SCENES" --out capture-raw --app .scratch/mobile-ios/Build/Products/Debug-iphonesimulator/App.app
+      - if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/appium.log" || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: capture-raw-ios
+          path: capture-raw/
+          retention-days: 1
+          if-no-files-found: ignore
+
   assemble:
-    needs: [plan, extension]
+    needs: [plan, extension, ios]
     if: always() && needs.plan.result == 'success' && needs.plan.outputs.requested != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
