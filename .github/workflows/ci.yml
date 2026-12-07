@@ -101,5 +101,7 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: Mobile layout and persisted edits
+        run: node server/test/mobile-layout-browser.mjs
       - name: Mobile hosting policy
         run: npm --prefix mobile run test:hosting

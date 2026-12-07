@@ -105,3 +105,7 @@ The owner approved `mockups/extension/hosted-contacts-events.html` when requesti
 The new hosted-page matrix passed 24 screenshots and accessibility checks: Chromium, Firefox and WebKit; contacts/history; 375/1280px; light/dark. All images were visually reviewed; table containers and action buttons are also checked for clipping. Chromium runs a real isolated extension; Firefox and WebKit use a simulated extension message bridge against the same server handlers. Production data is not used in screenshots.
 
 `npm run test:design` still reports exactly 12 differences on the existing running Overview table: each of the first three headers has horizontal padding 0px rather than 12px, font size 15px rather than 13px, and weight 700 rather than 500. The unchanged handover-fix worktree (commits included in main `a946a7e`, without this feature) produced the same 12 differences. These pre-existing Overview differences are recorded here and are outside the hosted contacts/history change. The comparison script and UI lint baseline were not relaxed.
+
+## Native mobile proposal, approved 2026-12-07
+
+The owner approved `mockups/mobile/index.html`, including direct per-SIM deletion and double-tap editors. Live status errors and the existing account-specific usage chart remain available even though the prototype only illustrated the core lists. Contact deletion remains directly visible for non-primary contacts so the shared management capability is not lost. There is no prototype controls button in the product.

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
+import { useNativeClient } from "@/lib/native-platform"
 import { UserCheck, UserPlus } from "lucide-react"
 import { IconTip } from "@/components/icon-tip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -12,6 +13,8 @@ import { cn } from "cn"
 
 export function CardContactPicker({ state, card, refresh }: { state: AppState; card: CardView; refresh: () => void }) {
   const { t } = useTranslation()
+  const native = useNativeClient()
+  const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [chosen, setChosen] = useState<{ value: string; from: string | null } | null>(null)
   const isMain = card.role === "main"
@@ -42,8 +45,8 @@ export function CardContactPicker({ state, card, refresh }: { state: AppState; c
   const status = associated ? "linked" : candidate ? "candidate" : "unset"
   const label = t(`pricing.contact.${status}`, { name: associated?.name ?? candidate ?? card.displayName })
   return (
-    <Select items={items} value={value} disabled={saving} onValueChange={(v) => void change(v)}>
-      <IconTip id={associated ? "rec_ok" : "rec_add"} label={label} content={<span>{label}</span>} render={<SelectTrigger aria-label={label} aria-busy={saving} data-testid={`contact-${card.id}`} className={cn("size-9 shrink-0 justify-center border-0 p-0 [&>svg:last-child]:hidden", status === "linked" ? "text-(--ok)" : status === "candidate" ? "text-(--warn)" : "text-muted-foreground")} />}>
+    <Select {...(native ? { open, onOpenChange: (next: boolean) => { if (!next) setOpen(false) } } : {})} items={items} value={value} disabled={saving} onValueChange={(v) => void change(v)}>
+      <IconTip id={associated ? "rec_ok" : "rec_add"} label={label} content={<span>{label}</span>} render={<SelectTrigger onDoubleClick={() => { if (native) setOpen(true) }} onKeyDown={(e) => { if (native && ["Enter", " ", "ArrowDown"].includes(e.key)) { e.preventDefault(); setOpen(true) } }} aria-label={label} aria-busy={saving} data-testid={`contact-${card.id}`} className={cn("size-9 shrink-0 justify-center border-0 p-0 [&>svg:last-child]:hidden", status === "linked" ? "text-(--ok)" : status === "candidate" ? "text-(--warn)" : "text-muted-foreground")} />}>
         <span>{associated ? <UserCheck className="size-[18px]" /> : <UserPlus className="size-[18px]" />}</span><SelectValue className="sr-only" />
       </IconTip>
       <SelectContent>{items.map((c) => <SelectItem key={c.value} value={c.value} disabled={c.disabled} title={c.disabled ? t("overview.needTelegram") : undefined}>{c.label}</SelectItem>)}</SelectContent>
