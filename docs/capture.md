@@ -18,7 +18,7 @@ fails the run with the offending scene id.
 | `title` | One sentence (Chinese) describing what the scene shows |
 | `start` | Start page: a hash route for `ios` and `web` (`#/overview`), an extension page for `extension` (`options.html#overview`) |
 | `steps` | Optional list of steps, below |
-| `duration_s` | Recordings only, 1–30; the recording lasts this long or until the steps finish, whichever is later |
+| `duration_s` | Recordings only, 1–30; counted from when the leading `waitText` steps pass, the recording lasts this long or until the steps finish, whichever is later |
 | `paths` | File globs (`node:path` `matchesGlob`) whose change on a pull request selects this scene |
 | `lang` | Sample data language, default `zh` |
 
@@ -79,8 +79,10 @@ Jobs:
 720 px with a generated palette; over 5 MB it is redone at 8 fps and 540 px; still over, the GIF is left out and
 `error` says why while `status` stays `ok`.
 
-Platform jobs hand over `<platform>/results.json`, a list of `{id, status: "ok"|"failed", files, error?}` with paths
-relative to the artifact root (`extension/overview.png`, raw recordings as `.webm` or `.mp4`).
+Platform jobs hand over `<platform>/results.json`, a list of `{id, status: "ok"|"failed", files, error?, trim_start_s?}`
+with paths relative to the artifact root (`extension/overview.png`, raw recordings as `.webm` or `.mp4`).
+`trim_start_s` is cut from the start of a raw recording: the extension recorder starts on a blank page, so it reports
+the time until the leading `waitText` steps pass.
 
 ## Pull request evidence
 

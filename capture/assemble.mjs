@@ -29,12 +29,14 @@ function ffmpeg(args) {
   execFileSync(FFMPEG, ["-y", "-v", "error", ...args], { stdio: ["ignore", "ignore", "pipe"] });
 }
 
-async function convertRecording(source, base, out) {
+async function convertRecording(source, base, out, trim) {
+  // -ss after -i decodes from the start, so the cut is frame-accurate for any input codec.
+  const input = ["-i", source, ...(trim > 0 ? ["-ss", String(trim)] : [])];
   const mp4 = `${base}.mp4`;
-  ffmpeg(["-i", source, "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", join(out, mp4)]);
+  ffmpeg([...input, "-vf", "scale='min(1280,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", join(out, mp4)]);
   const gif = `${base}.gif`;
   for (const { fps, width } of GIF_PASSES) {
-    ffmpeg(["-i", source, "-filter_complex", `fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse`, join(out, gif)]);
+    ffmpeg([...input, "-filter_complex", `fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse`, join(out, gif)]);
     if (statSync(join(out, gif)).size <= GIF_LIMIT) return { files: [mp4, gif] };
   }
   await rm(join(out, gif));
@@ -58,7 +60,7 @@ async function assembleScene(rawDir, outDir, scene, results, jobResult) {
     return { status: "ok", files: [`${scene.id}.png`] };
   }
   try {
-    const converted = await convertRecording(join(rawDir, files[0]), scene.id, outDir);
+    const converted = await convertRecording(join(rawDir, files[0]), scene.id, outDir, Number(entry.trim_start_s) || 0);
     return { status: "ok", ...converted };
   } catch (error) {
     return { status: "failed", files: [], error: `ffmpeg: ${String(error.stderr ?? error.message).trim().slice(0, 500)}` };

@@ -60,6 +60,14 @@ test("recording yields mp4 and gif", { skip: !hasFfmpeg && "ffmpeg is not instal
   assert.ok(statSync(join(out, "extension/demo.gif")).size <= 5 * 1024 * 1024);
 });
 
+test("recording drops the leading trim_start_s", { skip: !hasFfmpeg && "ffmpeg is not installed" }, async () => {
+  const raw = await rawDir([{ id: "extension/demo", status: "ok", files: ["extension/demo.webm"], trim_start_s: 1.5 }], { webm: true });
+  const out = await outDir();
+  await assemble(raw, out, { ...meta, scenes, requested: ["extension/demo"], jobResults: { extension: "success" } });
+  const duration = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", join(out, "extension/demo.mp4")], { encoding: "utf8" }));
+  assert.ok(duration > 0.3 && duration < 0.8, `duration ${duration}`);
+});
+
 test("assemble marks a failed platform job", async () => {
   const raw = await rawDir([]);
   const out = await outDir();
