@@ -195,3 +195,40 @@ end
   const result = ruby(script);
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('resubmission only resolves one rejected item for the exact app version', () => {
+  const script = `
+s=JSON.parse(STDIN.read)
+submission=Struct.new(:state).new(s.fetch('state'))
+items=s.fetch('items').map{|i| Struct.new(:state,:app_store_version).new(i[0],i[1] && Struct.new(:id).new(i[1]))}
+ReleaseConfig.ensure_resubmission!(submission,items,'expected-version')
+`;
+  for (const state of ['REJECTED', 'READY_FOR_REVIEW']) {
+    assert.equal(ruby(script, { state: 'UNRESOLVED_ISSUES', items: [[state, 'expected-version']] }).status, 0);
+  }
+  for (const input of [
+    { state: 'IN_REVIEW', items: [['REJECTED', 'expected-version']] },
+    { state: 'UNRESOLVED_ISSUES', items: [] },
+    { state: 'UNRESOLVED_ISSUES', items: [['REJECTED', 'other-version']] },
+    { state: 'UNRESOLVED_ISSUES', items: [['REJECTED', 'expected-version'], ['REJECTED', null]] },
+    { state: 'UNRESOLVED_ISSUES', items: [['ACCEPTED', 'expected-version']] },
+  ]) assert.notEqual(ruby(script, input).status, 0);
+});
+
+test('submission receipt requires Apple review state and the exact selected build', () => {
+  const script = `
+s=JSON.parse(STDIN.read)
+v=Struct.new(:app_store_state,:build).new(s[0],Struct.new(:version).new(s[1]))
+ReleaseConfig.ensure_submitted!(v,'5')
+`;
+  for (const state of ['WAITING_FOR_REVIEW', 'IN_REVIEW']) assert.equal(ruby(script, [state, '5']).status, 0);
+  for (const value of [['REJECTED', '5'], ['WAITING_FOR_REVIEW', '1'], ['PREPARE_FOR_SUBMISSION', '5']]) {
+    assert.notEqual(ruby(script, value).status, 0);
+  }
+});
+
+test('ASC CLI refuses altered downloads and unsupported platforms', async () => {
+  const { verifyBinary } = await import('./scripts/asc-cli.mjs');
+  assert.throws(() => verifyBinary(Buffer.from('altered'), 'darwin', 'arm64'), /checksum mismatch/);
+  assert.throws(() => verifyBinary(Buffer.from('altered'), 'win32', 'arm64'), /Unsupported/);
+});

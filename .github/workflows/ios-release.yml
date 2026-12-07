@@ -8,7 +8,7 @@ on:
       stage:
         description: Release stage
         type: choice
-        options: [status, testflight, appstore, full, publish]
+        options: [status, testflight, appstore, resubmit, full, publish]
         default: status
       version:
         description: Three-part app version (required for writes)
@@ -21,6 +21,9 @@ on:
         type: string
       notes_zh:
         description: Simplified Chinese release notes (store stages)
+        type: string
+      review_submission_id:
+        description: Exact rejected review submission ID (required for resubmit)
         type: string
       automatic_release:
         description: Publish automatically after Apple approval
@@ -51,6 +54,7 @@ jobs:
       ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
       DEVELOPMENT_TEAM: ${{ secrets.IOS_DEVELOPMENT_TEAM }}
       RELEASE_STAGE: ${{ inputs.stage || 'testflight' }}
+      ASC_REVIEW_SUBMISSION_ID: ${{ inputs.review_submission_id }}
       IOS_VERSION: ${{ inputs.version }}
       IOS_BUILD_NUMBER: ${{ inputs.build_number }}
       ASC_AUTOMATIC_RELEASE: ${{ inputs.automatic_release && 'true' || 'false' }}
@@ -126,8 +130,13 @@ jobs:
         env:
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
         run: bundle exec fastlane ios release
+      - name: Install verified ASC CLI for rejected-submission handling
+        if: inputs.stage == 'resubmit'
+        run: |
+          fi_asc_cli="$(node mobile/scripts/asc-cli.mjs --install)"
+          echo "ASC_CLI_PATH=$fi_asc_cli" >> "$GITHUB_ENV"
       - name: Sync metadata and submit exact build
-        if: inputs.stage == 'appstore' || inputs.stage == 'full'
+        if: inputs.stage == 'appstore' || inputs.stage == 'resubmit' || inputs.stage == 'full'
         working-directory: mobile
         env:
           ASC_REVIEW_DETAILS_JSON: ${{ secrets.ASC_REVIEW_DETAILS_JSON }}

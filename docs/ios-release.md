@@ -248,3 +248,56 @@ Each status query records the source commit, Apple version/build IDs and states
 in the Actions job summary. A successful Actions run proves only its selected stage. Apple review approval,
 legal/tax/bank processing, demo-server uptime and signing renewal remain external
 requirements. Do not withdraw an active review to test the submission path.
+
+
+## Rejected-version resubmission without browser interaction
+
+The ordinary `appstore` stage uses Fastlane. A rejected version can still belong
+to a submission in `UNRESOLVED_ISSUES`, which Fastlane 2.242.0 refuses as already
+in progress. Use `stage=resubmit` with the exact `review_submission_id`, version,
+build number and localized notes. This stage retains the existing submission,
+checks that its only item is the intended app version, selects the explicit
+VALID build, resolves that rejected item and submits it again. It never cancels
+an active review or modifies other review items.
+
+Fastlane remains the release orchestrator. The resubmission commands use
+[ASC CLI](https://github.com/rorkai/App-Store-Connect-CLI) 7.14.0 (MIT), downloaded
+into `.scratch/` with pinned SHA-256 checksums by `mobile/scripts/asc-cli.mjs`.
+This avoids global installation and reuses the existing team API key. The final
+receipt requires Apple to report `WAITING_FOR_REVIEW` or `IN_REVIEW` with the
+exact selected build; uploading or completing the job alone is insufficient.
+
+Resolution Center messages are a separate capability. ASC CLI provides
+`web review reply --app APP_ID --thread-id THREAD_ID --body-file FILE --confirm`
+using an Apple web session rather than the public JWT API. This does not require
+browser clicking, but initially authenticating that session requires the account
+holder's password and two-factor verification. No browser cookies are extracted.
+The CLI does not support message attachment writes; upload review attachments to
+the version's App Review Information through the public API instead and reference
+them in review notes and the reply. A session can expire; it must never be reported
+as permanent unattended access.
+
+
+For review evidence, put only the intended files in a private ignored directory,
+set `ASC_REVIEW_ATTACHMENTS_PATH`, and run `bundle exec fastlane ios review_attachments`
+with the explicit `IOS_VERSION`. The lane uses Fastlane's public-API uploader,
+skips matching filename/checksum attachments, and requires `COMPLETE` delivery.
+It does not upload that directory to a public host or as a GitHub build artifact.
+
+For a message, first initialize the CLI's Apple web session securely:
+
+```sh
+node mobile/scripts/asc-cli.mjs web auth login
+```
+
+The password and two-factor code are entered only at the tool's secure prompt.
+After the account holder has authorized the exact reply, set `ASC_CLI_PATH` to
+the path returned by `node mobile/scripts/asc-cli.mjs --install`,
+`ASC_REVIEW_THREAD_ID` and `ASC_REVIEW_REPLY_PATH`, then run
+`bundle exec fastlane ios review_reply`. The mature CLI validates app/thread
+ownership, refuses an existing unsent draft, sends once and re-reads the message.
+Do not automatically retry an uncertain send. This local API entry point is
+separate from cloud build jobs so Apple Account sessions and message bodies are
+not copied into ordinary CI logs or credentials. Initialization and renewal of
+this session have not been verified for this project; public-API resubmission and
+review-attachment access do not prove the web-session login works.

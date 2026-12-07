@@ -73,6 +73,18 @@ module ReleaseConfig
     raise ArgumentError, 'Approved version does not contain the requested build' unless version.build && version.build.version == number
   end
 
+  def self.ensure_resubmission!(submission, items, version_id)
+    raise ArgumentError, 'Resubmission requires the exact submission with unresolved issues' unless submission && submission.state == 'UNRESOLVED_ISSUES'
+    item = items.length == 1 && items.first
+    raise ArgumentError, 'Refusing to modify a submission containing other items' unless item && item.app_store_version&.id == version_id
+    raise ArgumentError, "Cannot resolve item in #{item.state}" unless %w[REJECTED READY_FOR_REVIEW].include?(item.state)
+    item
+  end
+
+  def self.ensure_submitted!(version, number)
+    raise ArgumentError, 'Apple has not accepted the exact version/build into review' unless version && %w[WAITING_FOR_REVIEW IN_REVIEW].include?(version.app_store_state) && version.build&.version == number
+  end
+
   def self.ensure_sdk!(sdk)
     match = /\Aiphoneos(\d+)(?:\.\d+)*\z/.match(sdk.to_s)
     raise ArgumentError, 'Store uploads require iOS SDK 27 or later' unless match && match[1].to_i >= 27
