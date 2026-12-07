@@ -43,9 +43,11 @@ node capture/assemble.mjs --raw .scratch/capture --out .scratch/out --requested 
 
 ## Runs
 
-Manual dispatch inputs: `scenes` (comma-separated ids, required), `ref` (commit or branch, empty means the dispatched
-ref), `request` (a unique string, required). The run is named `capture <request>`, so a caller finds its run by
-`display_title` and can retry without dispatching twice. Pull request runs are named `capture pr-<number>`.
+Manual dispatch inputs: `scenes` (comma-separated ids, required) and `request` (a unique string, required). The code
+captured is the branch or tag named by the dispatch call's own `ref`; there is deliberately no input to check out
+another commit, since running other code in the default branch's run would let it write the default branch's Actions
+cache. The run is named `capture <request>`, so a caller finds its run by `display_title` and can retry without
+dispatching twice. With `"return_run_details": true` the dispatch call also answers 200 with `workflow_run_id`. Pull request runs are named `capture pr-<number>`.
 
 Concurrency is grouped per request or per pull request (`capture-<request>` / `capture-pr-<number>`); a new push to
 a pull request cancels its older run. There is no single global group: GitHub keeps only one pending run per group.
@@ -75,7 +77,8 @@ Jobs:
 }
 ```
 
-`files` lists only files present in the artifact. MP4: H.264, CRF 28, at most 1280 px wide, no audio. GIF: 10 fps at
+`ref` is the dispatched branch or tag (`github.ref_name`), or the head branch on a pull request; `commit` is the
+commit actually captured. `files` lists only files present in the artifact. MP4: H.264, CRF 28, at most 1280 px wide, no audio. GIF: 10 fps at
 720 px with a generated palette; over 5 MB it is redone at 8 fps and 540 px; still over, the GIF is left out and
 `error` says why while `status` stays `ok`.
 
