@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "scenes": [
+    {
+      "id": "extension/overview",
+      "platform": "extension",
+      "kind": "screenshot",
+      "title": "扩展设置页的概览：每张卡的用量、限额和账期",
+      "start": "options.html#overview",
+      "steps": [{ "waitText": "9.12 / 10 GB" }],
+      "paths": [
+        "capture/extension.mjs",
+        "scripts/store-sample.mjs",
+        "extension/entrypoints/options/**",
+        "extension/src/options.tsx",
+        "extension/src/styles.css",
+        "extension/src/plugin-toolbar.tsx",
+        "extension/wxt.config.ts",
+        "web/src/app/globals.css",
+        "web/src/components/ui/**",
+        "web/src/lib/**",
+        "web/src/locales/**",
+        "web/src/components/overview.tsx",
+        "web/src/components/account-*.tsx",
+        "web/src/components/card-*.tsx",
+        "web/src/components/usage-bar.tsx",
+        "web/src/components/daily-chart.tsx",
+        "web/src/components/status-badge.tsx"
+      ]
+    },
+    {
+      "id": "extension/contacts",
+      "platform": "extension",
+      "kind": "screenshot",
+      "title": "扩展设置页的联系人：谁接收哪张卡的提醒",
+      "start": "options.html#contacts",
+      "steps": [{ "waitText": "lin_example" }],
+      "paths": [
+        "capture/extension.mjs",
+        "scripts/store-sample.mjs",
+        "extension/entrypoints/options/**",
+        "extension/src/options.tsx",
+        "extension/src/styles.css",
+        "extension/src/plugin-toolbar.tsx",
+        "extension/wxt.config.ts",
+        "web/src/app/globals.css",
+        "web/src/components/ui/**",
+        "web/src/lib/**",
+        "web/src/locales/**",
+        "web/src/components/contacts-tab.tsx",
+        "web/src/components/contact-edit-dialog.tsx",
+        "web/src/components/telegram-*.tsx"
+      ]
+    },
+    {
+      "id": "extension/events",
+      "platform": "extension",
+      "kind": "screenshot",
+      "title": "扩展设置页的提醒记录：阈值、限额和登录失效",
+      "start": "options.html#events",
+      "steps": [{ "waitText": "达到限额" }],
+      "paths": [
+        "capture/extension.mjs",
+        "scripts/store-sample.mjs",
+        "extension/entrypoints/options/**",
+        "extension/src/options.tsx",
+        "extension/src/styles.css",
+        "extension/src/plugin-toolbar.tsx",
+        "extension/wxt.config.ts",
+        "web/src/app/globals.css",
+        "web/src/components/ui/**",
+        "web/src/lib/**",
+        "web/src/locales/**",
+        "web/src/components/events-tab.tsx"
+      ]
+    },
+    {
+      "id": "extension/hosting-pairing",
+      "platform": "extension",
+      "kind": "recording",
+      "title": "开启托管：填服务器地址、连接，拿到配对码",
+      "start": "options.html#overview",
+      "duration_s": 8,
+      "steps": [
+        { "waitText": "9.12 / 10 GB" },
+        { "click": { "role": "switch", "name": "托管" } },
+        { "waitText": "开启托管" },
+        { "fill": { "label": "服务器地址", "value": "https://monitor.example.com" } },
+        { "click": { "role": "button", "name": "连接" } },
+        { "waitText": "配对码" },
+        { "wait": 1500 }
+      ],
+      "paths": [
+        "capture/extension.mjs",
+        "scripts/store-sample.mjs",
+        "extension/entrypoints/options/**",
+        "extension/src/options.tsx",
+        "extension/src/styles.css",
+        "extension/src/plugin-toolbar.tsx",
+        "extension/wxt.config.ts",
+        "web/src/app/globals.css",
+        "web/src/components/ui/**",
+        "web/src/lib/**",
+        "web/src/locales/**",
+        "web/src/components/extension-hosting.tsx",
+        "extension/src/hosting.ts",
+        "extension/src/hosting-api.ts",
+        "extension/src/hosted-data.tsx",
+        "extension/src/telegram-relay.ts"
+      ]
+    }
+  ]
+}
