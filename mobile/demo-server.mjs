@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { existsSync, mkdirSync } from "node:fs";
+import { createServer as createHttpsServer } from "node:https";
 import { resolve, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createApp } from "../server/src/api.ts";
@@ -19,7 +20,8 @@ const SECOND = "200000000002";
 const first = withUsage({ "device-1000000000000000001": GiB, "device-1000000000000000002": 3 * GiB, "device-1000000000000000003": 7 * GiB }, FIXTURE);
 const second = variant((text) => text.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000"), first);
 
-export async function createDemoServer({ dataDir, staticRoot, port = 8877, hostname = "127.0.0.1", publicUrl = `http://localhost:${port}` }) {
+/** `tls: {key, cert}` serves HTTPS, which the native app requires; the default is plain HTTP for a local browser. */
+export async function createDemoServer({ dataDir, staticRoot, port = 8877, hostname = "127.0.0.1", tls, publicUrl = `${tls ? "https" : "http"}://localhost:${port}` }) {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const database = join(dataDir, "demo.db");
   if (!existsSync(database)) {
@@ -50,7 +52,7 @@ export async function createDemoServer({ dataDir, staticRoot, port = 8877, hostn
     await next();
   });
   app.route("/", createApp(svc, svc.login, createMetrics(db), staticRoot, { auth }));
-  const server = serve({ fetch: app.fetch, hostname, port });
+  const server = serve({ fetch: app.fetch, hostname, port, ...(tls ? { createServer: createHttpsServer, serverOptions: tls } : {}) });
   await new Promise((done) => server.once("listening", done));
   return { server, db, async stop() { await svc.stop(); server.closeAllConnections(); await new Promise((done) => server.close(done)); auth.close(); db.close(); } };
 }
