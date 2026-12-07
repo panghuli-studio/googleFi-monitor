@@ -178,7 +178,7 @@ platform :ios do
       ReleaseConfig.ensure_release_notes!
       metadata_directory = File.expand_path('../../.scratch/ios-metadata', __dir__)
       FileUtils.mkdir_p(metadata_directory)
-      FileUtils.cp_r(File.expand_path('metadata/.', __dir__), metadata_directory)
+      FileUtils.cp_r(Dir.glob(File.join(__dir__, 'metadata', '*')), metadata_directory)
       { 'en-US' => 'IOS_NOTES_EN', 'zh-Hans' => 'IOS_NOTES_ZH' }.each do |locale, key|
         File.write(File.join(metadata_directory, locale, 'release_notes.txt'), ENV.fetch(key))
       end
@@ -259,7 +259,83 @@ platform :ios do
     prepare_version
     sync_review
     metadata
-    submit
+    ENV['RELEASE_STAGE'] == 'resubmit' ? resubmit : submit
+    verify_submission
+  end
+
+  private_lane :asc_command do |options|
+    env = {
+      'ASC_KEY_ID' => ENV.fetch('ASC_API_KEY_ID'),
+      'ASC_ISSUER_ID' => ENV.fetch('ASC_API_ISSUER_ID'),
+      'ASC_PRIVATE_KEY_PATH' => ENV.fetch('ASC_API_KEY_PATH'),
+      'ASC_BYPASS_KEYCHAIN' => '1', 'DO_NOT_TRACK' => '1'
+    }
+    out, error, result = Open3.capture3(env, ENV.fetch('ASC_CLI_PATH'), *options.fetch(:args))
+    UI.user_error!("ASC CLI failed: #{error}") unless result.success?
+    JSON.parse(out)
+  end
+
+  desc 'Resolve only the named rejected app-version item and resubmit without canceling'
+  lane :resubmit do
+    authenticate
+    version = editable_version
+    submission = Spaceship::ConnectAPI::ReviewSubmission.get(review_submission_id: ENV.fetch('ASC_REVIEW_SUBMISSION_ID'), includes: 'appStoreVersionForReview')
+    UI.user_error!('Submission belongs to another app or version') unless submission.app_store_version_for_review&.id == version.id
+    items = Spaceship::ConnectAPI::ReviewSubmissionItem.all(review_submission_id: submission.id, includes: 'appStoreVersion')
+    item = ReleaseConfig.ensure_resubmission!(submission, items, version.id)
+    build = Spaceship::ConnectAPI::Build.all(app_id: store_app.id, version: ReleaseConfig.version,
+      build_number: ReleaseConfig.build_number, platform: 'IOS').first
+    ReleaseConfig.ensure_valid_build!(build)
+    version.select_build(build_id: build.id)
+    asc_command(args: ['review', 'items-update', '--id', item.id, '--resolved', 'true']) if item.state == 'REJECTED'
+    asc_command(args: ['review', 'submissions-submit', '--id', submission.id, '--confirm'])
+  end
+
+  desc 'Require Apple review state and the exact selected build in the final receipt'
+  lane :verify_submission do
+    authenticate
+    version = store_app.get_app_store_versions(filter: { platform: 'IOS' }, includes: 'build').find { |v| v.version_string == ReleaseConfig.version }
+    ReleaseConfig.ensure_submitted!(version, ReleaseConfig.build_number)
+    UI.success("Verified #{version.version_string} (#{version.build.version}): #{version.app_store_state}")
+  end
+
+  desc 'Upload explicit review files through the public API and require COMPLETE delivery'
+  lane :review_attachments do
+    authenticate
+    version = editable_version
+    detail = version.fetch_app_store_review_detail
+    UI.user_error!('Prepare review contact and notes before uploading attachments') unless detail
+    directory = File.realpath(ENV.fetch('ASC_REVIEW_ATTACHMENTS_PATH'))
+    files = Dir.children(directory).sort.map { |name| File.join(directory, name) }
+    UI.user_error!('Review attachment directory is empty') if files.empty?
+    files.each do |path|
+      UI.user_error!('Review attachments must be regular files without symlinks') unless File.file?(path) && !File.symlink?(path)
+      checksum = Digest::MD5.file(path).hexdigest
+      attachment = detail.app_store_review_attachments&.find { |a| a.file_name == File.basename(path) && a.source_file_checksum == checksum }
+      attachment ||= Spaceship::ConnectAPI::AppStoreReviewAttachment.create(app_store_review_detail_id: detail.id, path: path)
+      30.times do
+        detail = version.fetch_app_store_review_detail
+        attachment = detail.app_store_review_attachments.find { |a| a.id == attachment.id }
+        delivery = attachment.asset_delivery_state
+        UI.user_error!("Apple rejected attachment #{File.basename(path)}") if delivery['state'] == 'FAILED'
+        break if delivery['state'] == 'COMPLETE'
+        sleep(2)
+      end
+      UI.user_error!("Attachment #{File.basename(path)} has not completed delivery") unless attachment.asset_delivery_state['state'] == 'COMPLETE'
+      UI.success("Verified review attachment: #{attachment.file_name} (COMPLETE)")
+    end
+  end
+
+  desc 'Send an explicitly authorized review reply using an existing Apple web session'
+  lane :review_reply do
+    authenticate
+    path = File.expand_path(ENV.fetch('ASC_REVIEW_REPLY_PATH'))
+    UI.user_error!('Review reply must be a regular file without symlinks') unless File.file?(path) && !File.symlink?(path)
+    body = File.read(path)
+    UI.user_error!('Review reply must contain 1 to 4000 characters') unless (1..4000).cover?(body.length)
+    app = store_app
+    asc_command(args: ['web', 'review', 'reply', '--app', app.id, '--thread-id', ENV.fetch('ASC_REVIEW_THREAD_ID'), '--body-file', path, '--confirm'])
+    UI.success('Apple review reply sent and re-read by ASC CLI')
   end
 
   private_lane :sync_review do

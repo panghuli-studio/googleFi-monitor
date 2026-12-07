@@ -10,7 +10,7 @@
     "test:release": "node --test release-config.test.mjs",
     "build:ios": "node scripts/build-native.mjs ios",
     "build:android": "node scripts/build-native.mjs android",
-    "check": "node --check demo-server.mjs && node --check demo-server.test.mjs && node --check scripts/prepare-preview.mjs && node --check scripts/build-native.mjs && node --check scripts/test-connect.mjs && node --check config.test.mjs && node --check scripts/test-hosting-policy.mjs && node --check scripts/prepare-ios-store.mjs",
+    "check": "node --check demo-server.mjs && node --check demo-server.test.mjs && node --check scripts/prepare-preview.mjs && node --check scripts/build-native.mjs && node --check scripts/test-connect.mjs && node --check config.test.mjs && node --check scripts/test-hosting-policy.mjs && node --check scripts/prepare-ios-store.mjs && node --check scripts/asc-cli.mjs",
     "test:connect": "node scripts/test-connect.mjs",
     "test:hosting": "node scripts/test-hosting-policy.mjs",
     "prepare:ios-store": "node scripts/prepare-ios-store.mjs"
