@@ -4,6 +4,7 @@
   "webDir": "../web/out",
   "server": {
     "appStartPath": "/connect.html",
+    "errorPath": "connect.html",
     "allowNavigation": [
       "*"
     ]

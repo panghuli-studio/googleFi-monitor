@@ -1,0 +1,5 @@
+Fi Usage Monitor is a companion for Google Fi account administrators using a compatible hosted server. Connect your own HTTPS server and sign in with its administrator password. View multiple Fi accounts, SIM usage and billing periods. Manage contacts, WeChat details, independent monthly USD fees, usage allowances and manually recorded next-cycle payments.
+
+The mobile app relies on the hosted server to collect usage. Google Fi credentials and Telegram setup are managed on that server. A compatible server is required; this app does not include a Google Fi mobile plan.
+
+Google Fi is a trademark of Google LLC. This app is independently developed and is not affiliated with Google.

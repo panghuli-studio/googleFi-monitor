@@ -168,3 +168,5 @@ The extension is free and every feature is available to everyone. If it saves yo
 ## License
 
 [PolyForm Noncommercial License 1.0.0](LICENSE): free for noncommercial use, keeping the license and the `Required Notice` line; commercial use needs separate permission. Not an OSI-approved open source license.
+
+Android publishing: [release pipeline](docs/android-release.md).
