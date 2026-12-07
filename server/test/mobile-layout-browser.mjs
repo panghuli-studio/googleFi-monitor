@@ -74,5 +74,6 @@ try {
   }
   console.log(`PASS ${cases} native layout cases`);
 } finally {
+  service.stop(); server.closeAllConnections();
   await new Promise(resolve => server.close(resolve)); db.close(); await rm(dataDir, { recursive: true, force: true });
 }
