@@ -157,7 +157,7 @@ test("preserves shared positioning and isolates the native editor override", () 
 
 test("source model respects native ancestry, class matching, specificity and source order", () => {
   const scoped = `${genericSelector}.${editorClasses[0]}`;
-  const source = [
+  const source: Rule[] = [
     { selector: scoped, declarations: { translate: "none" } },
     { selector: genericSelector, declarations: { translate: "-25% -25%" } },
     { selector: scoped, declarations: { bottom: "1px" } },
@@ -231,9 +231,9 @@ test("native editor centering survives enter and exit transform replacement (sou
     assert.equal(y, 0, `${state}: bottom anchoring must not retain vertical centering`);
     for (const scale of [0.95, 0.975, 1]) {
       const width = 378;
-      const center = 402 / 2 + x * width + width / 2;
-      const left = center - width * scale / 2;
-      const right = 402 - center - width * scale / 2;
+      const center: number = 402 / 2 + x * width + width / 2;
+      const left: number = center - width * scale / 2;
+      const right: number = 402 - center - width * scale / 2;
       assert.equal(left, right, `${state}: equal modeled gutters at zoom scale ${scale}`);
     }
   }
