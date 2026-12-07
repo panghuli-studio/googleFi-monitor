@@ -1,7 +1,7 @@
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
+import {existsSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {Resvg} from '@resvg/resvg-js';
+import {writeNativeIcons} from './native-icons.mjs';
 
 if (process.env.MOBILE_SERVER_URL) throw new Error('Store builds must not embed a customer URL');
 const mobile=fileURLToPath(new URL('../',import.meta.url));
@@ -24,14 +24,6 @@ if(!source.includes('android-store.gradle'))source+='\napply from: "../../script
 writeFileSync(gradle,source);
 const strings=`${app}/src/main/res/values/strings.xml`;
 writeFileSync(strings,readFileSync(strings,'utf8').replaceAll('Fi Monitor Preview','Fi Usage Monitor').replaceAll('tech.panghuli.googlefimonitor.preview',packageName));
-const icon='<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><path fill="#bd1458" d="M0 0h1024v1024H0z"/><circle cx="512" cy="512" r="352" fill="white"/><circle cx="512" cy="512" r="272" fill="#bd1458"/><circle cx="512" cy="512" r="128" fill="white"/></svg>';
-for(const [density,size]of[['mdpi',48],['hdpi',72],['xhdpi',96],['xxhdpi',144],['xxxhdpi',192]]){
- const dir=`${app}/src/main/res/mipmap-${density}`;mkdirSync(dir,{recursive:true});
- for(const name of['ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png'])writeFileSync(`${dir}/${name}`,new Resvg(icon,{fitTo:{mode:'width',value:size}}).render().asPng());
-}
-const adaptive=`${app}/src/main/res/mipmap-anydpi-v26`;
-mkdirSync(adaptive,{recursive:true});
-for(const name of ['ic_launcher.xml','ic_launcher_round.xml'])writeFileSync(`${adaptive}/${name}`,'<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_launcher_background"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>');
-writeFileSync(`${app}/src/main/res/values/ic_launcher_background.xml`,'<resources><color name="ic_launcher_background">#bd1458</color></resources>');
+writeNativeIcons('android');
 const sdk=process.env.ANDROID_HOME;if(sdk)writeFileSync(`${mobile}/android/local.properties`,`sdk.dir=${sdk}\n`);
 console.log('Prepared formal Android project with explicit signing and no embedded server');

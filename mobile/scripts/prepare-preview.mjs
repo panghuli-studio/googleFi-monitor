@@ -1,3 +1,4 @@
+import { writeNativeIcons } from "./native-icons.mjs";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -11,3 +12,4 @@ for (const platform of ["ios", "android"]) {
   if (!existsSync(new URL(`../${platform}`, import.meta.url))) run("npx", ["cap", "add", platform]);
 }
 run("npx", ["cap", "copy"]);
+for (const platform of ["ios", "android"]) writeNativeIcons(platform);
