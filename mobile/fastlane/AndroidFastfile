@@ -26,7 +26,7 @@ platform :android do
     upload_to_play_store(package_name: AndroidRelease::PACKAGE,
       aab: File.expand_path('../android/app/build/outputs/bundle/release/app-release.aab', __dir__),
       track: track, release_status: 'completed', version_code: code,
-      release_name: "#{version} (#{code})", metadata_path: File.expand_path('android-metadata', __dir__),
+      version_name: "#{version} (#{code})", metadata_path: File.expand_path('android-metadata', __dir__),
       skip_upload_images: true, skip_upload_screenshots: true,
       rescue_changes_not_sent_for_review: false, changes_not_sent_for_review: false)
     receipt = AndroidRelease.releases(track)

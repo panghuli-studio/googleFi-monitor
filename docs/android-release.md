@@ -29,6 +29,6 @@ Store copy lives in `mobile/fastlane/android-metadata/{en-US,zh-CN}`. Screenshot
 
 ## Acceptance
 
-Run `npm --prefix mobile run test:android-release` with the locked Ruby bundle. Tests cover invalid version identity, the atomic review guard and Ruby syntax. Also run the project lint/type checks/tests/build. A successful configuration test or local signed AAB is not live pipeline acceptance.
+Run `npm --prefix mobile run test:android-release` with the locked Ruby bundle. Tests cover invalid version identity, the atomic review guard, Ruby syntax and both lanes against the actual locked Supply option schema. Release labels use Supply’s `version_name` option; unsupported options fail locally before a cloud upload is attempted. Also run the project lint/type checks/tests/build. A successful configuration test or local signed AAB is not live pipeline acceptance.
 
 Live acceptance requires a real GitHub Actions run, exact AAB identity/signature receipts, a Google Play receipt for the exact version code and track, and installation through the testing channel. Report lifecycle states separately: a draft, a version waiting for review, an active internal release and a public production release are different outcomes. The current Play Console account requires at least 12 opted-in closed testers continuously for 14 days before applying for production access; internal testing does not satisfy that gate. Therefore immediate public production launch is not available; do not simulate testers or describe an internal release as publicly listed.
