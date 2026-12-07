@@ -78,6 +78,8 @@ Detailed Description:
 
 Assets live in `docs/store/assets/<lang>/` (`en` for the primary listing, `zh` for the Chinese one). All screenshots are 1280×800, taken from the settings page of the production build, with entirely fictional data (no real accounts, numbers, devices, Telegram users or domains). `npm run store:screenshots` builds the production package and then runs `scripts/store-screenshots.mjs` for both languages (`-- --lang en` or `-- --lang zh` for one); rerun it after UI changes.
 
+The [screenshot archive](docs/screenshots/README.md) separates these regenerated candidates from [current published listing images](docs/store/chrome-published/). The latter include public CDN URLs, gallery positions and hashes; generating candidates does not upload or replace store assets.
+
 | File | Contents |
 |---|---|
 | `overview.png` | Overview: two account groups, per-SIM usage, editable limits and monthly USD fees, payment markers and contact icons |

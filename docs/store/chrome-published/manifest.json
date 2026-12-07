@@ -1,0 +1,97 @@
+{
+  "extension_id": "oamlgbandmlhnepfjennbkakemkpoimk",
+  "retrieved_at": "2026-12-08",
+  "role": "public Chrome Web Store listing screenshots; CDN copies, not original upload bytes",
+  "files": [
+    {
+      "path": "docs/store/chrome-published/en/01.png",
+      "locale": "en",
+      "position": 1,
+      "source_url": "https://lh3.googleusercontent.com/TWUcSvBSduHuDx4gNOCsj8GuGeF0Wx1luzTzW9FNg0o2_HtGkXyllZL8ymS6z7iav57zvJEhShiBducgqo13T89s=s0",
+      "sha256": "cb580e5e1fdceb670fd6bf10c259b03f61dab25c58c5976b647fba26de6dce87",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "docs/store/chrome-published/en/02.png",
+      "locale": "en",
+      "position": 2,
+      "source_url": "https://lh3.googleusercontent.com/OMQ5gDEWeSucoeSKtOsYKCuuaAW29Fznwn5nKBWcfa0DvXH-9BVzlk6Ske8ibvi7yhKhh0HpkS7jmU-AUsX3eM4P3A=s0",
+      "sha256": "62218b4a99f6da4762c98cca0beeebc4b55fc0cb7a8b6990d9073b7676ea3abe",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "docs/store/chrome-published/en/03.png",
+      "locale": "en",
+      "position": 3,
+      "source_url": "https://lh3.googleusercontent.com/V-yyhpwiZYPhohKqzGtNbyEp4lvEwCQODS-aVnPTGTaK54WzucQVhDqwaPXqYUQXNJKKP3jzOevRwAuP2RGkzTkf=s0",
+      "sha256": "c3af1bf52240d16bb0b8305846fce70fb9aec787b1792fc06220694b50e87e95",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "docs/store/chrome-published/en/04.png",
+      "locale": "en",
+      "position": 4,
+      "source_url": "https://lh3.googleusercontent.com/bgcl1URrbyNntfHNOv_e2Y7VTJHtFHbmjIanWHppJWUQaaH6zEfT1xNhHguEoWH_ZccddTtL1tDNbA2KRVECwcsyPw=s0",
+      "sha256": "a9d68386eeb4d851dd63cff3bf29ac857f901b2b654c4cc37a3bdd68eafe3333",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "docs/store/chrome-published/en/05.png",
+      "locale": "en",
+      "position": 5,
+      "source_url": "https://lh3.googleusercontent.com/gkjIOwjGFekI_FS1q0fy6fZdRPYMTP9IgUcYIZCRwFhq0a6_PKgTGGJUlFttqEUMQV7S2UoBeFLQNa-xXedTlnHj3Q=s0",
+      "sha256": "ac917c93113cd890c14d8aa114b2de91f0df5ccad2841a124aeba7f0248167a7",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "docs/store/chrome-published/zh/01.png",
+      "locale": "zh",
+      "position": 1,
+      "source_url": "https://lh3.googleusercontent.com/FUOYEA2EbSjHm96YI86WbCRtcIE6EmzTjTD2-oxquYiApizVqKkxJjQ2FqVt65oRFoTCKD7_BvWzcIs7iFmrtFmgVA=s0",
+      "sha256": "5623fdbb6321ae1d879b41224fef69635b7e2bad09cd125ff508d4b39d7149d4",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "docs/store/chrome-published/zh/02.png",
+      "locale": "zh",
+      "position": 2,
+      "source_url": "https://lh3.googleusercontent.com/DUn5UJSPP2Z8CUcWWauSehLgL3HPY156Mf6tI_CumdhiQF4VCUJDkCGP_AHtmgCdQujQqesImfNFPQEZZqXJragptg=s0",
+      "sha256": "fc66019efe0812fd2447f537585bab755ebb355884edbcb7b10f98f08f235867",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "docs/store/chrome-published/zh/03.png",
+      "locale": "zh",
+      "position": 3,
+      "source_url": "https://lh3.googleusercontent.com/k2f6z8HQvCtqXLs5Vzifu6Pyzsfc2YbSDyQtgqJ-_s10SkOXVTv72lW8Hxhzzl2bHrGotMqjomX5W2YvyCZBMjnMYQ=s0",
+      "sha256": "f9d2943632fa7296572d3a85512d4dfcef673f225e29a7c73e1394e862b5c03b",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "docs/store/chrome-published/zh/04.png",
+      "locale": "zh",
+      "position": 4,
+      "source_url": "https://lh3.googleusercontent.com/OqiDweOFwsBOUVC0P34T-jzUELkbHBRrTEqxFRRbwlNcTr-Xs8a4nhpyOmrp8fEcUnxIfFNm6jhJv6hsF79SXLUdKQY=s0",
+      "sha256": "571dbfbd9bd38fd41b1675c1a57b8b81199dd2f4e02b2009852b97fc1f8ef359",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "docs/store/chrome-published/zh/05.png",
+      "locale": "zh",
+      "position": 5,
+      "source_url": "https://lh3.googleusercontent.com/-6AJn6jWqnrAGxpTQxNpmCyAVxfDqA_zNNcqyzXVztOBqmhV1k4Z3E_fbXcDrZ_kXK0f9tkKnQ-KOZpYAwbcvinwAA=s0",
+      "sha256": "7e1d734ca8a50a8fb3b2da9742572696eab9886a02fe22154cf0e4fd035fff3e",
+      "width": 1280,
+      "height": 800
+    }
+  ]
+}

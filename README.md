@@ -20,6 +20,8 @@
 
 [![Watch the 40-second demo on YouTube](docs/store/assets/video-cover.png)](https://youtu.be/DiixagDKUWc)
 
+[Screenshot archive: website, Chrome extension, iOS and Android](docs/screenshots/README.md). Store-submitted assets are identified separately from current demo captures.
+
 ![Overview: usage per SIM with limits and contacts](docs/store/assets/en/overview.png)
 
 ![Alert history](docs/store/assets/en/events.png)

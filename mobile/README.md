@@ -73,6 +73,8 @@ The init script changes only Maven Central URLs; Google Maven and TLS verificati
 
 If the Gradle wrapper cannot download its distribution, `GRADLE_BINARY` can point to a separately downloaded official Gradle executable. Use the version in `mobile/android/gradle/wrapper/gradle-wrapper.properties`, download it from `services.gradle.org`, and verify its SHA-256 against the vendor's checksum before running it. Do not disable certificate validation.
 
+The [app screenshot archive](../docs/screenshots/mobile/README.md) distinguishes submitted iOS assets from Android physical-device captures, with provenance and dimensions.
+
 ## Checks and generated files
 
 ```sh

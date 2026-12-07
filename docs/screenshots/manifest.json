@@ -1,0 +1,153 @@
+{
+  "captured_at": "2026-12-08",
+  "source_commit": "2933d89178c225f9100c0f3b5c3d8d7c443e2577",
+  "files": [
+    {
+      "path": "docs/screenshots/web/en-US/contacts.png",
+      "sha256": "16c91dfd9124165167e0dda73b40442f7babecf11070c9e2ed5b189e6f2f06e9",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/web/en-US/events.png",
+      "sha256": "ff3339a927d73859e96af2cc24987bacb846c508133fa54a3a345d46a4c8a241",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/web/en-US/faq.png",
+      "sha256": "fc73b2b184c85201736a118a318b95b2f31499d54b05e08d595e1c3fd2630969",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/web/en-US/overview-dark.png",
+      "sha256": "9568251aa5ec3adc272761623257f41cef3b713729208d816a414fc7e5571fb6",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/web/en-US/overview-light.png",
+      "sha256": "f0f9079499ad1d077507086a83a1fc3bfbe96fe8ef855febd469ab74e449004c",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/web/zh-CN/contacts.png",
+      "sha256": "bda4d196002dc50d90d0f39ab5df88afa6fa49b198b2d0ef5ba7455a295ba64b",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/web/zh-CN/events.png",
+      "sha256": "8f082637abfa09ca638afa92bddaeb0f1b10b751ec1ad323ab58e1a09855c10f",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/web/zh-CN/faq.png",
+      "sha256": "8625f0604c01ec5483bcedca9b7a7945000d6e7df68efdba620278e800a31d29",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/web/zh-CN/overview-dark.png",
+      "sha256": "40cb6140d869419faffa41fedb5164ad32bcec910192417d1e27e5e538e39904",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/web/zh-CN/overview-light.png",
+      "sha256": "54b038359252f2ca449efb6b9fb833b47612b53b6de5136320cf07399bc5a4b6",
+      "width": 1440,
+      "height": 1000,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/screenshots/mobile/android-connect.png",
+      "sha256": "1855dfef1be78a34528f3c3a8aed1d0ea2c0136ec95209d911568eec55f02d9d",
+      "width": 1080,
+      "height": 2340,
+      "role": "physical-device demo connection capture"
+    },
+    {
+      "path": "docs/store/assets/en/contacts.png",
+      "sha256": "0ec081bc0c4ccc0a158a5d896696915a07a4aa0d2e00eaeace19d772d76f7ca6",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/store/assets/en/events.png",
+      "sha256": "db0136ab9f825ceda9e2f5e38d971a5c48d46d505a35e55d27c77047d938c587",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/store/assets/en/hosting.png",
+      "sha256": "38c24d268dace0e546cd3682f33a6329c67df9687e4db3233480ca12aa47e7c4",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/store/assets/en/overview-dark.png",
+      "sha256": "4304c242a3d1541cc3b363be467cc9b8a79c0d998d56c07cfb9c09bdaef6092b",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/store/assets/en/overview.png",
+      "sha256": "a7a6d59719a078426026eaf10bea14bac7db101bc743dd2570084fe75f868e2a",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/store/assets/zh/contacts.png",
+      "sha256": "6b996f2d7cceef497eac0dcde93fab3d7c72f4fa45aaaa559d6a00a9105139a8",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/store/assets/zh/events.png",
+      "sha256": "d1268ec54bc189760d1811ea67b1210627c01c495dc50387f5b9a3709e721e58",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/store/assets/zh/hosting.png",
+      "sha256": "7e194a06e4d77480f80098b5caf2415e3a098b72387e484bf4466a73f247ad96",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/store/assets/zh/overview-dark.png",
+      "sha256": "6f880686a34b34c8b7b50d3c5d08561e14447c3985ff264b8652fb088597fe9f",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    },
+    {
+      "path": "docs/store/assets/zh/overview.png",
+      "sha256": "17bb7c4fcb08e69121e42a835713f1d2296e175818fbf45ee8670bec57aa1819",
+      "width": 1280,
+      "height": 800,
+      "role": "regenerated fictional-data candidate"
+    }
+  ]
+}
