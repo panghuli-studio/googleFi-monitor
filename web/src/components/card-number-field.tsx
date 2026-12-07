@@ -2,14 +2,16 @@
 
 import { useRef, useState } from "react"
 import { toast } from "sonner"
+import { useNativeClient } from "@/lib/native-platform"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { saveCardSettings, type AppState, type CardView } from "@/lib/api"
 import { parseCardNumber } from "@/lib/card-numbers"
 import { useTranslation } from "@/lib/i18n"
 
-export function CardNumberField({ state, card, field, refresh, readOnly = false }: { state: AppState; card: CardView; field: "limitGb" | "monthlyFeeCents"; refresh: () => void; readOnly?: boolean }) {
+export function CardNumberField({ state, card, field, refresh, readOnly = false, onEdit }: { state: AppState; card: CardView; field: "limitGb" | "monthlyFeeCents"; refresh: () => void; readOnly?: boolean; onEdit?: () => void }) {
   const { t } = useTranslation()
+  const native = useNativeClient()
   const value = card[field] ?? null
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState("")
@@ -34,6 +36,7 @@ export function CardNumberField({ state, card, field, refresh, readOnly = false 
     } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
     finally { pending.current = false; setSaving(false) }
   }
+  if (native && !readOnly && onEdit) return <Button variant="ghost" className="mobile-card-value" title={t("mobileUi.editHint")} aria-label={`${label}: ${display}`} data-testid={`${field}-${card.id}`} onDoubleClick={onEdit} onClick={(e) => { if (e.detail === 0) onEdit() }}>{display}</Button>
   if (readOnly) return <span className="whitespace-nowrap">{display}</span>
   if (!editing) return <Button variant="ghost" className="h-9 min-w-0 rounded-md p-0 font-normal text-inherit hover:bg-transparent hover:text-(--brand-text)" aria-label={`${display}${t("common.comma")}${t("pricing.edit", { field: label, name: card.displayName })}`} title={label} data-testid={`${field}-${card.id}`} onClick={() => { cancelling.current = false; setDraft(shown === null ? "" : String(field === "monthlyFeeCents" ? shown / 100 : shown)); setError(false); setEditing(true) }}>{display}</Button>
   return <span className="inline-flex flex-col">
