@@ -72,6 +72,9 @@ function rules(css: string, nested = false): Rule[] {
     } else {
       for (const item of selector.split(",")) {
         const candidate = item.trim();
+        if (!candidate.includes('[data-slot="dialog-content"]')) continue;
+        // Restyling the panel must not require extending the positioning model.
+        if (!body.split(";").some((part) => positioningProperties.has(part.trim().split(":")[0]))) continue;
         if (!target(candidate)) continue;
         const relevant = declarations(body);
         if (!Object.keys(relevant).length) continue;
@@ -171,6 +174,26 @@ test("source model respects native ancestry, class matching, specificity and sou
   assert.throws(() => target(`${genericSelector}:is(.example)`), /unsupported dialog-element selector/);
   assert.throws(() => rules(`@media (max-width: 500px) { ${genericSelector} { translate: none; } }`), /conditional\/layered/);
   assert.throws(() => declarations("translate: none !important;"), /unsupported relevant declaration/);
+});
+
+test("source model ignores unsupported panel selectors that only restyle non-positioning properties", () => {
+  const selectors = [
+    `${genericSelector}:focus-visible`,
+    '.dark [data-slot="dialog-content"]',
+    `${genericSelector}:is(.example)`,
+  ];
+  for (const selector of selectors) {
+    const cosmetic = `${selector} { color: var(--foreground); padding: 24px; outline: none; }`;
+    assert.deepEqual(rules(cosmetic), [], selector);
+    assert.deepEqual(rules(`@media (max-width: 500px) { ${cosmetic} }`), [], selector);
+    for (const property of positioningProperties) {
+      assert.throws(
+        () => rules(`${selector} { ${property}: none; }`),
+        /unsupported dialog-element selector/,
+        `${selector}: ${property} still requires a model update`,
+      );
+    }
+  }
 });
 
 test("native card editor stays centered and bottom-anchored at 402px (source model)", () => {
