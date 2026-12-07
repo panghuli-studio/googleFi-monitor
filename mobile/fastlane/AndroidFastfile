@@ -1,4 +1,5 @@
 require_relative 'android_release'
+require 'shellwords'
 
 platform :android do
   desc 'Read Google Play release lifecycle without creating an edit'
@@ -11,7 +12,7 @@ platform :android do
   lane :build do
     AndroidRelease.identity
     sh('node', File.expand_path('../scripts/prepare-android-store.mjs', __dir__))
-    gradle(tasks: ['bundleRelease', 'assembleRelease'], project_dir: File.expand_path('../android', __dir__), print_command: false)
+    gradle(tasks: ['bundleRelease', 'assembleRelease'], flags: "--init-script #{Shellwords.escape(File.expand_path('../scripts/android-preview.gradle', __dir__))}", project_dir: File.expand_path('../android', __dir__), print_command: false)
     sh('node', File.expand_path('../scripts/verify-android-store.mjs', __dir__))
   end
 
