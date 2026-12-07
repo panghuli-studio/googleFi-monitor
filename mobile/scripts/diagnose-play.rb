@@ -7,6 +7,24 @@ phase = 'insert'
 begin
   edit_id = api.insert_edit(AndroidRelease::PACKAGE, Google::Apis::AndroidpublisherV3::AppEdit.new).id
   puts JSON.generate(phase: phase, result: 'ok')
+  scope = ENV.fetch('PLAY_DIAGNOSE_SCOPE', 'none')
+  phase = "update-#{scope}"
+  case scope
+  when 'none'
+  when 'track'
+    track = api.get_edit_track(AndroidRelease::PACKAGE, edit_id, 'internal')
+    api.update_edit_track(AndroidRelease::PACKAGE, edit_id, 'internal', track)
+  when 'en-US', 'zh-CN'
+    path = File.expand_path("../fastlane/android-metadata/#{scope}", __dir__)
+    listing = Google::Apis::AndroidpublisherV3::Listing.new(language: scope,
+      title: File.read("#{path}/title.txt").strip,
+      short_description: File.read("#{path}/short_description.txt").strip,
+      full_description: File.read("#{path}/full_description.txt").strip)
+    api.update_edit_listing(AndroidRelease::PACKAGE, edit_id, scope, listing)
+  else
+    raise ArgumentError, 'Invalid diagnosis scope'
+  end
+  puts JSON.generate(phase: phase, result: 'ok')
   phase = 'validate'
   api.validate_edit(AndroidRelease::PACKAGE, edit_id)
   puts JSON.generate(phase: phase, result: 'ok')

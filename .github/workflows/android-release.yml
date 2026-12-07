@@ -11,6 +11,11 @@ on:
       version:
         description: Explicit three-part version
         type: string
+      diagnose_scope:
+        description: Isolate one existing release operation (no bundle upload)
+        type: choice
+        options: [none, track, en-US, zh-CN]
+        default: none
       version_code:
         description: Explicit monotonically increasing version code
         type: string
@@ -41,6 +46,7 @@ jobs:
       ANDROID_VERSION: ${{ inputs.version }}
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
       PLAY_TRACK: ${{ inputs.track }}
+      PLAY_DIAGNOSE_SCOPE: ${{ inputs.diagnose_scope }}
       PLAY_SOURCE_TRACK: ${{ inputs.track }}
       PLAY_PRODUCTION_APPROVED: ${{ inputs.production_approved && 'true' || 'false' }}
       FASTLANE_SKIP_UPDATE_CHECK: 'true'
