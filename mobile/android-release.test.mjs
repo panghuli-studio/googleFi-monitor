@@ -4,6 +4,14 @@ import {test} from 'node:test';
 
 const ruby=(source)=>spawnSync('bundle',['exec','ruby','-r','./fastlane/android_release','-e',source],{cwd:new URL('.',import.meta.url),encoding:'utf8'});
 
+test('Play diagnosis reports the failing phase and deletes only its own failed edit',()=>{
+ const result=ruby(`require 'ostruct'; fake=Object.new; def fake.insert_edit(*); OpenStruct.new(id:'own-edit'); end; def fake.validate_edit(*); end; def fake.commit_edit(*,**); raise Google::Apis::ClientError.new('denied', status_code:403, body:'{"error":{"code":403,"status":"PERMISSION_DENIED","message":"denied"}}'); end; def fake.delete_edit(package,id); abort 'wrong edit deleted' unless id=='own-edit'; puts 'cleaned-own-edit'; end; AndroidRelease.define_singleton_method(:client) { fake }; load 'scripts/diagnose-play.rb'`);
+ assert.equal(result.status,1,result.stderr);
+ assert.match(result.stdout,/"phase": "commit"/);
+ assert.match(result.stdout,/PERMISSION_DENIED/);
+ assert.match(result.stdout,/cleaned-own-edit/);
+});
+
 test('Android release identity rejects missing, malformed and out-of-range version codes',()=>{
  const result=ruby(`AndroidRelease.identity({'ANDROID_VERSION'=>'1.0.0','ANDROID_VERSION_CODE'=>'1'}); ['', '0', '-1', '1x', '2100000001'].each { |code| begin; AndroidRelease.identity({'ANDROID_VERSION'=>'1.0.0','ANDROID_VERSION_CODE'=>code}); abort 'accepted invalid code'; rescue ArgumentError; end }; begin; AndroidRelease.identity({'ANDROID_VERSION'=>'1.0','ANDROID_VERSION_CODE'=>'1'}); abort 'accepted invalid version'; rescue ArgumentError; end`);
  assert.equal(result.status,0,result.stderr);

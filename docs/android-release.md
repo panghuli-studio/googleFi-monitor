@@ -16,6 +16,7 @@ Run `python3 mobile/scripts/provision-android-signing.py` once with JDK and `gh`
 
 ```sh
 gh workflow run android-release.yml --ref main -f stage=status -f track=internal
+gh workflow run android-release.yml --ref main -f stage=diagnose
 gh workflow run android-release.yml --ref main -f stage=build -f version=1.0.0 -f version_code=1
 gh workflow run android-release.yml --ref main -f stage=internal -f version=1.0.0 -f version_code=2 -f track=internal
 gh workflow run android-release.yml --ref main -f stage=promote -f version=1.0.0 -f version_code=2 -f track=internal -f production_approved=true
@@ -28,6 +29,8 @@ Every write requires an explicit three-part version and monotonically increasing
 Store copy lives in `mobile/fastlane/android-metadata/{en-US,zh-CN}`. Screenshot/image upload is disabled until genuine approved captures are supplied. Fastlane performs authentication and upload; the small Google SDK adapter adds `ERROR_IF_IN_REVIEW` because the current Supply version does not expose this atomic guard. The pipeline refuses Google's default cancellation of an active review and refuses silently leaving changes unsent for review.
 
 ## Acceptance
+
+The `diagnose` stage creates an empty edit, validates it and commits it with the same atomic review guard as publishing. It uploads no artifact or metadata. It logs the failed phase and structured Google error fields, then deletes only its own uncommitted edit. This isolates commit permissions from build, signing and upload failures; it is an explicit troubleshooting action, not a read-only status query.
 
 Run `npm --prefix mobile run test:android-release` with the locked Ruby bundle. Tests cover invalid version identity, the atomic review guard, Ruby syntax and both lanes against the actual locked Supply option schema. Release labels use Supply’s `version_name` option; unsupported options fail locally before a cloud upload is attempted. Also run the project lint/type checks/tests/build. A successful configuration test or local signed AAB is not live pipeline acceptance.
 

@@ -6,7 +6,7 @@ on:
       stage:
         description: Release stage
         type: choice
-        options: [status, build, internal, promote]
+        options: [status, diagnose, build, internal, promote]
         default: status
       version:
         description: Explicit three-part version
@@ -59,7 +59,7 @@ jobs:
           working-directory: mobile
           bundler-cache: true
       - name: Validate release identity before writes
-        if: inputs.stage != 'status'
+        if: inputs.stage == 'build' || inputs.stage == 'internal' || inputs.stage == 'promote'
         working-directory: mobile
         run: bundle exec ruby -r ./fastlane/android_release -e 'AndroidRelease.identity'
       - uses: google-github-actions/auth@v3
@@ -75,6 +75,10 @@ jobs:
         if: inputs.stage == 'status' || inputs.stage == 'promote'
         working-directory: mobile
         run: bundle exec fastlane android status
+      - name: Diagnose edit validation and commit without uploading an artifact
+        if: inputs.stage == 'diagnose'
+        working-directory: mobile
+        run: bundle exec ruby scripts/diagnose-play.rb
       - uses: actions/setup-java@v6
         if: inputs.stage == 'build' || inputs.stage == 'internal'
         with:
