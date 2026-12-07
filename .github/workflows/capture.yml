@@ -1,0 +1,185 @@
+name: Capture
+run-name: capture ${{ inputs.request || format('pr-{0}', github.event.pull_request.number) }}
+
+# Screenshots and recordings of named scenes (capture/scenes.json) from made-up sample data; see docs/capture.md.
+# Manual dispatch serves superagent, which finds its run by the `request` string in the run name.
+on:
+  workflow_dispatch:
+    inputs:
+      scenes:
+        description: Comma-separated scene ids, e.g. extension/overview,extension/hosting-pairing
+        required: true
+        type: string
+      ref:
+        description: Commit or branch to capture (empty = the dispatched ref)
+        required: false
+        default: ''
+        type: string
+      request:
+        description: Unique string echoed in the run name so the caller can find this run
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - 'capture/**'
+      - 'extension/**'
+      - 'web/**'
+      - 'mobile/**'
+      - 'server/src/**'
+
+# One group per request or per PR: a single global group would keep only one queued run and cancel the rest.
+concurrency:
+  group: capture-${{ inputs.request || format('pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+      requested: ${{ steps.select.outputs.requested }}
+      extension: ${{ steps.select.outputs.extension }}
+      ios: ${{ steps.select.outputs.ios }}
+      web: ${{ steps.select.outputs.web }}
+      unknown: ${{ steps.select.outputs.unknown }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - id: commit
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: select
+        env:
+          SCENES: ${{ inputs.scenes }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            node capture/select.mjs --base "$BASE" | tee -a "$GITHUB_OUTPUT"
+          else
+            node capture/select.mjs --scenes "$SCENES" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  extension:
+    needs: plan
+    if: needs.plan.outputs.extension != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+      # Same fonts as the CI browser job, so CJK text renders and layouts match the store screenshots.
+      - name: Browser fonts
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-roboto-unhinted fonts-noto-cjk
+          sudo tee /etc/fonts/local.conf > /dev/null <<'EOF'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias><family>sans-serif</family><prefer><family>Roboto</family><family>Noto Sans CJK SC</family></prefer></alias>
+            <alias><family>system-ui</family><prefer><family>Roboto</family><family>Noto Sans CJK SC</family></prefer></alias>
+          </fontconfig>
+          EOF
+          fc-cache -f
+      - env:
+          SCENES: ${{ needs.plan.outputs.extension }}
+        run: npm run capture:extension -- --scenes "$SCENES" --out capture-raw
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: capture-raw-extension
+          path: capture-raw/
+          retention-days: 1
+          if-no-files-found: ignore
+
+  assemble:
+    needs: [plan, extension]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.requested != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: capture-raw-*
+          path: capture-raw
+          merge-multiple: true
+      - env:
+          REQUESTED: ${{ needs.plan.outputs.requested }}
+          REF: ${{ inputs.ref || github.head_ref || github.ref_name }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: node capture/assemble.mjs --raw capture-raw --out capture-out --requested "$REQUESTED" --ref "$REF" --commit "$COMMIT" --needs "$NEEDS"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: capture-${{ github.run_id }}
+          path: capture-out/
+          retention-days: 7
+          if-no-files-found: error
+      # Fork PRs get a read-only token: no evidence branch, no comment.
+      - name: Push evidence images
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIR: pr-${{ github.event.pull_request.number }}/${{ github.run_id }}
+        run: |
+          git init -q evidence
+          cd evidence
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin capture-evidence; then git checkout -q -b capture-evidence FETCH_HEAD; else git checkout -q --orphan capture-evidence; fi
+          jq -r '.scenes[] | select(.status == "ok") | .files[] | select(endswith(".png") or endswith(".gif"))' ../capture-out/manifest.json | while read -r file; do
+            mkdir -p "$DIR/$(dirname "$file")"
+            cp "../capture-out/$file" "$DIR/$file"
+          done
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -q -m "capture: $DIR"
+          # Runs for other PRs may push at the same time.
+          for _ in 1 2 3; do
+            git push -q origin HEAD:capture-evidence && exit 0
+            git pull -q --rebase --depth 1 origin capture-evidence
+          done
+          exit 1
+      - name: Comment body
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BASE: ${{ github.server_url }}/${{ github.repository }}/raw/capture-evidence/pr-${{ github.event.pull_request.number }}/${{ github.run_id }}
+        run: node capture/assemble.mjs --comment capture-out/manifest.json --base "$BASE" > capture-comment.md
+      - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: marocchino/sticky-pull-request-comment@v3
+        with:
+          header: capture
+          path: capture-comment.md
