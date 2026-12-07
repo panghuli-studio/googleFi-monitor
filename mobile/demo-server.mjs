@@ -43,9 +43,10 @@ export async function createDemoServer({ dataDir, staticRoot, port = 8877, hostn
   await svc.collectNow();
   const auth = createAuth({ dataDir, publicUrl, password: DEMO_PASSWORD, log: () => {} });
   const app = new Hono();
-  // The preview must not open a real provider session or send data outside this machine.
+  // The preview must not open a real provider session or send data outside this machine. PUT /api/config is the native
+  // card editor's save; it changes only limits, fees, contacts and intervals, like the routes listed here.
   app.use("*", async (c, next) => {
-    if (!["GET", "HEAD"].includes(c.req.method) && !/^\/(?:auth\/login|api\/(?:auth\/sign-out|locale|time-zone|collect|cards\/[^/]+\/(?:settings|payment)|accounts\/[^/]+(?:\/(?:collect|link-contacts))?|contacts(?:\/[^/]+)?))$/.test(c.req.path)) return c.json({ error: "本地演示不连接 Google 或 Telegram；可试用限额、月费、记账和联系人。" }, 409);
+    if (!["GET", "HEAD"].includes(c.req.method) && !(c.req.method === "PUT" && c.req.path === "/api/config") && !/^\/(?:auth\/login|api\/(?:auth\/sign-out|locale|time-zone|collect|cards\/[^/]+\/(?:settings|payment)|accounts\/[^/]+(?:\/(?:collect|link-contacts))?|contacts(?:\/[^/]+)?))$/.test(c.req.path)) return c.json({ error: "本地演示不连接 Google 或 Telegram；可试用限额、月费、记账和联系人。" }, 409);
     await next();
   });
   app.route("/", createApp(svc, svc.login, createMetrics(db), staticRoot, { auth }));

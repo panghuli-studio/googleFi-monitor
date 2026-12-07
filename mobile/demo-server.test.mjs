@@ -33,12 +33,17 @@ test("the native preview uses real auth and persists card settings without exter
     assert.equal((await request("/api/cards/data_a/payment", "PUT", { baseVersion: state.configVersion, cycleStart: payment.cycleStart, received: true })).status, 200);
     const contactKey = state.contacts[0].key;
     assert.equal((await request(`/api/contacts/${contactKey}`, "PUT", { name: "Demo contact", telegramUsername: "demo_contact" })).status, 200);
+    // The native card editor saves the whole business configuration.
+    const exported = await (await request("/api/config/export")).json();
+    exported.config.cards.find((value) => value.id === "data_b").limitGb = 15;
+    assert.equal((await request("/api/config", "PUT", { baseVersion: exported.version, config: exported.config })).status, 200);
     for (const path of ["/api/telegram/token", "/api/config", "/api/login/start", "/api/cards/data_a/disconnect", "/api/contacts/c1/invite"]) assert.equal((await request(path, "POST", {})).status, 409, path);
     await demo.stop();
     demo = await createDemoServer({ dataDir, staticRoot: "../web/out", port });
     await login(); state = await (await request("/api/state")).json();
     const card = state.cards.find((value) => value.id === "data_a");
     assert.equal(card.limitGb, 20); assert.equal(card.monthlyFeeCents, 3050);
+    assert.equal(state.cards.find((value) => value.id === "data_b").limitGb, 15);
     assert.equal(card.nextCyclePayment.received, true);
     assert.equal(state.contacts.find((value) => value.key === contactKey).name, "Demo contact");
     assert.equal(state.contacts.find((value) => value.key === contactKey).telegramUsername, "demo_contact");
