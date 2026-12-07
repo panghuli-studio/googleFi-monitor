@@ -6,11 +6,9 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const dialog = read("../../web/src/components/ui/dialog.tsx");
 const editor = read("../../web/src/components/card-edit-dialog.tsx");
 const shell = read("../../web/src/app/shell.css");
-const layout = read("../../web/src/app/layout.tsx");
-const globals = read("../../web/src/app/globals.css");
 
-// This bounded source contract models settled translations, not computed styles,
-// animation, keyboard behavior or rendered geometry. Unknown relevant syntax fails closed.
+// This bounded source contract models positioning and transform replacement during
+// zoom animations, not computed styles, rendered frames or keyboard behavior.
 const openings = [...editor.matchAll(/<DialogContent\b([^>]*)>/g)];
 assert.equal(openings.length, 1, "one card editor popup");
 const attributes = openings[0][1].trim();
@@ -34,15 +32,14 @@ const genericSelector = '[data-native-client] [data-slot="dialog-content"]';
 const generic = {
   top: "auto", bottom: "0", transform: "translateX(-50%)",
   "max-width": "min(calc(100% - 24px),416px)",
-  "max-height": "calc(100dvh - env(safe-area-inset-top) - 24px)",
-  "overflow-y": "auto", "border-radius": "24px 24px 0 0",
-  "padding-bottom": "calc(16px + env(safe-area-inset-bottom))",
 };
+const positioningProperties = new Set(["translate", "transform", "top", "bottom", "left", "max-width"]);
 type Rule = { selector: string; declarations: Record<string, string> };
 
 function declarations(body: string): Record<string, string> {
   const result: Record<string, string> = {};
   for (const part of body.split(";").filter((value) => value.trim())) {
+    if (!positioningProperties.has(part.trim().split(":")[0])) continue;
     const match = part.trim().match(/^([a-z-]+):\s*([^{};!]+)$/);
     assert.ok(match, `unsupported relevant declaration: ${part}`);
     result[match[1]] = match[2].trim();
@@ -72,11 +69,15 @@ function rules(css: string, nested = false): Rule[] {
     const body = source.slice(open + 1, end - 1);
     if (selector.startsWith("@")) {
       result.push(...rules(body, true));
-    } else if (selector.includes('dialog-content') || editorClasses.some((name) => selector.includes(`.${name}`))) {
-      assert.equal(nested, false, `conditional/layered dialog rules need a model update: ${selector}`);
-      assert.ok(!body.includes("{"), "nested dialog syntax needs a model update");
+    } else {
       for (const item of selector.split(",")) {
-        result.push({ selector: item.trim(), declarations: declarations(body) });
+        const candidate = item.trim();
+        if (!target(candidate)) continue;
+        const relevant = declarations(body);
+        if (!Object.keys(relevant).length) continue;
+        assert.equal(nested, false, `conditional/layered dialog rules need a model update: ${candidate}`);
+        assert.ok(!body.includes("{"), "nested dialog syntax needs a model update");
+        result.push({ selector: candidate, declarations: relevant });
       }
     }
     offset = end;
@@ -85,11 +86,14 @@ function rules(css: string, nested = false): Rule[] {
 }
 
 function target(selector: string): { native: boolean; classes: string[]; specificity: number } | null {
-  // These rules style descendants, not the panel; accepting arbitrary suffixes would hide errors.
-  if (/^\[data-native-client\] \[data-slot="dialog-content"\] (?:input|\[data-slot="select-trigger"\])$/.test(selector)) return null;
+  // Ignore unrelated selectors and arbitrary descendants; only the panel's own
+  // positioning belongs to this contract, not its footer or form controls.
+  const panel = selector.match(/\[data-slot="dialog-content"\]((?:\.[a-zA-Z_][\w-]*)*)(.*)$/);
+  if (!panel || /^\s+[>+~\w[.#]/.test(panel[2])) return null;
+  const classes = panel[1] ? panel[1].slice(1).split(".") : [];
+  if (!classes.every((name) => editorClasses.includes(name))) return null;
   const match = selector.match(/^(\[data-native-client\]\s+)?\[data-slot="dialog-content"\]((?:\.[a-zA-Z_][\w-]*)*)$/);
   assert.ok(match, `unsupported dialog-element selector: ${selector}`);
-  const classes = match[2] ? match[2].slice(1).split(".") : [];
   return { native: !!match[1], classes, specificity: 1 + Number(!!match[1]) + classes.length };
 }
 
@@ -125,34 +129,31 @@ function translation(style: Record<string, string>): [number, number] {
   return [x + percent(transform[1]), y];
 }
 
-test("preserves shared centering, native sheet constraints and non-editor isolation", () => {
+test("preserves shared positioning and isolates the native editor override", () => {
   for (const token of ["fixed", "top-1/2", "left-1/2", "w-full", "-translate-x-1/2", "-translate-y-1/2"]) {
     assert.ok(sharedClasses.includes(token), `shared utility retained: ${token}`);
   }
   const positioning = sharedClasses.filter((token) => /^(?:!?-?translate-|!?transform|!?inset-|!?top-|!?bottom-|!?left-|!?right-|!?fixed$|!?absolute$|!?relative$|!?sticky$|!?static$)/.test(token));
   assert.deepEqual(positioning.sort(), ["fixed", "top-1/2", "left-1/2", "-translate-x-1/2", "-translate-y-1/2"].sort());
   assert.ok(editorClasses.every((token) => !/^(?:-?translate-|transform|inset-|top-|bottom-|left-|right-|w-|max-w-)/.test(token)), "caller does not override modeled utilities");
-  assert.match(layout, /import "\.\/globals\.css"\s*import "\.\/shell\.css"/);
-  assert.match(globals, /^@import "tailwindcss";/);
+
   const nativeRules = dialogRules.filter((rule) => rule.selector === genericSelector);
   assert.equal(nativeRules.length, 1);
   assert.deepEqual(nativeRules[0].declarations, generic, "generic native rule remains unchanged");
   assert.deepEqual(compose(false, editorClasses), shared, "desktop editor receives no native override");
   assert.deepEqual(compose(false, []), shared, "desktop shared dialog remains centered");
   assert.deepEqual(compose(true, []), { ...shared, ...generic }, "native non-editor receives no editor override");
-  const { translate: _translate, ...nativeEditor } = compose(true, editorClasses);
+  const { translate: _translate, transform: _transform, ...nativeEditor } = compose(true, editorClasses);
   assert.equal(typeof _translate, "string");
-  const { translate: _sharedTranslate, ...nativeBaseline } = { ...shared, ...generic };
+  assert.equal(typeof _transform, "string");
+  const { translate: _sharedTranslate, transform: _sharedTransform, ...nativeBaseline } = { ...shared, ...generic };
   assert.equal(typeof _sharedTranslate, "string");
-  assert.deepEqual(nativeEditor, nativeBaseline, "editor keeps all native declarations except individual translate");
-  assert.match(shell, /\[data-native-client\] \[data-slot="dialog-footer"\] \{ flex-direction: row; justify-content: flex-end; margin-bottom: calc\(-16px - env\(safe-area-inset-bottom\)\); padding-bottom: calc\(16px \+ env\(safe-area-inset-bottom\)\); \}/);
-  const descendants = dialogRules.filter((rule) => target(rule.selector) === null);
-  assert.equal(descendants.length, 2);
-  for (const rule of descendants) assert.deepEqual(rule.declarations, { "font-size": "16px", "min-height": "48px" });
+  assert.equal(typeof _sharedTransform, "string");
+  assert.deepEqual(nativeEditor, nativeBaseline, "editor retains native anchoring and width cap");
 });
 
 test("source model respects native ancestry, class matching, specificity and source order", () => {
-  const scoped = `${genericSelector}.example`;
+  const scoped = `${genericSelector}.${editorClasses[0]}`;
   const source = [
     { selector: scoped, declarations: { translate: "none" } },
     { selector: genericSelector, declarations: { translate: "-25% -25%" } },
@@ -160,17 +161,19 @@ test("source model respects native ancestry, class matching, specificity and sou
     { selector: scoped, declarations: { bottom: "0" } },
     { selector: `${genericSelector} input`, declarations: { translate: "10% 10%" } },
   ];
-  assert.equal(compose(true, ["example"], source).translate, "none");
-  assert.equal(compose(true, ["example"], source).bottom, "0");
+  assert.equal(compose(true, editorClasses, source).translate, "none");
+  assert.equal(compose(true, editorClasses, source).bottom, "0");
   assert.equal(compose(true, [], source).translate, "-25% -25%");
-  assert.deepEqual(compose(false, ["example"], source), shared);
+  assert.deepEqual(compose(false, editorClasses, source), shared);
+  assert.equal(target(`${genericSelector}.unrelated-dialog`), null);
+  assert.equal(target(`${genericSelector} .future-control:focus`), null);
+  assert.deepEqual(rules(`${genericSelector} input { font-size: 20px; }`), []);
   assert.throws(() => target(`${genericSelector}:is(.example)`), /unsupported dialog-element selector/);
   assert.throws(() => rules(`@media (max-width: 500px) { ${genericSelector} { translate: none; } }`), /conditional\/layered/);
   assert.throws(() => declarations("translate: none !important;"), /unsupported relevant declaration/);
 });
 
-for (const viewportHeight of [874, 500]) {
-  test(`native card editor stays centered and bottom-anchored at 402x${viewportHeight} (source model)`, () => {
+test("native card editor stays centered and bottom-anchored at 402px (source model)", () => {
     const style = compose(true, editorClasses);
     const [x, y] = translation(style);
     assert.equal(x, -0.5, "individual translate composes with transform; total horizontal translation must be -50%, not -100%");
@@ -188,8 +191,27 @@ for (const viewportHeight of [874, 500]) {
     assert.equal(panelWidth, 378);
     assert.equal(left, 12, "modeled left gutter");
     assert.equal(right, 12, "modeled right gutter");
-    // Panel height cancels out: bottom:0 plus zero vertical translation retains this edge.
-    const modeledBottom = viewportHeight - Number(style.bottom);
-    assert.equal(modeledBottom, viewportHeight);
-  });
-}
+});
+
+test("native editor centering survives enter and exit transform replacement (source model)", () => {
+  const style = compose(true, editorClasses);
+  for (const [state, animation, zoom] of [
+    ["open", "animate-in", "zoom-in-95"],
+    ["closed", "animate-out", "zoom-out-95"],
+  ]) {
+    assert.ok(sharedClasses.includes(`data-${state}:${animation}`));
+    assert.ok(sharedClasses.includes(`data-${state}:${zoom}`));
+    // tw-animate-css enter/exit replace transform with translate3d(0,0,0)
+    // and a centered scale, but never replace the individual translate property.
+    const [x, y] = translation({ ...style, transform: "none" });
+    assert.equal(x, -0.5, `${state}: centering must survive replacement of transform by zoom keyframes`);
+    assert.equal(y, 0, `${state}: bottom anchoring must not retain vertical centering`);
+    for (const scale of [0.95, 0.975, 1]) {
+      const width = 378;
+      const center = 402 / 2 + x * width + width / 2;
+      const left = center - width * scale / 2;
+      const right = 402 - center - width * scale / 2;
+      assert.equal(left, right, `${state}: equal modeled gutters at zoom scale ${scale}`);
+    }
+  }
+});

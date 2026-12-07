@@ -147,8 +147,8 @@ body { margin: 0; font-size: 0.9375rem; line-height: 1.6; }
 .mobile-card-value { padding: 0; min-width: 44px; font-weight: 500; color: inherit; touch-action: manipulation; }
 [data-native-client] .sim-name-cell button, [data-native-client] .mobile-contact-edit, [data-native-client] .mobile-account-top button { touch-action: manipulation; user-select: none; }
 [data-native-client] [data-slot="dialog-content"] { top: auto; bottom: 0; transform: translateX(-50%); max-width: min(calc(100% - 24px),416px); max-height: calc(100dvh - env(safe-area-inset-top) - 24px); overflow-y: auto; border-radius: 24px 24px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-/* Tailwind's individual translate composes with transform; keep only the native centering transform. */
-[data-native-client] [data-slot="dialog-content"].card-edit-dialog { translate: none; }
+/* Keep centering in individual translate: enter/exit zoom keyframes replace transform. */
+[data-native-client] [data-slot="dialog-content"].card-edit-dialog { translate: -50% 0; transform: none; }
 [data-native-client] [data-slot="dialog-footer"] { flex-direction: row; justify-content: flex-end; margin-bottom: calc(-16px - env(safe-area-inset-bottom)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 [data-native-client] [data-slot="dialog-content"] input, [data-native-client] [data-slot="dialog-content"] [data-slot="select-trigger"] { font-size: 16px; min-height: 48px; }
 .mobile-settings { display: grid; gap: 16px; }
