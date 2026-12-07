@@ -234,6 +234,9 @@ the pipeline does not silently change business or legal declarations. To replace
 screenshots deliberately, run the `metadata` lane with `ASC_SCREENSHOTS_PATH`.
 The workflow does not accept remote screenshot URLs or execute arbitrary shell
 inputs. Release notes are passed as environment values to temporary metadata.
+The temporary upload root contains `en-US/` and `zh-Hans/` directly; the release
+regression test executes the Fastfile copy operation and verifies both locale files
+before writing release notes.
 
 On CI, credentials are decoded to private temporary files; Fastlane creates a
 temporary keychain and imports the existing certificate/profile. No signing assets

@@ -175,3 +175,23 @@ test('store uploads reject SDKs that trigger the upcoming Apple requirement', ()
   for (const sdk of ['iphoneos27.0', 'iphoneos27.2', 'iphoneos28.0']) assert.equal(ruby(script, sdk).status, 0);
   for (const sdk of ['iphoneos26.5', 'iphonesimulator27.2', '', null]) assert.notEqual(ruby(script, sdk).status, 0);
 });
+
+test('store metadata copy keeps locale files at the upload root', () => {
+  const script = `
+require 'fileutils'
+require 'tmpdir'
+fastfile = File.expand_path('mobile/fastlane/Fastfile')
+copy = File.readlines(fastfile).find { |line| line.include?('FileUtils.cp_r(') }
+Dir.mktmpdir do |directory|
+  metadata_directory = File.join(directory, 'out')
+  FileUtils.mkdir_p(metadata_directory)
+  eval(copy.gsub('__dir__', File.dirname(fastfile).inspect), binding)
+  %w[en-US zh-Hans].each do |locale|
+    raise "Missing locale #{locale}" unless File.file?(File.join(metadata_directory, locale, 'name.txt'))
+    File.write(File.join(metadata_directory, locale, 'release_notes.txt'), 'Initial release')
+  end
+end
+`;
+  const result = ruby(script);
+  assert.equal(result.status, 0, result.stderr);
+});

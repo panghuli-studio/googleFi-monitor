@@ -178,7 +178,7 @@ platform :ios do
       ReleaseConfig.ensure_release_notes!
       metadata_directory = File.expand_path('../../.scratch/ios-metadata', __dir__)
       FileUtils.mkdir_p(metadata_directory)
-      FileUtils.cp_r(File.expand_path('metadata/.', __dir__), metadata_directory)
+      FileUtils.cp_r(Dir.glob(File.join(__dir__, 'metadata', '*')), metadata_directory)
       { 'en-US' => 'IOS_NOTES_EN', 'zh-Hans' => 'IOS_NOTES_ZH' }.each do |locale, key|
         File.write(File.join(metadata_directory, locale, 'release_notes.txt'), ENV.fetch(key))
       end
