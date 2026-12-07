@@ -1,0 +1,52 @@
+require_relative 'android_release'
+
+platform :android do
+  desc 'Read Google Play release lifecycle without creating an edit'
+  lane :status do
+    track = ENV.fetch('PLAY_TRACK', 'internal')
+    UI.message(JSON.pretty_generate(AndroidRelease.releases(track)))
+  end
+
+  desc 'Build and verify signed Android artifacts using the shared web UI'
+  lane :build do
+    AndroidRelease.identity
+    sh('node', File.expand_path('../scripts/prepare-android-store.mjs', __dir__))
+    gradle(tasks: ['bundleRelease', 'assembleRelease'], project_dir: File.expand_path('../android', __dir__), print_command: false)
+    sh('node', File.expand_path('../scripts/verify-android-store.mjs', __dir__))
+  end
+
+  desc 'Upload one exact verified AAB to the requested Google Play test track'
+  lane :upload do
+    version, code = AndroidRelease.identity
+    track = ENV.fetch('PLAY_TRACK', 'internal')
+    UI.user_error!('Use the promotion lane for production') unless %w[internal alpha beta].include?(track)
+    AndroidRelease.client
+    sh('node', File.expand_path('../scripts/verify-android-store.mjs', __dir__))
+    upload_to_play_store(package_name: AndroidRelease::PACKAGE,
+      aab: File.expand_path('../android/app/build/outputs/bundle/release/app-release.aab', __dir__),
+      track: track, release_status: 'completed', version_code: code,
+      release_name: "#{version} (#{code})", metadata_path: File.expand_path('android-metadata', __dir__),
+      skip_upload_images: true, skip_upload_screenshots: true,
+      rescue_changes_not_sent_for_review: false, changes_not_sent_for_review: false)
+    receipt = AndroidRelease.releases(track)
+    AndroidRelease.exact_release!(receipt, code)
+    path = File.expand_path('../../.scratch/android-store/play-receipt.json', __dir__)
+    File.write(path, JSON.pretty_generate({ package: AndroidRelease::PACKAGE, version: version, version_code: code, track: track, lifecycle: receipt }))
+    UI.message(File.read(path))
+  end
+
+  desc 'Promote an exact previously tested version to production'
+  lane :promote do
+    _version, code = AndroidRelease.identity
+    UI.user_error!('Explicit production approval required') unless ENV['PLAY_PRODUCTION_APPROVED'] == 'true'
+    upload_to_play_store(package_name: AndroidRelease::PACKAGE,
+      track: ENV.fetch('PLAY_SOURCE_TRACK', 'internal'), track_promote_to: 'production',
+      version_code: code, skip_upload_apk: true, skip_upload_aab: true,
+      skip_upload_metadata: true, skip_upload_changelogs: true,
+      skip_upload_images: true, skip_upload_screenshots: true,
+      rescue_changes_not_sent_for_review: false, changes_not_sent_for_review: false)
+    receipt = AndroidRelease.releases('production')
+    AndroidRelease.exact_release!(receipt, code)
+    UI.message(JSON.pretty_generate(receipt))
+  end
+end

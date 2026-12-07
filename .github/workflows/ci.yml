@@ -28,6 +28,22 @@ jobs:
           ruby-version: '3.4'
       - run: npm --prefix mobile run test:release
 
+  android-release-config:
+    name: Android release configuration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          working-directory: mobile
+          bundler-cache: true
+      - run: npm --prefix mobile run test:android-release
+
   checks:
     name: lint / typecheck / test / build
     runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","Linux","X64","panghuli-lxd"]' || '"ubuntu-latest"') }}

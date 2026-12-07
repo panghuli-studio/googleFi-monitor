@@ -1,0 +1,34 @@
+# Android release pipeline
+
+Use the existing Fastlane 2.242.0 lockfile with Gradle, JDK 21, Capacitor 9 and Android SDK/build tools 37. The app package is `tech.panghuli.googlefimonitor`; the owner selected a US$5.99 paid download. Play pricing and legal account setup are independent of binary upload.
+
+## One-time setup
+
+Run `PLAY_CLOUD_PROJECT=<explicit project> mobile/scripts/configure-android-ci.sh` with the owner's authenticated Google Cloud and GitHub CLIs. It enables the publishing/identity APIs, creates one release service account and a workload identity provider restricted to this repository's numeric owner/repository IDs and `main` or `feat/android-release`. It stores only non-secret provider/account identifiers as GitHub variables. No long-lived Google service account key is generated. Remove the feature-branch condition after release acceptance.
+
+Grant the service account app-scoped Google Play access for this app only: view app information, manage testing releases, production releases and store presence. Do not grant account-wide administrator or financial permissions. Initial app creation, policy/signing/export attestations and potentially the first bundle bootstrap require Play Console; subsequent updates use the pipeline. Account-holder declarations and production eligibility remain platform gates.
+
+Run `python3 mobile/scripts/provision-android-signing.py` once with JDK and `gh`. It creates a 3072-bit RSA PKCS12 upload identity valid for 10,000 days, verifies the existing key on reruns and uploads encrypted GitHub secrets. It never overwrites an existing upload identity. Back up the private `.scratch/android-signing` directory securely; never commit it. Play App Signing retains the distribution signing key; this local key authorizes uploads.
+
+## Pipeline
+
+`.github/workflows/android-release.yml` is the publishing entry point:
+
+```sh
+gh workflow run android-release.yml --ref main -f stage=status -f track=internal
+gh workflow run android-release.yml --ref main -f stage=build -f version=1.0.0 -f version_code=1
+gh workflow run android-release.yml --ref main -f stage=internal -f version=1.0.0 -f version_code=2 -f track=internal
+gh workflow run android-release.yml --ref main -f stage=promote -f version=1.0.0 -f version_code=2 -f track=internal -f production_approved=true
+```
+
+Every write requires an explicit three-part version and monotonically increasing version code. `build` creates signed AAB/APK artifacts without calling Play. `internal` builds, verifies and uploads the exact AAB through Fastlane Supply; `promote` selects the tested version code without rebuilding. Google credentials use GitHub OIDC and temporary workload identity; signing material is restored with private permissions into the runner temporary directory and removed afterward. PR jobs never publish.
+
+`prepare-android-store.mjs` regenerates the Capacitor project, selects the formal package, updates the activity package/name/icons, and references the tracked signing Gradle configuration. It embeds no customer URL or password. `verify-android-store.mjs` uses checksum-pinned official bundletool 1.18.3, jarsigner, keytool, aapt2 and apksigner to validate package/version/code, target SDK, non-debuggable release APK, both signatures and the selected upload certificate. The receipts include artifact SHA256 and the build commit.
+
+Store copy lives in `mobile/fastlane/android-metadata/{en-US,zh-CN}`. Screenshot/image upload is disabled until genuine approved captures are supplied. Fastlane performs authentication and upload; the small Google SDK adapter adds `ERROR_IF_IN_REVIEW` because the current Supply version does not expose this atomic guard. The pipeline refuses Google's default cancellation of an active review and refuses silently leaving changes unsent for review.
+
+## Acceptance
+
+Run `npm --prefix mobile run test:android-release` with the locked Ruby bundle. Tests cover invalid version identity, the atomic review guard and Ruby syntax. Also run the project lint/type checks/tests/build. A successful configuration test or local signed AAB is not live pipeline acceptance.
+
+Live acceptance requires a real GitHub Actions run, exact AAB identity/signature receipts, a Google Play receipt for the exact version code and track, and installation through the testing channel. Report lifecycle states separately: a draft, a version waiting for review, an active internal release and a public production release are different outcomes. New personal-account testing requirements may prevent immediate production launch; do not simulate testers or describe an internal release as publicly listed.

@@ -1,0 +1,137 @@
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Release stage
+        type: choice
+        options: [status, build, internal, promote]
+        default: status
+      version:
+        description: Explicit three-part version
+        type: string
+      version_code:
+        description: Explicit monotonically increasing version code
+        type: string
+      track:
+        description: Testing track
+        type: choice
+        options: [internal, alpha, beta]
+        default: internal
+      production_approved:
+        description: Explicit approval to promote this exact version to production
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: android-play-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      ANDROID_VERSION: ${{ inputs.version }}
+      ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+      PLAY_TRACK: ${{ inputs.track }}
+      PLAY_SOURCE_TRACK: ${{ inputs.track }}
+      PLAY_PRODUCTION_APPROVED: ${{ inputs.production_approved && 'true' || 'false' }}
+      FASTLANE_SKIP_UPDATE_CHECK: 'true'
+      FASTLANE_HIDE_CHANGELOG: 'true'
+      FASTLANE_OPT_OUT_USAGE: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          working-directory: mobile
+          bundler-cache: true
+      - name: Validate release identity before writes
+        if: inputs.stage != 'status'
+        working-directory: mobile
+        run: bundle exec ruby -r ./fastlane/android_release -e 'AndroidRelease.identity'
+      - uses: google-github-actions/auth@v3
+        if: inputs.stage != 'build'
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WIF_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+      - name: Protect temporary authentication file
+        if: inputs.stage != 'build'
+        run: chmod 600 "$GOOGLE_APPLICATION_CREDENTIALS"
+      - name: Read existing Google Play lifecycle
+        if: inputs.stage == 'status' || inputs.stage == 'promote'
+        working-directory: mobile
+        run: bundle exec fastlane android status
+      - uses: actions/setup-java@v6
+        if: inputs.stage == 'build' || inputs.stage == 'internal'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        if: inputs.stage == 'build' || inputs.stage == 'internal'
+      - name: Install Android toolchain
+        if: inputs.stage == 'build' || inputs.stage == 'internal'
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Install and check shared application
+        if: inputs.stage == 'build' || inputs.stage == 'internal'
+        run: |
+          npm ci
+          npm --prefix web ci
+          npm --prefix site ci
+          npm --prefix mobile ci
+          npm run lint
+          npm run typecheck
+          npm test
+      - name: Restore private upload identity
+        if: inputs.stage == 'build' || inputs.stage == 'internal'
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          fi_key_path="$RUNNER_TEMP/fi-upload.p12"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$fi_key_path"
+          echo "ANDROID_KEYSTORE_PATH=$fi_key_path" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo 'ANDROID_KEY_ALIAS=upload' >> "$GITHUB_ENV"
+      - name: Build signed AAB and APK and verify their identity
+        if: inputs.stage == 'build' || inputs.stage == 'internal'
+        working-directory: mobile
+        run: bundle exec fastlane android build
+      - name: Upload exact build and read Google Play receipt
+        if: inputs.stage == 'internal'
+        working-directory: mobile
+        run: bundle exec fastlane android upload
+      - name: Promote exact tested build
+        if: inputs.stage == 'promote'
+        working-directory: mobile
+        run: bundle exec fastlane android promote
+      - name: Save signed artifacts and receipts
+        if: always() && (inputs.stage == 'build' || inputs.stage == 'internal')
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-${{ inputs.version }}-${{ inputs.version_code }}
+          path: |
+            mobile/android/app/build/outputs/bundle/release/*.aab
+            mobile/android/app/build/outputs/apk/release/*.apk
+            .scratch/android-store/*.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Clean private upload identity
+        if: always()
+        run: |
+          if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then rm -f "$ANDROID_KEYSTORE_PATH"; fi
