@@ -63,12 +63,12 @@ test("/usage and /disconnect are split by role", () => {
   ).run(T, T - 86400, T + 86400 * 20, 5 * 1024 ** 3, T, T - 86400, T + 86400 * 20, 1024 ** 3);
   // c1 (chat 1002) owns 副卡 A; admin (chat 1001) is the main card's contact.
   const own = handleMessage(db, "1002", "/usage");
-  assert.match(own, /副卡 A：5\.00 \/ 10 GB（50%）/);
+  assert.match(own, /副卡 A\n█{8}░{8} 50%\n5\.00 \/ 10 GB/);
   assert.doesNotMatch(own, /副卡 B|主卡/);
   const all = handleMessage(db, "1001", "/usage");
   assert.match(all, /主卡：暂无采样/);
   assert.match(all, /副卡 A/);
-  assert.match(all, /副卡 B：1\.00 \/ 10 GB（10%）/);
+  assert.match(all, /副卡 B\n█{2}░{14} 10%\n1\.00 \/ 10 GB/);
   assert.equal(handleMessage(db, "1001", "/disconnect 副卡 A"), DISCONNECT_NOT_RELEASED);
   assert.match(handleMessage(db, "1002", "/disconnect 副卡 A"), /没有权限/);
   assert.match(handleMessage(db, "1001", "/help"), /\/disconnect/);

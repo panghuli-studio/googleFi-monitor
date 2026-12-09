@@ -1,6 +1,6 @@
 # Chrome Web Store — Usage Monitor for Google Fi™
 
-Last Updated: 2026-12-07
+Last Updated: 2026-12-09
 
 This listing covers the standalone and self-hosted edition: the extension works on its own or connects to a server the user deploys. There is no official hosting. Publishing decisions are recorded under "Publisher decisions before submission".
 
@@ -33,6 +33,7 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 - Main-SIM contacts on a self-hosted server can compose a private broadcast, preview its recipient count and confirm sending to linked contacts
 - Contacts can turn their usage alerts on or off through the bot; alerts start enabled
 - Optional payment reminders for main and data-only SIM contacts, three days before the next cycle starts; each user can turn them on or off
+- `/usage` replies show each SIM with a plain-text progress bar, percentage and used/limit values
 - Daily Telegram replies show each billing period once and hide daily rows rounded to 0.00 GB, while preserving each SIM's cycle total
 - The self-hosted server bot lets a main-SIM contact manually disconnect an administered data-only SIM after a single-use, five-minute confirmation; automatic disconnect remains unavailable
 - An alert log for thresholds, limits, sign-in problems and new cycles
@@ -62,6 +63,7 @@ Detailed Description:
 - 点击 Telegram 用户名打开聊天，点击可选微信号复制；联系人只关联正在使用的卡
 - 自建服务器的主卡联系人可通过机器人编写私信广播，预览收件人数并确认发送给关联联系人
 - 联系人可通过机器人开启或关闭自己的流量提醒，默认开启
+- `/usage` 用纯文字进度条展示每张卡的百分比及已用／限额
 - 主卡与副卡联系人都可订阅付款提醒，下个账期开始前三天提醒，用户可自行开启或关闭
 - Telegram 每日用量回复中，同一账期只显示一次，隐藏显示为 0.00 GB 的日期，保留逐卡账期合计
 - 自建服务器机器人支持主卡联系人二次确认后手动断开所管理的副卡，确认五分钟内有效且只能使用一次；自动断开仍未上线
@@ -146,6 +148,7 @@ Version 0.3.0 refreshes both language screenshot sets for the current account gr
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
+| Unreleased | 2026-12-09 | Plain-text Telegram usage progress bars in local and server modes; no new permissions or data collection | Not published |
 | 0.4.0 | 2026-12-07 | Only active SIMs appear in contact associations; optional WeChat handles with click-to-copy; Telegram usernames open chats instead of sending bot test messages | Submitted for review (Public; automatic publication after approval) |
 | 0.3.0 | 2026-12-04 | Multi-account discovery and grouping; editable limits and USD monthly fees; next-cycle payment records; contact linking; confirmed main-contact broadcasts and per-contact alert commands on the server; typed pairing codes with copy controls; preserve server fees during bot handover | Published (Public; confirmed in the dashboard on 2026-12-07) |
 | 0.2.1 | 2026-12-02 | Fix hosted settings and popup website links logging component errors; preserve native link behavior and keyboard focus | Published; confirmed in the dashboard on 2026-12-04 |
