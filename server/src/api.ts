@@ -51,7 +51,17 @@ export function createApp(svc: ApiService, login: LoginController, metrics: Metr
     if (c.res.headers.get("content-type")?.startsWith("text/html")) c.header("Cache-Control", "no-cache");
   });
   app.use("/*", serveWeb(staticRoot));
-  return opts.auth ? protect(app, opts.auth, svc.db) : app;
+  const served = opts.auth ? protect(app, opts.auth, svc.db) : app;
+  // Every deployment is someone's private dashboard (or the review demo). A header rather than a robots.txt
+  // Disallow: crawlers must fetch a page to see noindex, and a blocked URL can still be indexed from links.
+  // Not a meta tag either: site/ republishes the exported privacy.html as the public, indexable policy page.
+  const root = new Hono();
+  root.use("/*", async (c, next) => {
+    await next();
+    c.header("X-Robots-Tag", "noindex, nofollow");
+  });
+  root.route("/", served);
+  return root;
 }
 
 // Behind a reverse proxy every client shares one address, so the sign-in rate limit becomes global.
