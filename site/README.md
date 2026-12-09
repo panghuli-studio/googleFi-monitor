@@ -1,11 +1,11 @@
 # Public website
 
-The landing page and store privacy page live with the extension in this repository. Cloudflare Worker `googlefi-monitor-policy` serves `https://googlefi.panghuli.tech/` and `/privacy`.
+The landing page and store privacy page live with the extension in this repository. Cloudflare Worker `googlefi-monitor-policy` serves `https://googlefi.panghuli.tech/` (English), `/zh` (Chinese) and `/privacy`, plus `robots.txt` and `sitemap.xml`.
 
 - `src/`: bilingual landing-page HTML, copy, scripts, styles, fonts and media.
 - `design/`, `PRODUCT.md`: approved prototype and product facts.
-- `prepare.mjs`: generates `out/`, fills Chinese copy into the HTML for visitors without JavaScript, copies store screenshots from `docs/store/assets/`, and builds a standalone privacy page from `web/out/privacy.html`.
-- `check.mjs`: checks landing and privacy pages at 375/1280, light/dark and Chinese/English, including overflow, network errors, WCAG 2.2 AA, menus and locally served video.
+- `prepare.mjs`: generates `out/`: one landing page per language with that language's copy written into the HTML (so it reads without JavaScript and its text does not change after load), canonical and hreflang links, Open Graph tags and `SoftwareApplication` structured data; `robots.txt` and `sitemap.xml`; copies store screenshots from `docs/store/assets/`, and builds a standalone privacy page from `web/out/privacy.html`.
+- `check.mjs`: checks landing and privacy pages at 375/1280, light/dark and Chinese/English, including overflow, network errors, WCAG 2.2 AA, menus and locally served video, and the search essentials: canonical and hreflang links, one `h1`, Open Graph tags, valid structured data, `robots.txt` and the sitemap listing exactly the indexable pages, internal links that resolve, and no layout shift when the page language matches the browser.
 - `publish.mjs`, `wrangler.jsonc`: publish the generated static assets to the existing Worker and domain.
 
 The primary installation link is the [published Chrome Web Store listing](https://chromewebstore.google.com/detail/usage-monitor-for-google/oamlgbandmlhnepfjennbkakemkpoimk); building from source remains available for developers.
@@ -43,7 +43,7 @@ npm --prefix site run publish -- /absolute/path/to/protected-token-file
 
 Credentials remain outside this repository in the operator's infrastructure credential storage. Do not copy them into the website or extension package. The publisher reads the file without printing it and uploads only missing assets through Cloudflare's assets API. Routes and DNS remain managed in the infrastructure repository.
 
-After publishing, verify `/` and `/privacy` return 200, the store links are correct in both languages, and no `/cdn-cgi/` scripts are injected.
+After publishing, verify `/`, `/zh`, `/privacy`, `/robots.txt` and `/sitemap.xml` return 200, an unknown path returns 404, the store links are correct in both languages, and no `/cdn-cgi/` scripts are injected.
 
 ## Content
 
