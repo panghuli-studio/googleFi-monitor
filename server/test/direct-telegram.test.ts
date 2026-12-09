@@ -196,3 +196,21 @@ test("collection is scheduled before and after the owner accepts the invitation"
   await s.svc.pollNow();
   assert.equal(s.alarms.get(collectAlarm), cfg.intervalHours * 60);
 });
+
+test("direct /usage replies use monospaced text bars and other commands keep their formatting", async (t) => {
+  const s = await setup(); t.after(() => s.db.close());
+  await s.configure();
+  const fixture = configuredDb(); t.after(() => fixture.close());
+  const cfg = loadConfig(fixture); saveConfig(s.db, cfg, 0); bindChats(s.db, cfg.contacts);
+  const at = Math.floor(Date.now() / 1000);
+  s.db.prepare(`INSERT INTO samples (round_id, card_id, collected_at, cycle_start, cycle_end, usage_bytes, day_starts, device_daily)
+    VALUES (1, 'data_a', ?, ?, ?, ?, '[]', '[]')`).run(at, at - 86400, at + 86400, 7.5 * 1024 ** 3);
+  s.updates.push(message(1, 1002, "/usage@sample_bot"), message(2, 1002, "/help"));
+  await s.svc.pollNow();
+  const sent = s.requests.filter((r) => r.method === "sendMessage");
+  assert.equal(sent.length, 2);
+  assert.match(String(sent[0].body.text), /副卡 A\n█{12}░{4} 75%\n7\.50 \/ 10 GB/);
+  assert.deepEqual(sent[0].body.entities, [{ type: "pre", offset: 0, length: String(sent[0].body.text).length }]);
+  assert.equal(sent[1].body.entities, undefined);
+  assert.ok(!s.requests.some((r) => r.method === "sendPhoto"));
+});

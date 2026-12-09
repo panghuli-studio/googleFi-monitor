@@ -178,7 +178,7 @@ const en: Messages = {
     noCards: "No SIMs are linked to you.",
     noSample: "{{card}}: no reading yet",
     previousCycle: " (previous billing cycle)",
-    usage: "{{card}}: {{used}} / {{limit}} GB ({{pct}}%)",
+    usage: "{{card}}\n{{bar}} {{pct}}%\n{{used}} / {{limit}} GB",
     collectedAt: "Data read at {{at}}",
     dailyPeriod: "Billing cycle {{start}}–{{end}}",
     dailyHead: "{{card}} daily usage",
