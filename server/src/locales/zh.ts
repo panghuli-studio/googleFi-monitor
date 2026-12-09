@@ -178,7 +178,7 @@ const zh = {
     noCards: "没有关联的卡。",
     noSample: "{{card}}：暂无采样",
     previousCycle: "（上一账期）",
-    usage: "{{card}}：{{used}} / {{limit}} GB（{{pct}}%）",
+    usage: "{{card}}\n{{bar}} {{pct}}%\n{{used}} / {{limit}} GB",
     collectedAt: "数据采集于 {{at}}",
     dailyPeriod: "账期 {{start}}–{{end}}",
     dailyHead: "{{card}} 每日用量",
