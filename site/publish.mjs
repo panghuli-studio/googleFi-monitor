@@ -9,7 +9,7 @@ const ACCOUNT = "5b548abe2b2190f425b88e855686ef21";
 const SCRIPT = "googlefi-monitor-policy";
 const COMPATIBILITY_DATE = "2026-11-27";
 const API = "https://api.cloudflare.com/client/v4";
-const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4" };
+const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4", ".txt": "text/plain", ".xml": "application/xml", ".ico": "image/x-icon" };
 
 const tokenFile = process.argv[2];
 if (!tokenFile) throw new Error("usage: node publish.mjs <token file>");
@@ -37,7 +37,7 @@ for (const file of (await walk(out)).sort()) {
   const hash = createHash("sha256").update(base64 + ext.slice(1)).digest("hex").slice(0, 32);
   files[`/${relative(out, file)}`] = { base64, ext, hash, size: Buffer.byteLength(base64, "base64") };
 }
-if (!files["/index.html"] || !files["/privacy.html"]) throw new Error("out/ needs index.html and privacy.html; run prepare.mjs first");
+if (!files["/index.html"] || !files["/zh.html"] || !files["/privacy.html"]) throw new Error("out/ needs index.html, zh.html and privacy.html; run prepare.mjs first");
 
 const manifest = Object.fromEntries(Object.entries(files).map(([p, f]) => [p, { hash: f.hash, size: f.size }]));
 const session = await api(`/accounts/${ACCOUNT}/workers/scripts/${SCRIPT}/assets-upload-session`, {
