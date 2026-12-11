@@ -332,14 +332,18 @@ try {
     const pointOn = (color, at) => options.evaluate(([c, f]) => {
       const p = document.querySelector(`[data-testid=daily-chart] path.recharts-line-curve[stroke="var(--color-${c})"]`);
       const m = p.getScreenCTM();
-      const q = p.getPointAtLength(p.getTotalLength() * f);
+      const length = p.getTotalLength();
+      // The fixture has a growing zero tail as calendar days pass; its midpoint can overlap every line.
+      const q = f === "peak"
+        ? Array.from({ length: 101 }, (_, i) => p.getPointAtLength(length * i / 100)).reduce((peak, point) => point.y < peak.y ? point : peak)
+        : p.getPointAtLength(length * f);
       return { x: q.x * m.a + m.e, y: q.y * m.d + m.f };
     }, [color, at]);
     // Releasing the scroll lock after a popover closes shifts the page scroll and can push the chart out of view: scroll it to the viewport center and re-pick the point before every move.
     const hoverLine = async (color, name) => {
       for (let attempt = 0; ; attempt++) {
         await frame.evaluate((el) => el.scrollIntoView({ block: "center" }));
-        const p = await pointOn(color, 0.5);
+        const p = await pointOn(color, "peak");
         await options.mouse.move(p.x, p.y);
         try {
           await options.getByTestId("daily-tooltip-first").filter({ hasText: name }).waitFor({ timeout: 1500 });
