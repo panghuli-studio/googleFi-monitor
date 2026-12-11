@@ -87,6 +87,57 @@ test("conflicting copies of the device-summary source still reject the page", ()
   assert.throws(() => parseAccountHtml(html), /冲突/);
 });
 
+test("country components are summed by day while repeated summaries count only once", () => {
+  for (const reverse of [false, true]) {
+    const html = summaryAndComponents((summaries, copy) => {
+      for (const rows of [summaries, copy]) {
+        rows[0][4] = "CN";
+        const hongKong = structuredClone(rows[0]);
+        hongKong[4] = "HK";
+        setRawRecord(hongKong, NEW_START, NEW_END, [0, 7]);
+        rows.push(hongKong);
+        if (reverse) rows.reverse();
+      }
+    });
+    const card = parseAccountHtml(html).cards.find((c) => c.fiDeviceId === "device-sample-data")!;
+    assert.deepEqual(card.deviceDaily, [10, 27, 30]);
+    assert.equal(card.usageBytes, 67);
+    assert.equal(card.dayStarts.length, 3);
+  }
+});
+
+test("same-country conflicts and country records mixed with unclassified totals still fail", () => {
+  for (const country of ["CN", null, "invalid"]) {
+    const html = summaryAndComponents((summaries, copy) => {
+      for (const rows of [summaries, copy]) {
+        rows[0][4] = "CN";
+        const other = structuredClone(rows[0]);
+        other[4] = country;
+        setRawRecord(other, NEW_START, NEW_END, [0, 7]);
+        rows.push(other);
+      }
+    });
+    assert.throws(() => parseAccountHtml(html), /冲突/);
+  }
+});
+
+test("different countries cannot conceal conflicting copies or billing boundaries", () => {
+  for (const boundary of [false, true]) {
+    const html = summaryAndComponents((summaries, copy) => {
+      for (const rows of [summaries, copy]) {
+        rows[0][4] = "CN";
+        const other = structuredClone(rows[0]);
+        other[4] = "HK";
+        setRawRecord(other, NEW_START, NEW_END, [7]);
+        rows.push(other);
+      }
+      if (boundary) copy[2][11] = NEW_END + 86400;
+      else setRawRecord(copy[2], NEW_START, NEW_END, [8]);
+    });
+    assert.throws(() => parseAccountHtml(html), /冲突/);
+  }
+});
+
 test("an incomplete device-summary source cannot borrow records from components", () => {
   const html = summaryAndComponents((summaries, copy) => { summaries.pop(); copy.pop(); });
   assert.throws(() => parseAccountHtml(html), /缺少原始用量记录/);
@@ -340,6 +391,24 @@ test("a cumulative summary explained entirely by historical records means no usa
   assert.equal(parseAccountHtml(duplicated).cards.find((c) => c.fiDeviceId === unused.fiDeviceId)?.usageBytes, 0);
   const unexplained = variant((text) => text.replace("0.13", "0.54"), html);
   assert.throws(() => parseAccountHtml(unexplained), /缺少原始用量记录/);
+});
+
+test("historical country components explain a cumulative display without double-counting copies", () => {
+  const html = rawRecords((records) => {
+    const currentMain = structuredClone(records[1]);
+    setRawRecord(currentMain, NEW_START, NEW_END, [22]);
+    const other = structuredClone(records[0]);
+    records[0][4] = "CN";
+    records[0][20] = [...Array(30).fill(0), 100000000];
+    records[0][2] = [null, 100000000];
+    other[4] = "HK";
+    other[20] = [...Array(30).fill(0), 38361312];
+    other[2] = [null, 38361312];
+    records.push(other, structuredClone(other), currentMain);
+  });
+  const card = parseAccountHtml(html).cards.find((c) => c.fiDeviceId === "device-sample-data")!;
+  assert.equal(card.displayText, "0.13 GB");
+  assert.equal(card.usageBytes, 0);
 });
 
 test("a missing current record cannot be inferred from corrupt or conflicting historical totals", () => {
