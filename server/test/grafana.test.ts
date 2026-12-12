@@ -9,7 +9,7 @@ test("card panels collapse deployment labels and attach current card names", () 
     for (const target of panel.targets) {
       assert.match(target.expr, /max by \(namespace, card_id, role\)/);
       assert.match(target.expr, /job=~"\$job"/);
-      assert.match(target.expr, /googlefi_card_info.*@ end\(\)/);
+      assert.ok(target.expr.includes("@ ${__to:date:seconds}"));
       if (target.legendFormat) assert.match(target.legendFormat, /\{\{display_name\}\}/);
     }
   }
@@ -29,8 +29,8 @@ test("range queries return one named series per card across deployments", { skip
   assert.ok(raw.length > rawIds.size, "fixture must include deployment churn");
   for (const target of dashboard.panels.find((p: { id: number }) => p.id === 10).targets) {
     // Existing production samples predate card_info; substitute only its input to exercise the real PromQL engine.
-    const expr = target.expr.replaceAll("$card", ".*").replaceAll("$job", ".*")
-      .replace(/googlefi_card_info\{[^}]*\} @ end\(\)/g, 'label_replace((googlefi_limit_bytes{card_id=~".*"} @ end() > bool 0), "display_name", "Named $1", "card_id", "(.*)")');
+    const expr = target.expr.replaceAll("$card", ".*").replaceAll("$job", ".*").replaceAll("${__to:date:seconds}", String(now))
+      .replace(/googlefi_card_info\{[^}]*\} @ [0-9]+/g, `label_replace((googlefi_limit_bytes{card_id=~".*"} @ ${now} > bool 0), "display_name", "Named $1", "card_id", "(.*)")`);
     const series = await query(expr);
     assert.equal(series.length, new Set(series.map(s => `${s.metric.namespace}:${s.metric.card_id}:${s.metric.role}`)).size);
     assert.ok(series.length > 0);
