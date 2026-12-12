@@ -162,10 +162,11 @@ After restoring, notifications already sent are not resent (deduplication record
 
 ### Metrics
 
-Labels: `card_id`, `role` (SIM level); `account` (account level); `state`, `result`, `status`, `type` (enums). Plus the prom-client default `process_*` and `nodejs_*`.
+Labels: `card_id`, `role` (SIM level); `account` (account level); `state`, `result`, `status`, `type` (enums); `display_name` (card metadata only). Plus the prom-client default `process_*` and `nodejs_*`.
 
 | Metric | Meaning |
 |---|---|
+| `googlefi_card_info{card_id,role,display_name}` | Current card name, value 1; names are separate from usage identity |
 | `googlefi_usage_bytes` | Latest valid usage this billing period |
 | `googlefi_limit_bytes` | Limit |
 | `googlefi_warning_ratio` | Warning threshold ratio (the disconnect threshold is the limit itself, with no separate metric) |
@@ -235,3 +236,11 @@ remain lint/typecheck/test/build and browser regressions. Image PRs build amd64
 without publishing; main and version tags build both amd64 and arm64 before
 publishing the manifest. Each architecture is built once; CI does not upload
 unused OCI archives. README/Compose startup tests run when their inputs change.
+
+### Card dashboard identity
+
+Card panels aggregate gauges with `max by (namespace, card_id, role)` after applying the job and card filters. Deployment labels (`pod`, `instance`, container, endpoint, service and job) do not split a card into multiple historical curves, including across the service rename. These are snapshots of one SQLite-backed installation, not additive usage counters; summing replicas would double-count usage. Select a single installation with the job filter if independent installations share a namespace and card IDs.
+
+`googlefi_card_info` exports the configured `displayName` separately. The dashboard joins this metadata at `@ end()` so the current name labels the entire selected time range, including samples collected before this metric existed; changing a name does not change the usage metric labels. Card panels require metadata at the selected range end: deploy the exporter before updating the dashboard and wait for a scrape. A range ending before the metadata rollout has no named card series. Names may contain personal data, so the existing internal-only metrics access restriction applies to them too.
+
+Regression checks: `node --test server/test/metrics.test.ts server/test/grafana.test.ts`. To verify queries against a real Prometheus with deployment churn, set `PROMETHEUS_URL` (for example a local port-forward). The integration test queries 60 days at six-hour steps; it substitutes card metadata from existing limit series when the server predates this metric, while testing the dashboard's aggregation and joins in the real PromQL engine. It performs no writes.
