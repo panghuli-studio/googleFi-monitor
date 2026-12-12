@@ -166,7 +166,7 @@ Labels: `card_id`, `role` (SIM level); `account` (account level); `state`, `resu
 
 | Metric | Meaning |
 |---|---|
-| `googlefi_card_info{card_id,role,display_name}` | Current card name, value 1; names are separate from usage identity |
+| `googlefi_card_info{card_id,role,display_name,account}` | Current card name and account ID suffix (last four characters), value 1; names are separate from usage identity |
 | `googlefi_usage_bytes` | Latest valid usage this billing period |
 | `googlefi_limit_bytes` | Limit |
 | `googlefi_warning_ratio` | Warning threshold ratio (the disconnect threshold is the limit itself, with no separate metric) |

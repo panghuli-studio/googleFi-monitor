@@ -41,11 +41,22 @@ test("card metadata tracks renames without changing usage series identity", asyn
   db.prepare("UPDATE cards SET display_name = ? WHERE id = ?").run("副卡 A", "data_a");
   const metrics = createMetrics(db);
   const before = await metrics.render();
-  assert.match(before, /^googlefi_card_info\{card_id="data_a",role="data_only",display_name="副卡 A"\} 1$/m);
+  assert.match(before, /^googlefi_card_info\{card_id="data_a",role="data_only",display_name="副卡 A",account="0001"\} 1$/m);
   db.prepare("UPDATE cards SET display_name = ? WHERE id = ?").run('新名 "A"', "data_a");
   const after = await metrics.render();
   assert.ok(after.includes('display_name="新名 \\"A\\""'));
   assert.ok(!after.includes('display_name="副卡 A"'));
   assert.deepEqual(after.split("\n").filter(l => l.startsWith("googlefi_usage_bytes{")), before.split("\n").filter(l => l.startsWith("googlefi_usage_bytes{")));
+  db.close();
+});
+
+test("card metadata identifies accounts without exposing full account IDs", async () => {
+  const db = configuredDb();
+  db.prepare("INSERT INTO accounts (id, created_at) VALUES (?, ?)").run("private-account-0002", CYCLE_START);
+  db.prepare("UPDATE cards SET account_id = ? WHERE id = ?").run("private-account-0002", "data_b");
+  const text = await createMetrics(db).render();
+  assert.match(text, /googlefi_card_info\{card_id="data_a",role="data_only",display_name="副卡 A",account="0001"\} 1/);
+  assert.match(text, /googlefi_card_info\{card_id="data_b",role="data_only",display_name="副卡 B",account="0002"\} 1/);
+  assert.ok(!text.includes("private-account-0002"));
   db.close();
 });
