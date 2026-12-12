@@ -19,6 +19,12 @@ export function createMetrics(db: DB) {
   const labelNames = ["card_id", "role"] as const;
   const g = (name: string, help: string) => new Gauge({ name, help, labelNames, registers: [registry] });
 
+  const cardInfo = new Gauge({
+    name: "googlefi_card_info",
+    help: "Current card display name; usage series retain their stable card identity",
+    labelNames: [...labelNames, "display_name"],
+    registers: [registry],
+  });
   const usage = g("googlefi_usage_bytes", "Latest valid usage in the current billing cycle (bytes)");
   const limit = g("googlefi_limit_bytes", "Card limit (bytes)");
   const warning = g("googlefi_warning_ratio", "Warning threshold ratio");
@@ -61,7 +67,7 @@ export function createMetrics(db: DB) {
   const relayTotal = new Counter({ name: "googlefi_relay_messages_total", help: "Extension relay messages by status", labelNames: ["status"] as const, registers: [registry] });
   const incidentsOpen = new Gauge({ name: "googlefi_incidents_open", help: "Open incidents, by incident type", labelNames: ["type"] as const, registers: [registry] });
 
-  const perCard = [usage, limit, warning, lastSuccess, success, cycleStart, disconnected, actionState, consecutiveFailures, cardStale];
+  const perCard = [cardInfo, usage, limit, warning, lastSuccess, success, cycleStart, disconnected, actionState, consecutiveFailures, cardStale];
 
   // Counters are rebuilt from SQLite on each scrape, so they survive restarts and also count rounds run by the `collect` CLI.
   // A row pruned from the table would look like a counter reset, which `rate()` tolerates.
@@ -102,6 +108,7 @@ export function createMetrics(db: DB) {
       refreshCounters(t);
       for (const card of listCards(db)) {
         const labels = { card_id: card.id, role: card.role };
+        cardInfo.set({ ...labels, display_name: card.displayName }, 1);
         limit.set(labels, limitBytes(card));
         warning.set(labels, card.warningPercent / 100);
         disconnected.set(labels, card.disconnected ? 1 : 0);
