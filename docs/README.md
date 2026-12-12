@@ -13,6 +13,7 @@ See the root [README](../README.md) for the project overview and installation, a
 | [../mobile/README.md](../mobile/README.md) | Local Capacitor experiment, fictional data, native builds and limitations |
 | [../site/README.md](../site/README.md) | Public landing page and privacy page: source, build, browser checks and publication |
 | [ios-release.md](ios-release.md) | iOS cloud signing, TestFlight, localized metadata, review submission and approved-version publication |
+| [android-release-research.md](android-release-research.md) | Google Play automation feasibility, local Android build evidence, API safety and remaining release gates |
 | [ios-release-tool-comparison.md](ios-release-tool-comparison.md) | Fastlane, ASC CLI and EAS capabilities and verification boundaries |
 | [ci.md](ci.md) | CI workflows and runners |
 | [capture.md](capture.md) | Capture workflow: scenes, dispatch, artifact and manifest contract, PR evidence |
