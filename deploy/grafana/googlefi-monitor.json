@@ -2,7 +2,7 @@
   "title": "Google Fi Usage Monitor",
   "uid": "googlefi-monitor",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "editable": true,
   "tags": [
     "googlefi"
@@ -544,7 +544,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "(max by (namespace, card_id, role) (googlefi_usage_bytes{job=~\"$job\",card_id=~\"$card\"}) / on (namespace, card_id, role) max by (namespace, card_id, role) (googlefi_limit_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_usage_bytes{job=~\"$job\",card_id=~\"$card\"}) / on (namespace, card_id, role) max by (namespace, card_id, role) (googlefi_limit_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "legendFormat": "{{display_name}}",
           "instant": true
         }
@@ -600,7 +600,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "(max by (namespace, card_id, role) (googlefi_usage_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_usage_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "legendFormat": "{{display_name}} usage"
         },
         {
@@ -609,7 +609,7 @@
             "uid": "${datasource}"
           },
           "refId": "B",
-          "expr": "(max by (namespace, card_id, role) (googlefi_limit_bytes{job=~\"$job\",card_id=~\"$card\"}) * on (namespace, card_id, role) max by (namespace, card_id, role) (googlefi_warning_ratio{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_limit_bytes{job=~\"$job\",card_id=~\"$card\"}) * on (namespace, card_id, role) max by (namespace, card_id, role) (googlefi_warning_ratio{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "legendFormat": "{{display_name}} warning"
         },
         {
@@ -618,7 +618,7 @@
             "uid": "${datasource}"
           },
           "refId": "C",
-          "expr": "(max by (namespace, card_id, role) (googlefi_limit_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_limit_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "legendFormat": "{{display_name}} limit"
         }
       ],
@@ -764,7 +764,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "(max by (namespace, card_id, role) (googlefi_usage_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_usage_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "format": "table",
           "instant": true
         },
@@ -774,7 +774,7 @@
             "uid": "${datasource}"
           },
           "refId": "B",
-          "expr": "(max by (namespace, card_id, role) (googlefi_limit_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_limit_bytes{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "format": "table",
           "instant": true
         },
@@ -784,7 +784,7 @@
             "uid": "${datasource}"
           },
           "refId": "C",
-          "expr": "(max by (namespace, card_id, role) (googlefi_collection_success{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_collection_success{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "format": "table",
           "instant": true
         },
@@ -794,7 +794,7 @@
             "uid": "${datasource}"
           },
           "refId": "D",
-          "expr": "(time() - max by (namespace, card_id, role) (googlefi_last_success_timestamp_seconds{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(time() - max by (namespace, card_id, role) (googlefi_last_success_timestamp_seconds{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "format": "table",
           "instant": true
         },
@@ -804,7 +804,7 @@
             "uid": "${datasource}"
           },
           "refId": "E",
-          "expr": "(max by (namespace, card_id, role) (googlefi_disconnected{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_disconnected{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "format": "table",
           "instant": true
         },
@@ -814,7 +814,7 @@
             "uid": "${datasource}"
           },
           "refId": "F",
-          "expr": "(max by (namespace, card_id, role) (googlefi_cycle_start_timestamp_seconds{job=~\"$job\",card_id=~\"$card\"}) * 1000) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_cycle_start_timestamp_seconds{job=~\"$job\",card_id=~\"$card\"}) * 1000) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "format": "table",
           "instant": true
         },
@@ -824,7 +824,7 @@
             "uid": "${datasource}"
           },
           "refId": "G",
-          "expr": "(max by (namespace, card_id, role) (googlefi_card_consecutive_failures{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_card_consecutive_failures{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "format": "table",
           "instant": true
         },
@@ -834,7 +834,7 @@
             "uid": "${datasource}"
           },
           "refId": "H",
-          "expr": "(max by (namespace, card_id, role) (googlefi_card_stale{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ end())",
+          "expr": "(max by (namespace, card_id, role) (googlefi_card_stale{job=~\"$job\",card_id=~\"$card\"})) * on (namespace, card_id, role) group_left (display_name) max by (namespace, card_id, role, display_name) (googlefi_card_info{job=~\"$job\",card_id=~\"$card\"} @ ${__to:date:seconds})",
           "format": "table",
           "instant": true
         }
