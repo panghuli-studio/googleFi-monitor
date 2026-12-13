@@ -21,8 +21,8 @@ export function createMetrics(db: DB) {
 
   const cardInfo = new Gauge({
     name: "googlefi_card_info",
-    help: "Current card display name; usage series retain their stable card identity",
-    labelNames: [...labelNames, "display_name"],
+    help: "Current card display name and account suffix; usage series retain their stable card identity",
+    labelNames: [...labelNames, "display_name", "account"],
     registers: [registry],
   });
   const usage = g("googlefi_usage_bytes", "Latest valid usage in the current billing cycle (bytes)");
@@ -108,7 +108,7 @@ export function createMetrics(db: DB) {
       refreshCounters(t);
       for (const card of listCards(db)) {
         const labels = { card_id: card.id, role: card.role };
-        cardInfo.set({ ...labels, display_name: card.displayName }, 1);
+        cardInfo.set({ ...labels, display_name: card.displayName, account: card.accountId.slice(-4) }, 1);
         limit.set(labels, limitBytes(card));
         warning.set(labels, card.warningPercent / 100);
         disconnected.set(labels, card.disconnected ? 1 : 0);
