@@ -225,9 +225,41 @@ interface DeviceUsageRecord {
   deviceDaily: number[];
 }
 
+function mergeCountryUsage(rows: Node[][]): Node[][] | null {
+  const groups = new Map<string, Map<string, Node[]>>();
+  for (const row of rows) {
+    const country = row[4] ?? "";
+    if (typeof country !== "string" || (country !== "" && !/^[A-Z]{2}$/.test(country))) return null;
+    const values = row[20], total = at(row, 2, 1);
+    if (!isNumArray(values) || typeof total !== "number" || sum(values) !== total) return null;
+    const key = JSON.stringify([row[6], row[10]]);
+    const countries = groups.get(key) ?? new Map<string, Node[]>();
+    const previous = countries.get(country);
+    if (previous && (previous[11] !== row[11] || JSON.stringify(previous[20]) !== JSON.stringify(values))) return null;
+    countries.set(country, row);
+    groups.set(key, countries);
+  }
+  const merged: Node[][] = [];
+  for (const countries of groups.values()) {
+    // An unclassified total may overlap country components; never add the two sources together.
+    if (countries.size > 1 && countries.has("")) return null;
+    const parts = [...countries.values()];
+    if (parts.some((row) => row[11] !== parts[0][11])) return null;
+    const daily = Array.from({ length: Math.max(...parts.map((row) => (row[20] as number[]).length)) },
+      (_, i) => parts.reduce((total, row) => total + ((row[20] as number[])[i] ?? 0), 0));
+    const row = [...parts[0]];
+    row[2] = [null, sum(daily)];
+    row[20] = daily;
+    merged.push(row);
+  }
+  return merged;
+}
+
 function historicalUsageMatches(rows: Node[][], display: string | null, cycleStart: number): boolean {
   const shown = display?.match(/^(\d+(?:\.\d{1,6})?)\s*(GB|MB|KB|B)$/);
   if (!shown || !rows.length) return false;
+  const merged = mergeCountryUsage(rows);
+  if (!merged) return false;
   const periods = new Map<string, { start: number; end: number; total: number; values: string }>();
   for (const row of rows) {
     const start = row[10] as number, end = row[11] as number;
@@ -237,6 +269,10 @@ function historicalUsageMatches(rows: Node[][], display: string | null, cycleSta
     const midnight = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles");
     if (midnight.hour !== 0 || midnight.minute !== 0 || midnight.second !== 0
       || midnight.add({ days: values.length }).epochMilliseconds / 1000 !== end) return false;
+  }
+  for (const row of merged) {
+    const start = row[10] as number, end = row[11] as number;
+    const values = row[20] as number[], total = at(row, 2, 1) as number;
     const key = `${start}/${end}`, encoded = JSON.stringify(values);
     const prior = periods.get(key);
     if (prior && prior.values !== encoded) return false;
@@ -272,7 +308,9 @@ function parseUsageRecords(root: Record<string, Node>, accountId: string, device
   }
   // The page keeps historical records alongside this cycle; never combine their usage.
   const latestStart = Math.max(...candidates.map((arr) => arr[10] as number));
-  for (const arr of candidates.filter((arr) => arr[10] === latestStart)) {
+  const currentRows = candidates.filter((arr) => arr[10] === latestStart);
+  // Validate every component before merging so a longer prefix cannot conceal invalid days.
+  for (const arr of currentRows) {
     const start = arr[10] as number;
     const end = arr[11] as number;
     const values = arr[20];
@@ -287,15 +325,14 @@ function parseUsageRecords(root: Record<string, Node>, accountId: string, device
       || cycleDays === undefined || values.length > cycleDays) {
       throw new StructureError("原始每日用量的天数与太平洋时间账期边界不一致");
     }
-    // An active cycle only contains days reported so far, without future zero placeholders.
+  }
+  const merged = mergeCountryUsage(currentRows);
+  if (!merged) throw new StructureError("同一设备存在冲突的原始用量记录");
+  for (const arr of merged) {
+    const start = arr[10] as number, end = arr[11] as number, values = arr[20] as number[];
+    const midnight = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles");
     const dayStarts = values.map((_, i) => midnight.add({ days: i }).epochMilliseconds / 1000);
-    const id = `device-${arr[6]}`;
-    const previous = records.get(id);
-    if (previous && (previous.cycleStart !== start || previous.cycleEnd !== end
-      || previous.deviceDaily.length !== values.length || previous.deviceDaily.some((value, i) => value !== values[i]))) {
-      throw new StructureError("同一设备存在冲突的原始用量记录");
-    }
-    records.set(id, { cycleStart: start, cycleEnd: end, dayStarts, deviceDaily: values });
+    records.set(`device-${arr[6]}`, { cycleStart: start, cycleEnd: end, dayStarts, deviceDaily: values });
   }
   if (records.size === 0) return null;
   if (new Set([...records.values()].map((r) => `${r.cycleStart}/${r.cycleEnd}`)).size !== 1) {

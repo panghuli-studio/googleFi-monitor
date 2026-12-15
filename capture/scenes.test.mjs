@@ -58,3 +58,9 @@ test("pickScenes reports unknown ids", () => {
   assert.deepEqual(found.map((s) => s.id), ["extension/overview"]);
   assert.deepEqual(unknown, ["extension/nope"]);
 });
+
+test("ios scenes load", () => {
+  const scenes = new Map(loadScenes().map((s) => [s.id, s]));
+  for (const id of ["ios/usage-overview", "ios/card-limit", "ios/contacts", "ios/settings", "ios/connect"]) assert.equal(scenes.get(id)?.platform, "ios", id);
+  assert.equal(scenes.get("ios/card-limit").duration_s, 10);
+});

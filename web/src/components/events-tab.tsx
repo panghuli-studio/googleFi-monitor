@@ -45,7 +45,7 @@ export function EventsTab({ state, events }: { state: AppState; events?: EventRo
   const data = events ?? local
   const rows: EventRow[] = (data ?? []).filter((e) => e.kind in KIND)
   return (
-    <section className="rounded-[20px] bg-card p-6" aria-label={t("nav.events")}>
+    <section className="events-surface rounded-[20px] bg-card p-6" aria-label={t("nav.events")}>
       {data && rows.length === 0 ? (
         <p className="py-12 text-center text-muted-foreground">{t("events.empty")}</p>
 

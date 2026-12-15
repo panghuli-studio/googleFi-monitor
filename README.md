@@ -20,6 +20,8 @@
 
 [![Watch the 40-second demo on YouTube](docs/store/assets/video-cover.png)](https://youtu.be/DiixagDKUWc)
 
+[Screenshot archive: website, Chrome extension, iOS and Android](docs/screenshots/README.md). Store-submitted assets are identified separately from current demo captures.
+
 ![Overview: usage per SIM with limits and contacts](docs/store/assets/en/overview.png)
 
 ![Alert history](docs/store/assets/en/events.png)
@@ -168,3 +170,5 @@ The extension is free and every feature is available to everyone. If it saves yo
 ## License
 
 [PolyForm Noncommercial License 1.0.0](LICENSE): free for noncommercial use, keeping the license and the `Required Notice` line; commercial use needs separate permission. Not an OSI-approved open source license.
+
+Android publishing: [release pipeline](docs/android-release.md).
