@@ -16,6 +16,7 @@ import { cn } from "cn"
 import { type AccountView, type AppState, type CardView } from "@/lib/api"
 import { accountName, bySeverity, listedCards, cardsWithoutContact, levelOf, type CardFocus, type GoTo, isAllClear } from "@/lib/usage-view"
 import { useTranslation } from "@/lib/i18n"
+import { useNativeClient } from "@/lib/native-platform"
 
 const CHIP: Record<string, string> = {
   ok: "bg-(--ok-bg) text-(--ok)",
@@ -49,6 +50,7 @@ export function Overview({ state, goTo, focus, collect, refresh, addAccount, too
   empty?: React.ReactNode
 }) {
   const { t } = useTranslation()
+  const native = useNativeClient()
   const [edit, setEdit] = useState<CardView | null>(null)
   const [chartAccount, setChartAccount] = useState<string | null>(null)
   const accounts = state.accounts
@@ -68,7 +70,7 @@ export function Overview({ state, goTo, focus, collect, refresh, addAccount, too
           {signIn && i.type === "login" && <Button size="sm" className="shrink-0" onClick={() => signIn(i.key.slice("login:".length))}>{t("account.relogin")}</Button>}
         </div>
       ))}
-      {(worst || allClear || noContact.length > 0) && (
+      {!native && (worst || allClear || noContact.length > 0) && (
         <section className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-6" aria-label={t("overview.status")}>
           {worst && <Chip tone={levelOf(worst)}>▲ {t(`overview.worst.${levelOf(worst) === "bad" ? "bad" : "warn"}`, { name: worst.displayName, percent: Math.round(worst.percent ?? 0) })}</Chip>}
           {!worst && allClear && <Chip tone="ok">✓ {t("overview.allClear")}</Chip>}
@@ -133,7 +135,7 @@ export function AccountGroup({ state, account, index, focus, onEdit, refresh, re
   }, [flashed])
 
   return (
-    <section className="flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
+    <section className="account-group flex flex-col gap-4 rounded-[20px] bg-card p-6" aria-label={name}>
       <AccountHeader state={state} account={account} index={index} expanded={expanded} tableId={tableId} onToggle={() => setExpanded(!expanded)} refresh={refresh} relogin={relogin} rescan={rescan} />
       <div id={tableId} hidden={!expanded} className="overflow-x-auto">
         <CardTable state={state} account={account} cards={cards} flashed={flashed} onEdit={onEdit} refresh={refresh} />

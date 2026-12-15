@@ -30,16 +30,16 @@ test("usage separates accounts with the same cycle and SIM name, using overview 
   const db = await setup();
   try {
     const text = handleMessage(db, "1001", "/usage");
-    assert.match(text, /^我的 Fi\n账期 /);
-    assert.match(text, /Shared phone：1\.00 \/ 10 GB/);
-    assert.match(text, /\n\nFi 账号 2\n账期 [\s\S]*Shared phone：2\.00 \/ 10 GB/);
+    assert.match(text, /^我的 Fi\n\n账期 /);
+    assert.match(text, /Shared phone\n█{2}░{14} 10%\n1\.00 \/ 10 GB/);
+    assert.match(text, /\n\nFi 账号 2\n\n账期 [\s\S]*Shared phone\n█{3}░{13} 20%\n2\.00 \/ 10 GB/);
     assert.equal(text.match(/数据采集于/g)?.length, 2);
     db.prepare("UPDATE accounts SET name = 'Family' WHERE id = ?").run(SECOND);
-    assert.match(handleMessage(db, "1001", "/usage"), /\n\nFamily\n账期 /);
+    assert.match(handleMessage(db, "1001", "/usage"), /\n\nFamily\n\n账期 /);
     writeLocale(db, { preference: "en", language: "en" });
     const english = handleMessage(db, "1001", "/usage");
-    assert.match(english, /^My Fi\nCycle /);
-    assert.match(english, /\n\nFamily\nCycle /);
+    assert.match(english, /^My Fi\n\nCycle /);
+    assert.match(english, /\n\nFamily\n\nCycle /);
   } finally { db.close(); }
 });
 
@@ -48,7 +48,7 @@ test("usage keeps unread cards within their account and does not expose other ac
   try {
     db.prepare("DELETE FROM samples WHERE card_id = 'main_x'").run();
     const text = handleMessage(db, "1001", "/usage");
-    assert.match(text, /\n\nFi 账号 2\nShared phone：暂无采样$/);
+    assert.match(text, /\n\nFi 账号 2\n\nShared phone：暂无采样$/);
     const contact = handleMessage(db, "1002", "/usage");
     assert.doesNotMatch(contact, /Shared phone|Fi 账号 2|我的 Fi/);
     assert.match(contact, /^账期 [\s\S]*Data SIM A/);

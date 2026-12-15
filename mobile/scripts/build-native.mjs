@@ -1,3 +1,4 @@
+import { writeNativeIcons } from "./native-icons.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -5,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 const mobile = fileURLToPath(new URL("../", import.meta.url));
 const platform = process.argv[2];
+writeNativeIcons(platform);
 let result;
 if (platform === "ios") {
   copyFileSync(new URL("../native/ios/App.swift", import.meta.url), new URL("../ios/App/App/App.swift", import.meta.url));

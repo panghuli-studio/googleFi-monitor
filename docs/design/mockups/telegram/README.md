@@ -1,8 +1,18 @@
-# Telegram /usage chart
+# Telegram /usage reply
 
-Static mockup of the image the bot sends for `/usage`, approved by the owner on 2026-12-02. Open `index.html` for the chat preview; `usage-chart.html?demo=levels` shows the warning and over-limit colours with made-up numbers. Card names are fictional.
+`/usage` sends plain text with Telegram preformatted entities, using the existing grammY client. No chart image is generated or uploaded. Each SIM with a reading has three lines:
 
-- One image, no caption. The header states the billing cycle, the day of the cycle and the read time once; times are in the time zone the managing browser reported, without a zone label.
-- Multiple Fi accounts have separate sections using the same account names as the overview. Each account keeps its own cycles, read time, and unread SIMs; an account with no readings is still listed when another account has readings. Single-account replies keep the existing layout.
-- One row per SIM, highest usage first within each account and cycle: name, `used / limit GB`, percentage, and a bar that reveals a green → yellow (at that SIM's warning threshold) → red gradient up to the value, with a tick at the threshold. No legend.
-- Rendered by `server/src/usage-chart.ts` (SVG drawn with resvg, 600 px laid out at 2×, light colours of the web progress bar). The text reply keeps the same order and states the cycle once.
+```text
+Data SIM A
+████████████░░░░ 75%
+7.50 / 10 GB
+```
+
+- The bar has 16 cells, rounded to the nearest cell and clamped to 0–100%. The numeric percentage retains values above 100%.
+- Cards without a reading show the existing localized no-reading message without a bar.
+- Each account keeps its own heading, billing cycles, collection time, and unread cards. Single-account replies omit the account heading. Contacts only see their authorized cards.
+- Billing cycles include the day of the cycle; expired readings are labeled as the previous cycle. Times follow the saved browser time zone and language.
+- `server/src/bot.ts` builds the same summary for local accounts and extension relay snapshots. Long replies are split before applying preformatted entities to each message, so names remain literal text without Markdown or HTML escaping.
+- Other bot commands retain their existing text formatting.
+
+The HTML and PNG files in this directory are historical image mockups from 2026-12-02; they no longer represent the bot reply. Card names and readings in those files are fictional.

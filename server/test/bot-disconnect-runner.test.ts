@@ -24,7 +24,7 @@ test("the running server bot dispatches /disconnect through its action handler",
     return Response.json({ ok: true, result: [{ update_id: 1, message: { message_id: 1, date: 0, from: { id: 1001, is_bot: false, first_name: "Admin" }, chat: { id: 1001, type: "group" }, text: "/disconnect data_a" } }, { update_id: 2, message: { message_id: 1, date: 0, from: { id: 1001, is_bot: false, first_name: "Admin" }, chat: { id: 1001, type: "private" }, text: "/disconnect data_a" } }] });
   };
   const commands: string[] = [];
-  const runner = new BotRunner(db, { fetch: fakeFetch as typeof fetch }, undefined, async (chat: string, text: string) => {
+  const runner = new BotRunner(db, { fetch: fakeFetch as typeof fetch }, async (chat: string, text: string) => {
     commands.push(`${chat}:${text}`);
     return "Confirm this specific SIM first";
   });

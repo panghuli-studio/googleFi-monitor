@@ -1,6 +1,6 @@
 # Chrome Web Store — Usage Monitor for Google Fi™
 
-Last Updated: 2026-12-04
+Last Updated: 2026-12-09
 
 This listing covers the standalone and self-hosted edition: the extension works on its own or connects to a server the user deploys. There is no official hosting. Publishing decisions are recorded under "Publisher decisions before submission".
 
@@ -29,9 +29,11 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 - A data limit and warning threshold per SIM, with Telegram alerts to the assigned contact
 - Edit each SIM's limit and monthly fee in USD, and manually mark whether its next cycle is paid; no payment processing
 - Link contacts from the SIM's contact icon and edit contacts by double-clicking their row
+- Open Telegram chats from usernames, copy optional WeChat handles, and view only active SIMs in contact associations
 - Main-SIM contacts on a self-hosted server can compose a private broadcast, preview its recipient count and confirm sending to linked contacts
 - Contacts can turn their usage alerts on or off through the bot; alerts start enabled
 - Optional payment reminders for main and data-only SIM contacts, three days before the next cycle starts; each user can turn them on or off
+- `/usage` replies show each SIM with a plain-text progress bar, percentage and used/limit values
 - Daily Telegram replies show each billing period once and hide daily rows rounded to 0.00 GB, while preserving each SIM's cycle total
 - The self-hosted server bot lets a main-SIM contact manually disconnect an administered data-only SIM after a single-use, five-minute confirmation; automatic disconnect remains unavailable
 - An alert log for thresholds, limits, sign-in problems and new cycles
@@ -58,8 +60,10 @@ Detailed Description:
 - 为每张卡设置限额和提醒阈值，到达时通过 Telegram 通知对应联系人
 - 直接编辑每张卡的流量限额、美元月费，并手动标记下个周期是否到账；不处理支付
 - 点击卡片的联系人图标进行关联，双击联系人行编辑资料
+- 点击 Telegram 用户名打开聊天，点击可选微信号复制；联系人只关联正在使用的卡
 - 自建服务器的主卡联系人可通过机器人编写私信广播，预览收件人数并确认发送给关联联系人
 - 联系人可通过机器人开启或关闭自己的流量提醒，默认开启
+- `/usage` 用纯文字进度条展示每张卡的百分比及已用／限额
 - 主卡与副卡联系人都可订阅付款提醒，下个账期开始前三天提醒，用户可自行开启或关闭
 - Telegram 每日用量回复中，同一账期只显示一次，隐藏显示为 0.00 GB 的日期，保留逐卡账期合计
 - 自建服务器机器人支持主卡联系人二次确认后手动断开所管理的副卡，确认五分钟内有效且只能使用一次；自动断开仍未上线
@@ -76,11 +80,13 @@ Detailed Description:
 
 Assets live in `docs/store/assets/<lang>/` (`en` for the primary listing, `zh` for the Chinese one). All screenshots are 1280×800, taken from the settings page of the production build, with entirely fictional data (no real accounts, numbers, devices, Telegram users or domains). `npm run store:screenshots` builds the production package and then runs `scripts/store-screenshots.mjs` for both languages (`-- --lang en` or `-- --lang zh` for one); rerun it after UI changes.
 
+The [screenshot archive](docs/screenshots/README.md) separates these regenerated candidates from [current published listing images](docs/store/chrome-published/). The latter include public CDN URLs, gallery positions and hashes; generating candidates does not upload or replace store assets.
+
 | File | Contents |
 |---|---|
 | `overview.png` | Overview: two account groups, per-SIM usage, editable limits and monthly USD fees, payment markers and contact icons |
 | `overview-dark.png` | Overview in the dark theme |
-| `contacts.png` | Contacts: Telegram usernames and the SIMs each one is responsible for |
+| `contacts.png` | Contacts: Telegram usernames, optional WeChat handles, and active SIM associations |
 | `events.png` | Alert history: thresholds, limits, sign-in expired and recovered, new billing period |
 | `hosting.png` | Connecting to a self-hosted server: compact 4-digit code with adjacent copy and website controls |
 
@@ -120,7 +126,7 @@ Local mode: the account page is parsed only in the background and the raw HTML i
 
 Optional monthly fees in USD and next-cycle payment markers are manual billing records stored in the same local database. Hosting transfers these settings and records to the user's paired server, and explicit hosted edits are saved there. Turning hosting off returns the current records to the extension. The extension does not process payments or request payment-card or bank details. A server-side main-SIM broadcast sends the composed message privately to eligible linked contacts only after the sender previews and confirms the recipient count.
 
-Connected to a self-hosted server: after the user turns on hosting and confirms on the server web page, the extension stops local collection and reads and caches the server's usage snapshot, contacts, connection states and alert history; the data lives on the user's own server, see the privacy policy. If the user set up their own bot, the extension then sends its bot token, contacts (nicknames, Telegram usernames, chat identifiers, payment reminder choice) and each SIM's limit, threshold and contact to that server only, over the paired connection, so the server answers the bot without inviting contacts again. If hosting was already enabled before this transfer was supported, updating the extension completes the pending transfer to the paired server during its next synchronization. Contact changes, invitations and deletions made in the hosted extension are saved on that paired server and reflected on the website; cached contacts and alert history remain readable offline, with changes disabled. Turning hosting off asks that server to give the bot back: it returns the current contacts, chat identifiers and SIM settings (never the token) to the extension and stops using the bot.
+Connected to a self-hosted server: after the user turns on hosting and confirms on the server web page, the extension stops local collection and reads and caches the server's usage snapshot, contacts, connection states and alert history; the data lives on the user's own server, see the privacy policy. If the user set up their own bot, the extension then sends its bot token, contacts (nicknames, Telegram usernames, optional WeChat handles, chat identifiers, payment reminder choice) and each SIM's limit, threshold and contact to that server only, over the paired connection, so the server answers the bot without inviting contacts again. If hosting was already enabled before this transfer was supported, updating the extension completes the pending transfer to the paired server during its next synchronization. Contact changes, invitations and deletions made in the hosted extension are saved on that paired server and reflected on the website; cached contacts and alert history remain readable offline, with changes disabled. Turning hosting off asks that server to give the bot back: it returns the current contacts, chat identifiers and SIM settings (never the token) to the extension and stops using the bot.
 
 The extension sends account page read requests to Google Fi. To Telegram it sends the SIM names, usage, billing periods, collection times, alerts and command replies that approved contacts are allowed to see, and it receives invites, private chat identifiers and the usernames Telegram returns. Invites are not redeemed in group chats, and private chats that were not invited cannot query usage. No analytics, advertising or tracking services are used.
 
@@ -130,7 +136,7 @@ The privacy policy lives in `docs/store/privacy.md`, the single source of its te
 
 ## Distribution
 
-Minimum Chrome 144. For store visibility and regions, see "Publisher decisions before submission". Run `npm --workspace extension run zip`; WXT 0.21.5 produces `extension/dist/googlefi-monitor-extension-0.3.0-chrome-production.zip`, with `manifest.json` at the archive root and only the extension's runtime files (scripts, styles, pages, icons, SQLite WebAssembly, `hosting-environment.json`). The archive is not committed; the package for submission should be rebuilt from the final merged commit, recording its path and sha256.
+Minimum Chrome 144. For store visibility and regions, see "Publisher decisions before submission". Run `npm --workspace extension run zip`; WXT 0.21.5 produces `extension/dist/googlefi-monitor-extension-0.4.0-chrome-production.zip`, with `manifest.json` at the archive root and only the extension's runtime files (scripts, styles, pages, icons, SQLite WebAssembly, `hosting-environment.json`). The archive is not committed; the package for submission should be rebuilt from the final merged commit, recording its path and sha256.
 
 ## Developer Info
 
@@ -142,7 +148,9 @@ Version 0.3.0 refreshes both language screenshot sets for the current account gr
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.3.0 | 2026-12-04 | Multi-account discovery and grouping; editable limits and USD monthly fees; next-cycle payment records; contact linking; confirmed main-contact broadcasts and per-contact alert commands on the server; typed pairing codes with copy controls; preserve server fees during bot handover | Submitted for review (Public; automatic publication after approval) |
+| Unreleased | 2026-12-09 | Plain-text Telegram usage progress bars in local and server modes; no new permissions or data collection | Not published |
+| 0.4.0 | 2026-12-07 | Only active SIMs appear in contact associations; optional WeChat handles with click-to-copy; Telegram usernames open chats instead of sending bot test messages | Submitted for review (Public; automatic publication after approval) |
+| 0.3.0 | 2026-12-04 | Multi-account discovery and grouping; editable limits and USD monthly fees; next-cycle payment records; contact linking; confirmed main-contact broadcasts and per-contact alert commands on the server; typed pairing codes with copy controls; preserve server fees during bot handover | Published (Public; confirmed in the dashboard on 2026-12-07) |
 | 0.2.1 | 2026-12-02 | Fix hosted settings and popup website links logging component errors; preserve native link behavior and keyboard focus | Published; confirmed in the dashboard on 2026-12-04 |
 | 0.2.0 | 2026-12-02 | Complete pending Telegram handover for previously hosted installs; manage server contacts and invitations in the extension; read server alert history; connection-scoped offline cache and conflicting-edit protection | Published (Public; confirmed in the dashboard on 2026-12-02) |
 | 0.1.0 | 2026-12-01 | Local monitoring, contacts, alerts and Telegram (/usage, /daily, opt-in /remind payment reminder); can connect to a self-hosted server (pairing confirmed on the web page, read-only snapshot, offline cache); English and Chinese interface; the extension package contains no server address | Published (Unlisted) |
@@ -160,7 +168,7 @@ The developer receives no data; the table below reflects processing on the user'
 
 | Data category | Processed | Actual behavior |
 |---|---|---|
-| Personally identifiable information | Yes | Contact nicknames, Telegram usernames and chat identifiers, stored locally; sent only to the user's own server when the user turns on hosting |
+| Personally identifiable information | Yes | Contact nicknames, Telegram usernames, optional WeChat handles and chat identifiers, stored locally; sent only to the user's own server when the user turns on hosting |
 | Authentication information | Yes | The user's Telegram bot token and the pairing credential for the self-hosted server, stored locally; the bot token is sent only to the user's own server when the user turns on hosting; Google passwords and cookies are not read |
 | Website content | Yes | Account email when present, SIM names, device identifiers, billing periods and usage parsed from the Google Fi account page; the raw page is not saved |
 | Personal communications | Yes | Invites, usage queries and alerts handled through the user's Telegram bot |
@@ -198,12 +206,24 @@ The store's current publisher display name is `panghuli-studio`. The public cont
 
 ## Pending card settings update
 
-The existing local database also stores monthly USD fees and cycle-scoped manual payment records. Shared website/extension card controls edit allowance and contact association, and `/alerts` updates the same persisted alert setting. Hosted card snapshots carry monthly fee and next-cycle payment status, and the paired management bridge updates those settings on the server. No new Chrome permissions are required; the existing Fi, Telegram and optional paired-server origin permissions retain the reasons above. No additional host access, analytics or external storage service is introduced. This update has not been submitted to the store.
+The existing local database also stores monthly USD fees and cycle-scoped manual payment records. Shared website/extension card controls edit allowance and contact association, and `/alerts` updates the same persisted alert setting. Hosted card snapshots carry monthly fee and next-cycle payment status, and the paired management bridge updates those settings on the server. No new Chrome permissions are required; the existing Fi, Telegram and optional paired-server origin permissions retain the reasons above. No additional host access, analytics or external storage service is introduced. Included in the 0.4.0 submission package.
 
 ## Pending active contact cards update
 
-Contact card links and assignment choices exclude disconnected cards, matching Overview. Historical card records remain stored. This change adds no permissions; the permission justifications above still apply. This update has not been submitted to the store.
+Contact card links and assignment choices exclude disconnected cards, matching Overview. Historical card records remain stored. This change adds no permissions; the permission justifications above still apply. Included in the 0.4.0 submission package.
 
-## Pending contact WeChat update
+## Contact WeChat update
 
-Contacts can store an optional WeChat ID, shown next to Telegram and editable in contact forms. It is stored locally or on the paired server with other contact details. This does not connect to WeChat or add permissions; the existing permission justifications remain valid. This update has not been submitted to the store.
+Contacts can store an optional WeChat ID, shown next to Telegram and editable in contact forms. It is stored locally or on the paired server with other contact details. This does not connect to WeChat or add permissions; the existing permission justifications remain valid. Included in the 0.4.0 submission package.
+
+## 0.4.0 release preparation
+
+Prepared from the latest merged main branch on 2026-12-07. Contact links show active SIMs only. WeChat handles are optional contact data and are copied on click; Telegram usernames link to their public chat URL. No new manifest permissions or remote code. The unapproved UI direction samples are excluded from this release. Both contact screenshots are regenerated using fictional WeChat handles.
+
+## 0.4.0 submission record
+
+Version 0.4.0 was rebuilt from merged commit `4df9b83b93444c32fc320a950c93b2ecf04c1235`, uploaded to the existing item `oamlgbandmlhnepfjennbkakemkpoimk` and submitted on 2026-12-07. The package page showed draft 0.4.0 alongside published 0.3.0; after submission, the dashboard showed Pending review and confirmed that the extension had been submitted. The automatic-publication checkbox remained selected. Public availability depends on store approval.
+
+Production ZIP: `extension/dist/googlefi-monitor-extension-0.4.0-chrome-production.zip`; SHA-256: `fe917d7fc76aecf259972cd1131cdb439eeb0db43358ee3c485cedfd24083ac7`. Both languages retain five screenshots, with the third image replaced by the updated contact view. Both descriptions include WeChat copy and Telegram chat links. Existing permissions and data-category disclosures are unchanged.
+
+The policy site was deployed with the updated contact-data and clipboard disclosure (Worker deployment `79d4686ddee74ee28ada76949d64ab42`). The public `/privacy` returned HTTP 200, showed the 2026-12-07 policy date, and contained the WeChat/clipboard disclosure without page script errors. Lint, typecheck, 472 server tests, 4 mobile tests, complete builds, package-environment checks, 16 website checks and all PR #248 checks passed before submission. The unapproved UI direction samples are not part of the extension package.

@@ -1,0 +1,1 @@
+Corrected the Android launcher icon scale to match the iOS app.
