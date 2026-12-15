@@ -1,6 +1,7 @@
 import type { Messages } from "./zh"
 
 const en: Messages = {
+  mobileUi: { cards: "SIMs", settings: "Settings", alerts: "Alerts", appearance: "Appearance", version: "Version", signOut: "Sign out", changeServer: "Change", editHint: "Double-tap to edit" },
   mobileConnect: { title: "Connect to your server", address: "Server address", hint: "Enter your hosting URL, then sign in.", connect: "Connect", invalid: "Enter a complete HTTPS URL without credentials, parameters, or a path." },
   pricing: {"unset": "Set fee", "perMonth": "${{amount}}/mo", "allowance": "Allowance (GB)", "monthlyFee": "Monthly fee (USD)", "edit": "Edit {{field}} for {{name}}", "allowanceError": "Enter a GB allowance greater than zero", "feeError": "Enter a non-negative USD amount with at most two decimal places", "saved": "Saved", "contact": {"linked": "Linked to {{name}}. Select a contact", "candidate": "Recognized {{name}}. Select a contact", "unset": "Not linked. Select a contact"}, "payment": {"column": "Next-cycle payment", "paid": "Next-cycle fee received. Mark unpaid", "unpaid": "Next-cycle fee not received. Mark paid", "noCycle": "Collect this billing cycle before recording payment"}, "editContact": "Double-click or press Enter to edit contact: {{name}}"},
   language: {

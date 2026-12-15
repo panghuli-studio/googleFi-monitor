@@ -1,0 +1,32 @@
+def required = { name ->
+    def value = System.getenv(name)
+    if (!value) throw new GradleException("Missing release environment: ${name}")
+    value
+}
+def releaseVersion = required('ANDROID_VERSION')
+def releaseCode = required('ANDROID_VERSION_CODE')
+if (!(releaseVersion ==~ /\d+\.\d+\.\d+/) || !(releaseCode ==~ /[1-9]\d*/) || releaseCode.toLong() > 2100000000) {
+    throw new GradleException('Invalid Android version identity')
+}
+android {
+    buildToolsVersion '37.0.0'
+    defaultConfig {
+        applicationId 'tech.panghuli.googlefimonitor'
+        versionName releaseVersion
+        versionCode releaseCode.toInteger()
+    }
+    signingConfigs {
+        storeRelease {
+            storeFile file(required('ANDROID_KEYSTORE_PATH'))
+            storePassword required('ANDROID_KEYSTORE_PASSWORD')
+            keyAlias required('ANDROID_KEY_ALIAS')
+            keyPassword required('ANDROID_KEY_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.storeRelease
+            debuggable false
+        }
+    }
+}

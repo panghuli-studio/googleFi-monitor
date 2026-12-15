@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, beforeEach, mock, test } from "node:test";
 import { createApp } from "../src/api.ts";
+import { createAuth } from "../src/auth.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
 import { handleMessage } from "../src/bot.ts";
@@ -24,6 +25,23 @@ function setup(pages = [FIXTURE]) {
     app.request(path, { method, headers: { "content-type": "application/json", host: "gf.local", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { db, svc, call };
 }
+
+test("every response tells search engines not to index the dashboard", async () => {
+  const root = mkdtempSync(join(tmpdir(), "gf-static-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "index.html"), "dashboard");
+  writeFileSync(join(root, "privacy.html"), "privacy");
+  const { svc, db } = setup();
+  const auth = createAuth({ dataDir: mkdtempSync(join(tmpdir(), "gf-auth-")), publicUrl: "https://gf.local", password: "correct horse battery staple", log: () => {} });
+  after(() => auth.close());
+  for (const app of [createApp(svc, svc.login, createMetrics(db), root), createApp(svc, svc.login, createMetrics(db), root, { auth })]) {
+    for (const path of ["/", "/privacy", "/missing", "/api/state", "/auth/status", "/healthz"]) {
+      const response = await app.request(path);
+      assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow", path);
+      await response.arrayBuffer();
+    }
+  }
+});
 
 test("cross-site writes are rejected", async () => {
   const { call } = setup();

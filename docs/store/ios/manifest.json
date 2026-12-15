@@ -1,0 +1,59 @@
+{
+  "app_id": "6843532429",
+  "version": "1.0.0",
+  "verified_at": "2026-12-08",
+  "files": [
+    {
+      "path": "docs/store/ios/en-US/01-overview-ipad.png",
+      "locale": "en-US",
+      "display_type": "APP_IPAD_PRO_3GEN_129",
+      "screenshot_id": "edb53d0b-ffcc-45d2-94a5-37aa1f04c4a0",
+      "upload_state": "COMPLETE",
+      "source_md5": "6b88d7631581e98144f0bf1071e31eec",
+      "sha256": "53ec174eb1cf98942332923c81dcf7579b178fe23103fef15535816b162c284f",
+      "width": 2064,
+      "height": 2752,
+      "data_source": "isolated fictional demo",
+      "role": "current App Store Connect review-version asset"
+    },
+    {
+      "path": "docs/store/ios/en-US/03-overview-iphone-medium.png",
+      "locale": "en-US",
+      "display_type": "APP_IPHONE_61",
+      "screenshot_id": "3587fb56-e283-4b5d-b61f-eed2c14d72e2",
+      "upload_state": "COMPLETE",
+      "source_md5": "ce26f325cdc3fbd1cd70e70ebd8e8041",
+      "sha256": "71d305f6989d1665f407ac702776cb15404db0ce1cde18143bfa7d06502920c6",
+      "width": 1206,
+      "height": 2622,
+      "data_source": "isolated fictional demo",
+      "role": "current App Store Connect review-version asset"
+    },
+    {
+      "path": "docs/store/ios/zh-Hans/03-overview-iphone-medium.png",
+      "locale": "zh-Hans",
+      "display_type": "APP_IPHONE_61",
+      "screenshot_id": "f31def4a-ac9f-456f-8b4c-b5acc248131b",
+      "upload_state": "COMPLETE",
+      "source_md5": "8caec89bdf98652676e2b9da03c802b3",
+      "sha256": "0051890350b36da0f1c28a5c6e37ece5a30d4322295883b916f1056b07f4a01b",
+      "width": 1206,
+      "height": 2622,
+      "data_source": "isolated fictional demo",
+      "role": "current App Store Connect review-version asset"
+    },
+    {
+      "path": "docs/store/ios/zh-Hans/01-overview-ipad.png",
+      "locale": "zh-Hans",
+      "display_type": "APP_IPAD_PRO_3GEN_129",
+      "screenshot_id": "c9066740-6475-4b28-8a84-ad8fd7397763",
+      "upload_state": "COMPLETE",
+      "source_md5": "e9f755cb8f90240ecb1b7cac62b9b6c5",
+      "sha256": "1a3e736721ca1bea0208dc0cc6b7bc1be34fca36f4f71b761364cc770e00b8c2",
+      "width": 2064,
+      "height": 2752,
+      "data_source": "isolated fictional demo",
+      "role": "current App Store Connect review-version asset"
+    }
+  ]
+}

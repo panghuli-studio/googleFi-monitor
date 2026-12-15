@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react"
 import { toast } from "sonner"
+import { useNativeClient } from "@/lib/native-platform"
 import { Check, CardSim, Copy, Hourglass, Plus, Send, Trash2, User, Wrench } from "lucide-react"
 
 import { CardName } from "@/components/card-name"
@@ -46,6 +47,7 @@ const UNVERIFIED_TIP: Record<string, "tg_manual" | "tg_name"> = { manual: "tg_ma
 
 export function ContactsTab({ state, refresh, goTo, readOnly = false, hosted = false }: { state: AppState; refresh: () => void; goTo: GoTo; readOnly?: boolean; hosted?: boolean }) {
   const { t } = useTranslation()
+  const native = useNativeClient()
   const [adding, setAdding] = useState(false)
   const [inviting, setInviting] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ contact: ContactView; version: number } | null>(null)
@@ -79,8 +81,11 @@ export function ContactsTab({ state, refresh, goTo, readOnly = false, hosted = f
   return (
     <>
       <div className="flex flex-col gap-6">
-        <section className="flex flex-col rounded-[20px] bg-card p-6 max-md:p-3" aria-label={t("nav.contacts")}>
-          <Table className={hosted ? "table-fixed md:table-auto" : undefined}>
+        <section className="contacts-surface flex flex-col rounded-[20px] bg-card p-6 max-md:p-3" aria-label={t("nav.contacts")}>
+          {native ? <div className="mobile-contact-list">{listed.map((c) => <div className="mobile-contact-row" key={c.key}>
+            <Button variant="ghost" className="mobile-contact-edit" aria-label={t("pricing.editContact", { name: c.name })} data-testid={`contact-row-${c.key}`} onDoubleClick={() => { if (!readOnly) setEditing({ contact: c, version: state.configVersion }) }} onClick={(e) => { if (e.detail === 0 && !readOnly) setEditing({ contact: c, version: state.configVersion }) }}><span className="mobile-contact-avatar" aria-hidden>{c.name.slice(0, 1)}</span><span className="mobile-contact-details"><strong>{c.name}</strong><small>{connectedHandle(state, c) ? `@${connectedHandle(state, c)}` : t("card.noContact")}</small><small>{t("contacts.wechat")}: {c.wechat || "—"}</small><span className="mobile-contact-cards">{cardRefs(state, c).map((card) => <span key={card.id}>{card.name}</span>)}</span></span></Button>
+            {!c.isMain && <IconButton tip="del" label={t("common.deleteName", { name: c.name })} icon={<Trash2 />} disabled={readOnly || deleting} onClick={() => setRemoving({ contact: c, version: state.configVersion })} />}
+          </div>)}</div> : <Table className={hosted ? "table-fixed md:table-auto" : undefined}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className={cn(hosted && "max-md:w-[28%]", "h-auto px-3 py-2 text-[0.8125rem] text-muted-foreground max-md:px-2")}>{t("contacts.name")}</TableHead>
@@ -130,7 +135,7 @@ export function ContactsTab({ state, refresh, goTo, readOnly = false, hosted = f
                 )
               })}
             </TableBody>
-          </Table>
+          </Table>}
           {listed.length === 0 && (hosted ? <p className="py-12 text-center text-muted-foreground">{t("hostedData.emptyContacts")}</p> : <div className="flex justify-center px-4 py-12 text-muted-foreground"><IconTip id="empty_contacts"><User className="size-10" /></IconTip></div>)}
           <div data-testid="add-row" className="flex justify-end border-t px-3 pt-2 max-md:px-2">
             <IconButton outline label={t("contacts.add")}

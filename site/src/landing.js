@@ -15,7 +15,8 @@ const VIDEO = { zh: { src: "assets/video/promo-zh.mp4", poster: "assets/video-po
   };
   // Same rule as the extension: a zh* browser language gets Chinese, anything else English.
   const browserLang = () => (((navigator.languages && navigator.languages[0]) || navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en");
-  let choice = params.get("lang") || store.get();
+  // /zh is the Chinese page: someone who opens it, or a search result for it, gets Chinese unless they pick otherwise here.
+  let choice = params.get("lang") || (root.dataset.pageLang === "zh" ? "zh" : store.get());
   if (!["auto", "zh", "en"].includes(choice)) choice = "auto";
   let lang = "zh";
 
