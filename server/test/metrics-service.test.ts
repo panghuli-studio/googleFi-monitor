@@ -16,7 +16,7 @@ beforeEach(() => {
   mock.timers.enable({ apis: ["Date"], now: (CYCLE_START + 86400) * 1000 });
 });
 
-const ALLOWED_LABELS = new Set(["card_id", "role", "state", "account", "result", "status", "type", "le", "quantile", "version", "major", "minor", "patch", "gctype", "space"]);
+const ALLOWED_LABELS = new Set(["card_id", "role", "display_name", "state", "account", "result", "status", "type", "le", "quantile", "version", "major", "minor", "patch", "gctype", "space"]);
 
 function labelsOf(text: string) {
   const out: { name: string; value: string }[] = [];
@@ -81,6 +81,7 @@ test("labels are limited to the allowlist and carry no secrets", async () => {
     assert.ok(ALLOWED_LABELS.has(name), `unexpected label ${name}`);
     if (name === "account") assert.match(value, /^[0-9A-Za-z_-]{1,4}$/, "account is at most 4 characters");
   }
+  assert.ok(text.split("\n").filter(line => line.includes("display_name=")).every(line => line.startsWith("googlefi_card_info{")));
   assert.doesNotMatch(text, /cookie|token|device-|@/i);
   for (const secret of [ACCOUNT, MAIN, DATA_A, "123456:ABCDEFGH", "SID"]) assert.ok(!text.includes(secret), `leaked ${secret}`);
 });

@@ -108,6 +108,144 @@
         "extension/src/hosted-data.tsx",
         "extension/src/telegram-relay.ts"
       ]
+    },
+    {
+      "id": "ios/usage-overview",
+      "platform": "ios",
+      "kind": "screenshot",
+      "title": "iPhone 上的概览：每个账号和每张卡的用量、限额和月费",
+      "start": "#overview",
+      "steps": [{ "waitText": "我的 Fi" }],
+      "paths": [
+        "capture/ios.mjs",
+        "mobile/demo-server.mjs",
+        "mobile/capacitor.config.json",
+        "mobile/native/ios/**",
+        "mobile/scripts/build-native.mjs",
+        "web/src/app/globals.css",
+        "web/src/app/shell.css",
+        "web/src/app/page.tsx",
+        "web/src/components/ui/**",
+        "web/src/lib/**",
+        "web/src/locales/**",
+        "web/src/components/overview.tsx",
+        "web/src/components/account-*.tsx",
+        "web/src/components/card-*.tsx",
+        "web/src/components/usage-bar.tsx",
+        "web/src/components/daily-chart.tsx",
+        "web/src/components/status-badge.tsx"
+      ]
+    },
+    {
+      "id": "ios/card-limit",
+      "platform": "ios",
+      "kind": "recording",
+      "title": "在 iPhone 上改一张卡的流量限额并保存",
+      "start": "#overview",
+      "duration_s": 10,
+      "steps": [
+        { "waitText": "我的 Fi" },
+        { "wait": 800 },
+        { "click": { "role": "button", "name": "编辑 Data SIM A" } },
+        { "waitText": "限额（GB）" },
+        { "wait": 1000 },
+        { "fill": { "label": "限额（GB）", "value": "20" } },
+        { "wait": 1000 },
+        { "click": { "role": "button", "name": "保存" } },
+        { "waitText": "已保存" },
+        { "wait": 1500 }
+      ],
+      "paths": [
+        "capture/ios.mjs",
+        "mobile/demo-server.mjs",
+        "mobile/capacitor.config.json",
+        "mobile/native/ios/**",
+        "mobile/scripts/build-native.mjs",
+        "web/src/app/globals.css",
+        "web/src/app/shell.css",
+        "web/src/app/page.tsx",
+        "web/src/components/ui/**",
+        "web/src/lib/**",
+        "web/src/locales/**",
+        "web/src/components/overview.tsx",
+        "web/src/components/account-*.tsx",
+        "web/src/components/card-*.tsx",
+        "web/src/components/usage-bar.tsx"
+      ]
+    },
+    {
+      "id": "ios/contacts",
+      "platform": "ios",
+      "kind": "screenshot",
+      "title": "iPhone 上的联系人：谁接收哪几张卡的提醒",
+      "start": "#contacts",
+      "steps": [{ "waitText": "联系人 1" }],
+      "paths": [
+        "capture/ios.mjs",
+        "mobile/demo-server.mjs",
+        "mobile/capacitor.config.json",
+        "mobile/native/ios/**",
+        "mobile/scripts/build-native.mjs",
+        "web/src/app/globals.css",
+        "web/src/app/shell.css",
+        "web/src/app/page.tsx",
+        "web/src/components/ui/**",
+        "web/src/lib/**",
+        "web/src/locales/**",
+        "web/src/components/contacts-tab.tsx",
+        "web/src/components/contact-edit-dialog.tsx",
+        "web/src/components/telegram-*.tsx"
+      ]
+    },
+    {
+      "id": "ios/settings",
+      "platform": "ios",
+      "kind": "screenshot",
+      "title": "iPhone 上的设置：服务器地址、通知、语言和外观",
+      "start": "#settings",
+      "steps": [{ "waitText": "常见问题" }],
+      "paths": [
+        "capture/ios.mjs",
+        "mobile/demo-server.mjs",
+        "mobile/capacitor.config.json",
+        "mobile/native/ios/**",
+        "mobile/scripts/build-native.mjs",
+        "web/src/app/globals.css",
+        "web/src/app/shell.css",
+        "web/src/app/page.tsx",
+        "web/src/app/appearance.tsx",
+        "web/src/components/ui/**",
+        "web/src/lib/**",
+        "web/src/locales/**",
+        "web/src/components/mobile-settings.tsx",
+        "web/src/components/notify-switch.tsx",
+        "web/src/components/language-menu.tsx",
+        "web/src/components/server-gate.tsx"
+      ]
+    },
+    {
+      "id": "ios/connect",
+      "platform": "ios",
+      "kind": "screenshot",
+      "title": "首次打开 App：填写自己的托管服务器地址",
+      "start": "/connect.html",
+      "steps": [
+        { "waitText": "连接托管服务器" },
+        { "fill": { "label": "服务器地址", "value": "https://monitor.example.com" } }
+      ],
+      "paths": [
+        "capture/ios.mjs",
+        "mobile/demo-server.mjs",
+        "mobile/capacitor.config.json",
+        "mobile/native/ios/**",
+        "mobile/scripts/build-native.mjs",
+        "web/src/app/globals.css",
+        "web/src/components/ui/**",
+        "web/src/lib/**",
+        "web/src/locales/**",
+        "web/src/app/connect/**",
+        "web/src/components/login-card.tsx"
+      ]
     }
   ]
 }

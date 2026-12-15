@@ -5,7 +5,7 @@ import {test} from 'node:test';
 const ruby=(source)=>spawnSync('bundle',['exec','ruby','-r','./fastlane/android_release','-e',source],{cwd:new URL('.',import.meta.url),encoding:'utf8'});
 
 test('Play diagnosis reports the failing phase and deletes only its own failed edit',()=>{
- const result=ruby(`require 'ostruct'; fake=Object.new; def fake.insert_edit(*); OpenStruct.new(id:'own-edit'); end; def fake.validate_edit(*); end; def fake.commit_edit(*,**); raise Google::Apis::ClientError.new('denied', status_code:403, body:'{"error":{"code":403,"status":"PERMISSION_DENIED","message":"denied"}}'); end; def fake.delete_edit(package,id); abort 'wrong edit deleted' unless id=='own-edit'; puts 'cleaned-own-edit'; end; AndroidRelease.define_singleton_method(:client) { fake }; load 'scripts/diagnose-play.rb'`);
+ const result=ruby(`ENV['PLAY_DIAGNOSE_SCOPE']='none'; require 'ostruct'; fake=Object.new; def fake.insert_edit(*); OpenStruct.new(id:'own-edit'); end; def fake.validate_edit(*); end; def fake.commit_edit(*,**); raise Google::Apis::ClientError.new('denied', status_code:403, body:'{"error":{"code":403,"status":"PERMISSION_DENIED","message":"denied"}}'); end; def fake.delete_edit(package,id); abort 'wrong edit deleted' unless id=='own-edit'; puts 'cleaned-own-edit'; end; AndroidRelease.define_singleton_method(:client) { fake }; load 'scripts/diagnose-play.rb'`);
  assert.equal(result.status,1,result.stderr);
  assert.match(result.stdout,/"phase": "commit"/);
  assert.match(result.stdout,/PERMISSION_DENIED/);

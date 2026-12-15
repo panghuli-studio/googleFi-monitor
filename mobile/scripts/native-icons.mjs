@@ -18,7 +18,7 @@ export function writeNativeIcons(platform, mobile = fileURLToPath(new URL('../',
       for (const name of ['ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png']) writeFileSync(join(dir,name),render(size));
     }
     const adaptive = join(resources,'mipmap-anydpi-v26'); mkdirSync(adaptive,{recursive:true});
-    for (const name of ['ic_launcher.xml','ic_launcher_round.xml']) writeFileSync(join(adaptive,name),'<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_launcher_background"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>');
+    for (const name of ['ic_launcher.xml','ic_launcher_round.xml']) writeFileSync(join(adaptive,name),'<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_launcher_background"/><foreground><inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%"/></foreground></adaptive-icon>');
     mkdirSync(join(resources,'values'),{recursive:true});
     writeFileSync(join(resources,'values/ic_launcher_background.xml'),'<resources><color name="ic_launcher_background">#bd1458</color></resources>');
   } else {

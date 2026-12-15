@@ -1,10 +1,15 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import type { Metadata } from "next"
 import Markdown from "react-markdown"
 
 import { Card, CardContent } from "@/components/ui/card"
 
-export const metadata = { title: "Usage Monitor for Google Fi™ Privacy Policy" }
+export const metadata: Metadata = {
+  title: "Usage Monitor for Google Fi™ Privacy Policy",
+  description: "What data the Usage Monitor for Google Fi™ extension and iOS client handle, where it is stored and who receives it.",
+  alternates: { canonical: "https://googlefi.panghuli.tech/privacy" },
+}
 
 export default function PrivacyPage() {
   const policy = readFileSync(resolve(process.cwd(), "../docs/store/privacy.md"), "utf8")
