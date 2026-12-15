@@ -172,7 +172,7 @@ export class DirectTelegram implements TelegramBridge {
         const parts = splitMessage(text);
         for (let part = row.next_part; part < parts.length; part++) {
           if (!this.token()) return;
-          await api.sendMessage(row.chat_id, parts[part]);
+          await api.sendMessage(row.chat_id, parts[part], /^\/usage(?:@\w+)?(?:\s|$)/i.test(row.command_text.trim()) ? { entities: [{ type: "pre", offset: 0, length: parts[part].length }] } : {});
           this.db.prepare("UPDATE telegram_replies SET next_part = ? WHERE update_id = ?").run(part + 1, row.update_id);
           await this.persist();
         }

@@ -106,7 +106,7 @@ The repository's `mobile/fastlane/metadata/en-US` and `zh-Hans` are the source o
 truth for public copy. Supply screenshots under the same locale names:
 
 ```text
-screenshots/
+docs/store/ios/
   en-US/01-iphone.png
   en-US/02-ipad.png
   zh-Hans/01-iphone.png
@@ -117,8 +117,11 @@ Deliver assigns the locale from the directory and device class from actual pixel
 dimensions, not from translated text or the basename. Use genuine simulator or
 device captures from the isolated fictional-data server. Check the current Apple
 screenshot requirements before each release; do not resize another device's UI to
-pretend it was captured there. Keep screenshot binaries outside Git and supply the
-path explicitly. Existing screenshots are not deleted automatically; an intentional
+pretend it was captured there. Archive reviewed screenshot binaries in
+`docs/store/ios/`, with provenance and checksums in `manifest.json`; supply
+`ASC_SCREENSHOTS_PATH` explicitly when uploading. The [screenshot index](screenshots/README.md)
+distinguishes submitted assets from newly generated candidates. Existing screenshots
+are not deleted automatically; an intentional
 replacement is a separate reviewed operation. Do not enable the beta screenshot
 sync option for this workflow.
 
