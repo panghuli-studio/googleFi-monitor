@@ -1,6 +1,10 @@
 "use client"
 
-import { CardSim, ChevronDown } from "lucide-react"
+import { useState } from "react"
+import { useNativeClient } from "@/lib/native-platform"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { AccountForm } from "@/components/account-controls"
+import { CardSim, ChevronDown, MoreHorizontal } from "lucide-react"
 
 import { AccountDelete, AccountName, DetectContactsToggle, LoginMenu } from "@/components/account-controls"
 import { Button } from "@/components/ui/button"
@@ -24,8 +28,15 @@ export function AccountHeader({ state, account, index, expanded, tableId, onTogg
   rescan: () => void
 }) {
   const { t } = useTranslation()
+  const native = useNativeClient()
+  const [settings, setSettings] = useState(false)
   const shown = listedCards(state, account)
   const name = accountName(state, account)
+  if (native) return <div className="mobile-account-header">
+    <div className="mobile-account-top"><h2><span className="mobile-account-dot" style={{ backgroundColor: `var(--acct-${(index % 5) + 1})` }} />{name}<small>{shown.length} {t("mobileUi.cards")}</small></h2><div className="mobile-account-refresh"><AccountRefresh account={account} refresh={refresh} now={state.now} /></div><Button variant="ghost" size="icon" aria-label={t("account.renameLabel", { name })} title={t("mobileUi.editHint")} onDoubleClick={() => setSettings(true)} onClick={(e) => { if (e.detail === 0) setSettings(true) }}><MoreHorizontal /></Button></div>
+    <AccountPeriodBar account={account} cards={accountCards(state, account)} now={state.now} />
+    <Dialog open={settings} onOpenChange={setSettings}><DialogContent><AccountForm account={account} name={name} onClose={() => setSettings(false)} refresh={refresh} /><div className="mobile-account-actions"><LoginMenu account={account} refresh={refresh} relogin={relogin} /><DetectContactsToggle account={account} refresh={refresh} /><AccountRefresh account={account} refresh={refresh} now={state.now} /><Button variant="outline" onClick={rescan}><CardSim />{t("account.scan", { name, count: shown.length })}</Button><AccountDelete account={account} name={name} refresh={refresh} /></div></DialogContent></Dialog>
+  </div>
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1 md:grid-cols-[auto_minmax(0,1fr)_auto]">
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 text-lg max-md:gap-1">

@@ -3,13 +3,13 @@
 // horizontal overflow, requests to other origins, and axe (WCAG 2.2 AA) violations; then the self-hosted video.
 import { chromium } from "playwright";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import assert from "node:assert/strict";
 
 const out = resolve(import.meta.dirname, "out");
 const axeSource = await readFile(resolve(import.meta.dirname, "node_modules/axe-core/axe.min.js"), "utf8");
-const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4" };
+const types = { ".txt": "text/plain", ".xml": "application/xml", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4" };
 
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -28,6 +28,8 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 const pages = [
   { path: "/", titles: { zh: "Usage Monitor for Google Fi™：逐卡监控 Google Fi 流量", en: "Usage Monitor for Google Fi™: data usage for each SIM" } },
+  // /zh stays Chinese whatever the browser language.
+  { path: "/zh", titles: { zh: "Usage Monitor for Google Fi™：逐卡监控 Google Fi 流量", en: "Usage Monitor for Google Fi™：逐卡监控 Google Fi 流量" } },
   { path: "/privacy", titles: { zh: "Usage Monitor for Google Fi™ Privacy Policy", en: "Usage Monitor for Google Fi™ Privacy Policy" } },
 ];
 
@@ -149,6 +151,62 @@ try {
     if (!res.ok() || !(res.headers()["content-type"] ?? "").startsWith("video/mp4")) failures.push(`video ${lang}: ${res.status()} ${res.headers()["content-type"]}`);
     await context.close();
   }
+  // Search essentials (Google Search Central): every page in the sitemap has itself as its only https canonical,
+  // one h1, no noindex, a description and Open Graph tags; landing pages link each other with hreflang and carry
+  // parseable SoftwareApplication data; robots.txt lets crawlers fetch everything and names the sitemap.
+  const SITE = "https://googlefi.panghuli.tech";
+  const robots = await readFile(resolve(out, "robots.txt"), "utf8");
+  if (/^disallow:\s*\S/im.test(robots) || !robots.includes(`\nSitemap: ${SITE}/sitemap.xml`)) failures.push(`robots.txt: blocks a path or lacks the sitemap line: ${JSON.stringify(robots)}`);
+  const sitemap = await readFile(resolve(out, "sitemap.xml"), "utf8");
+  const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, u]) => u);
+  if (JSON.stringify(listed) !== JSON.stringify([`${SITE}/`, `${SITE}/zh`, `${SITE}/privacy`])) failures.push(`sitemap.xml: unexpected URLs ${JSON.stringify(listed)}`);
+  const fileFor = (path) => (path === "/" ? "index.html" : `${path.slice(1)}.html`);
+  const titlesSeen = new Set();
+  for (const url of listed) {
+    const path = new URL(url).pathname;
+    const html = await readFile(resolve(out, fileFor(path)), "utf8");
+    const attr = (re) => [...html.matchAll(re)].map((m) => m[1]);
+    const label = `seo ${path}`;
+    const canonicals = attr(/<link rel="canonical" href="([^"]*)"/g);
+    if (JSON.stringify(canonicals) !== JSON.stringify([url])) failures.push(`${label}: canonical ${JSON.stringify(canonicals)}`);
+    if ((html.match(/<h1[\s>]/g) ?? []).length !== 1) failures.push(`${label}: expected one h1`);
+    if (/<meta name="robots" content="[^"]*noindex/.test(html)) failures.push(`${label}: noindex`);
+    if (!/<html lang="(en|zh-CN)"/.test(html)) failures.push(`${label}: html lang`);
+    const title = attr(/<title>([^<]*)<\/title>/g)[0];
+    if (!title || titlesSeen.has(title)) failures.push(`${label}: missing or duplicate title ${title}`);
+    titlesSeen.add(title);
+    if (!(attr(/<meta name="description" content="([^"]*)"/g)[0]?.length > 50)) failures.push(`${label}: description missing or short`);
+    for (const image of attr(/<img\b([^>]*)>/g)) if (!/\balt="/.test(image) || !/\bwidth="\d+"/.test(image) || !/\bheight="\d+"/.test(image)) failures.push(`${label}: img without alt, width or height: ${image}`);
+    for (const href of attr(/<a [^>]*href="(\/[^"#]*)"/g)) if (!listed.includes(SITE + href)) failures.push(`${label}: internal link ${href} is not an indexable page`);
+    if (path === "/privacy") continue;
+    const hreflang = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)].map(([, l, h]) => `${l}=${h}`);
+    if (JSON.stringify(hreflang) !== JSON.stringify([`en=${SITE}/`, `zh=${SITE}/zh`, `x-default=${SITE}/`])) failures.push(`${label}: hreflang ${JSON.stringify(hreflang)}`);
+    for (const p of ["og:title", "og:description", "og:url", "og:image", "og:type"]) if (!html.includes(`<meta property="${p}" content="`)) failures.push(`${label}: ${p} missing`);
+    const ogImage = attr(/<meta property="og:image" content="([^"]*)"/g)[0] ?? "";
+    if (!ogImage.startsWith(`${SITE}/`)) failures.push(`${label}: og:image ${ogImage}`);
+    else if ((await stat(resolve(out, ogImage.slice(SITE.length + 1))).catch(() => null))?.size > 300_000 !== false) failures.push(`${label}: og:image missing from out/ or over 300 KB`);
+    try {
+      const graph = attr(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g).flatMap((j) => JSON.parse(j)["@graph"]);
+      const app = graph.find((n) => n["@type"] === "SoftwareApplication");
+      if (!app || app.url !== url || app.offers?.price !== "0" || !app.applicationCategory || !app.operatingSystem) failures.push(`${label}: SoftwareApplication incomplete ${JSON.stringify(app)}`);
+      if (!graph.some((n) => n["@type"] === "WebSite")) failures.push(`${label}: WebSite missing`);
+    } catch (e) {
+      failures.push(`${label}: structured data does not parse: ${e.message}`);
+    }
+  }
+  if ((await stat(resolve(out, "favicon.ico")).catch(() => null)) === null) failures.push("favicon.ico missing");
+  // Text written into each page matches its language, so a browser in that language sees no layout shift.
+  for (const [path, locale] of [["/", "en-US"], ["/zh", "zh-CN"]]) {
+    const context = await browser.newContext({ viewport: { width: 412, height: 823 }, locale });
+    const page = await context.newPage();
+    await page.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true }); });
+    await page.goto(`${origin}${path}`, { waitUntil: "networkidle" });
+    await page.evaluate(() => document.fonts.ready);
+    const cls = await page.evaluate(() => window.__cls);
+    if (cls > 0.01) failures.push(`layout shift ${path} ${locale}: ${cls.toFixed(3)}`);
+    await context.close();
+  }
+
   // The privacy page must keep its contact link. The landing page has no address today; any mailto link added
   // later must be wrapped too, so Cloudflare's e-mail obfuscation never injects its script.
   const privacy = await readFile(resolve(out, "privacy.html"), "utf8");

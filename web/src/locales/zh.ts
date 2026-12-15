@@ -1,6 +1,7 @@
 // Chinese UI copy. Every key here must exist in en.ts; the Messages type enforces it at type-check time.
 // Language names (language.zh / language.en) are written in their own language in both catalogs so people can find theirs from either UI.
 const zh = {
+  mobileUi: {"cards": "张卡", "settings": "设置", "alerts": "提醒", "appearance": "外观", "version": "版本", "signOut": "退出登录", "changeServer": "更换", "editHint": "双击编辑"},
   mobileConnect: {"title": "连接托管服务器", "address": "服务器地址", "hint": "填写你自己的托管网址，连接后登录。", "connect": "连接", "invalid": "请输入完整的 HTTPS 网址，不包含账号、密码、参数或路径。"},
   pricing: {"unset": "设置月费", "perMonth": "${{amount}}/月", "allowance": "流量限额（GB）", "monthlyFee": "美元月费", "edit": "编辑{{name}}的{{field}}", "allowanceError": "请输入大于 0 的 GB 数值", "feeError": "请输入非负美元月费，最多两位小数", "saved": "已保存", "contact": {"linked": "已关联：{{name}}，点击更换联系人", "candidate": "已识别：{{name}}，点击关联联系人", "unset": "未关联，点击选择联系人"}, "payment": {"column": "下周期月费到账", "paid": "下周期月费已到账，点击改为未到账", "unpaid": "下周期月费未到账，点击标记到账", "noCycle": "尚无本账期数据，请先采集"}, "editContact": "双击或按 Enter 编辑联系人：{{name}}"},
   language: {

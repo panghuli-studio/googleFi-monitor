@@ -1,7 +1,7 @@
 // Every claim here must be backed by googleFi-monitor README.md, docs/ or docs/store/privacy.md.
 // Sample SIMs and figures are the fictional store-screenshot data; the Telegram sample follows
 // server/src/locales/{zh,en}.ts outbox.card_warning and outbox.body, so update it with them.
-// prepare.mjs writes the zh strings into index.html at build time, so the page reads without JavaScript.
+// prepare.mjs writes the en strings into index.html (/) and the zh strings into zh.html (/zh) at build time, so each page reads without JavaScript.
 window.COPY = {
   zh: {
     title: "Usage Monitor for Google Fi™：逐卡监控 Google Fi 流量",
