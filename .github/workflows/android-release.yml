@@ -6,11 +6,16 @@ on:
       stage:
         description: Release stage
         type: choice
-        options: [status, build, internal, promote]
+        options: [status, diagnose, build, internal, promote]
         default: status
       version:
         description: Explicit three-part version
         type: string
+      diagnose_scope:
+        description: Isolate one existing release operation (no bundle upload)
+        type: choice
+        options: [none, track, en-US, zh-CN]
+        default: none
       version_code:
         description: Explicit monotonically increasing version code
         type: string
@@ -41,6 +46,7 @@ jobs:
       ANDROID_VERSION: ${{ inputs.version }}
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
       PLAY_TRACK: ${{ inputs.track }}
+      PLAY_DIAGNOSE_SCOPE: ${{ inputs.diagnose_scope }}
       PLAY_SOURCE_TRACK: ${{ inputs.track }}
       PLAY_PRODUCTION_APPROVED: ${{ inputs.production_approved && 'true' || 'false' }}
       FASTLANE_SKIP_UPDATE_CHECK: 'true'
@@ -59,7 +65,7 @@ jobs:
           working-directory: mobile
           bundler-cache: true
       - name: Validate release identity before writes
-        if: inputs.stage != 'status'
+        if: inputs.stage == 'build' || inputs.stage == 'internal' || inputs.stage == 'promote'
         working-directory: mobile
         run: bundle exec ruby -r ./fastlane/android_release -e 'AndroidRelease.identity'
       - uses: google-github-actions/auth@v3
@@ -75,6 +81,10 @@ jobs:
         if: inputs.stage == 'status' || inputs.stage == 'promote'
         working-directory: mobile
         run: bundle exec fastlane android status
+      - name: Diagnose edit validation and commit without uploading an artifact
+        if: inputs.stage == 'diagnose'
+        working-directory: mobile
+        run: bundle exec ruby scripts/diagnose-play.rb
       - uses: actions/setup-java@v6
         if: inputs.stage == 'build' || inputs.stage == 'internal'
         with:
