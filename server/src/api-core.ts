@@ -62,7 +62,7 @@ export interface TelegramBridge {
   invite(key: string): Promise<{ contactKey: string; link: string; expiresAt: number }>;
 }
 
-export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { cardActions?: FiCardActionClient; bot: Pick<Service["bot"], "syncCommands"> & Partial<Pick<Service["bot"], "release">>; telegram?: TelegramBridge };
+export type ApiService = Pick<Service, "db" | "fetcher" | "sender" | "loginSession" | "exclusive" | "schedule" | "flush" | "tokenChanged" | "loginStorageState" | "collectNow"> & { autoDisconnectAvailable?: boolean; cardActions?: FiCardActionClient; bot: Pick<Service["bot"], "syncCommands"> & Partial<Pick<Service["bot"], "release">>; telegram?: TelegramBridge };
 
 /** One account's current billing cycle and its per-day usage, one column per card. Accounts have different cycles, so never mix them. */
 export function cycleAndDaily(db: DB, accountCards: CardRow[], t: number) {
@@ -172,7 +172,7 @@ export function buildState(svc: ApiService) {
     ignored: listIgnored(db),
     account: { id: boundAccountId(db), loginStored: Boolean(getSetting(db, "storage_state")), loginOk: primaryAccount(db)?.loginOk ?? null },
     telegram: { enabled: telegramEnabled(db), notify: notifyEnabled(db), error: getSetting(db, "telegram_error"), ...(svc.telegram?.state() ?? { configured: Boolean(token), last4: token ? token.slice(-4) : null, botUsername: getSetting(db, "telegram_bot_username") }) },
-    autoDisconnect: { available: false, enabled: false },
+    autoDisconnect: { available: Boolean(svc.autoDisconnectAvailable), enabled: Boolean(svc.autoDisconnectAvailable) },
     cardControl: { available: Boolean(svc.cardActions?.available) },
     intervalHours: cfg.intervalHours,
     timeoutMinutes: cfg.timeoutMinutes,
@@ -276,7 +276,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
       const version = await svc.exclusive(async () => {
         // Admin and per-card contacts may still be missing during first setup; readiness keeps monitoring off until they are set.
         const v = saveConfig(db, b.config, b.baseVersion, { allowIncomplete: true });
-        reevaluateAll(db);
+        reevaluateAll(db, now(), svc.autoDisconnectAvailable);
         return v;
       });
       await svc.schedule();
@@ -542,7 +542,7 @@ export function createApi(svc: ApiService, login: LoginController, metrics: Metr
         if (!card) throw new ConfigError({ cardId: t("error.cardMissing") });
         Object.assign(card, input.settings);
         const version = saveConfig(db, config, input.baseVersion, { allowIncomplete: true });
-        reevaluateAll(db);
+        reevaluateAll(db, now(), svc.autoDisconnectAvailable);
         return version;
       });
       void svc.flush(); void svc.bot.syncCommands();

@@ -72,7 +72,7 @@ test("the at-limit message says what the card's auto-disconnect switch means", a
   assert.match(await text(() => {}, { [DATA_A]: 11 * GiB }), /自动断开尚未上线，本次只通知/);
   assert.match(await text((cfg) => (cfg.cards[1].autoDisconnect = false), { [DATA_A]: 11 * GiB }), /未开启自动断开/);
   assert.match(await text(() => {}, { [MAIN]: 11 * GiB }), /未开启自动断开/);
-  assert.match(await text((cfg) => (cfg.cards[0].autoDisconnect = true), { [MAIN]: 11 * GiB }), /自动断开尚未上线，本次只通知/);
+  assert.match(await text((cfg) => (cfg.cards[0].autoDisconnect = true), { [MAIN]: 11 * GiB }), /未开启自动断开/);
 });
 
 test("same recipient for contact and admin gets a single message", async () => {

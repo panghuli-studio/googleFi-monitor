@@ -1,4 +1,5 @@
 import type { FiCardActionClient } from "./card-actions.ts";
+import { disconnectOverLimit } from "./auto-disconnect.ts";
 import { createServerFiClient } from "./fi-disconnect-fetcher.ts";
 import { Mutex } from "async-mutex";
 import lockfile from "proper-lockfile";
@@ -104,8 +105,18 @@ export class Service {
     });
   }
 
+  get autoDisconnectAvailable() { return this.cardActions.available; }
+
+  private async collectAndDisconnect(ids?: readonly string[]): Promise<RoundResult> {
+    const afterRound = (this.db.prepare("SELECT COALESCE(MAX(id), 0) AS id FROM rounds").get() as { id: number }).id;
+    const result = await collectRound(this.db, this.fetcher, undefined, ids, this.autoDisconnectAvailable);
+    // The caller holds both locks; the executor must not acquire them recursively.
+    await disconnectOverLimit({ db: this.db, fetcher: this.fetcher, loginStorageState: id => this.loginStorageState(id), cardActions: this.cardActions, exclusive: fn => fn() }, afterRound);
+    return result;
+  }
+
   async collectNow(accountId?: string): Promise<RoundResult> {
-    const result = await this.exclusive(() => collectRound(this.db, this.fetcher, undefined, accountId ? [accountId] : undefined));
+    const result = await this.exclusive(() => this.collectAndDisconnect(accountId ? [accountId] : undefined));
     this.lastRound = { ...result, at: now() };
     if (this.started) this.schedule();
     void this.flush();
@@ -115,7 +126,7 @@ export class Service {
   async collectAutomatic(accountId?: string): Promise<RoundResult> {
     const result = await this.exclusive(() => {
       const ids = dueAccountIds(this.db, now(), accountId);
-      return ids.length ? collectRound(this.db, this.fetcher, undefined, ids) : Promise.resolve({ ok: true, cards: 0 });
+      return ids.length ? this.collectAndDisconnect(ids) : Promise.resolve({ ok: true, cards: 0 });
     });
     this.lastRound = { ...result, at: now() };
     if (this.started) this.schedule();
@@ -136,7 +147,7 @@ export class Service {
 
   start() {
     if (this.started || this.stopped) return;
-    reevaluateAll(this.db);
+    reevaluateAll(this.db, now(), this.autoDisconnectAvailable);
     this.started = true;
     if (telegramEnabled(this.db)) void this.bot.restart(getSetting(this.db, "telegram_token"));
     this.timers.push(setInterval(() => void this.flush(), 15_000));

@@ -17,7 +17,7 @@ export type IncidentType =
 
 const incidentTitle = (type: IncidentType) => msg(`incident.${type}`);
 
-/** What the reminder log shows: anomalies and recovery, new cycles, manual disconnect outcomes and cards Fi reports as disconnected. */
+/** What the reminder log shows: anomalies and recovery, new cycles, disconnect outcomes and cards Fi reports as disconnected. */
 export const EVENT_KINDS = ["card_warning", "card_action", "incident_open", "incident_recover", "cycle_start", "notify_blocked", "card_disconnect", "card_removed"];
 
 /**
@@ -162,6 +162,7 @@ export function openIncidents(db: DB): { key: string; type: IncidentType; scope:
 export interface SampleRow {
   id: number;
   card_id: string;
+  round_id: number;
   collected_at: number;
   cycle_start: number;
   cycle_end: number;
@@ -176,7 +177,7 @@ export function latestSample(db: DB, cardId: string): SampleRow | null {
   return (db.prepare("SELECT * FROM samples WHERE card_id = ? ORDER BY collected_at DESC, id DESC LIMIT 1").get(cardId) as SampleRow | undefined) ?? null;
 }
 
-function cardMessage(card: CardRow, s: SampleRow, level: Exclude<Level, "none">): Message {
+function cardMessage(card: CardRow, s: SampleRow, level: Exclude<Level, "none">, autoDisconnectAvailable: boolean): Message {
   const body = msg("outbox.body", {
     used: formatGb(s.usage_bytes),
     limit: card.limitGb,
@@ -187,7 +188,7 @@ function cardMessage(card: CardRow, s: SampleRow, level: Exclude<Level, "none">)
   });
   const head = { card: card.displayName, role: msg(`role.${card.role}`), body };
   if (level === "warning") return msg("outbox.card_warning", { ...head, warn: card.warningPercent });
-  return msg("outbox.card_action", { ...head, tail: msg(card.autoDisconnect ? "outbox.autoPending" : "outbox.autoOff") });
+  return msg("outbox.card_action", { ...head, tail: msg(card.role === "data_only" && card.autoDisconnect ? autoDisconnectAvailable ? "outbox.autoScheduled" : "outbox.autoPending" : "outbox.autoOff") });
 }
 
 /**
@@ -230,7 +231,7 @@ export function recordCycleStart(db: DB, accountId: string, cycleStart: number) 
  * Generates threshold events from a card's latest successful sample. Idempotent: dedup keys are
  * card + cycle start + level (+ recipient for the outbox), so re-running never re-notifies.
  */
-export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
+export function evaluateCard(db: DB, card: CardRow, s: SampleRow, autoDisconnectAvailable = false) {
   if (card.disconnected || !card.alertsEnabled) return;
   const level = levelFor(s.usage_bytes, card);
   if (level === "none") return;
@@ -253,7 +254,7 @@ export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
         used: formatGb(s.usage_bytes),
         limit: card.limitGb,
         pct,
-        ...(level === "action" ? { note: card.autoDisconnect ? msg("event.autoDisconnectNote") : "" } : {}),
+        ...(level === "action" ? { note: card.role === "data_only" && card.autoDisconnect ? msg(autoDisconnectAvailable ? "event.autoDisconnectScheduled" : "event.autoDisconnectNote") : "" } : {}),
       },
       dedupKey: evKey,
       cardId: card.id,
@@ -264,7 +265,7 @@ export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
       warningPercent: card.warningPercent,
     });
   if (eventId === null) return;
-  const text = cardMessage(card, s, level);
+  const text = cardMessage(card, s, level, autoDisconnectAvailable);
   for (const [key, kind] of recipients) enqueue(db, eventId, kind, key, text, `${evKey}:${key}`);
 }
 
@@ -272,14 +273,14 @@ export function evaluateCard(db: DB, card: CardRow, s: SampleRow) {
  * Re-evaluates every card from its latest successful sample without contacting Fi
  * (after a config save and at startup). Skips samples from a finished cycle and stale data.
  */
-export function reevaluateAll(db: DB, nowSec = now()) {
+export function reevaluateAll(db: DB, nowSec = now(), autoDisconnectAvailable = false) {
   db.transaction(() => {
     for (const card of listCards(db)) {
       const s = latestSample(db, card.id);
       if (!s || s.cycle_end <= nowSec) continue;
       const st = db.prepare("SELECT last_success_at FROM card_state WHERE card_id = ?").get(card.id) as { last_success_at: number | null } | undefined;
       if (cardIsStale(db, card, st?.last_success_at ?? null, nowSec, true)) continue;
-      evaluateCard(db, card, s);
+      evaluateCard(db, card, s, autoDisconnectAvailable);
     }
   })();
 }

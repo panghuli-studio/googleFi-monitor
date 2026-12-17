@@ -6,7 +6,7 @@
 
 Monitors the primary line and data-only SIMs of a Google Fi account, tracks usage per SIM per Fi billing period, and sends Telegram notifications at thresholds. All business configuration is edited in the admin pages and stored in SQLite.
 
-Reaching the limit still only sends notifications; automatic disconnect is not released. Manual data-only SIM disconnect uses a separate controlled path: confirmation every time, main SIMs refused; after verifying identity it sends one request with the action credential from the current Fi page, then reads the account page to verify the result. An unknown result is never resent; see `disconnect-testing.md`.
+After a successful server collection, opted-in data-only SIMs at their limit are automatically disconnected through the verified executor. Each SIM has at most one persisted automatic attempt per billing cycle; failures require manual review and unknown outcomes are never resent. The local extension still only notifies at the limit. Manual data-only SIM disconnect uses a separate controlled path: confirmation every time, main SIMs refused; after verifying identity it sends one request with the action credential from the current Fi page, then reads the account page to verify the result. An unknown result is never resent; see `disconnect-testing.md`.
 
 ## Components
 
@@ -123,13 +123,13 @@ Admin incidents (opened once, recovered once, notified again if they recur): acc
 
 Data-only SIMs disconnected or removed in Fi: after the account page parses completely, if a SIM is still in the list with status `Inactive` or `Disconnected` (the same set of status values as the manual disconnect check), or if the number of the account's configured SIMs missing from the SIM list (including those already marked disconnected) does not exceed the number of 「已移除设备」 (removed device) entries, the data-only SIMs among them that are not yet disconnected are determined to be disconnected in Google Fi: `cards.disconnected = 1` is set, the SIM's single SIM collection failure incident is closed, a `card_removed` is recorded, and the SIM is no longer counted as failing, collected or alerted. When more SIMs are missing than there are removed entries, they are all handled as single SIM collection failures. Main SIMs are excluded: a phone change also leaves a removed entry, which the main SIM phone change logic handles. When a disconnected SIM reappears in the SIM list with a normal status, `disconnected` is cleared and collection resumes that round.
 
-Alert history (the `events` table; the 「提醒记录」 (Alert history) page and `GET /api/events` list only these eight `kind`s, constant `EVENT_KINDS`; records errors, recoveries, billing period changes, manual disconnect results and SIMs disconnected in Fi, but not normal usage):
+Alert history (the `events` table; the 「提醒记录」 (Alert history) page and `GET /api/events` list only these eight `kind`s, constant `EVENT_KINDS`; records errors, recoveries, billing period changes, manual and automatic disconnect results and SIMs disconnected in Fi, but not normal usage):
 
 | `kind` | Meaning | Dedup key | Notification |
 |---|---|---|---|
 | `card_warning`, `card_action` | SIM reached the warning threshold, limit | `card:<card>:<period start>:<level>` | Sent to contacts (for data-only SIMs at the limit, also admins); the extension shows a desktop notification |
 | `incident_open`, `incident_recover` | Admin incident opened, recovered (see table above) | `incident:<key>:<seq>:open/recover` | Sent to admins; the extension shows a desktop notification on open |
-| `card_disconnect` | Success, failure or unknown result of a manual data-only SIM disconnect | None; one per controlled operation | No Telegram or desktop notification |
+| `card_disconnect` | Success, failure or unknown result of a manual or automatic data-only SIM disconnect | None; one per controlled operation | Automatic results go to the card contact and account admin; manual results have no separate notification |
 | `cycle_start` | New billing period started (title includes the account name, text 「所有卡用量归零」 (all SIM usage reset to zero)) | `cycle:<account>:<period start>`, one per account per period | No Telegram, no desktop notification |
 | `notify_blocked` | An alert couldn't be sent: a SIM reached a threshold or limit, but the contact is unknown (the SIM has no contact and no admin can stand in) or not connected (no recipient has a chat) | `blocked:<card>:<period start>:<level>`, independent of the `card:` key | No notification of any kind, only recorded |
 | `card_removed` | Data-only SIM disconnected or removed in Google Fi and marked disconnected (see above) | None; no further checks once marked disconnected, and another entry is recorded if it reappears with a normal status and is disconnected again | No Telegram, no desktop notification |

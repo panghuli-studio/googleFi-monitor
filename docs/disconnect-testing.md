@@ -1,6 +1,6 @@
 # Manual data-only SIM disconnect
 
-Clicking the plug icon on a data-only SIM in the overview opens a confirmation dialog with the SIM name; the request is sent only after confirmation. Main SIMs are always refused, and automatic disconnect is still unavailable. This platform does not offer reactivation; see Google Fi's official instructions for removing a device at https://support.google.com/fi/answer/6330195 .
+Clicking the plug icon on a data-only SIM in the overview opens a confirmation dialog with the SIM name; the request is sent only after confirmation. Main SIMs are always refused. The server now also invokes this executor automatically after a qualifying fresh collection; see operations.md for eligibility and persisted attempt behavior. Automatic disconnect remains unavailable in the local extension. This platform does not offer reactivation; see Google Fi's official instructions for removing a device at https://support.google.com/fi/answer/6330195 .
 
 ## Implementation and permissions
 

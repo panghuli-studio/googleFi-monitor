@@ -64,7 +64,7 @@ function markCardsAttempt(db: DB, accountId: string, error: string) {
  * One collection round: every account is read in turn, each in its own round row and transaction, so one
  * account failing never rolls back or blocks another. The result is ok only when all accounts were.
  */
-export async function collectRound(db: DB, fetcher: PageFetcher, state?: StorageState | null, accountIds?: readonly string[]): Promise<RoundResult> {
+export async function collectRound(db: DB, fetcher: PageFetcher, state?: StorageState | null, accountIds?: readonly string[], autoDisconnectAvailable = false): Promise<RoundResult> {
   if (state === null || (state === undefined && !getSetting(db, "storage_state") && !db.prepare("SELECT 1 FROM account_sessions LIMIT 1").get())) {
     const roundId = Number(db.prepare("INSERT INTO rounds (started_at) VALUES (?)").run(now()).lastInsertRowid);
     const error = tr(db, "readiness.notSignedIn");
@@ -74,7 +74,7 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state?: Storage
   const accounts = listAccounts(db).filter((account) => accountIds === undefined || accountIds.includes(account.id));
   if (!accounts.length && accountIds === undefined) accounts.push(ensureAccount(db));
   const results: RoundResult[] = [];
-  for (const account of accounts) results.push(await collectAccount(db, fetcher, state === undefined ? loadStorageState(db, account.id) : state, account));
+  for (const account of accounts) results.push(await collectAccount(db, fetcher, state === undefined ? loadStorageState(db, account.id) : state, account, undefined, autoDisconnectAvailable));
   const failed = results.filter((r) => !r.ok);
   return { ok: failed.length === 0, error: failed.length ? failed.map((r) => r.error).join("；") : undefined, cards: results.reduce((n, r) => n + (r.cards ?? 0), 0) };
 }
@@ -83,14 +83,14 @@ export async function collectRound(db: DB, fetcher: PageFetcher, state?: Storage
 const inFlight = new WeakMap<DB, Set<string>>();
 export const isCollecting = (db: DB, accountId: string) => inFlight.get(db)?.has(accountId) ?? false;
 
-export async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState | null, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }): Promise<RoundResult> {
+export async function collectAccount(db: DB, fetcher: PageFetcher, state: StorageState | null, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }, autoDisconnectAvailable = false): Promise<RoundResult> {
   const running = inFlight.get(db) ?? new Set<string>();
   inFlight.set(db, running.add(account.id));
-  try { return await readAndStore(db, fetcher, state, account, prefetched); } finally { running.delete(account.id); }
+  try { return await readAndStore(db, fetcher, state, account, prefetched, autoDisconnectAvailable); } finally { running.delete(account.id); }
 }
 
 /** Samples, the threshold events they produce and admin incidents are written in one transaction (outbox); sending happens elsewhere. */
-async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState | null, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }): Promise<RoundResult> {
+async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState | null, account: AccountRow, prefetched?: { parsed: ParsedAccount; fetched: FetchResult }, autoDisconnectAvailable = false): Promise<RoundResult> {
   let accountId = account.id;
   const roundId = Number(db.prepare("INSERT INTO rounds (started_at, account_id) VALUES (?, ?)").run(now(), accountId).lastInsertRowid);
   const finish = (ok: boolean, error?: string) =>
@@ -259,7 +259,7 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState | 
       ).run(card.id, t, t);
       if (isIncidentOpen(db, `card_failure:${card.id}`)) closeIncident(db, "card_failure", card.id, msg("detail.cardRecovered", { card: card.displayName }));
       const sample = latestSample(db, card.id);
-      if (sample) evaluateCard(db, card, sample);
+      if (sample) evaluateCard(db, card, sample, autoDisconnectAvailable);
     }
     finish(true);
     return { ok: true, cards: parsed.cards.length };

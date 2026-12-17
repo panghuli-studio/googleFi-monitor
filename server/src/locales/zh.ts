@@ -30,6 +30,8 @@ const zh = {
   event: {
     noContact: "联系人未知",
     unreachable: "联系人未接通",
+    autoDisconnectScheduled: "，已安排自动断开副卡",
+    autoDisconnectChanged: "自动断开条件已变化，未发送断开请求",
     autoDisconnectNote: "，自动断开尚未上线，只通知",
     disconnectedOff: "在 Google Fi 中已断开（{{status}}）",
     removed: "已在 Google Fi 中移除",
@@ -43,6 +45,8 @@ const zh = {
     card_warning: "【提醒】{{card}}（{{role}}）用量已达提醒阈值 {{warn}}%\n{{body}}",
     card_action: "【限额】{{card}}（{{role}}）用量已达限额\n{{body}}{{tail}}",
     body: "用量 {{used}} / {{limit}} GB（{{pct}}%）\n账期 {{start}}–{{end}}，采集于 {{at}}\nGoogle Fi 网页数据约延迟一天。",
+    autoScheduled: "\n已安排自动断开副卡，处理结果将另行通知。",
+    autoResult: "【自动断开】{{card}}：{{result}}\n{{message}}",
     autoPending: "\n自动断开尚未上线，本次只通知，卡保持连接。",
     autoOff: "\n未开启自动断开，请留意剩余流量。",
     test: "Google Fi 流量监控：这是一条测试消息，发给 {{name}}。",
