@@ -50,7 +50,7 @@ For development or a local build, see [Build the extension](#build-the-extension
 Good to know:
 
 - The extension collects while Chrome is running; the Fi page and the settings page can stay closed.
-- Reaching a limit only sends alerts. You can manually disconnect a data-only SIM after confirming; main lines cannot be disconnected.
+- The server automatically disconnects opted-in data-only SIMs after a fresh at-limit reading and verifies the result. Each SIM gets at most one automatic attempt per billing cycle; unknown outcomes are never resent. Local extension monitoring still only alerts at the limit. Confirmed manual disconnect is also available; main lines cannot be disconnected.
 - Google Fi has no public usage API, so the account page is parsed. A page change can break collection; it then reports an error instead of writing zeros. Fi's own figures lag by roughly a day.
 
 ## How it works

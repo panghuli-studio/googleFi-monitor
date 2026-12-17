@@ -188,7 +188,7 @@ Labels: `card_id`, `role` (SIM level); `account` (account level); `state`, `resu
 | `googlefi_outbox_oldest_due_age_seconds` | Seconds the oldest notification past its send time has been waiting; 0 when there is no backlog |
 | `googlefi_outbox_messages_total{status}` / `googlefi_relay_messages_total{status}` | Notification outbox and extension relay messages by status |
 | `googlefi_incidents_open{type}` | Open incidents by type |
-| `googlefi_disconnected` / `googlefi_action_state{state}` | The former marks disconnected SIMs: confirmed by the official site state after a manual disconnect, or found disconnected or removed in Google Fi during collection; manual action results are in `card_disconnect` events, and automatic disconnect is still not released |
+| `googlefi_disconnected` / `googlefi_action_state{state}` | The former marks disconnected SIMs: confirmed by the official site state after a manual disconnect, or found disconnected or removed in Google Fi during collection; manual action results are in `card_disconnect` events, and server automatic disconnect uses the same verified state |
 
 There are no admin sign-in metrics; for the Google sign-in session see `googlefi_login_ok`.
 
@@ -244,3 +244,15 @@ Card panels aggregate gauges with `max by (namespace, card_id, role)` after appl
 `googlefi_card_info` exports the configured `displayName` separately. Grafana aligns range-query end timestamps to their step. The dashboard pins names to the time picker's actual end (Unix seconds), rather than PromQL `end()`, so recently introduced metadata remains available even when the last plotted point predates it. The dashboard joins this metadata at `@ ${__to:date:seconds}` so the current name labels the entire selected time range, including samples collected before this metric existed; changing a name does not change the usage metric labels. Card panels require metadata at the selected range end: deploy the exporter before updating the dashboard and wait for a scrape. A range ending before the metadata rollout has no named card series. Names may contain personal data, so the existing internal-only metrics access restriction applies to them too.
 
 Regression checks: `node --test server/test/metrics.test.ts server/test/grafana.test.ts`. To verify queries against a real Prometheus with deployment churn, set `PROMETHEUS_URL` (for example a local port-forward). The integration test queries 60 days at six-hour steps; it substitutes card metadata from existing limit series when the server predates this metric, while testing the dashboard's aggregation and joins in the real PromQL engine. It performs no writes.
+
+## Automatic data-only SIM disconnect (server)
+
+The server processes opted-in data-only SIMs after both scheduled and explicitly requested collection, under the same process and file locks as manual disconnect. The existing per-card `autoDisconnect` setting controls eligibility; main SIMs are always refused. Notification switches do not disable this control. The local extension does not run automatic disconnect; hosted extension users receive the server behavior.
+
+Only successful samples produced by that collection, in the current billing cycle and at or above the configured limit, qualify. The executor reads Fi again before sending and validates account, device, role, status, current cycle, current limit and current opt-in. A second read must verify the target's disconnection or removal while other devices remain unchanged. Fi usage may lag by about a day, so this is not a real-time data cap.
+
+The `auto_disconnect:<card ID>` setting records account, device and billing cycle before execution. There is at most one automatic attempt per SIM per cycle, including across restarts. A failed attempt is not retried automatically; inspect the reminder log and use confirmed manual disconnect if appropriate. Unknown or interrupted actions block resending even in a later cycle. Automatic results are recorded as `card_disconnect` events and queued separately to the card contact and account admin when notifications are enabled.
+
+Upgrade does not process saved over-limit readings on startup. Existing over-limit cards become eligible on their next successful collection. No schema migration or new dependency is needed. Roll back by restoring the previous container image; persisted attempt records remain harmless settings.
+
+Validation: `node --test server/test/auto-disconnect.test.ts server/test/card-disconnect.test.ts`. All fixtures and executors are synthetic; deployment verification must not disconnect a real SIM merely as a test.

@@ -30,6 +30,8 @@ const en: Messages = {
   event: {
     noContact: "no contact",
     unreachable: "contact not connected",
+    autoDisconnectScheduled: "; automatic data-only SIM disconnect scheduled",
+    autoDisconnectChanged: "Automatic disconnect conditions changed; no request was sent",
     autoDisconnectNote: "; automatic disconnect isn't available yet, notification only",
     disconnectedOff: "was disconnected in Google Fi ({{status}})",
     removed: "was removed in Google Fi",
@@ -43,6 +45,8 @@ const en: Messages = {
     card_warning: "[Alert] {{card}} ({{role}}) reached its {{warn}}% alert level\n{{body}}",
     card_action: "[Limit] {{card}} ({{role}}) reached its limit\n{{body}}{{tail}}",
     body: "Used {{used}} / {{limit}} GB ({{pct}}%)\nBilling cycle {{start}}–{{end}}, read at {{at}}\nGoogle Fi's website data lags about a day.",
+    autoScheduled: "\nAutomatic data-only SIM disconnect is scheduled; the result will be sent separately.",
+    autoResult: "[Automatic disconnect] {{card}}: {{result}}\n{{message}}",
     autoPending: "\nAutomatic disconnect isn't available yet; this is a notification only and the SIM stays connected.",
     autoOff: "\nAutomatic disconnect is off; keep an eye on the remaining data.",
     test: "Google Fi usage monitor: this is a test message for {{name}}.",
