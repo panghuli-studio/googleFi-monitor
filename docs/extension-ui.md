@@ -44,3 +44,9 @@ Both pages identify the server, refresh on entry and periodically while visible,
 In `chrome://extensions`, open Usage Monitor for Google Fi™ (older installs may show Google Fi Monitor), read **Loaded from**, and retain the original install ID and browser data. Build from the checkout containing the change. Test output is `extension/dist/chrome-mv3`; production output is `extension/dist/production/chrome-mv3`.
 
 If Chrome loads another directory, run `node scripts/sync-local-extension.mjs <absolute-loaded-directory>` from that checkout (add `--environment production` for production). The script backs up the previous bundle and verifies every copied file. Reload the original extension, refresh its settings page, and verify the changed behavior and existing settings in the user's Chrome. Report any missing access or unverified behavior. This acceptance does not authorize store publishing or server deployment.
+
+## Isolated browser-test database fixtures
+
+Browser tests that need historical samples or internal fixture state use `server/test/extension-seed.mjs`. The helper closes extension UI pages, clears alarms, and waits for Chromium to report the background worker as stopped before committing the IndexedDB fixture. It checks that the worker remains stopped through the transaction, then starts it through the extension's request API and verifies the configuration, accounts, sample values and bot name it serves.
+
+Do not write a fixture behind a running worker: its in-memory database remains the previous copy and the next persisted request overwrites the fixture (#204). Public API setup remains appropriate when it can construct the required fixture, as in `environment-browser.mjs`. Chromium preserves the worker target across a stop/restart, so Playwright's worker list or a `close` event is not proof that the worker has stopped; the helper uses the CDP running-status event. No production seed endpoint is added.

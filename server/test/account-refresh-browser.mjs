@@ -1,4 +1,5 @@
-/* global chrome, indexedDB, Response, console */
+/* global chrome, Response, console */
+import { seedExtension } from "./extension-seed.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -29,21 +30,7 @@ try {
   await page.waitForFunction(async () => (await chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))?.status === 200);
   await settleFiCheck(page);
   await page.close();
-  await worker.evaluate(async (bytes) => {
-    await new Promise((resolve, reject) => {
-      const request = indexedDB.open("keyval-store");
-      request.onsuccess = () => {
-        const database = request.result;
-        const transaction = database.transaction("keyval", "readwrite");
-        transaction.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database:test");
-        transaction.oncomplete = () => { database.close(); resolve(); };
-        transaction.onerror = () => reject(transaction.error);
-      };
-      request.onerror = () => reject(request.error);
-    });
-    await chrome.alarms.create("monitor:collect", { periodInMinutes: 6 });
-    await chrome.alarms.create("monitor:collect:old", { periodInMinutes: 6 });
-  }, bytes);
+  await seedExtension(context, worker, bytes, ["monitor:collect", "monitor:collect:old"]);
   await context.close(); context = await launch();
   worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   await worker.evaluate((html) => {

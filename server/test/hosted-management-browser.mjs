@@ -1,5 +1,6 @@
-/* global chrome, indexedDB, document, innerWidth, URL, location, console */
+/* global document, innerWidth, URL, location, console */
 import assert from "node:assert/strict";
+import { seedExtension } from "./extension-seed.mjs";
 import { cp, mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -39,7 +40,6 @@ await cp(resolve("extension/dist/chrome-mv3"), extension, { recursive: true });
 const manifest = JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"));
 manifest.host_permissions.push("http://127.0.0.1/*");
 await writeFile(join(extension, "manifest.json"), JSON.stringify(manifest));
-await writeFile(join(extension, "seed.html"), '<!doctype html><html lang="en"><head><title>Test seed</title></head><body></body></html>');
 const db = configuredDb();
 setHostingEnabled(db, true);
 setSetting(db, "telegram_token", "123456:FAKETOKENFORTESTSONLYTEST");
@@ -65,19 +65,7 @@ let online = true;
 try {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
-  const seed = await context.newPage();
-  await seed.goto(`chrome-extension://${id}/seed.html`);
-  await seed.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-  await worker.evaluate(() => chrome.alarms.clearAll());
-  const cdp = await context.newCDPSession(seed);
-  await cdp.send("ServiceWorker.enable");
-  await cdp.send("ServiceWorker.stopAllWorkers");
-  // Seed only after the worker stopped: an in-flight persist must not overwrite this fixture.
-  await seed.evaluate(async (bytes) => {
-    const db = await new Promise((resolve, reject) => { const r = indexedDB.open("keyval-store"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-    await new Promise((resolve, reject) => { const tx = db.transaction("keyval", "readwrite"); tx.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database:test"); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
-    db.close();
-  }, bytes);
+  await seedExtension(context, worker, bytes);
   await context.close();
   context = await launch();
   context.setDefaultTimeout(8000);

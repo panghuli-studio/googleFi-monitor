@@ -1,4 +1,5 @@
-/* global chrome, indexedDB, Response, console, setTimeout, document, getComputedStyle */
+/* global chrome, Response, console, setTimeout, document, getComputedStyle */
+import { seedExtension } from "./extension-seed.mjs";
 import assert from "node:assert/strict";
 import { readFile, mkdtemp, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -40,18 +41,7 @@ async function harness() {
   setSetting(seed, "telegram_enabled", "0");
   const bytes = Array.from(seed.export());
   seed.close();
-  await worker.evaluate(async (bytes) => {
-    await new Promise((resolve, reject) => {
-      const request = indexedDB.open("keyval-store");
-      request.onsuccess = () => {
-        const transaction = request.result.transaction("keyval", "readwrite");
-        transaction.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database:test");
-        transaction.oncomplete = () => resolve(undefined);
-        transaction.onerror = () => reject(transaction.error);
-      };
-      request.onerror = () => reject(request.error);
-    });
-  }, bytes);
+  await seedExtension(context, worker, bytes);
   await context.close();
   context = await launch();
   worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
