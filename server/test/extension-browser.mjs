@@ -1,4 +1,5 @@
-/* global chrome, indexedDB, console, localStorage, document, innerWidth, Response, getComputedStyle */
+/* global chrome, console, localStorage, document, innerWidth, Response, getComputedStyle */
+import { seedExtension } from "./extension-seed.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -215,19 +216,7 @@ try {
   assert.equal((await page.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).status, 200);
   await settleFiCheck(page);
   await page.close();
-  await worker.evaluate(async (data) => {
-    await new Promise((resolve, reject) => {
-      const request = indexedDB.open("keyval-store");
-      request.onsuccess = () => {
-        const database = request.result;
-        const transaction = database.transaction("keyval", "readwrite");
-        transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
-        transaction.oncomplete = () => { database.close(); resolve(undefined); };
-        transaction.onerror = () => reject(transaction.error);
-      };
-      request.onerror = () => reject(request.error);
-    });
-  }, bytes);
+  await seedExtension(context, worker, bytes);
   await context.close();
   context = await launch();
   const workerStarts = [...context.serviceWorkers()];

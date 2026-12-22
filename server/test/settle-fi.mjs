@@ -1,8 +1,7 @@
 /* global chrome */
 import { URL } from "node:url";
 
-// Extension pages check the Google Fi session as soon as they load. Tests that open one before seeding data
-// must keep that check off the real network and let it finish, or it writes the old database back over the seed.
+// Extension pages check the Google Fi session on load; isolated tests must not probe real signed-in accounts.
 export const cutOffFi = (worker) => worker.evaluate(() => {
   const original = globalThis.fetch;
   globalThis.fetch = (input, init) => new URL(String(input)).protocol === "chrome-extension:"

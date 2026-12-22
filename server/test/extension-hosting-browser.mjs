@@ -1,4 +1,5 @@
-/* global chrome, indexedDB, Response, Headers, console, document, location */
+/* global chrome, Response, Headers, console, document, location */
+import { seedExtension } from "./extension-seed.mjs";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,7 +13,7 @@ import { hostingStatus } from "../src/hosting.ts";
 import { configuredDb } from "./helpers.ts";
 import { setSetting } from "../src/store.ts";
 import { runAxe } from "./axe.mjs";
-import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
+import { cutOffFi } from "./settle-fi.mjs";
 
 const source = configuredDb();
 const t = Math.floor(Date.now() / 1000);
@@ -43,19 +44,7 @@ try {
   await cutOffFi(worker);
   await warm.goto(`chrome-extension://${id}/options.html`);
   await warm.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }));
-  await worker.evaluate(async (bytes) => {
-    await new Promise((resolve, reject) => {
-      const request = indexedDB.open("keyval-store");
-      request.onsuccess = () => {
-        const db = request.result;
-        const tx = db.transaction("keyval", "readwrite");
-        tx.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database:test");
-        tx.oncomplete = () => { db.close(); resolve(); };
-        tx.onerror = () => reject(tx.error);
-      };
-    });
-  }, bytes);
-  await settleFiCheck(warm);
+  await seedExtension(context, worker, bytes);
   await context.close();
   context = await launch();
   context.setDefaultTimeout(8000);

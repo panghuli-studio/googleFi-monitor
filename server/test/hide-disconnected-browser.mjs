@@ -1,6 +1,7 @@
-/* global chrome, indexedDB, document, Response, console */
+/* global chrome, document, Response, console */
 // A card Fi reports as Inactive is marked disconnected: the extension's overview and popup no longer list it,
 // the account's card count drops, and its usage from earlier in the cycle still counts toward the account total.
+import { seedExtension } from "./extension-seed.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -57,19 +58,7 @@ try {
     await page.getByRole("heading", { name: "概览", exact: true }).waitFor();
     await settleFiCheck(page);
     await page.close();
-    await worker.evaluate(async (data) => {
-      await new Promise((done, fail) => {
-        const request = indexedDB.open("keyval-store");
-        request.onsuccess = () => {
-          const database = request.result;
-          const transaction = database.transaction("keyval", "readwrite");
-          transaction.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
-          transaction.oncomplete = () => { database.close(); done(undefined); };
-          transaction.onerror = () => fail(transaction.error);
-        };
-        request.onerror = () => fail(request.error);
-      });
-    }, bytes);
+    await seedExtension(context, worker, bytes);
     await context.close();
   }
   context = await launch();

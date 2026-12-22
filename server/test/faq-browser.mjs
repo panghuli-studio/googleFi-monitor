@@ -1,4 +1,5 @@
-/* global chrome, indexedDB, console, Response, document, innerWidth, scrollTo */
+/* global chrome, console, Response, document, innerWidth, scrollTo */
+import { seedExtension } from "./extension-seed.mjs";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -53,19 +54,7 @@ try {
   assert.equal((await warm.evaluate(() => chrome.runtime.sendMessage({ type: "monitor:request", path: "/api/state" }))).status, 200);
   await settleFiCheck(warm);
   await warm.close();
-  await worker.evaluate(async (bytes) => {
-    await new Promise((resolve, reject) => {
-      const request = indexedDB.open("keyval-store");
-      request.onsuccess = () => {
-        const database = request.result;
-        const transaction = database.transaction("keyval", "readwrite");
-        transaction.objectStore("keyval").put(new Uint8Array(bytes), "monitor-database:test");
-        transaction.oncomplete = () => { database.close(); resolve(); };
-        transaction.onerror = () => reject(transaction.error);
-      };
-      request.onerror = () => reject(request.error);
-    });
-  }, bytes);
+  await seedExtension(context, worker, bytes);
   await context.close();
   context = await launch();
   context.setDefaultTimeout(5000);

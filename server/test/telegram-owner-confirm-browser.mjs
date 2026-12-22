@@ -1,4 +1,5 @@
-/* global chrome, indexedDB, console, document, getComputedStyle, innerWidth, localStorage, URL, Response */
+/* global chrome, console, document, getComputedStyle, innerWidth, localStorage, URL, Response */
+import { seedExtension } from "./extension-seed.mjs";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -47,18 +48,7 @@ const axe = (page, label) => runAxe(page, label);
 try {
   let worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
-  await worker.evaluate(async (data) => {
-    await new Promise((resolve, reject) => {
-      const request = indexedDB.open("keyval-store");
-      request.onsuccess = () => {
-        const tx = request.result.transaction("keyval", "readwrite");
-        tx.objectStore("keyval").put(new Uint8Array(data), "monitor-database:test");
-        tx.oncomplete = () => resolve(undefined);
-        tx.onerror = () => reject(tx.error);
-      };
-      request.onerror = () => reject(request.error);
-    });
-  }, bytes);
+  await seedExtension(context, worker, bytes);
   await context.close();
   context = await launch();
   worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
