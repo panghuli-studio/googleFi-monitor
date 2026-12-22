@@ -47,6 +47,8 @@ After publishing, verify `/`, `/zh`, `/privacy`, `/robots.txt` and `/sitemap.xml
 
 ## Content
 
-Product facts come from this repository's README and docs. Privacy copy comes only from `docs/store/privacy.md`. Screenshots contain fictional data. Videos and fonts are served locally; videos use `preload="none"` and are not downloaded until playback.
+Product facts come from this repository's README and docs. Privacy copy comes only from `docs/store/privacy.md`. Screenshots contain fictional data. Video refresh instructions are in [the video source README](../docs/store/video/README.md). Captions use same-origin WebVTT tracks; each language links its verbatim transcript. Changing language switches the video, caption track and transcript together.
+
+Videos and fonts are served locally; videos use `preload="none"` and are not downloaded until playback.
 
 `src/landing.js` controls support links through its `SUPPORT` constant. Empty addresses hide both desktop and mobile links. The active Ko-fi link is `https://ko-fi.com/phenix3443`.

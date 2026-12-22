@@ -41,7 +41,8 @@ window.COPY = {
     s1Link: "安装扩展",
     s2: "在 Chrome 里登录 Google Fi，从扩展弹窗连接。扩展自己找到你的卡，最多 5 个账号。",
     s3: "给每张卡设限额、提醒阈值和联系人。要收 Telegram 提醒，再填上你的机器人 token。",
-    videoLabel: "演示视频",
+    videoLabel: "功能演示，含中文解说和同步字幕",
+    videoTranscript: "阅读文字稿",
     videoYoutube: "在 YouTube 观看",
 
     featuresTitle: "它做什么",
@@ -127,7 +128,8 @@ window.COPY = {
     s1Link: "Install extension",
     s2: "Sign in to Google Fi in Chrome and connect from the extension popup. It finds your SIMs; up to 5 accounts.",
     s3: "Set a limit, an alert level and a contact for each SIM. For Telegram alerts, add your bot token.",
-    videoLabel: "Demo video",
+    videoLabel: "Product walkthrough with English narration and synchronized captions",
+    videoTranscript: "Read transcript",
     videoYoutube: "Watch on YouTube",
 
     featuresTitle: "What it does",

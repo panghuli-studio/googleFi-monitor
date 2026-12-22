@@ -95,12 +95,11 @@
     <div class="wrap">
       <h2 id="video-title" data-i18n="videoTitle">40 秒看一遍</h2>
       <div class="video" id="video">
-        <button type="button" class="video-cover" data-i18n-label="videoPlay" aria-label="播放演示视频，从 YouTube 加载">
-          <img src="assets/video-poster-zh.webp" alt="" width="1280" height="800" loading="lazy">
-          <span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span>
-        </button>
+        <video controls preload="none" playsinline width="1280" height="800" poster="assets/video-poster-zh.webp" src="../../src/assets/video/promo-zh.mp4" data-i18n-label="videoPlay">
+          <track kind="captions" src="../../src/assets/video/promo-zh.vtt" srclang="zh-CN" label="中文">
+        </video>
       </div>
-      <p class="fine"><span data-i18n="videoNote"></span> <span data-i18n="videoLang"></span></p>
+      <p class="fine"><span data-i18n="videoNote"></span> <a data-video-transcript href="../../src/assets/video/promo-zh.txt" data-i18n="videoTranscript"></a></p>
     </div>
   </section>
 

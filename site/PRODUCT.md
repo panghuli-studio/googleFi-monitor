@@ -52,7 +52,7 @@ The landing page must let a visitor understand this in one glance and know how t
 ## Evidence on Hand
 
 - Screenshots 1280×800 with fictional data: `overview.png`, `overview-dark.png`, `contacts.png`, `events.png`, `hosting.png`; promo images 1400×560 and 440×280.
-- Promo video `promo-zh.mp4` (1280×800, 40 s, Chinese). English version later.
+- Bilingual promo and review source compositions: `docs/store/video/`. The narrated refresh targets 79.6 s (promo) and 106.9 s (review), with female Chinese/English speech, captions and transcripts. Final exports and publication require review; existing public video links are separate release assets.
 - No user reviews, install counts, ratings, press or customers. None may be invented.
 
 ## Product Principles

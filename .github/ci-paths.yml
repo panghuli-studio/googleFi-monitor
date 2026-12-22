@@ -17,7 +17,7 @@ app:
   - '.github/ci-paths.yml'
   - '.github/actions/**'
 site:
-  - 'site/**/*.{ts,mjs,js,json,css,html,svg,png,jpg,webp,mp4,woff2,txt,xml,toml}'
+  - 'site/**/*.{ts,mjs,js,json,css,html,svg,png,jpg,webp,mp4,vtt,woff2,txt,xml,toml}'
   - 'web/**/*.{ts,tsx,js,mjs,json,css,html}'
   - 'docs/store/privacy.md'
   - 'docs/store/chrome-published/**'

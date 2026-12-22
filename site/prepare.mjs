@@ -113,6 +113,8 @@ async function landingPage(lang) {
   html = html.replace(/(<meta name="description" content=")[^"]*"/, `$1${escape(copy.description)}"`);
   html = html.replaceAll("assets/shots/zh/", `assets/shots/${lang}/`);
   html = html.replace('poster="assets/video-poster-zh.webp" src="assets/video/promo-zh.mp4"', `poster="assets/video-poster-${lang}.webp" src="assets/video/promo-${lang}.mp4"`);
+  html = html.replaceAll("assets/video/promo-zh.vtt", `assets/video/promo-${lang}.vtt`).replaceAll("assets/video/promo-zh.txt", `assets/video/promo-${lang}.txt`);
+  html = html.replace('srclang="zh-CN" label="中文"', `srclang="${lang === "zh" ? "zh-CN" : "en"}" label="${lang === "zh" ? "中文" : "English"}"`);
   html = html.replace("</head>", `${seoHead(lang, copy)}\n</head>`);
   return emailOff(html);
 }

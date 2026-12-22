@@ -1,0 +1,27 @@
+How much data has each Fi SIM used?
+
+Open the extension to check every SIM this cycle.
+
+See usage and limits at a glance.
+
+Your own Telegram bot alerts you before a SIM runs out of data.
+
+Set each SIM's limit and warning level, and manage its contact separately.
+
+Every alert is logged.
+
+Your own server keeps collecting when Chrome is closed.
+
+Record the monthly fee in US dollars for each SIM.
+
+Mark next-cycle payments by hand. This does not collect money.
+
+Contacts can ask the bot for cycle totals and daily readings.
+
+Opt into payment reminders. Main contacts can confirm broadcasts.
+
+The local extension disconnects data-only SIMs only after confirmation.
+
+Your server can automatically disconnect opted-in data-only SIMs at the limit. Main SIMs cannot be disconnected.
+
+Install from the Chrome Web Store. Your data stays with you.

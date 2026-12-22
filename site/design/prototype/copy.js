@@ -34,9 +34,10 @@ window.COPY = {
     stWarn: "接近限额",
     stFull: "已达限额",
 
-    videoTitle: "40 秒看一遍",
+    videoTitle: "带解说的功能演示",
     videoPlay: "播放演示视频，从 YouTube 加载",
-    videoNote: "点播放后才从 YouTube 加载。",
+    videoNote: "中英女声解说与同步字幕，点击后播放。",
+    videoTranscript: "阅读文字稿",
     videoLang: "",
     videoMissing: "视频还没上传，这里先放封面。",
 
@@ -139,10 +140,11 @@ window.COPY = {
     stWarn: "Near limit",
     stFull: "Limit reached",
 
-    videoTitle: "See it in 40 seconds",
+    videoTitle: "A narrated product walkthrough",
     videoPlay: "Play the demo video, loaded from YouTube",
-    videoNote: "Loads from YouTube only after you press play.",
-    videoLang: "The video is in Chinese.",
+    videoNote: "Chinese and English narration with synchronized captions. Press play to load.",
+    videoTranscript: "Read transcript",
+    videoLang: "",
     videoMissing: "The video isn't uploaded yet; this is its cover.",
 
     featuresTitle: "What it does",

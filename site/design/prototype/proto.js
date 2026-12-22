@@ -1,7 +1,3 @@
-// Replace with the YouTube video IDs once the promo videos are uploaded. Until then the cover stays
-// and nothing is requested from YouTube. A language without its own video falls back to zh.
-const YOUTUBE_IDS = { zh: "YOUTUBE_ID_ZH", en: null };
-
 (() => {
   const root = document.documentElement;
   const params = new URLSearchParams(location.search);
@@ -28,6 +24,15 @@ const YOUTUBE_IDS = { zh: "YOUTUBE_ID_ZH", en: null };
     for (const el of document.querySelectorAll("[data-i18n-alt]")) el.alt = copy[el.dataset.i18nAlt];
     for (const el of document.querySelectorAll("[data-tip]")) el.title = copy[el.dataset.tip];
     for (const input of document.querySelectorAll('input[name="lang"]')) input.checked = input.value === choice;
+    const player = document.querySelector("#video video");
+    player.pause();
+    player.src = `../../src/assets/video/promo-${lang}.mp4`;
+    player.poster = `../../src/assets/video-poster-${lang}.webp`;
+    const track = player.querySelector("track");
+    track.src = `../../src/assets/video/promo-${lang}.vtt`;
+    track.srclang = lang === "zh" ? "zh-CN" : "en";
+    track.label = lang === "zh" ? "中文" : "English";
+    document.querySelector("[data-video-transcript]").href = `../../src/assets/video/promo-${lang}.txt`;
   }
 
   document.addEventListener("change", (e) => {
@@ -45,28 +50,6 @@ const YOUTUBE_IDS = { zh: "YOUTUBE_ID_ZH", en: null };
   addEventListener("scroll", markScrolled, { passive: true });
   markScrolled();
 
-  // Click to load: no request goes to YouTube until the visitor presses play.
-  const video = document.getElementById("video");
-  video.querySelector(".video-cover").addEventListener("click", () => {
-    const id = YOUTUBE_IDS[lang] || YOUTUBE_IDS.zh;
-    if (!id || id.startsWith("YOUTUBE_ID")) {
-      if (!video.querySelector(".video-missing")) {
-        const note = document.createElement("p");
-        note.className = "video-missing";
-        note.setAttribute("role", "status");
-        note.textContent = window.COPY[lang].videoMissing;
-        video.append(note);
-      }
-      return;
-    }
-    const frame = document.createElement("iframe");
-    frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&hl=${lang === "en" ? "en" : "zh"}`;
-    frame.title = window.COPY[lang].videoTitle;
-    frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-    frame.referrerPolicy = "strict-origin-when-cross-origin";
-    video.replaceChildren(frame);
-    frame.focus();
-  });
 
   apply();
 })();

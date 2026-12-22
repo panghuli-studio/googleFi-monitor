@@ -1,0 +1,43 @@
+WEBVTT
+
+00:00.100 --> 00:02.956
+How much data has each Fi SIM used?
+
+00:03.600 --> 00:07.032
+Open the extension to check every SIM this cycle.
+
+00:08.600 --> 00:11.240
+See usage and limits at a glance.
+
+00:12.600 --> 00:16.560
+Your own Telegram bot alerts you before a SIM runs out of data.
+
+00:19.200 --> 00:24.000
+Set each SIM's limit and warning level, and manage its contact separately.
+
+00:27.100 --> 00:29.188
+Every alert is logged.
+
+00:29.900 --> 00:33.476
+Your own server keeps collecting when Chrome is closed.
+
+00:35.900 --> 00:39.548
+Record the monthly fee in US dollars for each SIM.
+
+00:41.600 --> 00:46.664
+Mark next-cycle payments by hand. This does not collect money.
+
+00:47.900 --> 00:52.148
+Contacts can ask the bot for cycle totals and daily readings.
+
+00:53.700 --> 00:59.148
+Opt into payment reminders. Main contacts can confirm broadcasts.
+
+00:59.900 --> 01:04.556
+The local extension disconnects data-only SIMs only after confirmation.
+
+01:05.900 --> 01:13.244
+Your server can automatically disconnect opted-in data-only SIMs at the limit. Main SIMs cannot be disconnected.
+
+01:13.800 --> 01:18.384
+Install from the Chrome Web Store. Your data stays with you.
