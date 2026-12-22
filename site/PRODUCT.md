@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Source: the developer's landing-page brief (2026-12-01) and the googleFi-monitor repository (`README.md`, `docs/`, `CHROMEWEBSTORE.md`, `DESIGN.md`). Items marked *(inferred)* come from the brief or repository and were not confirmed in an interview.
+Source: the developer's landing-page brief (2026-12-01) and the googleFi-monitor repository (`README.md`, `docs/`, `docs/store/CHROMEWEBSTORE.md`, `docs/design/DESIGN.md`). Items marked *(inferred)* come from the brief or repository and were not confirmed in an interview.
 
 ## Platform
 
@@ -45,7 +45,7 @@ The landing page must let a visitor understand this in one glance and know how t
 ## Brand Commitments
 
 - Name: Usage Monitor for Google Fi™. Icon: magenta concentric target (`docs/store/assets/icon-128.png`).
-- Product UI tokens (repository `DESIGN.md`): primary #b91c60, accent text dark #ff82b7, dark page #11171d, dark group #1b232b.
+- Product UI tokens (repository `docs/design/DESIGN.md`): primary #b91c60, accent text dark #ff82b7, dark page #11171d, dark group #1b232b.
 - Store promo images: dark ground with a magenta glow in the upper right.
 - Copy: plain, factual, no marketing tone; Chinese and English versions.
 

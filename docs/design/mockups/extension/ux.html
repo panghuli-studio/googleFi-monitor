@@ -75,7 +75,7 @@
 <tr><td>从界面拿掉</td><td>检查超时（固定用默认 10 分钟）、导出配置、配置历史；副卡联系人在设置里的重复入口</td></tr>
 <tr><td><span class="tag">提议</span> 新增</td><td>账号行右侧的登录状态盾牌图标：绿色＝已登录，黄色＝需要重新登录；点开菜单选「重新登录 Google Fi」，或「登录失效时自动打开登录页：关闭 / 开启」（默认关）。扩展只用 Chrome 里已登录的 Google 会话读取，<b>不保存、也不代填 Google 密码</b>；失效时只负责打开登录页，登录仍由你在页面里完成</td></tr>
 <tr><td>明确不做</td><td>真正的「自动登录」（保存 Google 密码代为登录）：安全风险大，且 Google 常要求二次验证或通行密钥；Google Fi Disconnect 的实际执行（按钮只置灰）；任何需要用户理解 authuser 的入口</td></tr></table>
-<p class="muted">新增的 <code>notifications</code> 权限要写进 <code>CHROMEWEBSTORE.md</code> 的申请理由。</p></section>
+<p class="muted">新增的 <code>notifications</code> 权限要写进 <code>docs/store/CHROMEWEBSTORE.md</code> 的申请理由。</p></section>
 
 <section class="stack"><h2>9. 这份设计稿没验证的地方</h2>
 <ul><li><b>卡名改成 <code>名称 tg-{id}</code> 后，扩展读到的 <code>name</code> 字段是否原样带着这段</b>：你确认能改名，但改名后在 Fi 页面数据里的呈现我没测，要在真实账号上验证。</li><li>多账号：同一个浏览器里 <code>authuser</code> 序号会随登录顺序变化，如何稳定识别「同一个账号」（用账号标识而不是序号）未验证。</li><li>登录后自动回到扩展、点「开始」后自动识别已连接：原型是定时模拟的，真实 Chrome 里的完整往返没验收。</li><li>桌面通知、角标、一键粘贴的真实表现：只是示意。</li><li><b>Google 会话在扩展这种读取方式下能撑多久</b>没测过（之前记的「7 天保持」也是未验证）。「登录失效时自动打开登录页」值不值得做，取决于它；要用真实账号放几天才知道。</li><li>未做 Safari/Firefox 检查（扩展只面向 Chrome）。示例数据为虚构；窄屏只看了设置页和概览。</li><li>token 找回、与旧服务的更新冲突，这份稿不涉及，另行处理。</li></ul></section>

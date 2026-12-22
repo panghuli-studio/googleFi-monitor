@@ -8,7 +8,7 @@
 
 ## UI changes (if there are none, replace this section with "No UI changes" and delete the checkboxes)
 
-- [ ] Design sources (`docs/design/mockups`, `DESIGN.md`, `docs/design/deviations.md`) were updated before the code, or state "No design change" here:
+- [ ] Design sources (`docs/design/mockups`, `docs/design/DESIGN.md`, `docs/design/deviations.md`) were updated before the code, or state "No design change" here:
 - [ ] `npm run test:design` result (paste the tail, or confirm every difference is recorded):
 - [ ] Screenshots at 375 and 1280 widths, light and dark themes, were each reviewed
 - [ ] Besides Chromium, spot-checked in WebKit or Firefox: (list pages and results, or "not tested" with the reason)

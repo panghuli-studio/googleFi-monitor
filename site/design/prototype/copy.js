@@ -66,8 +66,8 @@ window.COPY = {
     h3Body: "每张卡每个账期每档提醒一次；联系人可独立开关用量提醒，查询本账期用量和逐日记录。",
     knowTitle: "用之前要知道",
     k1: "Chrome 开着就会采集，Fi 页面和设置页可以关着。",
-    k2: "本地扩展到限额只提醒，副卡可确认后手动断开。自建服务器可按卡开启超额自动断开，每账期最多尝试一次，结果未知时不重发；主卡始终不能断开。",
-    k3: "到限额只提醒，不会自动断网。副卡可以在确认后手动断开，主卡不能断开。",
+    k2: "Fi 改版可能让读取失败，这时会报错，不会记成 0；Fi 自己的数据约晚一天。",
+    k3: "本地扩展到限额只提醒，副卡可确认后手动断开。自建服务器可按卡开启超额自动断开，每账期最多尝试一次，结果未知时不重发；主卡始终不能断开。",
     k4: "最多 5 个 Fi 账号，需要 Chrome 144 或更新版本。",
 
     startTitle: "开始用",
@@ -171,8 +171,8 @@ window.COPY = {
     h3Body: "Each SIM alerts once per level per billing cycle. Contacts can turn usage alerts on or off and query cycle totals and daily readings.",
     knowTitle: "Good to know",
     k1: "It collects while Chrome is running; the Fi page and the settings page can stay closed.",
-    k2: "Local extension limits only alert; manual data-only SIM disconnect requires confirmation. Your server can automatically disconnect opted-in data-only SIMs at the limit, once per cycle, without resending unknown outcomes. Main SIMs cannot be disconnected.",
-    k3: "Reaching a limit only sends alerts. You can disconnect a data-only SIM by hand after confirming; the main SIM can't be disconnected.",
+    k2: "If Fi changes its page, reading can fail; it then reports an error instead of recording zero. Fi's own figures lag about a day.",
+    k3: "Local extension limits only alert; manual data-only SIM disconnect requires confirmation. Your server can automatically disconnect opted-in data-only SIMs at the limit, once per cycle, without resending unknown outcomes. Main SIMs cannot be disconnected.",
     k4: "Up to 5 Fi accounts. Requires Chrome 144 or newer.",
 
     startTitle: "Get started",

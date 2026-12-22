@@ -1,6 +1,6 @@
 # Design docs
 
-- `../../DESIGN.md`: design tokens, component and interaction choices
+- `DESIGN.md`: design tokens, component and interaction choices
 - `deviations.md`: intentional deviations from the mockups; any unrecorded difference is a defect
 - `COMPONENTS.md`: mapping from mockup elements to shadcn components
 - `mockups/extension`: static HTML mockups, for visuals and interaction only
