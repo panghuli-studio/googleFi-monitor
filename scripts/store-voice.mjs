@@ -41,10 +41,12 @@ for (const lang of langs) {
     const captions = [];
     for (const [start, end, zh, en] of cues) {
       const text = lang === "zh" ? zh : en;
-      const hash = createHash("sha256").update(JSON.stringify({ text, voice: voices[lang], rate, version: "7.4.2" })).digest("hex").slice(0, 20);
+      // Use a fourth-tone homophone only for speech. Edge can read 量 as liáng in 查用量.
+      const spoken = lang === "zh" ? text.replaceAll("用量", "用亮") : text;
+      const hash = createHash("sha256").update(JSON.stringify({ text: spoken, voice: voices[lang], rate, version: "7.4.2" })).digest("hex").slice(0, 20);
       const file = join(cache, `${hash}.mp3`);
       try { await access(file); await access(`${file}.srt`); } catch {
-        await run("uvx", ["--from", "edge-tts==7.4.2", "edge-tts", "--voice", voices[lang], `--rate=${rate}`, "--text", text, "--write-media", file, "--write-subtitles", `${file}.srt`], { timeout: 60_000 });
+        await run("uvx", ["--from", "edge-tts==7.4.2", "edge-tts", "--voice", voices[lang], `--rate=${rate}`, "--text", spoken, "--write-media", file, "--write-subtitles", `${file}.srt`], { timeout: 60_000 });
       }
       const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "json", file]);
       const duration = Number(JSON.parse(stdout).format.duration);
@@ -55,7 +57,7 @@ for (const lang of langs) {
       const sentences = boundaries.trim().split(/\r?\n\r?\n/).map((block) => {
         const [, timing, ...lines] = block.split(/\r?\n/);
         const [from, to] = timing.split(" --> ").map((time) => Date.parse(`1970-01-01T${time.replace(",", ".")}Z`) / 1000);
-        return { start: start + from, end: start + Math.min(to, duration), text: lines.join(" ") };
+        return { start: start + from, end: start + Math.min(to, duration), text: lang === "zh" ? lines.join(" ").replaceAll("用亮", "用量") : lines.join(" ") };
       });
       assert.equal(sentences.map((cue) => cue.text).join("").replace(/\s/g, ""), text.replace(/\s/g, ""));
       for (const [i, cue] of sentences.entries()) {
