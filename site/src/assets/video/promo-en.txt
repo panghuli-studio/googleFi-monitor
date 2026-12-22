@@ -1,27 +1,47 @@
-How much data has each Fi SIM used?
+Where did all our data go this month?
 
-Open the extension to check every SIM this cycle.
+Let's open the extension and take a look.
 
-See usage and limits at a glance.
+See that iPad?
 
-Your own Telegram bot alerts you before a SIM runs out of data.
+It's already used over nine of its ten gigs.
 
-Set each SIM's limit and warning level, and manage its contact separately.
+That's less than a gig left.
 
-Every alert is logged.
+I don't want to keep opening Chrome to check, though.
 
-Your own server keeps collecting when Chrome is closed.
+So I let my Telegram bot warn me.
 
-Record the monthly fee in US dollars for each SIM.
+Let's give the iPad twelve gigs and get a heads-up at eighty percent.
 
-Mark next-cycle payments by hand. This does not collect money.
+That gives us time to switch to Wi-Fi.
 
-Contacts can ask the bot for cycle totals and daily readings.
+Past alerts show up here.
 
-Opt into payment reminders. Main contacts can confirm broadcasts.
+And when I close my laptop?
 
-The local extension disconnects data-only SIMs only after confirmation.
+My server keeps an eye on usage.
 
-Your server can automatically disconnect opted-in data-only SIMs at the limit. Main SIMs cannot be disconnected.
+When we split the bill, I always forget who's paid for next month.
 
-Install from the Chrome Web Store. Your data stays with you.
+The iPad costs fifteen dollars a month.
+
+Once I get the money, I check it off here.
+
+What if someone asks where all that data went?
+
+They can ask the same bot and see which day it spiked.
+
+No need to send screenshots.
+
+They can even get a reminder when payment is due.
+
+So what if the iPad does hit its limit?
+
+In Chrome, I have to confirm before it disconnects.
+
+Or I can set my server to do it automatically for just that SIM.
+
+My main line stays connected.
+
+Get the extension from the Chrome Web Store and see who's using the most data.

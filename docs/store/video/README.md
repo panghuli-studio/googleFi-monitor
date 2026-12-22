@@ -4,7 +4,7 @@ The promo and review cuts share the bilingual script and timing in `story.js`. T
 
 ## Tools
 
-Keep the existing HyperFrames 0.10.4 compositor and FFmpeg/ffprobe. Narration uses the external [edge-tts](https://github.com/rany2/edge-tts) 7.4.2 CLI (LGPLv3; its SRT helper is MIT) through an isolated `uvx` environment, requiring Python 3.9 or newer and online access to Edge speech synthesis. It is not imported or shipped in the extension or server. The selected voices are `zh-CN-XiaoxiaoNeural` and `en-US-JennyNeural`, at +6% rate. Tool unavailability fails generation; it does not silently produce a mute video.
+Keep the existing HyperFrames 0.10.4 compositor and FFmpeg/ffprobe. Narration uses the external [edge-tts](https://github.com/rany2/edge-tts) 7.4.2 CLI (LGPLv3; its SRT helper is MIT) through an isolated `uvx` environment, requiring Python 3.9 or newer and online access to Edge speech synthesis. It is not imported or shipped in the extension or server. The family-plan walkthrough follows the iPad from its first warning to the decision at the limit. The voices are `zh-CN-XiaoyiNeural` at normal speed and `en-US-EmmaNeural` at −12%. Tool unavailability fails generation; it does not silently produce a mute video.
 
 The official Azure Speech path requires a configured speech resource/key; HeyGen needs an authenticated client. Neither is configured for this project. The selected CLI was verified here by generating real Chinese and English audio. Preserve generated audio when approving a cut, because a future online voice model can sound different even with the same script.
 
@@ -27,7 +27,7 @@ For a temporary public review tunnel, start the preview with `HYPERFRAMES_PREVIE
 Repeat `check` and preview for `promo-en`, `review-zh` and `review-en`. Prepared projects have their own fixed language defaults, so preview and final output use the same media. Keep the preview running during review; stop it afterward with `hyperframes preview <prepared-project> --stop`.
 
 - `store-video.mjs --lang zh|en` records current production-extension UI into `footage/<lang>/`; it also captures the fee/payment overview. Fixed step timing must remain consistent with the two source compositions. Obsolete UI selectors fail recording.
-- `store:voice -- --lang zh|en|all` synthesizes each sentence, verifies that its measured duration fits its scene, normalizes the assembled narration, and writes MP3, SRT, WebVTT and TXT under `audio/<lang>/`. It also updates the website's promo WebVTT/TXT. Cached sentences are keyed by text, voice, rate and tool version.
+- `store:voice -- --lang zh|en|all` synthesizes whole passages to preserve phrasing, derives sentence captions from the returned speech timestamps, verifies that each passage fits its scene, normalizes the assembled narration, and writes MP3, SRT, WebVTT and TXT under `audio/<lang>/`. It also updates the website's promo WebVTT/TXT. Cached audio and sentence timestamps are keyed by text, voice, rate and tool version.
 - `store:render -- --prepare --lang zh|en|all` creates isolated `.preview/<cut>-<lang>/` projects, without encoding videos. The promo is 79.6 seconds; the review is 106.9 seconds. Narration uses one audio track and the same timed cues provide visible captions.
 
 ## Export after preview approval

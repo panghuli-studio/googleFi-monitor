@@ -10,7 +10,7 @@ const root = resolve(import.meta.dirname, "..");
 const project = join(root, "docs/store/video");
 const run = promisify(execFile);
 const { values: args } = parseArgs({ options: { lang: { type: "string", default: "all" } } });
-const voices = { zh: "zh-CN-XiaoxiaoNeural", en: "en-US-JennyNeural" };
+const voices = { zh: "zh-CN-XiaoyiNeural", en: "en-US-EmmaNeural" };
 const langs = args.lang === "all" ? Object.keys(voices) : [args.lang];
 for (const lang of langs) assert.ok(voices[lang], `unknown --lang ${lang}`);
 const sandbox = {};
@@ -29,6 +29,7 @@ try {
 const stamp = (seconds) => new Date(Math.round(seconds * 1000)).toISOString().slice(11, 23);
 
 for (const lang of langs) {
+  const rate = lang === "zh" ? "+0%" : "-12%";
   const dir = join(project, "audio", lang);
   await mkdir(dir, { recursive: true });
   generated[lang] = {};
@@ -36,22 +37,36 @@ for (const lang of langs) {
     const plan = story[cut];
     const cues = [...plan.cues, ...story.featureCues.map(([start, end, ...text]) => [start + plan.featuresAt, end + plan.featuresAt, ...text]), [story.endCue[0] + plan.endAt, story.endCue[1] + plan.endAt, ...story.endCue.slice(2)]];
     const inputs = [];
+    const starts = [];
     const captions = [];
     for (const [start, end, zh, en] of cues) {
       const text = lang === "zh" ? zh : en;
-      const hash = createHash("sha256").update(JSON.stringify({ text, voice: voices[lang], rate: "+6%", version: "7.4.2" })).digest("hex").slice(0, 20);
+      const hash = createHash("sha256").update(JSON.stringify({ text, voice: voices[lang], rate, version: "7.4.2" })).digest("hex").slice(0, 20);
       const file = join(cache, `${hash}.mp3`);
-      try { await access(file); } catch {
-        await run("uvx", ["--from", "edge-tts==7.4.2", "edge-tts", "--voice", voices[lang], "--rate=+6%", "--text", text, "--write-media", file], { timeout: 60_000 });
+      try { await access(file); await access(`${file}.srt`); } catch {
+        await run("uvx", ["--from", "edge-tts==7.4.2", "edge-tts", "--voice", voices[lang], `--rate=${rate}`, "--text", text, "--write-media", file, "--write-subtitles", `${file}.srt`], { timeout: 60_000 });
       }
       const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "json", file]);
       const duration = Number(JSON.parse(stdout).format.duration);
       assert.ok(duration > 0 && duration <= end - start, `${cut}/${lang}: narration needs ${duration.toFixed(2)}s, slot ${(end - start).toFixed(2)}s: ${text}`);
       inputs.push(file);
-      captions.push({ start, end: start + duration, text });
+      starts.push(start);
+      const boundaries = await readFile(`${file}.srt`, "utf8");
+      const sentences = boundaries.trim().split(/\r?\n\r?\n/).map((block) => {
+        const [, timing, ...lines] = block.split(/\r?\n/);
+        const [from, to] = timing.split(" --> ").map((time) => Date.parse(`1970-01-01T${time.replace(",", ".")}Z`) / 1000);
+        return { start: start + from, end: start + Math.min(to, duration), text: lines.join(" ") };
+      });
+      assert.equal(sentences.map((cue) => cue.text).join("").replace(/\s/g, ""), text.replace(/\s/g, ""));
+      for (const [i, cue] of sentences.entries()) {
+        // Edge sentence timestamps can overlap at a shared breath.
+        cue.end = Math.min(cue.end, sentences[i + 1]?.start ?? end);
+        assert.ok(cue.start >= start && cue.start < cue.end && cue.end <= end);
+        captions.push(cue);
+      }
     }
-    const filters = captions.map((cue, i) => `[${i}:a]aresample=48000,adelay=${Math.round(cue.start * 1000)}:all=1[a${i}]`);
-    filters.push(`${captions.map((_, i) => `[a${i}]`).join("")}amix=inputs=${captions.length}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad[a]`);
+    const filters = starts.map((start, i) => `[${i}:a]aresample=48000,adelay=${Math.round(start * 1000)}:all=1[a${i}]`);
+    filters.push(`${inputs.map((_, i) => `[a${i}]`).join("")}amix=inputs=${inputs.length}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad[a]`);
     await run("ffmpeg", ["-y", "-v", "error", ...inputs.flatMap((file) => ["-i", file]), "-filter_complex", filters.join(";"), "-map", "[a]", "-t", String(plan.duration), "-ar", "48000", "-c:a", "libmp3lame", "-q:a", "2", join(dir, `${cut}.mp3`)], { timeout: 60_000 });
     const srt = captions.map((cue, i) => `${i + 1}\n${stamp(cue.start).replace(".", ",")} --> ${stamp(cue.end).replace(".", ",")}\n${cue.text}\n`).join("\n");
     await writeFile(join(dir, `${cut}.srt`), srt);
