@@ -142,7 +142,7 @@ Minimum Chrome 144. For store visibility and regions, see "Publisher decisions b
 
 ## Developer Info
 
-The store publisher display name is `panghuli-studio`, with the public contact email `googlefi@panghuli.tech` (see "Publisher contact"). Homepage: https://googlefi.panghuli.tech ; privacy policy: https://googlefi.panghuli.tech/privacy ; promo video: https://youtu.be/DiixagDKUWc For visibility and regions, see "Publisher decisions before submission".
+The store publisher display name is `panghuli-studio`, with the public contact email `googlefi@panghuli.tech` (see "Publisher contact"). Homepage: https://googlefi.panghuli.tech ; privacy policy: https://googlefi.panghuli.tech/privacy ; promo videos: [English](https://youtu.be/khT-ZRafuGU) and [Chinese](https://youtu.be/n1QvuEastGM). For visibility and regions, see "Publisher decisions before submission".
 
 ## Version History
 

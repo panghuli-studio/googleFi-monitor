@@ -18,7 +18,9 @@
 
 ## Overview
 
-[![Watch the 40-second demo on YouTube](docs/store/assets/video-cover.png)](https://youtu.be/DiixagDKUWc)
+[![Watch the narrated English demo on YouTube](docs/store/assets/video-cover.png)](https://youtu.be/khT-ZRafuGU)
+
+Watch the 80-second demo with narration and captions in [English](https://youtu.be/khT-ZRafuGU) or [中文](https://youtu.be/n1QvuEastGM).
 
 [Screenshot archive: website, Chrome extension, iOS and Android](docs/screenshots/README.md). Store-submitted assets are identified separately from current demo captures.
 

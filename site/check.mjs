@@ -153,6 +153,8 @@ try {
     assert.equal(track.language, lang === "zh" ? "zh-CN" : "en");
     const captions = await page.request.get(`${origin}/${track.src}`);
     assert.ok(captions.ok() && (await captions.text()).startsWith("WEBVTT"), "caption file");
+    const youtube = await page.locator('[data-i18n="videoYoutube"]').getAttribute("href");
+    assert.equal(youtube, lang === "zh" ? "https://youtu.be/n1QvuEastGM" : "https://youtu.be/khT-ZRafuGU");
     const transcript = await page.locator("[data-video-transcript]").getAttribute("href");
     assert.equal(transcript, `assets/video/promo-${lang}.txt`);
     const text = await page.request.get(`${origin}/${transcript}`);

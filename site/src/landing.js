@@ -48,6 +48,7 @@ const VIDEO = { zh: { src: "assets/video/promo-zh.mp4", poster: "assets/video-po
     }
     for (const input of document.querySelectorAll('input[name="lang"]')) input.checked = input.value === choice;
     document.querySelector("[data-video-transcript]").href = `assets/video/promo-${lang}.txt`;
+    document.querySelector('[data-i18n="videoYoutube"]').href = copy.videoYoutubeUrl;
     const clip = VIDEO[LANG_PATH[lang]];
     if (!player.getAttribute("src")?.endsWith(clip.src)) {
       player.pause();

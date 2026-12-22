@@ -44,6 +44,7 @@ window.COPY = {
     videoLabel: "功能演示，含中文解说和同步字幕",
     videoTranscript: "阅读文字稿",
     videoYoutube: "在 YouTube 观看",
+    videoYoutubeUrl: "https://youtu.be/n1QvuEastGM",
 
     featuresTitle: "它做什么",
     f1Title: "逐卡限额与月费记账",
@@ -131,6 +132,7 @@ window.COPY = {
     videoLabel: "Product walkthrough with English narration and synchronized captions",
     videoTranscript: "Read transcript",
     videoYoutube: "Watch on YouTube",
+    videoYoutubeUrl: "https://youtu.be/khT-ZRafuGU",
 
     featuresTitle: "What it does",
     f1Title: "Per-SIM limits and fee records",
