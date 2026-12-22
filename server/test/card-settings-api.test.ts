@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { createApp } from "../src/api.ts";
 import { Service } from "../src/service.ts";
 import { createMetrics } from "../src/metrics.ts";
 import { currentVersion, loadConfig } from "../src/store.ts";
-import { configuredDb, fakeFetcher, FIXTURE, CYCLE_END } from "./helpers.ts";
+import { CYCLE_START, configuredDb, fakeFetcher, FIXTURE, CYCLE_END } from "./helpers.ts";
+
+beforeEach(() => mock.timers.enable({ apis: ["Date"], now: (CYCLE_START + 86400) * 1000 }));
+afterEach(() => mock.timers.reset());
 
 test("card settings and next-cycle payment API validate writes, preserve unrelated settings and reject stale versions", async () => {
   const db = configuredDb();

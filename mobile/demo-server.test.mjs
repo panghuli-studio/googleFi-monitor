@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createDemoServer, DEMO_PASSWORD } from "./demo-server.mjs";
 
-test("the native preview uses real auth and persists card settings without external actions", async () => {
+test("the native preview uses real auth and persists card settings without external actions", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2030, 0, 1) });
   const socket = createServer(); socket.listen(0, "127.0.0.1");
   await new Promise((done) => socket.once("listening", done));
   const port = socket.address().port;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { collectRound } from "../src/collector.ts";
 import type { DB } from "../src/db.ts";
 import { LoginRequiredError } from "../src/parser.ts";
@@ -7,6 +7,9 @@ import { buildState } from "../src/api-core.ts";
 import { listAccounts, registerAccount, setAuthuser } from "../src/store.ts";
 import { ACCOUNT, configuredDb, CYCLE_START, FIXTURE, GiB, outbox, shiftCycle, updateConfig, variant, withUsage } from "./helpers.ts";
 import type { FetchResult, StorageState } from "../src/fetcher.ts";
+
+beforeEach(() => mock.timers.enable({ apis: ["Date"], now: (CYCLE_START + 86400) * 1000 }));
+afterEach(() => mock.timers.reset());
 
 const SECOND = "200000000002";
 const second = (html: string) => variant((t) => t.replaceAll(ACCOUNT, SECOND).replaceAll("device-1000000000000000", "device-2000000000000000"), html);

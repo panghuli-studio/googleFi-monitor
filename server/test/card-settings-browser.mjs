@@ -10,10 +10,10 @@ import { createMetrics } from "../src/metrics.ts";
 import { Service } from "../src/service.ts";
 import { writeLocale } from "../src/locale-store.ts";
 import { currentVersion, loadConfig, saveConfig } from "../src/store.ts";
-import { configuredDb, fakeFetcher, FIXTURE } from "./helpers.ts";
+import { configuredDb, currentCycle, fakeFetcher, FIXTURE } from "./helpers.ts";
 
 const db = configuredDb();
-const svc = new Service({ db, dataDir: await mkdtemp(join(tmpdir(), "fi-card-settings-")), fetcher: fakeFetcher([FIXTURE]), sender: { async send() { assert.fail("No real delivery in browser acceptance"); } }, telegram: true });
+const svc = new Service({ db, dataDir: await mkdtemp(join(tmpdir(), "fi-card-settings-")), fetcher: fakeFetcher([currentCycle(FIXTURE)]), sender: { async send() { assert.fail("No real delivery in browser acceptance"); } }, telegram: true });
 await svc.collectNow();
 const initial = loadConfig(db); initial.cards[1].monthlyFeeCents = 2500; saveConfig(db, initial, currentVersion(db));
 const server = serve({ fetch: createApp(svc, svc.login, createMetrics(db), resolve("web/out")).fetch, hostname: "127.0.0.1", port: 0 });

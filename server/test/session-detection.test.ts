@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { LoginFlow } from "../../extension/src/login-flow.ts";
 import { LoginRequiredError } from "../src/parser.ts";
 import { buildState } from "../src/api-core.ts";
-import { ACCOUNT, FIXTURE, variant } from "./helpers.ts";
+import { CYCLE_START, ACCOUNT, FIXTURE, variant } from "./helpers.ts";
 import { currentVersion, listAccounts, loadConfig, registerAccount, saveConfig, setSetting } from "../src/store.ts";
+
+beforeEach(() => mock.timers.enable({ apis: ["Date"], now: (CYCLE_START + 86400) * 1000 }));
+afterEach(() => mock.timers.reset());
 
 async function setup(read: (authuser: number) => void = () => {}, html = FIXTURE) {
   const db = await openPortableDb();

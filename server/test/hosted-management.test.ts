@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mock, test, type TestContext } from "node:test";
+import { afterEach, beforeEach, mock, test, type TestContext } from "node:test";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { createHostingApi } from "../../extension/src/hosting-api.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
@@ -13,7 +13,10 @@ import { createRelayClient } from "../src/relay.ts";
 import { Service } from "../src/service.ts";
 import { currentVersion, getSetting, setSetting } from "../src/store.ts";
 import type { HostedCache, HostedContactsData, HostedEvent } from "../src/hosting-protocol.ts";
-import { configuredDb, fakeFetcher, FIXTURE } from "./helpers.ts";
+import { CYCLE_START, configuredDb, fakeFetcher, FIXTURE } from "./helpers.ts";
+
+beforeEach(() => mock.timers.enable({ apis: ["Date"], now: (CYCLE_START + 86400) * 1000 }));
+afterEach(() => mock.timers.reset());
 
 async function setup(t: TestContext) {
   const server = configuredDb();

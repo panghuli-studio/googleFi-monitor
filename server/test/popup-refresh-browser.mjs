@@ -10,8 +10,9 @@ import { assertSameUsage, assertTotalsMatchCards, usageSnapshot } from "./gb-ass
 import { openPortableDb } from "../../extension/src/database.ts";
 import { setSetting } from "../src/store.ts";
 import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
+import { currentCycle } from "./helpers.ts";
 
-const html = await readFile(new URL("./fixtures/account-2026-11.html", import.meta.url), "utf8");
+const html = currentCycle(await readFile(new URL("./fixtures/account-2026-11.html", import.meta.url), "utf8"));
 const names = ["Main Phone", "Data SIM A", "Data SIM B", "Data SIM C"];
 const extension = resolve("extension/dist/chrome-mv3");
 
