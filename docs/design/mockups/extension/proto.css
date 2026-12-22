@@ -1,4 +1,4 @@
-/* 变量取自仓库 DESIGN.md；原型只引用变量，不写字面色值 */
+/* 变量取自仓库 docs/design/DESIGN.md；原型只引用变量，不写字面色值 */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f8f9fb, #11171d);

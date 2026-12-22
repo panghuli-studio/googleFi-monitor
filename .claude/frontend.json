@@ -2,7 +2,7 @@
   "app": "web",
   "css": "src/app/globals.css",
   "ui": "src/components/ui",
-  "design": "DESIGN.md",
+  "design": "docs/design/DESIGN.md",
   "docs": "docs/design",
   "mode": "tailwind",
   "dark": "class",
