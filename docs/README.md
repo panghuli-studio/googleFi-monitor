@@ -16,9 +16,9 @@ See the root [README](../README.md) for the project overview and installation, a
 | [ios-release-tool-comparison.md](ios-release-tool-comparison.md) | Fastlane, ASC CLI and EAS capabilities and verification boundaries |
 | [ci.md](ci.md) | CI workflows and runners |
 | [capture.md](capture.md) | Capture workflow: scenes, dispatch, artifact and manifest contract, PR evidence |
-| [../DESIGN.md](../DESIGN.md), [design/README.md](design/README.md) | Design tokens, UI change process |
+| [design/DESIGN.md](design/DESIGN.md), [design/README.md](design/README.md) | Design tokens, UI change process |
 | [design/COMPONENTS.md](design/COMPONENTS.md), [design/deviations.md](design/deviations.md) | Component mapping, intentional deviations from the mockups |
-| [../CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) | Store listing, permission justifications, data disclosure, submission checklist |
+| [store/CHROMEWEBSTORE.md](store/CHROMEWEBSTORE.md) | Store listing, permission justifications, data disclosure, submission checklist |
 | [store/privacy.md](store/privacy.md) | Privacy policy (the web `/privacy` page and the image build read this file; do not move it) |
 | [store/reviewer-instructions.md](store/reviewer-instructions.md) | Store review instructions |
 
