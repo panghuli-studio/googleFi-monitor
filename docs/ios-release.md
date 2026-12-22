@@ -83,6 +83,7 @@ IOS_VERSION=1.0.1 IOS_BUILD_NUMBER=2 bundle exec fastlane ios submit
 ```
 
 - `status` reads app/build status without changing Apple records.
+- `testflight_status` checks the exact version/build and the existing user's internal-testing eligibility. `testflight_invite` adds that user to the private `Owner device acceptance` group, assigns only the selected build, and reads both assignments back. These lanes reuse the locked Fastlane Spaceship client; they do not upload another build or change App Review or account roles. The group refuses additional testers and automatic access to future builds.
 - `archive` creates a signed IPA with an explicit version and build number.
 - `upload` verifies the IPA's bundle ID, version and build number before upload,
   waits for processing, and does not submit or distribute to external testers.
@@ -99,6 +100,22 @@ build. It refuses another draft or active review instead of renaming it. Direct
 review. Uploading a new TestFlight build can remain independent of review.
 The already submitted 1.0.0 release's existing automatic-release setting is not
 changed by any read-only acceptance test.
+
+### Internal TestFlight invitations
+
+Save the owner's selected email as the repository secret `TESTFLIGHT_TESTER_EMAIL`
+using `gh secret set` with private stdin. Keep it out of workflow inputs, source
+files and public artifacts. Select the existing version and build explicitly:
+
+```sh
+gh workflow run ios-release.yml --ref main -f stage=testflight_status -f version=1.0.0 -f build_number=7
+gh workflow run ios-release.yml --ref main -f stage=testflight_invite -f version=1.0.0 -f build_number=7
+```
+
+The account must already be an eligible App Store Connect user with access to this
+app. The workflow never creates an administrator or enables a public invitation
+link. Re-running the invitation stage reuses existing assignments. The owner
+accepts Apple's invitation in TestFlight before physical-device acceptance.
 
 ## Metadata and screenshots
 

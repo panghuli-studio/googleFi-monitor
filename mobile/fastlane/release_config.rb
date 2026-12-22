@@ -2,6 +2,30 @@ module ReleaseConfig
   APP_IDENTIFIER = 'tech.panghuli.googlefimonitor'.freeze
   EDITABLE_STATES = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED].freeze
 
+  def self.tester_email(env = ENV)
+    require 'uri'
+    email = env.fetch('TESTFLIGHT_TESTER_EMAIL').strip
+    raise ArgumentError, 'A single TestFlight tester email is required' unless URI::MailTo::EMAIL_REGEXP.match?(email)
+    email
+  end
+
+  def self.ensure_internal_tester!(user, app_id)
+    raise ArgumentError, 'The tester must already be an App Store Connect user' unless user
+    roles = %w[ACCOUNT_HOLDER ADMIN APP_MANAGER DEVELOPER MARKETING]
+    raise ArgumentError, 'The existing user is not eligible for internal testing' if (user.roles & roles).empty?
+    unless user.all_apps_visible || user.visible_apps&.any? { |app| app.id == app_id }
+      raise ArgumentError, 'The existing user has no access to this app'
+    end
+  end
+
+  def self.ensure_testflight_group!(group, email)
+    return unless group
+    raise ArgumentError, 'The acceptance group must be internal and explicitly select builds' unless group.is_internal_group && group.has_access_to_all_builds == false
+    unless Array(group.beta_testers).all? { |tester| tester.email.casecmp?(email) }
+      raise ArgumentError, 'The acceptance group contains another tester'
+    end
+  end
+
   def self.version(env = ENV)
     value = env.fetch('IOS_VERSION')
     raise ArgumentError, 'IOS_VERSION must be a three-part version' unless value.match?(/\A\d+\.\d+\.\d+\z/)
