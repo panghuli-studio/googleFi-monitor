@@ -17,7 +17,7 @@
     "typecheck": "tsc -p tsconfig.json && npm --workspace extension run typecheck",
     "lint": "eslint server extension && npm --prefix web run lint && node scripts/lint-baseline.mjs && npm --prefix site run check:syntax && npm --prefix mobile run check",
     "lint:baseline": "node scripts/lint-baseline.mjs",
-    "test": "node --test --test-reporter=spec 'server/test/**/*.test.ts' 'capture/*.test.mjs' && npm --prefix mobile test",
+    "test": "node --test --test-reporter=spec 'server/test/**/*.test.ts' 'capture/*.test.mjs' 'scripts/*.test.mjs' && npm --prefix mobile test",
     "test:design": "npm run build:extension && node server/test/design-compare.mjs",
     "test:card-pricing-prototype": "node server/test/card-pricing-prototype-browser.mjs",
     "test:extension": "npm run build:extension && node server/test/extension-browser.mjs",

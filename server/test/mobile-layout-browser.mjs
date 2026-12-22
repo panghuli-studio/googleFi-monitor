@@ -1,5 +1,6 @@
 /* global console, window, document, localStorage, innerWidth */
 import assert from 'node:assert/strict';
+import process from 'node:process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -21,11 +22,12 @@ await new Promise(resolve => server.once('listening', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const output = resolve('.scratch/mobile-layout/implementation'); await mkdir(output, { recursive: true });
 let cases = 0;
+const smoke = process.env.CI_BROWSER_MODE === 'smoke';
 try {
-  for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit], ['firefox', firefox]]) {
+  for (const [engineName, engine] of smoke ? [['chromium', chromium]] : [['chromium', chromium], ['webkit', webkit], ['firefox', firefox]]) {
     const browser = await engine.launch();
     try {
-      for (const platform of ['ios', 'android']) for (const language of ['zh', 'en']) for (const width of [375, 1280]) for (const theme of ['dark', 'light']) {
+      for (const platform of ['ios', 'android']) for (const language of smoke ? ['zh'] : ['zh', 'en']) for (const width of smoke ? [375] : [375, 1280]) for (const theme of smoke ? ['dark'] : ['dark', 'light']) {
         writeLocale(db, { preference: language, language });
         const context = await browser.newContext({ viewport: { width, height: 900 }, locale: language === 'zh' ? 'zh-CN' : 'en-US' });
         await context.addInitScript(({ platform, theme }) => {
