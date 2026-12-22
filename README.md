@@ -29,6 +29,19 @@
 > [!IMPORTANT]
 > This project is not affiliated with Google. Google Fi is a trademark of Google LLC.
 
+## Capabilities
+
+| Capability | In Chrome | With your own server |
+|---|---|---|
+| Accounts and readings | Discover up to five signed-in Fi accounts; group SIMs by account; choose each account's collection interval | Collect on the server while Chrome is closed; keep separate Google sessions per account |
+| Usage | Per-SIM limits and warning thresholds, billing cycles and daily trends | The same readings in the extension and server dashboard |
+| Contacts and accounting | Link SIMs to contacts; open Telegram chats; copy optional WeChat handles; edit USD monthly fees and manually track next-cycle payments | Manage server contacts, invitations, SIM settings and alert history from the paired extension |
+| Telegram | Your own bot sends threshold alerts; contacts can query `/usage` and `/daily`, mute usage alerts and opt into `/remind` payment reminders | Main contacts can manage SIMs within their accounts, compose a broadcast and confirm its recipient count before sending |
+| Disconnect | Confirmed manual disconnect for data-only SIMs | Optional automatic disconnect after a fresh at-limit reading, plus confirmed manual and bot actions; main SIMs are always protected |
+| Display and privacy | Chinese/English, light/dark themes; data stays in your browser | Data stays on the server you operate; the developer receives none |
+
+Payment status is a manual record, not a payment service. Automatic disconnect is a **server-only, per-SIM opt-in**: one persisted attempt per billing cycle, with verification before and after; an unknown outcome is never retried. `/usage` uses text progress bars; `/daily` groups readings by billing cycle. Details: [Telegram and collection architecture](docs/architecture.md), [disconnect verification](docs/disconnect-testing.md).
+
 <a id="using-it"></a>
 <a id="quick-start"></a>
 
@@ -70,7 +83,7 @@ flowchart LR
 ```
 
 - **Extension only**: your Chrome loads `https://fi.google.com/account` once per account with the Google sign-in it already has, parses that one page and stores the result in the extension's local database. Nothing is clicked or submitted.
-- **With your server**: the server does the same with a headless Firefox and a Google session you create on it, stores data in SQLite, and keeps running while Chrome is closed. The extension stops collecting and shows the server's read-only snapshot.
+- **With your server**: the server does the same with a headless Firefox and a Google session you create on it, stores data in SQLite, and keeps running while Chrome is closed. The extension stops collecting, displays the server snapshot and uses its paired connection to manage supported server settings and contacts.
 
 Details: [docs/architecture.md](docs/architecture.md).
 

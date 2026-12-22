@@ -14,7 +14,7 @@ Static HTML/CSS with a little vanilla JS, served as Worker static assets from `g
 
 ## Users
 
-People who pay for a Google Fi plan with several SIMs, usually a main line plus data-only SIMs used in tablets, hotspots or by family members, and who want to know before a SIM runs out of data. *(inferred)* Many are Chinese speakers living with or managing US Fi plans; the product interface is Chinese only for now.
+People who pay for a Google Fi plan with several SIMs, usually a main line plus data-only SIMs used in tablets, hotspots or by family members, and who want to know before a SIM runs out of data. *(inferred)* Many are Chinese speakers living with or managing US Fi plans; the product interface supports Chinese and English.
 
 ## Product Purpose
 
@@ -32,9 +32,12 @@ The landing page must let a visitor understand this in one glance and know how t
 ## Capabilities and Constraints
 
 - Local mode reads `https://fi.google.com/account` with the Google sign-in already in Chrome; parses the page, saves nothing raw. Up to 5 Fi accounts.
-- Optional self-hosted server (Docker Compose): headless Firefox, SQLite, keeps collecting when Chrome is closed; the extension then shows a read-only snapshot.
-- Reaching a limit only sends alerts. Manual disconnect of a data-only SIM after confirmation; main lines cannot be disconnected; no automatic disconnect.
+- Optional self-hosted server (Docker Compose): headless Firefox, SQLite, keeps collecting when Chrome is closed; the paired extension displays server readings and manages supported server contacts, invitations, SIM settings and alert history.
+- Local extension limits only alert; manual data-only SIM disconnect requires confirmation. The self-hosted server can automatically disconnect opted-in data-only SIMs after a fresh at-limit reading, with one persisted attempt per billing cycle and no resend after an unknown outcome. Main SIMs cannot be disconnected.
 - No public Fi usage API: a Fi page change can break collection (it then reports an error, never zeros). Fi's own figures lag about a day.
+- Per-SIM USD monthly fees and manual next-cycle payment records; no payment processing. Contacts can use optional Telegram usernames and WeChat handles.
+- Telegram supports text progress bars in `/usage`, cycle-grouped `/daily`, individual alert preferences, optional `/remind` payment reminders and confirmed main-contact broadcasts.
+- Collection intervals are configurable per account.
 - Chrome 144 or newer.
 - Not affiliated with Google; Google Fi is a trademark of Google LLC. The name must keep "Usage Monitor for Google Fi™".
 - Chrome Web Store listing: https://chromewebstore.google.com/detail/usage-monitor-for-google/oamlgbandmlhnepfjennbkakemkpoimk.
