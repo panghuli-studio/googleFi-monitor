@@ -13,7 +13,7 @@ import { createMetrics } from "../server/src/metrics.ts";
 import { Service } from "../server/src/service.ts";
 import { setAuthuser, setSetting } from "../server/src/store.ts";
 import { writeLocale } from "../server/src/locale-store.ts";
-import { ACCOUNT, configuredDb, FIXTURE, GiB, manualScan, variant, withUsage } from "../server/test/helpers.ts";
+import { ACCOUNT, configuredDb, currentCycle, FIXTURE, GiB, manualScan, variant, withUsage } from "../server/test/helpers.ts";
 
 export const DEMO_PASSWORD = "fi-monitor-demo";
 const SECOND = "200000000002";
@@ -41,7 +41,7 @@ export async function createDemoServer({ dataDir, staticRoot, port = 8877, hostn
   const fixtureSession = { cookies: [{ name: "SID", value: "demo-only", domain: ".google.com", path: "/", expires: -1, httpOnly: true, secure: true, sameSite: "Lax" }], origins: [] };
   saveStorageState(db, fixtureSession);
   for (const { id } of db.prepare("SELECT id FROM accounts").all()) saveStorageState(db, fixtureSession, id);
-  const svc = new Service({ db, dataDir, fetcher: async (_state, _timeout, authuser) => ({ html: authuser === 1 ? second : first, finalUrl: "https://fi.google.com/account", status: 200, storageState: fixtureSession }), sender: { async send() { throw new Error("External delivery is disabled in this local preview"); } }, cardActions: new UnavailableClient() });
+  const svc = new Service({ db, dataDir, fetcher: async (_state, _timeout, authuser) => ({ html: currentCycle(authuser === 1 ? second : first), finalUrl: "https://fi.google.com/account", status: 200, storageState: fixtureSession }), sender: { async send() { throw new Error("External delivery is disabled in this local preview"); } }, cardActions: new UnavailableClient() });
   await svc.collectNow();
   const auth = createAuth({ dataDir, publicUrl, password: DEMO_PASSWORD, log: () => {} });
   const app = new Hono();
