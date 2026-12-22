@@ -17,7 +17,7 @@ import { LoginFlow } from "../src/login-flow.ts";
 async function updateBadge(svc: BrowserMonitor) {
   const hosted = svc.hosting.state();
   if (hosted.enabled) {
-    const count = hosted.snapshot?.cards.filter((c) => c.stale || (c.usageBytes !== null && c.alertsEnabled && c.usageBytes / (c.limitGb * 1024 ** 3) * 100 >= c.warningPercent)).length ?? 0;
+    const count = hosted.snapshot?.cards.filter((c) => !c.disconnected && (c.stale || (c.usageBytes !== null && c.alertsEnabled && c.usageBytes / (c.limitGb * 1024 ** 3) * 100 >= c.warningPercent))).length ?? 0;
     await browser.action.setBadgeText({ text: hosted.error ? "!" : count ? String(count) : "" });
     if (count || hosted.error) await browser.action.setBadgeBackgroundColor({ color: "#d97706" });
     return;

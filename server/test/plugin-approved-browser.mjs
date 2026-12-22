@@ -25,6 +25,7 @@ state.accounts[0].cycle = {start:state.now-86400,end:state.now+86400};
 state.accounts[0].daily = ["11/23","11/24","11/25","11/26"].map((day,index) => ({day,...Object.fromEntries(state.accounts[0].cardIds.map((id) => [id,15+index]))}));
 const output = resolve(".scratch/approved-ui"); await mkdir(output, { recursive: true });
 const root = resolve("extension/dist/chrome-mv3");
+const { version } = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
 const server = createServer(async (req, res) => {
   try {
     const path = resolve(root, `.${new URL(req.url, "http://localhost").pathname}`);
@@ -43,17 +44,17 @@ try {
       for (const width of [375, 1280]) for (const theme of ["light", "dark"]) {
         const page = await browser.newPage({ locale: "zh-CN", viewport: { width, height: 1000 } });
         const errors = []; page.on("pageerror", (error) => errors.push(error.message));
-        await page.addInitScript(({state,theme}) => {
+        await page.addInitScript(({state,theme,version}) => {
           localStorage.setItem("googlefi-theme", theme);
           globalThis.requests = [];
-          globalThis.browser = { runtime: { id:"approved-ui-test", sendMessage: async (request) => {
+          globalThis.browser = { runtime: { id:"approved-ui-test", getManifest: () => ({ version }), sendMessage: async (request) => {
             globalThis.requests.push(request);
             if (request.path === "/api/state") return {status:200,data:state};
             if (request.path === "/api/browser/status") return {status:200,data:{telegramError:null}};
             return {status:501,data:{error:"test fixture: unavailable action"}};
           } } };
           globalThis.chrome = globalThis.browser;
-        }, {state,theme});
+        }, {state,theme,version});
         await page.goto(`${origin}/options.html`);
         await page.getByRole("tab", {name:"常见问题",exact:true}).waitFor();
         assert.deepEqual(await page.getByRole("tab").allTextContents(), ["概览","联系人","提醒记录","常见问题"]);
@@ -101,7 +102,7 @@ try {
         console.log(`${name} ${width}px ${theme}: navigation, real interval, server address input, notifications, secret clearing passed`);
       }
       const popup = await browser.newPage({ locale: "zh-CN" });
-      await popup.addInitScript(({state}) => { globalThis.browser = { runtime: { id:"approved-ui-test", sendMessage: async () => ({status:200,data:state}) }, tabs:{query:async()=>[]} };globalThis.chrome=globalThis.browser; }, {state});
+      await popup.addInitScript(({state,version}) => { globalThis.browser = { runtime: { id:"approved-ui-test", getManifest: () => ({ version }), sendMessage: async () => ({status:200,data:state}) }, tabs:{query:async()=>[]} };globalThis.chrome=globalThis.browser; }, {state,version});
       await popup.goto(`${origin}/popup.html`);
       await popup.locator(".brand-icon").waitFor();
       const size = await popup.locator(".brand-icon").evaluate((el) => ({width:getComputedStyle(el).width,height:getComputedStyle(el).height}));
