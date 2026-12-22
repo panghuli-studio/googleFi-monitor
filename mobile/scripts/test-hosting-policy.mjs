@@ -53,6 +53,7 @@ try {
         });
         await page.route('**/api/telegram/relay/clients', route => route.fulfill({ json: [] }));
         await page.goto(origin);
+        await page.getByTestId('monthlyFeeCents-data_a').waitFor();
         const label = language === 'zh' ? '托管' : 'Hosting';
         const hostingSwitch = page.getByRole('switch', { name: label, exact: true });
         if (platform === 'web') {
