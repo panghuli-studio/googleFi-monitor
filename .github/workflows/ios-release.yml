@@ -8,7 +8,7 @@ on:
       stage:
         description: Release stage
         type: choice
-        options: [status, testflight, appstore, resubmit, full, publish]
+        options: [status, testflight_status, testflight_invite, testflight, appstore, resubmit, full, publish]
         default: status
       version:
         description: Three-part app version (required for writes)
@@ -58,6 +58,7 @@ jobs:
       IOS_VERSION: ${{ inputs.version }}
       IOS_BUILD_NUMBER: ${{ inputs.build_number }}
       ASC_AUTOMATIC_RELEASE: ${{ inputs.automatic_release && 'true' || 'false' }}
+      TESTFLIGHT_TESTER_EMAIL: ${{ secrets.TESTFLIGHT_TESTER_EMAIL }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -102,6 +103,14 @@ jobs:
       - name: Check current Apple state
         working-directory: mobile
         run: bundle exec fastlane ios status
+      - name: Read exact internal TestFlight access
+        if: inputs.stage == 'testflight_status'
+        working-directory: mobile
+        run: bundle exec fastlane ios testflight_status
+      - name: Invite the selected existing TestFlight user
+        if: inputs.stage == 'testflight_invite'
+        working-directory: mobile
+        run: bundle exec fastlane ios testflight_invite
       - name: Check store target before a full release
         if: inputs.stage == 'full'
         working-directory: mobile

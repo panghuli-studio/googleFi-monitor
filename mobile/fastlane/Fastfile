@@ -94,6 +94,58 @@ platform :ios do
     end
   end
 
+  private_lane :testflight_target do
+    authenticate
+    app = store_app
+    email = ReleaseConfig.tester_email
+    users = Spaceship::ConnectAPI::User.find(email: email)
+    UI.user_error!('Expected exactly one existing App Store Connect user') unless users.length == 1
+    ReleaseConfig.ensure_internal_tester!(users.first, app.id)
+    build = app.get_builds(filter: { version: ReleaseConfig.build_number }, includes: 'preReleaseVersion').find do |item|
+      item.version == ReleaseConfig.build_number && item.pre_release_version&.version == ReleaseConfig.version
+    end
+    ReleaseConfig.ensure_valid_build!(build)
+    group = app.get_beta_groups(includes: 'betaTesters').find { |item| item.name == 'Owner device acceptance' }
+    ReleaseConfig.ensure_testflight_group!(group, email)
+    testers = Spaceship::ConnectAPI::BetaTester.all(filter: { email: email }, includes: 'apps')
+    tester = ReleaseConfig.testflight_tester_for_app(testers, app.id)
+    UI.message(JSON.pretty_generate({ app: app.id, version: ReleaseConfig.version,
+      build: build.version, build_id: build.id, existing_user_roles: users.first.roles,
+      internal_group_id: group&.id, tester_assigned: Array(group&.beta_testers).any? { |tester| tester.email.casecmp?(email) },
+      build_assigned: group ? group.fetch_builds.any? { |item| item.id == build.id } : false,
+      tester_record_for_app: !tester.nil?, other_app_tester_records: testers.length - (tester ? 1 : 0) }))
+    { app: app, email: email, user: users.first, build: build, group: group, tester: tester }
+  end
+
+  desc 'Read the exact internal TestFlight target without changing Apple records'
+  lane :testflight_status do
+    testflight_target
+  end
+
+  desc 'Invite one existing user to the exact internal TestFlight build'
+  lane :testflight_invite do
+    target = testflight_target
+    group = target[:group] || target[:app].create_beta_group(group_name: 'Owner device acceptance',
+      is_internal_group: true, has_access_to_all_builds: false)
+    unless Array(group.beta_testers).any? { |tester| tester.email.casecmp?(target[:email]) }
+      tester = target[:tester]
+      if tester
+        group.add_beta_testers(beta_tester_ids: [tester.id])
+      else
+        Spaceship::ConnectAPI.post_beta_tester_assignment(beta_group_ids: [group.id],
+          attributes: { email: target[:email], firstName: target[:user].first_name, lastName: target[:user].last_name })
+      end
+    end
+    unless group.fetch_builds.any? { |item| item.id == target[:build].id }
+      Spaceship::ConnectAPI.add_beta_groups_to_build(build_id: target[:build].id, beta_group_ids: [group.id])
+    end
+    verified = target[:app].get_beta_groups(includes: 'betaTesters').find { |item| item.id == group.id }
+    ReleaseConfig.ensure_testflight_group!(verified, target[:email])
+    UI.user_error!('Apple did not retain the requested tester assignment') unless verified && Array(verified.beta_testers).any? { |tester| tester.email.casecmp?(target[:email]) }
+    UI.user_error!('Apple did not retain the exact build assignment') unless verified.fetch_builds.any? { |item| item.id == target[:build].id }
+    UI.success("Internal TestFlight invitation verified for version #{ReleaseConfig.version}, build #{target[:build].version}, group #{group.id}")
+  end
+
   lane :archive do
     team = ENV.fetch('DEVELOPMENT_TEAM')
     version = ReleaseConfig.version

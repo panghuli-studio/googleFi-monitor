@@ -81,6 +81,50 @@ test('Fastlane entry point is valid Ruby', () => {
   assert.equal(result.status, 0, result.stderr);
 });
 
+test('internal invitations require one email and an existing eligible app user', () => {
+  const email = 'puts ReleaseConfig.tester_email(JSON.parse(STDIN.read))';
+  assert.equal(ruby(email, { TESTFLIGHT_TESTER_EMAIL: 'owner@example.com' }).status, 0);
+  for (const value of ['', 'invalid', 'one@example.com,two@example.com', 'one@example.com\nother@example.com']) {
+    assert.notEqual(ruby(email, { TESTFLIGHT_TESTER_EMAIL: value }).status, 0);
+  }
+  const script = `
+s=JSON.parse(STDIN.read)
+user=s && Struct.new(:roles,:all_apps_visible,:visible_apps).new(s['roles'],s['all'],s['apps'].map{|id| Struct.new(:id).new(id)})
+ReleaseConfig.ensure_internal_tester!(user,'app')
+`;
+  for (const user of [{ roles: ['ADMIN'], all: true, apps: [] }, { roles: ['DEVELOPER'], all: false, apps: ['app'] }]) {
+    assert.equal(ruby(script, user).status, 0);
+  }
+  for (const user of [null, { roles: ['FINANCE'], all: true, apps: [] }, { roles: ['ADMIN'], all: false, apps: ['other'] }]) {
+    assert.notEqual(ruby(script, user).status, 0);
+  }
+});
+
+test('internal acceptance cannot expose builds to other testers or future builds', () => {
+  const script = `
+s=JSON.parse(STDIN.read)
+g=s && Struct.new(:is_internal_group,:has_access_to_all_builds,:beta_testers).new(s['internal'],s['all'],s['testers'].map{|email| Struct.new(:email).new(email)})
+ReleaseConfig.ensure_testflight_group!(g,'owner@example.com')
+`;
+  for (const group of [null, { internal: true, all: false, testers: [] }, { internal: true, all: false, testers: ['OWNER@example.com'] }]) {
+    assert.equal(ruby(script, group).status, 0);
+  }
+  for (const group of [{ internal: false, all: false, testers: [] }, { internal: true, all: true, testers: [] },
+    { internal: true, all: false, testers: ['other@example.com'] }]) {
+    assert.notEqual(ruby(script, group).status, 0);
+  }
+});
+
+test('TestFlight reuses the tester for this app rather than the first matching email', () => {
+  const script = `
+testers=JSON.parse(STDIN.read).map{|item| Struct.new(:id,:apps).new(item[0],item[1].map{|id| Struct.new(:id).new(id)})}
+puts ReleaseConfig.testflight_tester_for_app(testers,'target')&.id.to_json
+`;
+  assert.equal(ruby(script, [['other-tester', ['other-app']], ['target-tester', ['target']]]).stdout.trim(), '"target-tester"');
+  assert.equal(ruby(script, [['other-tester', ['other-app']]]).stdout.trim(), 'null');
+  assert.notEqual(ruby(script, [['one', ['target']], ['two', ['target']]]).status, 0);
+});
+
 test('new versions cannot bypass an active review or rename another draft', () => {
   const script = 'states=JSON.parse(STDIN.read); versions=states.map{|s| Struct.new(:app_store_state,:version_string).new(s,"1.0.0")}; ReleaseConfig.ensure_new_version!(versions)';
   for (const state of ['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PREPARE_FOR_SUBMISSION', 'PENDING_DEVELOPER_RELEASE']) {
