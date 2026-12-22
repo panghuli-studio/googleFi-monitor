@@ -98,6 +98,12 @@ export function shiftCycle(offset: number, html = FIXTURE): string {
   return variant((text) => text.replace(/\b17\d{8}\b/g, (m) => (known.has(Number(m)) ? String(Number(m) + offset) : m)), html);
 }
 
+// Browser tests keep real clocks; historical samples must still belong to the current cycle.
+export function currentCycle(html = FIXTURE): string {
+  const start = Math.floor(Date.now() / 86_400_000) * 86400 - 86400;
+  return shiftCycle(start - CYCLE_START, html);
+}
+
 export function fakeFetcher(pages: (string | Error)[]) {
   let i = 0;
   const calls: number[] = [];

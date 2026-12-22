@@ -10,8 +10,12 @@ import { assertSameUsage, assertTotalsMatchCards, usageSnapshot } from "./gb-ass
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setAuthuser, setLoginOk, setSetting } from "../src/store.ts";
-import { ACCOUNT, bindChats, configuredDb, fakeFetcher, FIXTURE, GiB, MAIN, DATA_A, DATA_B, variant, withUsage } from "./helpers.ts";
+import { ACCOUNT, bindChats, configuredDb, currentCycle, fakeFetcher, FIXTURE as HISTORICAL_FIXTURE, GiB, MAIN, DATA_A, DATA_B, variant as fixtureVariant, withUsage as fixtureUsage } from "./helpers.ts";
 import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
+
+const FIXTURE = currentCycle(HISTORICAL_FIXTURE);
+const variant = (mutate, html = FIXTURE) => fixtureVariant(mutate, html);
+const withUsage = (usage, html = FIXTURE, spread = false) => fixtureUsage(usage, html, spread);
 
 async function mockFi(worker, pages) {
   await worker.evaluate((pages) => {

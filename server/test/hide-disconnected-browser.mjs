@@ -12,7 +12,7 @@ import { cutOffFi, settleFiCheck } from "./settle-fi.mjs";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { BrowserMonitor } from "../../extension/src/service.ts";
 import { bindAccount, currentVersion, loadConfig, saveConfig, setLoginOk, setSetting } from "../src/store.ts";
-import { bindChats, configuredDb, fakeFetcher, GiB, MAIN, DATA_A, DATA_B, DATA_C, variant, withUsage } from "./helpers.ts";
+import { bindChats, configuredDb, currentCycle, fakeFetcher, GiB, MAIN, DATA_A, DATA_B, DATA_C, variant, withUsage } from "./helpers.ts";
 
 const output = resolve(".scratch/hide-disconnected");
 await mkdir(output, { recursive: true });
@@ -23,7 +23,7 @@ const launch = () => chromium.launchPersistentContext(profile, {
   args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
 
-const ACTIVE = withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 2 * GiB, [DATA_C]: 0.5 * GiB }, undefined, true);
+const ACTIVE = withUsage({ [MAIN]: 1.25 * GiB, [DATA_A]: 3.4 * GiB, [DATA_B]: 2 * GiB, [DATA_C]: 0.5 * GiB }, currentCycle(), true);
 // The first "Active" status in the fixture belongs to Data SIM A.
 const A_INACTIVE = variant((text) => text.replace('"Active"', '"Inactive"'), ACTIVE);
 
