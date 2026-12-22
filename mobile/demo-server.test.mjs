@@ -7,8 +7,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createDemoServer, DEMO_PASSWORD } from "./demo-server.mjs";
+import { CYCLE_START } from "../server/test/helpers.ts";
 
-test("the native preview uses real auth and persists card settings without external actions", async () => {
+test("the native preview uses real auth and persists card settings without external actions", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: (CYCLE_START + 86400) * 1000 });
   const socket = createServer(); socket.listen(0, "127.0.0.1");
   await new Promise((done) => socket.once("listening", done));
   const port = socket.address().port;

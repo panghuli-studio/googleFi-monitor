@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { buildState } from "../src/api-core.ts";
 import { collectRound } from "../src/collector.ts";
 import { MIGRATIONS, migrate, openDb } from "../src/db.ts";
 import { evaluateCard, latestSample, reevaluateAll } from "../src/events.ts";
 import { currentVersion, listCards, loadConfig, saveConfig } from "../src/store.ts";
-import { configuredDb, DATA_A, DATA_B, fakeFetcher, GiB, outbox, updateConfig, withUsage } from "./helpers.ts";
+import { CYCLE_START, configuredDb, DATA_A, DATA_B, fakeFetcher, GiB, outbox, updateConfig, withUsage } from "./helpers.ts";
+
+beforeEach(() => mock.timers.enable({ apis: ["Date"], now: (CYCLE_START + 86400) * 1000 }));
+afterEach(() => mock.timers.reset());
 
 const eventCount = (db: ReturnType<typeof configuredDb>) => (db.prepare("SELECT COUNT(*) AS n FROM events WHERE card_id IS NOT NULL").get() as { n: number }).n;
 
