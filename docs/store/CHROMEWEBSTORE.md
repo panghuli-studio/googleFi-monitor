@@ -150,7 +150,7 @@ Version 0.3.0 refreshes both language screenshot sets for the current account gr
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.4.1 | 2026-12-22 | Exclude disconnected SIMs from the hosted toolbar badge; display the installed extension version in popup and settings; include plain-text Telegram usage progress bars in local and server modes; no new permissions or data collection | Release candidate; not submitted |
+| 0.4.1 | 2026-12-22 | Exclude disconnected SIMs from the hosted toolbar badge; display the installed extension version in popup and settings; include plain-text Telegram usage progress bars in local and server modes; no new permissions or data collection | Pending review; automatic publication enabled (submitted 2026-12-22) |
 | 0.4.0 | 2026-12-07 | Only active SIMs appear in contact associations; optional WeChat handles with click-to-copy; Telegram usernames open chats instead of sending bot test messages | Published (Public; confirmed on the public listing on 2026-12-22) |
 | 0.3.0 | 2026-12-04 | Multi-account discovery and grouping; editable limits and USD monthly fees; next-cycle payment records; contact linking; confirmed main-contact broadcasts and per-contact alert commands on the server; typed pairing codes with copy controls; preserve server fees during bot handover | Published (Public; confirmed in the dashboard on 2026-12-07) |
 | 0.2.1 | 2026-12-02 | Fix hosted settings and popup website links logging component errors; preserve native link behavior and keyboard focus | Published; confirmed in the dashboard on 2026-12-04 |
@@ -229,3 +229,9 @@ Version 0.4.0 was rebuilt from merged commit `4df9b83b93444c32fc320a950c93b2ecf0
 Production ZIP: `extension/dist/googlefi-monitor-extension-0.4.0-chrome-production.zip`; SHA-256: `fe917d7fc76aecf259972cd1131cdb439eeb0db43358ee3c485cedfd24083ac7`. Both languages retain five screenshots, with the third image replaced by the updated contact view. Both descriptions include WeChat copy and Telegram chat links. Existing permissions and data-category disclosures are unchanged.
 
 The policy site was deployed with the updated contact-data and clipboard disclosure (Worker deployment `79d4686ddee74ee28ada76949d64ab42`). The public `/privacy` returned HTTP 200, showed the 2026-12-07 policy date, and contained the WeChat/clipboard disclosure without page script errors. Lint, typecheck, 472 server tests, 4 mobile tests, complete builds, package-environment checks, 16 website checks and all PR #248 checks passed before submission. The unapproved UI direction samples are not part of the extension package.
+
+## 0.4.1 submission record
+
+Version 0.4.1 was built from merged commit `528d4f5dbc441827a1344e4de1971da61c29c505`, uploaded to the existing item `oamlgbandmlhnepfjennbkakemkpoimk` and submitted for review on 2026-12-22. The package page confirmed draft 0.4.1 alongside published 0.4.0. The automatic-publication checkbox remained selected, and the dashboard confirmed successful submission and Pending review. Approval and public availability depend on Chrome Web Store review.
+
+Production ZIP: `extension/dist/googlefi-monitor-extension-0.4.1-chrome-production.zip`; SHA-256: `ee6633b100837c4bb3dd2674ad413bef4852f7ad6e64f4d6a489eaa43dbe5ec9`; size: 834,768 bytes. Existing permissions, English and Chinese listing assets, privacy disclosures and public distribution settings were retained. This release requires no monitoring-server deployment.
