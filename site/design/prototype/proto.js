@@ -14,7 +14,7 @@
   if (theme === "light" || theme === "dark") root.dataset.theme = theme;
 
   function apply() {
-    lang = choice === "auto" ? browserLang() : choice;
+    lang = choice === "zh" ? "zh" : choice === "en" ? "en" : browserLang();
     const copy = window.COPY[lang];
     root.lang = lang === "zh" ? "zh-CN" : "en";
     document.title = copy.title;

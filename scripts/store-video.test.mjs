@@ -8,7 +8,9 @@ const project = new URL("../docs/store/video/", import.meta.url);
 test("both video compositions have valid inline scripts", async () => {
   for (const file of ["index.html", "promo.html"]) {
     const source = await readFile(new URL(file, project), "utf8");
-    for (const [, script] of source.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    const scripts = [...source.matchAll(/<script\s*>([\s\S]*?)<\/script\s*>/gi)];
+    assert.ok(scripts.length, file);
+    for (const [, script] of scripts) {
       assert.doesNotThrow(() => new vm.Script(script), file);
     }
   }

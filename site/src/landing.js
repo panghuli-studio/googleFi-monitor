@@ -33,7 +33,7 @@ const VIDEO = { zh: { src: "assets/video/promo-zh.mp4", poster: "assets/video-po
   }
 
   function apply() {
-    lang = choice === "auto" ? browserLang() : choice;
+    lang = choice === "zh" ? "zh" : choice === "en" ? "en" : browserLang();
     const copy = window.COPY[lang];
     root.lang = lang === "zh" ? "zh-CN" : "en";
     document.title = copy.title;

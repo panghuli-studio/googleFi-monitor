@@ -143,6 +143,13 @@ try {
     const fetched = [];
     page.on("request", (r) => /\.mp4$/.test(new URL(r.url()).pathname) && fetched.push(r.url()));
     await page.goto(`${origin}/`, { waitUntil: "networkidle" });
+    const languageErrors = [];
+    page.on("pageerror", (error) => languageErrors.push(error.message));
+    await page.locator('input[name="lang"]').first().evaluate((input) => {
+      input.value = "invalid";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    assert.deepEqual(languageErrors, []);
     if (!(await page.locator("#video video").isVisible())) failures.push(`video ${lang}: section hidden`);
     const v = await page.locator("#video video").evaluate((el) => ({ src: el.getAttribute("src"), poster: el.getAttribute("poster"), preload: el.preload, controls: el.controls }));
     if (v.src !== `assets/video/promo-${lang}.mp4` || v.poster !== `assets/video-poster-${lang}.webp` || v.preload !== "none" || !v.controls) failures.push(`video ${lang}: unexpected ${JSON.stringify(v)}`);
