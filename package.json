@@ -36,7 +36,9 @@
     "mobile:demo": "npm --prefix mobile run demo",
     "mobile:ios": "npm --prefix mobile run build:ios",
     "mobile:android": "npm --prefix mobile run build:android",
-    "web:screenshots": "npm --prefix web run build && node scripts/web-screenshots.mjs"
+    "web:screenshots": "npm --prefix web run build && node scripts/web-screenshots.mjs",
+    "store:voice": "node scripts/store-voice.mjs",
+    "store:render": "node scripts/store-render.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

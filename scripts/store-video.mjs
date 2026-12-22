@@ -7,7 +7,7 @@
 // (or FFMPEG=/path/to/ffmpeg for the recording step).
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { URL } from "node:url";
@@ -15,6 +15,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { openPortableDb } from "../extension/src/database.ts";
 import { bindAccount, currentVersion, saveConfig, setLoginOk, setSetting } from "../server/src/store.ts";
+import { setNextCyclePayment } from "../server/src/card-payments.ts";
 import en from "../web/src/locales/en.ts";
 import zh from "../web/src/locales/zh.ts";
 
@@ -23,8 +24,6 @@ const root = resolve(import.meta.dirname, "..");
 const extension = join(root, "extension/dist/production/chrome-mv3");
 const project = join(root, "docs/store/video");
 const output = join(project, "footage", args.lang);
-// Pinned so a re-recorded language renders with the same compositor as the first one.
-const HYPERFRAMES = "hyperframes@0.10.4";
 const FFMPEG = process.env.FFMPEG ?? "ffmpeg";
 const SIZE = { width: 1280, height: 800 };
 // The popup is a fixed 392 px wide. Headless Chromium will not shrink a window that narrow and screencast frames never
@@ -95,7 +94,7 @@ saveConfig(db, {
   intervalHours: 6,
   timeoutMinutes: 10,
   contacts: Object.entries(L.contacts).map(([key, name], i) => ({ key, name, chatId: String(1001 + i) })),
-  cards: cards.map((c, i) => ({ id: c.id, accountId: ACCOUNT, fiDeviceId: `device-100000000000000000${i + 1}`, displayName: L.cards[c.id], role: c.role, limitGb: c.limitGb, warningPercent: 90, autoDisconnect: false, alertsEnabled: true, contact: c.contact })),
+  cards: cards.map((c, i) => ({ id: c.id, accountId: ACCOUNT, fiDeviceId: `device-100000000000000000${i + 1}`, displayName: L.cards[c.id], role: c.role, limitGb: c.limitGb, monthlyFeeCents: [2500, 1500, 2000, 0][i], warningPercent: 90, autoDisconnect: false, alertsEnabled: true, contact: c.contact })),
 }, currentVersion(db));
 for (const [i, key] of Object.keys(L.contacts).entries()) {
   db.prepare("UPDATE contacts SET chat_id = ?, connected_at = 1, tg_id = ?, tg_source = 'verified' WHERE key = ?").run(String(1001 + i), `${key}_example`, key);
@@ -122,6 +121,7 @@ for (const c of cards) {
     .run(c.id, now - 600, cycleStart, cycleStart + 30 * DAY, bytes, JSON.stringify(dayStarts), JSON.stringify(daily));
   db.prepare("INSERT OR REPLACE INTO card_state (card_id, last_success_at) VALUES (?, ?)").run(c.id, now - 600);
 }
+setNextCyclePayment(db, "ipad", { cycleStart: cycleStart + 30 * DAY, received: true, baseVersion: currentVersion(db) }, now);
 const ages = [11 * DAY, 3 * DAY + 5 * 3600, 3 * DAY + 4 * 3600, DAY + 2 * 3600, 5 * 3600, 2 * 3600];
 for (const [i, [kind, title, detail]] of L.events.entries()) {
   db.prepare("INSERT INTO events (created_at, kind, title, detail) VALUES (?, ?, ?, ?)").run(now - ages[i], kind, title, detail);
@@ -289,6 +289,7 @@ try {
   const tab = (i) => page.getByRole("tab").nth(i);
   clips.push(await record(page, "options", SIZE, async (mark) => {
     await mark("overview", 0);
+    await page.screenshot({ path: join(output, "fees.png") });
     await hold(page, 1500);
     await page.locator("#card-car").hover();
     await hold(page, 1000);
@@ -316,15 +317,11 @@ try {
     await hold(page, 400);
     await typeInto(edit.locator("#w"), "80");
     await hold(page, 500);
-    await edit.locator("#ct").click();
-    const option = page.getByRole("option", { name: L.contacts.me, exact: true });
-    await option.waitFor();
-    await hold(page, 700);
-    await option.click();
-    await hold(page, 800);
     await edit.getByRole("button", { name: L.messages.common.save, exact: true }).click();
     await edit.waitFor({ state: "hidden" });
     await page.locator("#card-ipad").getByText("9.12 / 12 GB").waitFor();
+    await page.getByTestId("contact-ipad").click();
+    await page.getByRole("option", { name: L.contacts.me, exact: true }).click();
     await page.locator("#card-ipad").hover();
     await hold(page, 2000);
 
@@ -349,7 +346,9 @@ try {
     await typeInto(host.locator("#server-address"), SERVER);
     await hold(page, 500);
     await host.getByRole("button").last().click();
-    await host.getByLabel(/4821/).waitFor();
+    const code = host.getByRole("textbox", { name: L.messages.pair.codeLabel, exact: true });
+    await code.waitFor();
+    assert.equal(await code.inputValue(), "4821");
     await hold(page, 3000);
     await mark("end", 49.5);
   }));
@@ -366,15 +365,6 @@ await writeFile(join(output, "clips.json"), `${JSON.stringify({ lang: args.lang,
 console.log(`saved ${join(output, "clips.json")}`);
 
 if (args.render) {
-  const dest = resolve(args.render);
-  await mkdir(dest, { recursive: true });
-  await copyFile(join(root, "extension/public/icon/128.png"), join(project, "footage/icon-128.png"));
-  const variables = JSON.stringify({ lang: args.lang, popupSrc: `footage/${args.lang}/popup.mp4`, optionsSrc: `footage/${args.lang}/options.mp4` });
-  for (const [cut, composition] of [["review", "index.html"], ["promo", "promo.html"]]) {
-    const file = join(dest, `${cut}-${args.lang}.mp4`);
-    // HYPERFRAMES_BIN points at an already installed CLI of the same version, for machines where npx cannot download it.
-    const [cmd, ...pre] = process.env.HYPERFRAMES_BIN ? [process.env.HYPERFRAMES_BIN] : ["npx", "-y", HYPERFRAMES];
-    await run(cmd, [...pre, "render", project, "-c", composition, "-o", file, "--quality", "delivery", "--video-frame-format", "png", "--variables", variables]);
-    console.log(`rendered ${file}`);
-  }
+  await run(process.execPath, [join(root, "scripts/store-voice.mjs"), "--lang", args.lang]);
+  await run(process.execPath, [join(root, "scripts/store-render.mjs"), "--lang", args.lang, "--output", resolve(args.render)]);
 }

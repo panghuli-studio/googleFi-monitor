@@ -1,0 +1,59 @@
+When the whole family shares a Google Fi plan, who's running low on data?
+
+Click the toolbar icon and the lines closest to their limits come up first.
+
+Let's look at the iPad.
+
+Over nine gigs out of ten.
+
+That's cutting it close.
+
+Next time, I'd like a little more warning.
+
+So I'll connect my Telegram bot here.
+
+The accounts and keys you're seeing are just for this demo.
+
+So how much warning do we need?
+
+Let's set the limit to twelve gigs and ask for an alert at eighty percent.
+
+That leaves us a little over two gigs to spare.
+
+Plenty of time to switch to Wi-Fi.
+
+Here's who gets the message.
+
+And here's when the last alert went out.
+
+But what happens when I shut my laptop?
+
+I can pair my own server.
+
+Once the codes match, I confirm the connection.
+
+Now the server can keep checking even when Chrome is closed.
+
+When we split the bill, I always forget who's paid for next month.
+
+The iPad costs fifteen dollars a month.
+
+Once I get the money, I check it off here.
+
+What if someone asks where all that data went?
+
+They can ask the same bot and see which day it spiked.
+
+No need to send screenshots.
+
+They can even get a reminder when payment is due.
+
+So what if the iPad does hit its limit?
+
+In Chrome, I have to confirm before it disconnects.
+
+Or I can set my server to do it automatically for just that SIM.
+
+My main line stays connected.
+
+Get the extension from the Chrome Web Store and see who's using the most data.

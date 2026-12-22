@@ -142,7 +142,7 @@ Minimum Chrome 144. For store visibility and regions, see "Publisher decisions b
 
 ## Developer Info
 
-The store publisher display name is `panghuli-studio`, with the public contact email `googlefi@panghuli.tech` (see "Publisher contact"). Homepage: https://googlefi.panghuli.tech ; privacy policy: https://googlefi.panghuli.tech/privacy ; promo video: https://youtu.be/DiixagDKUWc For visibility and regions, see "Publisher decisions before submission".
+The store publisher display name is `panghuli-studio`, with the public contact email `googlefi@panghuli.tech` (see "Publisher contact"). Homepage: https://googlefi.panghuli.tech ; privacy policy: https://googlefi.panghuli.tech/privacy ; promo videos: [English](https://youtu.be/khT-ZRafuGU) and [Chinese](https://youtu.be/n1QvuEastGM). For visibility and regions, see "Publisher decisions before submission".
 
 ## Version History
 
@@ -178,6 +178,10 @@ The developer receives no data; the table below reflects processing on the user'
 | Location, health, web history, user activity | No | Not collected; no analytics or tracking |
 
 All three certifications (not sold to third parties, not used for purposes unrelated to the single purpose, not used for creditworthiness or lending) can be checked truthfully.
+
+## Video source and refresh
+
+The [video project](video/README.md) produces Chinese and English promo/review cuts with female narration, synchronized captions and verbatim transcripts. The feature story includes per-SIM fee/payment records, Telegram queries/reminders/broadcasts and the different local/server disconnect controls. Regenerating these assets does not replace the existing YouTube video or submit a store update; those need separate publication approval.
 
 ## Publisher decisions before submission
 

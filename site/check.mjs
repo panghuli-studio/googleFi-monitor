@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 const out = resolve(import.meta.dirname, "out");
 const axeSource = await readFile(resolve(import.meta.dirname, "node_modules/axe-core/axe.min.js"), "utf8");
-const types = { ".txt": "text/plain", ".xml": "application/xml", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4" };
+const types = { ".vtt": "text/vtt; charset=utf-8", ".txt": "text/plain", ".xml": "application/xml", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4" };
 
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -143,10 +143,29 @@ try {
     const fetched = [];
     page.on("request", (r) => /\.mp4$/.test(new URL(r.url()).pathname) && fetched.push(r.url()));
     await page.goto(`${origin}/`, { waitUntil: "networkidle" });
+    const languageErrors = [];
+    page.on("pageerror", (error) => languageErrors.push(error.message));
+    await page.locator('input[name="lang"]').first().evaluate((input) => {
+      input.value = "invalid";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    assert.deepEqual(languageErrors, []);
     if (!(await page.locator("#video video").isVisible())) failures.push(`video ${lang}: section hidden`);
     const v = await page.locator("#video video").evaluate((el) => ({ src: el.getAttribute("src"), poster: el.getAttribute("poster"), preload: el.preload, controls: el.controls }));
     if (v.src !== `assets/video/promo-${lang}.mp4` || v.poster !== `assets/video-poster-${lang}.webp` || v.preload !== "none" || !v.controls) failures.push(`video ${lang}: unexpected ${JSON.stringify(v)}`);
     if (fetched.length) failures.push(`video ${lang}: downloaded before play ${fetched.join(", ")}`);
+    const track = await page.locator("#video track").evaluate((el) => ({ src: el.getAttribute("src"), kind: el.kind, language: el.srclang, label: el.label }));
+    assert.equal(track.src, `assets/video/promo-${lang}.vtt`);
+    assert.equal(track.kind, "captions");
+    assert.equal(track.language, lang === "zh" ? "zh-CN" : "en");
+    const captions = await page.request.get(`${origin}/${track.src}`);
+    assert.ok(captions.ok() && (await captions.text()).startsWith("WEBVTT"), "caption file");
+    const youtube = await page.locator('[data-i18n="videoYoutube"]').getAttribute("href");
+    assert.equal(youtube, lang === "zh" ? "https://youtu.be/n1QvuEastGM" : "https://youtu.be/khT-ZRafuGU");
+    const transcript = await page.locator("[data-video-transcript]").getAttribute("href");
+    assert.equal(transcript, `assets/video/promo-${lang}.txt`);
+    const text = await page.request.get(`${origin}/${transcript}`);
+    assert.ok(text.ok() && (await text.text()).trim().length > 100, "verbatim transcript");
     const res = await page.request.get(`${origin}/${v.src}`);
     if (!res.ok() || !(res.headers()["content-type"] ?? "").startsWith("video/mp4")) failures.push(`video ${lang}: ${res.status()} ${res.headers()["content-type"]}`);
     await context.close();

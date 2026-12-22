@@ -33,7 +33,7 @@ const VIDEO = { zh: { src: "assets/video/promo-zh.mp4", poster: "assets/video-po
   }
 
   function apply() {
-    lang = choice === "auto" ? browserLang() : choice;
+    lang = choice === "zh" ? "zh" : choice === "en" ? "en" : browserLang();
     const copy = window.COPY[lang];
     root.lang = lang === "zh" ? "zh-CN" : "en";
     document.title = copy.title;
@@ -47,11 +47,17 @@ const VIDEO = { zh: { src: "assets/video/promo-zh.mp4", poster: "assets/video-po
       if (shot) img.src = `assets/shots/${LANG_PATH[lang]}/${shot}.png`;
     }
     for (const input of document.querySelectorAll('input[name="lang"]')) input.checked = input.value === choice;
+    document.querySelector("[data-video-transcript]").href = `assets/video/promo-${lang}.txt`;
+    document.querySelector('[data-i18n="videoYoutube"]').href = copy.videoYoutubeUrl;
     const clip = VIDEO[LANG_PATH[lang]];
     if (!player.getAttribute("src")?.endsWith(clip.src)) {
       player.pause();
       player.poster = clip.poster;
       player.src = clip.src;
+      const track = player.querySelector("track");
+      track.src = `assets/video/promo-${lang}.vtt`;
+      track.srclang = lang === "zh" ? "zh-CN" : "en";
+      track.label = lang === "zh" ? "中文" : "English";
     }
   }
 

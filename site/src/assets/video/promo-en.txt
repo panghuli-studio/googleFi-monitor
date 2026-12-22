@@ -1,0 +1,47 @@
+Where did all our data go this month?
+
+Let's open the extension and take a look.
+
+See that iPad?
+
+It's already used over nine of its ten gigs.
+
+That's less than a gig left.
+
+I don't want to keep opening Chrome to check, though.
+
+So I let my Telegram bot warn me.
+
+Let's give the iPad twelve gigs and get a heads-up at eighty percent.
+
+That gives us time to switch to Wi-Fi.
+
+Past alerts show up here.
+
+And when I close my laptop?
+
+My server keeps an eye on usage.
+
+When we split the bill, I always forget who's paid for next month.
+
+The iPad costs fifteen dollars a month.
+
+Once I get the money, I check it off here.
+
+What if someone asks where all that data went?
+
+They can ask the same bot and see which day it spiked.
+
+No need to send screenshots.
+
+They can even get a reminder when payment is due.
+
+So what if the iPad does hit its limit?
+
+In Chrome, I have to confirm before it disconnects.
+
+Or I can set my server to do it automatically for just that SIM.
+
+My main line stays connected.
+
+Get the extension from the Chrome Web Store and see who's using the most data.
