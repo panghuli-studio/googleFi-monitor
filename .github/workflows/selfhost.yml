@@ -1,33 +1,6 @@
 name: Self-host
 
 on:
-  pull_request:
-    paths:
-      - Dockerfile
-      - .dockerignore
-      - docs/store/privacy.md
-      - compose.yaml
-      - README.md
-      - server/**
-      - web/**
-      - package.json
-      - package-lock.json
-      - scripts/selfhost-smoke.sh
-      - .github/workflows/selfhost.yml
-  push:
-    branches: [main]
-    paths:
-      - Dockerfile
-      - .dockerignore
-      - docs/store/privacy.md
-      - compose.yaml
-      - README.md
-      - server/**
-      - web/**
-      - package.json
-      - package-lock.json
-      - scripts/selfhost-smoke.sh
-      - .github/workflows/selfhost.yml
   workflow_dispatch:
 
 concurrency:
@@ -37,14 +10,13 @@ concurrency:
 permissions:
   contents: read
 
-# Public repositories must run on hosted runners: fork pull requests execute code from outside.
 jobs:
   quickstart:
     name: README quick start (docker compose)
     runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","Linux","X64","panghuli-lxd"]' || '"ubuntu-latest"') }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Self-hosted runners keep the default builder's layer cache between runs; a clean machine has none.
       - if: github.event.repository.private
         run: docker builder prune -af

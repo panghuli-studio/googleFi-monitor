@@ -87,6 +87,8 @@ flowchart LR
 
 Details: [docs/architecture.md](docs/architecture.md).
 
+PR checks, full regression and release acceptance: [docs/ci.md](docs/ci.md).
+
 The public website at <https://googlefi.panghuli.tech> is maintained in [site/](site/README.md) in this repository.
 
 ## Privacy
@@ -136,7 +138,7 @@ Open `chrome://extensions`, enable developer mode and load `extension/dist/produ
 
 Requires Docker with Compose.
 
-<!-- CI runs these steps through scripts/selfhost-smoke.sh; change the script together with this section. -->
+<!-- The manual Self-host workflow runs scripts/selfhost-smoke.sh; change it together with this section. -->
 ```bash
 git clone https://github.com/panghuli-studio/googleFi-monitor.git
 cd googleFi-monitor

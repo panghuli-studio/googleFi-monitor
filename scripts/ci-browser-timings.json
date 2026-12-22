@@ -1,0 +1,32 @@
+{
+  "run": "https://github.com/panghuli-studio/googleFi-monitor/actions/runs/51045931175",
+  "seconds": {
+    "server/test/environment-browser.mjs": 4.0,
+    "server/test/extension-browser.mjs": 36.3,
+    "server/test/extension-hosting-browser.mjs": 30.8,
+    "server/test/hosted-management-browser.mjs": 26.2,
+    "server/test/account-inline-browser.mjs": 21.4,
+    "server/test/faq-browser.mjs": 6.3,
+    "server/test/faq-web-browser.mjs": 4.0,
+    "server/test/direct-telegram-browser.mjs": 3.0,
+    "server/test/account-refresh-browser.mjs": 4.0,
+    "server/test/telegram-owner-confirm-browser.mjs": 0.1,
+    "server/test/telegram-status-actions-browser.mjs": 7.4,
+    "server/test/popup-refresh-browser.mjs": 9.5,
+    "server/test/web-shell-browser.mjs": 26.9,
+    "server/test/login-paste-browser.mjs": 3.7,
+    "server/test/card-disconnect-browser.mjs": 8.6,
+    "server/test/hide-disconnected-browser.mjs": 8.8,
+    "server/test/language-browser.mjs": 2.3,
+    "server/test/i18n-browser.mjs": 4.5,
+    "server/test/contacts-browser.mjs": 13.6,
+    "server/test/extension-rollover-browser.mjs": 1.9,
+    "server/test/shell-hosting-browser.mjs": 18.8,
+    "server/test/card-pricing-prototype-browser.mjs": 35.6,
+    "server/test/account-picker-browser.mjs": 7.1,
+    "server/test/card-settings-browser.mjs": 30.3,
+    "server/test/pairing-browser.mjs": 30.3,
+    "server/test/mobile-layout-browser.mjs": 133,
+    "mobile/scripts/test-hosting-policy.mjs": 27
+  }
+}
