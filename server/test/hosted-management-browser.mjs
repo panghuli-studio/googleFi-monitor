@@ -149,10 +149,11 @@ try {
           return { status: response.status, data: await response.json() };
         });
         const view = await other.newPage(); const pageErrors = []; view.on("pageerror", (e) => pageErrors.push(e.message));
-        await view.addInitScript(() => {
-          const api = { runtime: { id: "management-test", getURL: (path) => `${location.origin}/${path}`, sendMessage: (message) => globalThis.extensionRequest(message) } };
+        const { version } = JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"));
+        await view.addInitScript((version) => {
+          const api = { runtime: { id: "management-test", getManifest: () => ({ version }), getURL: (path) => `${location.origin}/${path}`, sendMessage: (message) => globalThis.extensionRequest(message) } };
           globalThis.chrome = api; globalThis.browser = api;
-        });
+        }, version);
         for (const theme of ["light", "dark"]) for (const width of [375, 1280]) for (const tab of ["contacts", "events"]) {
           await view.emulateMedia({ colorScheme: theme }); await view.setViewportSize({ width, height: 1000 });
           await view.goto(`http://127.0.0.1:${staticServer.address().port}/options.html#${tab}`);

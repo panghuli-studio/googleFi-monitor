@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { URL } from "node:url";
 import { createServer } from "node:http";
+import { setTimeout } from "node:timers/promises";
 import { chromium, firefox } from "playwright";
 import { openPortableDb } from "../../extension/src/database.ts";
 import { hostingStatus } from "../src/hosting.ts";
@@ -22,6 +23,7 @@ for (const { id } of source.prepare("SELECT id FROM cards").all()) {
 }
 source.prepare("UPDATE cards SET display_name = '服务器卡' WHERE role = 'main'").run();
 const snapshot = hostingStatus(source, t);
+for (let i = 0; i < 5; i++) snapshot.cards.push({ ...snapshot.cards[0], id: `disconnected-${i}`, name: `Disconnected SIM ${i}`, disconnected: true, stale: true, usageBytes: 11 * 1024 ** 3 });
 source.close();
 const db = await openPortableDb();
 setSetting(db, "telegram_bot_username", "sample_bot");
@@ -183,6 +185,12 @@ try {
   await online.setViewportSize({ width: 392, height: 700 });
   await online.goto(`chrome-extension://${id}/popup.html`);
   await online.getByText("服务器卡", { exact: true }).waitFor();
+  await worker.evaluate(() => chrome.alarms.create("test:badge", { when: Date.now() + 100 }));
+  await setTimeout(1000);
+  assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), "", "disconnected stale and over-limit SIMs must not contribute to the badge");
+  const installedVersion = await worker.evaluate(() => chrome.runtime.getManifest().version);
+  assert.ok((await page.locator("header").innerText()).includes(installedVersion), "settings show the installed manifest version");
+  assert.ok((await online.locator("body").innerText()).includes(`V ${installedVersion}`), "popup shows the installed manifest version");
   const autoSync = online.getByRole("button", { name: "自动同步", exact: true });
   assert.equal(await autoSync.getAttribute("aria-pressed"), "true", "auto sync is on by default");
   assert.equal(await online.getByRole("button", { name: "同步用量" }).count(), 0, "the popup no longer has a manual sync button");
@@ -246,11 +254,12 @@ try {
   const page = await firefoxContext.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript((state) => {
-    const api = { runtime: { id: "hosting-test", getURL: (path) => `${location.origin}/${path}`, sendMessage: async (message) => ({ status: 200, data: message.path === "/api/state" ? state : {} }) } };
+  const { version } = JSON.parse(await readFile(join(extension, "manifest.json"), "utf8"));
+  await page.addInitScript(({ state, version }) => {
+    const api = { runtime: { id: "hosting-test", getManifest: () => ({ version }), getURL: (path) => `${location.origin}/${path}`, sendMessage: async (message) => ({ status: 200, data: message.path === "/api/state" ? state : {} }) } };
     globalThis.chrome = api;
     globalThis.browser = api;
-  }, renderedState);
+  }, { state: renderedState, version });
   for (const theme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: theme });
     for (const width of [375, 1280]) {
