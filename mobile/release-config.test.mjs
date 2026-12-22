@@ -115,6 +115,16 @@ ReleaseConfig.ensure_testflight_group!(g,'owner@example.com')
   }
 });
 
+test('TestFlight reuses the tester for this app rather than the first matching email', () => {
+  const script = `
+testers=JSON.parse(STDIN.read).map{|item| Struct.new(:id,:apps).new(item[0],item[1].map{|id| Struct.new(:id).new(id)})}
+puts ReleaseConfig.testflight_tester_for_app(testers,'target')&.id.to_json
+`;
+  assert.equal(ruby(script, [['other-tester', ['other-app']], ['target-tester', ['target']]]).stdout.trim(), '"target-tester"');
+  assert.equal(ruby(script, [['other-tester', ['other-app']]]).stdout.trim(), 'null');
+  assert.notEqual(ruby(script, [['one', ['target']], ['two', ['target']]]).status, 0);
+});
+
 test('new versions cannot bypass an active review or rename another draft', () => {
   const script = 'states=JSON.parse(STDIN.read); versions=states.map{|s| Struct.new(:app_store_state,:version_string).new(s,"1.0.0")}; ReleaseConfig.ensure_new_version!(versions)';
   for (const state of ['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PREPARE_FOR_SUBMISSION', 'PENDING_DEVELOPER_RELEASE']) {

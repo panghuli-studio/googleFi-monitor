@@ -26,6 +26,12 @@ module ReleaseConfig
     end
   end
 
+  def self.testflight_tester_for_app(testers, app_id)
+    matches = testers.select { |tester| Array(tester.apps).any? { |app| app.id == app_id } }
+    raise ArgumentError, 'More than one tester record belongs to this app' if matches.length > 1
+    matches.first
+  end
+
   def self.version(env = ENV)
     value = env.fetch('IOS_VERSION')
     raise ArgumentError, 'IOS_VERSION must be a three-part version' unless value.match?(/\A\d+\.\d+\.\d+\z/)
