@@ -513,3 +513,74 @@ test("the account email is read from Google's page data or the account button, a
   assert.equal(parseAccountEmail('<a aria-label="Google Account: Some One (someone@example.com)" href="#">'), "someone@example.com");
   assert.equal(parseAccountEmail(FIXTURE), null);
 });
+
+test("negative carrier billing adjustments net across countries and clamp net-negative days to zero", () => {
+  const netted = summaryAndComponents((summaries, copy) => {
+    const adjustment = structuredClone(summaries[1]);
+    adjustment[4] = "US";
+    setRawRecord(adjustment, NEW_START, NEW_END, [-500, 0, -100]);
+    const positive = structuredClone(summaries[1]);
+    positive[4] = "CN";
+    setRawRecord(positive, NEW_START, NEW_END, [1000, 2000, 3000]);
+    summaries[0][4] = "CN";
+    summaries.splice(1, 1, adjustment, positive);
+    copy.splice(0, copy.length, ...structuredClone(summaries));
+  });
+  const mainNet = parseAccountHtml(netted).cards.find((c) => c.fiDeviceId === "device-sample-main")!;
+  assert.deepEqual(mainNet.deviceDaily, [500, 2000, 2900]);
+  assert.equal(mainNet.usageBytes, 5400);
+
+  const negativeOnly = summaryAndComponents((summaries, copy) => {
+    summaries[1][4] = "US";
+    setRawRecord(summaries[1], NEW_START, NEW_END, [-500, 0, -100]);
+    copy.splice(0, copy.length, ...structuredClone(summaries));
+  });
+  const mainClamped = parseAccountHtml(negativeOnly).cards.find((c) => c.fiDeviceId === "device-sample-main")!;
+  assert.deepEqual(mainClamped.deviceDaily, [0, 0, 0]);
+  assert.equal(mainClamped.usageBytes, 0);
+
+  const badTotal = summaryAndComponents((summaries, copy) => {
+    summaries[1][4] = "US";
+    setRawRecord(summaries[1], NEW_START, NEW_END, [-500, 0, -100]);
+    summaries[1][2] = [null, -550];
+    copy.splice(0, copy.length, ...structuredClone(summaries));
+  });
+  assert.throws(() => parseAccountHtml(badTotal), StructureError);
+});
+
+test("a new billing cycle is selected when only a referenced device record has current-cycle usage", () => {
+  const ROLLOVER_START = 1798185600;
+  const ROLLOVER_END = 1800864000;
+  const moved = "1999999999999999999";
+  let own = "";
+  const html = summaryAndComponents((summaries, copy) => {
+    own = summaries[0][6] as string;
+    summaries[1][4] = "US";
+    setRawRecord(summaries[1], NEW_START, NEW_END, [-500, 0, -100]);
+    const currentRef = structuredClone(summaries[0]);
+    currentRef[4] = "CN";
+    currentRef[6] = moved;
+    setRawRecord(currentRef, ROLLOVER_START, ROLLOVER_END, [123456]);
+    summaries.push(currentRef);
+    copy.splice(0, copy.length, ...structuredClone(summaries));
+  });
+  const linked = variant((text) => {
+    const data = JSON.parse(text.replace(/0\.04(?:\u00a0| )GB/g, "0 GB"));
+    const walk = (n: unknown): void => {
+      if (!Array.isArray(n)) { if (n && typeof n === "object") Object.values(n).forEach(walk); return; }
+      if (n.length === 2 && n[0] === `device-${own}` && JSON.stringify(n[1]).includes("Device details")) {
+        let node = n[1] as unknown[];
+        for (const i of [1, 1, 0, 2, 3]) node = node[i] as unknown[];
+        node[1] = moved;
+      }
+      n.forEach(walk);
+    };
+    walk(data);
+    return JSON.stringify(data);
+  }, html);
+  const parsed = parseAccountHtml(linked);
+  assert.equal(parsed.cycleStart, ROLLOVER_START);
+  assert.equal(parsed.cycleEnd, ROLLOVER_END);
+  assert.equal(parsed.cards.find((c) => c.fiDeviceId === `device-${own}`)?.usageBytes, 123456);
+  assert.equal(parsed.cards.find((c) => c.fiDeviceId === "device-sample-main")?.usageBytes, 0);
+});

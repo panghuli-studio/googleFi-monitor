@@ -103,6 +103,9 @@ const str = (v: Node): string | undefined => (typeof v === "string" ? v : undefi
 const isLabel = (v: Node, text: string) => Array.isArray(v) && v.length === 2 && v[1] === text;
 const isNumArray = (v: Node): v is number[] =>
   Array.isArray(v) && v.every((x) => typeof x === "number" && Number.isFinite(x) && x >= 0);
+// Raw usage records can include negative carrier billing adjustments, so allow finite signed numbers.
+const isSignedNumArray = (v: Node): v is number[] =>
+  Array.isArray(v) && v.every((x) => typeof x === "number" && Number.isFinite(x));
 
 interface ListEntry {
   fiDeviceId: string;
@@ -231,7 +234,7 @@ function mergeCountryUsage(rows: Node[][]): Node[][] | null {
     const country = row[4] ?? "";
     if (typeof country !== "string" || (country !== "" && !/^[A-Z]{2}$/.test(country))) return null;
     const values = row[20], total = at(row, 2, 1);
-    if (!isNumArray(values) || typeof total !== "number" || sum(values) !== total) return null;
+    if (!isSignedNumArray(values) || typeof total !== "number" || sum(values) !== total) return null;
     const key = JSON.stringify([row[6], row[10]]);
     const countries = groups.get(key) ?? new Map<string, Node[]>();
     const previous = countries.get(country);
@@ -246,7 +249,7 @@ function mergeCountryUsage(rows: Node[][]): Node[][] | null {
     const parts = [...countries.values()];
     if (parts.some((row) => row[11] !== parts[0][11])) return null;
     const daily = Array.from({ length: Math.max(...parts.map((row) => (row[20] as number[]).length)) },
-      (_, i) => parts.reduce((total, row) => total + ((row[20] as number[])[i] ?? 0), 0));
+      (_, i) => Math.max(0, parts.reduce((total, row) => total + ((row[20] as number[])[i] ?? 0), 0)));
     const row = [...parts[0]];
     row[2] = [null, sum(daily)];
     row[20] = daily;
@@ -264,11 +267,12 @@ function historicalUsageMatches(rows: Node[][], display: string | null, cycleSta
   for (const row of rows) {
     const start = row[10] as number, end = row[11] as number;
     const values = row[20], total = at(row, 2, 1);
-    if (end > cycleStart || !isNumArray(values) || values.length < 27 || values.length > 32
+    if (end > cycleStart || !isSignedNumArray(values) || values.length < 1 || values.length > 32
       || typeof total !== "number" || sum(values) !== total) return false;
     const midnight = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles");
+    const cycleDays = [27, 28, 29, 30, 31, 32].find((days) => midnight.add({ days }).epochMilliseconds / 1000 === end);
     if (midnight.hour !== 0 || midnight.minute !== 0 || midnight.second !== 0
-      || midnight.add({ days: values.length }).epochMilliseconds / 1000 !== end) return false;
+      || cycleDays === undefined || values.length > cycleDays) return false;
   }
   for (const row of merged) {
     const start = row[10] as number, end = row[11] as number;
@@ -286,13 +290,26 @@ function historicalUsageMatches(rows: Node[][], display: string | null, cycleSta
   return Number((total / divisor).toFixed(decimals)) === Number(shown[1]);
 }
 
+// Fi can keep a device's list ID while filing its usage under another device record named in its details
+// at [1][1][0][2][3][1]. Resolve those references before selecting the latest billing cycle so a new cycle
+// whose only usage lives under a referenced ID is not missed.
+function referencedRecordMap(ownIds: string[], details: Map<string, Node>): Map<string, string> {
+  const refs = new Map<string, string>();
+  for (const id of ownIds) {
+    const ref = str(at(details.get(id), 1, 1, 0, 2, 3, 1));
+    if (ref && !ownIds.includes(`device-${ref}`)) refs.set(id, `device-${ref}`);
+  }
+  return refs;
+}
+
 function parseUsageRecords(root: Record<string, Node>, accountId: string, deviceIds: string[], details: Map<string, Node>): Map<string, DeviceUsageRecord> | null {
-  const records = new Map<string, DeviceUsageRecord>();
+  const refs = referencedRecordMap(deviceIds, details);
+  const allowedIds = new Set([...deviceIds, ...refs.values()]);
   const candidates: Node[][] = [];
   // Block 4 carries per-device totals; billing components elsewhere are not duplicate totals.
   const hasDeviceSummaries = Object.hasOwn(root, "4");
   for (const arr of walk(hasDeviceSummaries ? root["4"] : root)) {
-    if (arr[0] !== 1 || typeof arr[6] !== "string" || !deviceIds.includes(`device-${arr[6]}`)) continue;
+    if (arr[0] !== 1 || typeof arr[6] !== "string" || !allowedIds.has(`device-${arr[6]}`)) continue;
     if (arr[5] !== accountId) throw new StructureError("原始用量记录的账号与设备列表不一致");
     const start = arr[10];
     const end = arr[11];
@@ -315,7 +332,7 @@ function parseUsageRecords(root: Record<string, Node>, accountId: string, device
     const end = arr[11] as number;
     const values = arr[20];
     const total = at(arr, 2, 1);
-    if (!isNumArray(values) || values.length < 1 || values.length > 32
+    if (!isSignedNumArray(values) || values.length < 1 || values.length > 32
       || typeof total !== "number" || sum(values) !== total) {
       throw new StructureError("原始用量记录的账期、每日数组或总量不一致");
     }
@@ -328,21 +345,33 @@ function parseUsageRecords(root: Record<string, Node>, accountId: string, device
   }
   const merged = mergeCountryUsage(currentRows);
   if (!merged) throw new StructureError("同一设备存在冲突的原始用量记录");
+  const byRecordId = new Map<string, DeviceUsageRecord>();
   for (const arr of merged) {
     const start = arr[10] as number, end = arr[11] as number, values = arr[20] as number[];
     const midnight = Temporal.Instant.fromEpochMilliseconds(start * 1000).toZonedDateTimeISO("America/Los_Angeles");
     const dayStarts = values.map((_, i) => midnight.add({ days: i }).epochMilliseconds / 1000);
-    records.set(`device-${arr[6]}`, { cycleStart: start, cycleEnd: end, dayStarts, deviceDaily: values });
+    byRecordId.set(`device-${arr[6]}`, { cycleStart: start, cycleEnd: end, dayStarts, deviceDaily: values });
   }
-  if (records.size === 0) return null;
-  if (new Set([...records.values()].map((r) => `${r.cycleStart}/${r.cycleEnd}`)).size !== 1) {
+  if (byRecordId.size === 0) return null;
+  if (new Set([...byRecordId.values()].map((r) => `${r.cycleStart}/${r.cycleEnd}`)).size !== 1) {
     throw new StructureError("各卡原始用量记录的账期不一致");
   }
+  const records = new Map<string, DeviceUsageRecord>();
+  for (const id of deviceIds) {
+    const ref = refs.get(id);
+    const matched = byRecordId.get(id) ?? (ref ? byRecordId.get(ref) : undefined);
+    if (matched) records.set(id, matched);
+  }
+  if (records.size === 0) return null;
   // Fi's displayed total can span cycles. A fully explained historical total is not current usage.
   const current = records.values().next().value!;
   for (const id of deviceIds) {
     if (records.has(id)) continue;
-    const history = candidates.filter((row) => `device-${row[6]}` === id && (row[10] as number) < latestStart);
+    const ref = refs.get(id);
+    const ownHistory = candidates.filter((row) => `device-${row[6]}` === id && (row[10] as number) < latestStart);
+    const history = ownHistory.length
+      ? ownHistory
+      : (ref ? candidates.filter((row) => `device-${row[6]}` === ref && (row[10] as number) < latestStart) : []);
     if (historicalUsageMatches(history, findDisplayText(details.get(id), "Device"), latestStart)) {
       records.set(id, { cycleStart: current.cycleStart, cycleEnd: current.cycleEnd,
         dayStarts: current.dayStarts, deviceDaily: current.dayStarts.map(() => 0) });
@@ -392,25 +421,6 @@ export function parseAccountIdentity(html: string, finalUrl = "https://fi.google
   };
 }
 
-// Fi can keep a device's list ID while filing its usage under another device record (seen on the live page,
-// 2026-12-01, for a data-only SIM whose own ID had no record). The device's details then name that record at
-// [1][1][0][2][3][1]; it is used only when the device has no record of its own and no listed device owns it.
-function withReferencedRecords(root: Record<string, Node>, accountId: string, ownIds: string[], details: Map<string, Node>, records: Map<string, DeviceUsageRecord> | null) {
-  if (!records) return records;
-  const refs = new Map<string, string>();
-  for (const id of ownIds) {
-    const ref = str(at(details.get(id), 1, 1, 0, 2, 3, 1));
-    if (!records.has(id) && ref && !ownIds.includes(`device-${ref}`)) refs.set(id, `device-${ref}`);
-  }
-  if (!refs.size) return records;
-  const referenced = parseUsageRecords(root, accountId, [...ownIds, ...refs.values()], details);
-  for (const [id, ref] of refs) {
-    const record = referenced?.get(ref);
-    if (record) records.set(id, record);
-  }
-  return records;
-}
-
 export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com/account"): ParsedAccount {
   if (looksLikeLoginPage(finalUrl, html)) throw new LoginRequiredError();
   const data = extractPageData(html);
@@ -424,7 +434,7 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
 
   const details = parseDetails(data);
   const ownIds = deviceEntries.map((e) => e.fiDeviceId);
-  const usageRecords = withReferencedRecords(data, accountId, ownIds, details, parseUsageRecords(data, accountId, ownIds, details));
+  const usageRecords = parseUsageRecords(data, accountId, ownIds, details);
   const firstRecord = usageRecords?.values().next().value;
   const cycleEnd = firstRecord ? firstRecord.cycleEnd : findCycleEnd(data);
 
