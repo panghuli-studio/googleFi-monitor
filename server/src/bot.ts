@@ -29,7 +29,7 @@ export function roleOf(db: DB, chatId: string): Role {
 }
 
 function visibleCards(db: DB, cardIds: Set<string> | null) {
-  return listCards(db).filter((c) => cardIds === null || cardIds.has(c.id));
+  return listCards(db).filter((c) => !c.disconnected && (cardIds === null || cardIds.has(c.id)));
 }
 
 function collectedLine(db: DB, cards: CardRow[]): string[] {

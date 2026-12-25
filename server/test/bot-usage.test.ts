@@ -1,12 +1,37 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
-import { handleMessage } from "../src/bot.ts";
+import { dailyText, handleMessage, usageText } from "../src/bot.ts";
 import { collectRound } from "../src/collector.ts";
 import { writeLocale } from "../src/locale-store.ts";
 import { setAuthuser } from "../src/store.ts";
-import { ACCOUNT, configuredDb, GiB, manualScan, updateConfig, variant, withUsage } from "./helpers.ts";
+import { ACCOUNT, configuredDb, DATA_A, DATA_B, GiB, fakeFetcher, manualScan, updateConfig, variant, withRemoved, withUsage } from "./helpers.ts";
 
 const SECOND = "200000000002";
+
+for (const command of ["/usage", "/daily"]) {
+  test(`${command} hides disconnected SIMs while retaining history and restores reconnected SIMs`, async (t) => {
+    const db = configuredDb();
+    t.after(() => db.close());
+    const page = withUsage({ [DATA_A]: GiB });
+    const fetcher = fakeFetcher([page, withRemoved([DATA_A, DATA_B], 2, page), page]);
+    assert.equal((await collectRound(db, fetcher)).ok, true);
+    assert.match(handleMessage(db, "1001", command), /Data SIM A/);
+    assert.equal((await collectRound(db, fetcher)).ok, true);
+    assert.deepEqual(db.prepare("SELECT disconnected FROM cards WHERE id = 'data_a'").get(), { disconnected: 1 });
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM samples WHERE card_id = 'data_a'").get() as { n: number }).n, 1);
+    const admin = handleMessage(db, "1001", command);
+    assert.doesNotMatch(admin, /Data SIM A|Data SIM B/);
+    assert.match(admin, /Data SIM C/);
+    assert.equal(handleMessage(db, "1002", command), "没有关联的卡。");
+    assert.match(handleMessage(db, "1003", command), /Data SIM C/);
+    assert.doesNotMatch(handleMessage(db, "1003", command), /Data SIM B/);
+    const render = command === "/usage" ? usageText : dailyText;
+    assert.doesNotMatch(render(db, null), /Data SIM A|Data SIM B/);
+    assert.equal(render(db, new Set(["data_a", "data_b"])), "没有关联的卡。");
+    assert.equal((await collectRound(db, fetcher)).ok, true);
+    assert.match(handleMessage(db, "1002", command), /Data SIM A/);
+  });
+}
 
 beforeEach(() => mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 3, 2, 35) }));
 afterEach(() => mock.timers.reset());
