@@ -1,6 +1,7 @@
 // Publishes out/ as the static assets of the Worker googlefi-monitor-policy through the Cloudflare API.
 // Usage: node publish.mjs <token file>   (a token with Account > Workers Scripts > Edit only)
 // The token is read from the file and never printed.
+import { TYPES } from "./asset-types.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { extname, join, relative, resolve } from "node:path";
@@ -9,7 +10,6 @@ const ACCOUNT = "5b548abe2b2190f425b88e855686ef21";
 const SCRIPT = "googlefi-monitor-policy";
 const COMPATIBILITY_DATE = "2026-11-27";
 const API = "https://api.cloudflare.com/client/v4";
-const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4", ".txt": "text/plain", ".xml": "application/xml", ".ico": "image/x-icon" };
 
 const tokenFile = process.argv[2];
 if (!tokenFile) throw new Error("usage: node publish.mjs <token file>");

@@ -1,6 +1,6 @@
 # Chrome Web Store — Usage Monitor for Google Fi™
 
-Last Updated: 2026-12-22
+Last Updated: 2026-12-26
 
 This listing covers the standalone and self-hosted edition: the extension works on its own or connects to a server the user deploys. There is no official hosting. Publishing decisions are recorded under "Publisher decisions before submission".
 
@@ -37,7 +37,7 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 - Optional payment reminders for main and data-only SIM contacts, three days before the next cycle starts; each user can turn them on or off
 - `/usage` replies show each SIM with a plain-text progress bar, percentage and used/limit values
 - Daily Telegram replies show each billing period once and hide daily rows rounded to 0.00 GB, while preserving each SIM's cycle total
-- The self-hosted server bot lets a main-SIM contact manually disconnect an administered data-only SIM after a single-use, five-minute confirmation; automatic disconnect remains unavailable
+- The self-hosted server bot lets a main-SIM contact manually disconnect an administered data-only SIM after a single-use, five-minute confirmation
 - An alert log for thresholds, limits, sign-in problems and new cycles
 - Local mode reads your Google Fi account page in the Chrome you are signed in to; data stays on your computer
 - Optionally connect a server you run yourself to keep monitoring while Chrome is closed
@@ -45,7 +45,7 @@ Keep an eye on the data usage of your Google Fi primary line and data-only SIMs.
 - Copy the pairing code and enter it on your server to connect; separate server sign-ins support multiple Fi accounts
 - Light and dark themes
 
-The developer runs no server and receives no data. Manual data-only SIM disconnection requires explicit confirmation. Main lines cannot be disconnected, and automatic disconnection is unavailable. Not affiliated with Google; Google Fi is a trademark of Google LLC.
+The developer runs no server and receives no data. The local extension alerts at the limit and requires confirmation to disconnect a data-only SIM. On your own server, you can enable automatic disconnect at the limit for individual data-only SIMs. The server attempts it at most once per cycle and never retries an unknown outcome. Main lines cannot be disconnected. Not affiliated with Google; Google Fi is a trademark of Google LLC.
 
 ### Chinese
 
@@ -68,7 +68,7 @@ Detailed Description:
 - `/usage` 用纯文字进度条展示每张卡的百分比及已用／限额
 - 主卡与副卡联系人都可订阅付款提醒，下个账期开始前三天提醒，用户可自行开启或关闭
 - Telegram 每日用量回复中，同一账期只显示一次，隐藏显示为 0.00 GB 的日期，保留逐卡账期合计
-- 自建服务器机器人支持主卡联系人二次确认后手动断开所管理的副卡，确认五分钟内有效且只能使用一次；自动断开仍未上线
+- 自建服务器机器人支持主卡联系人二次确认后手动断开所管理的副卡，确认五分钟内有效且只能使用一次
 - 提醒记录：阈值、限额、登录失效和新账期
 - 本机模式：在 Chrome 中读取你已登录的 Google Fi 账户页，数据留在本机
 - 可选连接你自己部署的服务器，Chrome 关着也持续监控
@@ -76,7 +76,7 @@ Detailed Description:
 - 复制插件配对码，在自建服务器输入后连接；服务器分别保存多个 Fi 账号的登录态
 - 支持深色和浅色主题
 
-开发者不运营任何服务器，不接收你的数据。支持二次确认后手动断开指定副卡；主卡不可断开，自动断开尚未上线。本扩展与 Google 无关联；Google Fi 是 Google LLC 的商标。
+开发者不运营任何服务器，不接收你的数据。本地扩展到限额只提醒，手动断开副卡需要确认。自建服务器可按副卡开启超额自动断开，每账期最多尝试一次，结果未知时不重发。主卡始终不能断开。本扩展与 Google 无关联；Google Fi 是 Google LLC 的商标。
 
 ## Graphics & Assets
 
@@ -150,7 +150,7 @@ Version 0.3.0 refreshes both language screenshot sets for the current account gr
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 0.4.1 | 2026-12-22 | Exclude disconnected SIMs from the hosted toolbar badge; display the installed extension version in popup and settings; include plain-text Telegram usage progress bars in local and server modes; no new permissions or data collection | Pending review; automatic publication enabled (submitted 2026-12-22) |
+| 0.4.1 | 2026-12-22 | Exclude disconnected SIMs from the hosted toolbar badge; display the installed extension version in popup and settings; include plain-text Telegram usage progress bars in local and server modes; no new permissions or data collection | Published (confirmed 2026-12-26) |
 | 0.4.0 | 2026-12-07 | Only active SIMs appear in contact associations; optional WeChat handles with click-to-copy; Telegram usernames open chats instead of sending bot test messages | Published (Public; confirmed on the public listing on 2026-12-22) |
 | 0.3.0 | 2026-12-04 | Multi-account discovery and grouping; editable limits and USD monthly fees; next-cycle payment records; contact linking; confirmed main-contact broadcasts and per-contact alert commands on the server; typed pairing codes with copy controls; preserve server fees during bot handover | Published (Public; confirmed in the dashboard on 2026-12-07) |
 | 0.2.1 | 2026-12-02 | Fix hosted settings and popup website links logging component errors; preserve native link behavior and keyboard focus | Published; confirmed in the dashboard on 2026-12-04 |
@@ -239,3 +239,11 @@ The policy site was deployed with the updated contact-data and clipboard disclos
 Version 0.4.1 was built from merged commit `528d4f5dbc441827a1344e4de1971da61c29c505`, uploaded to the existing item `oamlgbandmlhnepfjennbkakemkpoimk` and submitted for review on 2026-12-22. The package page confirmed draft 0.4.1 alongside published 0.4.0. The automatic-publication checkbox remained selected, and the dashboard confirmed successful submission and Pending review. Approval and public availability depend on Chrome Web Store review.
 
 Production ZIP: `extension/dist/googlefi-monitor-extension-0.4.1-chrome-production.zip`; SHA-256: `ee6633b100837c4bb3dd2674ad413bef4852f7ad6e64f4d6a489eaa43dbe5ec9`; size: 834,768 bytes. Existing permissions, English and Chinese listing assets, privacy disclosures and public distribution settings were retained. This release requires no monitoring-server deployment.
+
+
+## 2026-12-26 listing update
+
+The dashboard showed 0.4.1 as published. The listing-only submission updates
+the global English promo video, the zh-CN video and both descriptions to explain
+local alerts and opt-in server disconnects. The dashboard confirmed submission
+with automatic publication enabled. The extension package is unchanged.
