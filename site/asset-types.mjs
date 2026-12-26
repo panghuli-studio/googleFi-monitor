@@ -1,0 +1,1 @@
+export const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4", ".vtt": "text/vtt", ".txt": "text/plain", ".xml": "application/xml", ".ico": "image/x-icon" };
