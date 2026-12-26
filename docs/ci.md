@@ -23,7 +23,10 @@ Each browser script runs in its own process, with one script at a time per group
 `assets` builds the web export and both isolated extension environments once.
 Browser groups and website checks download that exact run's artifact. Both jobs use the official
 Playwright Noble image matching the root lockfile. It includes all three engines
-and their Linux libraries. When upgrading Playwright, verify the corresponding
+and their Linux libraries. Both consumers skip root install scripts to use
+the Linux x64 binary shipped in better-sqlite3 without invoking node-gyp.
+Each browser group opens an
+in-memory database before running its tests. When upgrading Playwright, verify the corresponding
 image tag exists. The font script extracts two checksum-verified Debian packages
 directly, avoiding apt index refreshes and runner-specific Ubuntu mirrors.
 
