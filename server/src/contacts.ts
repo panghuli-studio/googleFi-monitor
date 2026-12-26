@@ -3,7 +3,7 @@ import { bytesToHex, randomBytes } from "@noble/hashes/utils.js";
 import type { DB } from "./db.ts";
 import { msg, tr } from "./i18n.ts";
 import { closeIncident } from "./events.ts";
-import { currentVersion, getSetting, loadConfig, now, saveConfig, type BusinessConfig } from "./store.ts";
+import { archiveLinkedCard, currentVersion, getSetting, loadConfig, now, saveConfig, type BusinessConfig } from "./store.ts";
 
 export const INVITE_TTL_SECONDS = 7 * 86400;
 
@@ -205,6 +205,8 @@ export function redeemInvite(db: DB, token: string, chatId: string, nowSec = now
     const tgId = verifiedTelegramUsername(username);
     if (!isIntendedAccount(db, row.contact_key, chatId, tgId)) return { ok: false, reason: "wrong_account" };
     db.prepare("UPDATE invites SET used_at = ? WHERE token_hash = ?").run(nowSec, hashToken(token));
+    const previous = db.prepare("SELECT id FROM cards JOIN contacts ON contact = key WHERE key = ? AND chat_id <> ?").all(row.contact_key, chatId) as { id: string }[];
+    for (const card of previous) archiveLinkedCard(db, card.id);
     // The opt-in belongs to the chat that sent /remind, not to whoever redeems the contact's next invite.
     db.prepare("UPDATE contacts SET payment_reminder = CASE WHEN chat_id IS ? THEN payment_reminder ELSE 0 END, chat_id = ?, connected_at = ? WHERE key = ?").run(chatId, chatId, nowSec, row.contact_key);
     if (tgId) db.prepare("UPDATE contacts SET tg_id = ?, tg_source = 'verified' WHERE key = ?").run(tgId, row.contact_key);

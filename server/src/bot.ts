@@ -76,6 +76,33 @@ export function usageText(db: DB, cardIds: Set<string> | null, includeDisconnect
   }).join("\n\n");
 }
 
+function usageHistory(db: DB, chatId: string, role: Exclude<Role, { kind: "none" }>): string {
+  const current = usageText(db, role.cardIds, true);
+  if (role.kind === "main") return current;
+  const rows = db.prepare(`SELECT h.card_id, h.display_name, h.limit_gb, s.collected_at, s.cycle_start, s.cycle_end, s.usage_bytes
+    FROM telegram_card_history h LEFT JOIN samples s ON s.id = h.sample_id
+    WHERE h.chat_id = ? ORDER BY s.collected_at DESC, h.display_name`).all(chatId) as {
+    card_id: string; display_name: string; limit_gb: number; collected_at: number | null;
+    cycle_start: number; cycle_end: number; usage_bytes: number;
+  }[];
+  const blocks = role.cardIds.size ? [current] : [];
+  for (const row of rows) {
+    if (role.cardIds.has(row.card_id)) continue;
+    const card = tr(db, "bot.unlinkedCard", { card: row.display_name });
+    if (row.collected_at === null) {
+      blocks.push(tr(db, "bot.noSample", { card }));
+      continue;
+    }
+    blocks.push([
+      card,
+      tr(db, "bot.dailyPeriod", { start: { fiDate: row.cycle_start }, end: { fiDate: row.cycle_end - 1 } }),
+      tr(db, "bot.dailyTotal", { used: formatGb(row.usage_bytes), limit: row.limit_gb, pct: percentOf(row.usage_bytes, row.limit_gb).toFixed(0) }),
+      collectedAt(db, row.collected_at),
+    ].join("\n"));
+  }
+  return blocks.length ? blocks.join("\n\n") : current;
+}
+
 export function dailyText(db: DB, cardIds: Set<string> | null): string {
   const cards = visibleCards(db, cardIds);
   const language = languageOf(db);
@@ -146,7 +173,7 @@ function alertsReply(db: DB, chatId: string, args: string[]): string {
 }
 
 function helpText(language: Language, role: Role, disconnectAvailable = false): string {
-  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpUsageDisconnected", "bot.helpDailyAll", disconnectAvailable ? "bot.helpDisconnectReady" : "bot.helpDisconnect", "bot.helpAlerts", "broadcast.help", "bot.helpRemind", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpUsageDisconnected", "bot.helpDailyMine", "bot.helpAlerts", "bot.helpRemind", "bot.helpHelp"];
+  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpUsageHistory", "bot.helpDailyAll", disconnectAvailable ? "bot.helpDisconnectReady" : "bot.helpDisconnect", "bot.helpAlerts", "broadcast.help", "bot.helpRemind", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpUsageHistory", "bot.helpDailyMine", "bot.helpAlerts", "bot.helpRemind", "bot.helpHelp"];
   return lines.map((code) => render(language, msg(code, { days: REMINDER_DAYS }))).join("\n");
 }
 
@@ -224,7 +251,7 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
   if (role.kind === "none") return tr(db, "bot.notInvited");
   switch (cmd) {
     case "/usage":
-      return usageText(db, role.cardIds, args.length === 1 && args[0].toLowerCase() === "all");
+      return args.length === 1 && args[0].toLowerCase() === "history" ? usageHistory(db, chatId, role) : usageText(db, role.cardIds);
     case "/daily":
       return dailyText(db, role.cardIds);
     case "/disconnect":

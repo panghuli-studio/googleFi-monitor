@@ -407,6 +407,14 @@ function summarize(language: Language, before: BusinessConfig, after: BusinessCo
   return parts.join(t("list.semicolon")) || t("summary.none");
 }
 
+export function archiveLinkedCard(db: DB, id: string) {
+  db.prepare(`INSERT INTO telegram_card_history
+    SELECT ct.chat_id, c.id, c.display_name, c.limit_gb, NULL
+    FROM cards c JOIN contacts ct ON ct.key = c.contact
+    WHERE c.id = ? AND ct.chat_id IS NOT NULL
+    ON CONFLICT(chat_id, card_id) DO UPDATE SET display_name = excluded.display_name, limit_gb = excluded.limit_gb`).run(id);
+}
+
 /** Saves the whole business config as a new version. Throws on validation failure or stale base version. */
 export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opts: { allowIncomplete?: boolean } = {}): number {
   return db.transaction(() => {
@@ -428,6 +436,10 @@ export function saveConfig(db: DB, cfg: BusinessConfig, baseVersion: number, opt
     const bound = new Map(
       (db.prepare("SELECT key, chat_id, connected_at, tg_id, tg_source, payment_reminder, wechat FROM contacts").all() as { key: string; chat_id: string | null; connected_at: number | null; tg_id: string | null; tg_source: string | null; payment_reminder: number; wechat: string | null }[]).map((r) => [r.key, r]),
     );
+    const nextContacts = new Map(cfg.cards.map((c) => [c.id, c.contact]));
+    for (const card of before.cards) {
+      if (card.contact && nextContacts.get(card.id) !== card.contact) archiveLinkedCard(db, card.id);
+    }
     db.prepare("DELETE FROM contacts").run();
     const insContact = db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at, tg_id, tg_source, payment_reminder, wechat) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
     for (const c of cfg.contacts) insContact.run(c.key, c.name.trim(), bound.get(c.key)?.chat_id ?? null, bound.get(c.key)?.connected_at ?? null, bound.get(c.key)?.tg_id ?? null, bound.get(c.key)?.tg_source ?? null, bound.get(c.key)?.payment_reminder ?? 0, bound.get(c.key)?.wechat ?? null);

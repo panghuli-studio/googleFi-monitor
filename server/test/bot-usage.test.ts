@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
+import { MIGRATIONS, migrate, openDb } from "../src/db.ts";
 import { dailyText, handleMessage, usageText } from "../src/bot.ts";
 import { collectRound } from "../src/collector.ts";
 import { writeLocale } from "../src/locale-store.ts";
@@ -80,20 +81,64 @@ test("usage keeps unread cards within their account and does not expose other ac
   } finally { db.close(); }
 });
 
-test("/usage all includes disconnected SIMs only within the caller's scope", async (t) => {
+test("/usage history includes disconnected SIMs only within the caller's scope", async (t) => {
   const db = configuredDb();
   t.after(() => db.close());
   const page = withUsage({ [DATA_A]: GiB });
   const fetcher = fakeFetcher([page, withRemoved([DATA_A, DATA_B], 2, page)]);
   for (let i = 0; i < 2; i++) assert.equal((await collectRound(db, fetcher)).ok, true);
-  const mine = handleMessage(db, "1002", "/usage@FiBot ALL");
+  const mine = handleMessage(db, "1002", "/usage@FiBot HISTORY");
   assert.match(mine, /Data SIM A（已断开）\n[^\n]+10%\n1\.00 \/ 10 GB\n数据采集于/);
   assert.doesNotMatch(mine, /Data SIM [BC]/);
-  assert.match(handleMessage(db, "1001", "/usage all"), /Data SIM B（已断开）/);
-  assert.match(handleMessage(db, "1001", "/usage all"), /Data SIM C\n/);
-  assert.equal(handleMessage(db, "1002", "/usage all extra"), "没有关联的卡。");
-  assert.equal(handleMessage(db, "999", "/usage all"), handleMessage(db, "999", "/usage"));
-  assert.match(handleMessage(db, "1002", "/help"), /\/usage all/);
+  assert.match(handleMessage(db, "1001", "/usage history"), /Data SIM B（已断开）/);
+  assert.match(handleMessage(db, "1001", "/usage history"), /Data SIM C\n/);
+  assert.equal(handleMessage(db, "1002", "/usage history extra"), "没有关联的卡。");
+  assert.equal(handleMessage(db, "999", "/usage history"), handleMessage(db, "999", "/usage"));
+  assert.match(handleMessage(db, "1002", "/help"), /\/usage history/);
   writeLocale(db, { preference: "en", language: "en" });
-  assert.match(handleMessage(db, "1002", "/usage all"), /Data SIM A \(disconnected\)/);
+  assert.match(handleMessage(db, "1002", "/usage history"), /Data SIM A \(disconnected\)/);
+});
+
+test("/usage history keeps the last linked reading and hides subsequent changes", async (t) => {
+  const db = configuredDb();
+  t.after(() => db.close());
+  const fetcher = fakeFetcher([withUsage({ [DATA_A]: GiB }), withUsage({ [DATA_A]: 5 * GiB })]);
+  assert.equal((await collectRound(db, fetcher)).ok, true);
+  updateConfig(db, (cfg) => {
+    cfg.cards.find((c) => c.id === "data_a")!.contact = "c2";
+    cfg.cards.find((c) => c.id === "data_b")!.contact = "c1";
+  });
+  assert.equal((await collectRound(db, fetcher)).ok, true);
+  db.prepare("UPDATE cards SET display_name = 'New owner' WHERE id = 'data_a'").run();
+  const active = handleMessage(db, "1002", "/usage");
+  assert.match(active, /Data SIM B/);
+  assert.doesNotMatch(active, /Data SIM A|New owner/);
+  assert.equal(handleMessage(db, "1002", "/usage all"), active);
+  const history = handleMessage(db, "1002", "/usage history");
+  assert.match(history, /Data SIM A（已解除关联）[\s\S]*1\.00 \/ 10 GB/);
+  assert.match(history, /Data SIM B/);
+  assert.doesNotMatch(history, /New owner|5\.00 \/ 10 GB|Data SIM C/);
+  assert.match(handleMessage(db, "1003", "/usage"), /New owner/);
+  db.prepare("UPDATE contacts SET chat_id = '9999' WHERE key = 'c1'").run();
+  assert.doesNotMatch(handleMessage(db, "9999", "/usage history"), /Data SIM A/);
+  assert.match(handleMessage(db, "1002", "/usage history"), /邀请链接/);
+});
+
+test("history migration limits former SIM readings to the verified chat and link interval", (t) => {
+  const db = openDb(":memory:", MIGRATIONS.length - 1);
+  t.after(() => db.close());
+  db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at) VALUES ('c', 'Contact', '1002', 20)").run();
+  const version = db.prepare("INSERT INTO config_versions (created_at, summary, snapshot) VALUES (?, '', ?)");
+  const card = { id: "old", contact: "c", displayName: "Old SIM", limitGb: 10 };
+  version.run(10, JSON.stringify({ cards: [card, { ...card, id: "other", displayName: "Other SIM", contact: "other" }] }));
+  version.run(40, JSON.stringify({ cards: [] }));
+  const sample = db.prepare(`INSERT INTO samples (round_id, card_id, collected_at, cycle_start, cycle_end, usage_bytes, day_starts, device_daily)
+    VALUES (1, 'old', ?, 1, 100, ?, '[]', '[]')`);
+  for (const at of [15, 30, 40, 50]) sample.run(at, at * GiB);
+  migrate(db);
+  const history = handleMessage(db, "1002", "/usage history");
+  assert.match(history, /Old SIM（已解除关联）[\s\S]*30\.00 \/ 10 GB/);
+  assert.doesNotMatch(history, /Other SIM|50\.00|40\.00|15\.00/);
+  db.prepare("DELETE FROM samples WHERE collected_at = 30").run();
+  assert.match(handleMessage(db, "1002", "/usage history"), /Old SIM（已解除关联）：暂无采样/);
 });
