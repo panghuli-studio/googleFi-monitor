@@ -32,6 +32,7 @@ jobs:
       android: ${{ steps.filter.outputs.android == 'true' || github.event_name == 'workflow_dispatch' }}
       container: ${{ steps.filter.outputs.container == 'true' || github.event_name == 'workflow_dispatch' }}
       image: ${{ steps.filter.outputs.image }}
+      playwright: ${{ steps.matrix.outputs.playwright }}
       mode: ${{ steps.matrix.outputs.mode }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -52,8 +53,13 @@ jobs:
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.full && 'full' || 'smoke' }}
         run: |
           node --test scripts/ci-browser-plan.test.mjs
-          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
-          echo "matrix=$(node scripts/ci-browser-plan.mjs "$MODE")" >> "$GITHUB_OUTPUT"
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          [[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          {
+            echo "playwright=mcr.microsoft.com/playwright:v$version-noble"
+            echo "mode=$MODE"
+            echo "matrix=$(node scripts/ci-browser-plan.mjs "$MODE")"
+          } >> "$GITHUB_OUTPUT"
 
   ios-release-config:
     name: iOS release configuration
@@ -144,6 +150,10 @@ jobs:
   browser-tests:
     name: browser (${{ matrix.group }}, ${{ needs.changes.outputs.mode }})
     needs: [changes, assets]
+    container: ${{ needs.changes.outputs.playwright }}
+    defaults:
+      run:
+        shell: bash
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -157,17 +167,6 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.browsers.outputs.cache-hit != 'true'
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ steps.browsers.outputs.cache-primary-key }}
       - name: Browser fonts
         run: bash scripts/ci-browser-fonts.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -178,11 +177,15 @@ jobs:
           BROWSER_FILES: ${{ toJSON(matrix.files) }}
           CI_BROWSER_MODE: ${{ needs.changes.outputs.mode }}
         run: |
-          mapfile -t files < <(jq -r '.[]' <<< "$BROWSER_FILES")
+          mapfile -t files < <(node -e 'JSON.parse(process.env.BROWSER_FILES).forEach(file => console.log(file))')
           node --test --test-concurrency=1 "${files[@]}"
 
   site:
     needs: [changes, assets]
+    container: ${{ needs.changes.outputs.playwright }}
+    defaults:
+      run:
+        shell: bash
     if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 4
@@ -196,7 +199,6 @@ jobs:
             package-lock.json
             site/package-lock.json
       - run: npm ci && npm --prefix site ci
-      - run: npx playwright install --with-deps chromium
       - run: bash scripts/ci-browser-fonts.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
