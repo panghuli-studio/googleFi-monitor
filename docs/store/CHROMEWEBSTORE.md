@@ -6,6 +6,51 @@ This listing covers the standalone and self-hosted edition: the extension works 
 
 The hosted toolbar badge excludes disconnected SIMs, including their stale or over-limit cached readings. Popup and settings version labels use the installed extension manifest version. These changes require no additional permissions.
 
+## Package release automation
+
+Use [Chrome release](../../.github/workflows/chrome-release.yml) on `main` for
+the existing store item. A pull request changing this workflow, its scripts or
+the extension version builds a production ZIP and tests the release rules with
+simulated responses. Only manual dispatch on main can contact the store.
+
+### One-time identity setup
+
+Enable the Chrome Web Store API in the publisher's Google Cloud project and
+[link a service account to the publisher](https://developer.chrome.com/docs/webstore/service-accounts).
+Confirm the publisher ID in the script matches the publisher's API settings.
+Grant GitHub Actions [Workload Identity Federation](https://github.com/google-github-actions/auth)
+access to that account only for this repository's Chrome release workflow on
+`refs/heads/main`. Restrict the provider by repository owner, repository, ref and
+workflow identity. Set repository variables `CWS_WIF_PROVIDER` to the full
+provider resource name and `CWS_SERVICE_ACCOUNT` to the linked account email.
+The workflow requests a short-lived token scoped to the Chrome Web Store.
+
+### Release stages
+
+1. Run `gh workflow run chrome-release.yml --ref main -f stage=build` to verify
+   both environments and archive the production ZIP for seven days. Record its
+   version, commit and SHA-256 from the run.
+2. Run `gh workflow run chrome-release.yml --ref main -f stage=status` to read
+   the published and submitted versions. Wait for any active review to finish.
+3. After approval to submit, run `gh workflow run chrome-release.yml --ref main -f stage=submit -f version="$VERSION"`
+   with the exact new version from the merged extension package. This builds
+   and checks a fresh ZIP in the same run, uploads it once and requests
+   [staged review](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/publish).
+   Check the submitted version and state in the run log.
+4. Once status shows `STAGED` for that version and public release is authorized,
+   run `gh workflow run chrome-release.yml --ref main -f stage=publish -f version="$VERSION"`.
+   This promotes the approved revision and verifies the published version.
+
+If a write fails or the receipt is inconclusive, run status before deciding on
+any further action. Leave an in-progress upload or pending submission intact.
+
+### Listing changes
+
+Track long descriptions, screenshots and localized YouTube URLs separately.
+The [v2 API](https://developer.chrome.com/docs/webstore/api/reference/rest)
+covers package releases. Keep unsupported listing edits pending in the issue
+and verify the public listing independently. Use only automated release paths.
+
 ## Store Listing
 
 Extension Name: Usage Monitor for Google Fi™ (Google's branding rules do not allow its trademark as the extension name on its own)
