@@ -19,6 +19,7 @@ export class StructureError extends Error {
 export type Role = "main" | "data_only";
 
 export interface ParsedCard {
+  simId?: string;
   fiDeviceId: string;
   name: string;
   role: Role;
@@ -289,9 +290,12 @@ function historicalUsageMatches(rows: Node[][], display: string | null, cycleSta
 function parseUsageRecords(root: Record<string, Node>, accountId: string, deviceIds: string[], details: Map<string, Node>): Map<string, DeviceUsageRecord> | null {
   const records = new Map<string, DeviceUsageRecord>();
   const candidates: Node[][] = [];
-  // Block 4 carries per-device totals; billing components elsewhere are not duplicate totals.
+  // Later block-4 sections contain separate billing components and signed adjustments.
   const hasDeviceSummaries = Object.hasOwn(root, "4");
-  for (const arr of walk(hasDeviceSummaries ? root["4"] : root)) {
+  const summary = at(root["4"], 1, 0);
+  const copies = at(summary, 1);
+  const sources = [at(summary, 0, 31, 3), ...(Array.isArray(copies) ? copies.map((copy) => at(copy, 1, 31, 3)) : [])];
+  for (const arr of walk(hasDeviceSummaries ? sources : root)) {
     if (arr[0] !== 1 || typeof arr[6] !== "string" || !deviceIds.includes(`device-${arr[6]}`)) continue;
     if (arr[5] !== accountId) throw new StructureError("原始用量记录的账号与设备列表不一致");
     const start = arr[10];
@@ -395,20 +399,40 @@ export function parseAccountIdentity(html: string, finalUrl = "https://fi.google
 // Fi can keep a device's list ID while filing its usage under another device record (seen on the live page,
 // 2026-12-01, for a data-only SIM whose own ID had no record). The device's details then name that record at
 // [1][1][0][2][3][1]; it is used only when the device has no record of its own and no listed device owns it.
-function withReferencedRecords(root: Record<string, Node>, accountId: string, ownIds: string[], details: Map<string, Node>, records: Map<string, DeviceUsageRecord> | null) {
-  if (!records) return records;
+function withReferencedRecords(root: Record<string, Node>, accountId: string, ownIds: string[], details: Map<string, Node>) {
   const refs = new Map<string, string>();
+  const byRecord = new Map(details);
+  const ambiguous = new Set<string>();
   for (const id of ownIds) {
     const ref = str(at(details.get(id), 1, 1, 0, 2, 3, 1));
-    if (!records.has(id) && ref && !ownIds.includes(`device-${ref}`)) refs.set(id, `device-${ref}`);
+    if (!ref || ownIds.includes(`device-${ref}`)) continue;
+    const key = `device-${ref}`;
+    if (byRecord.has(key)) ambiguous.add(key);
+    refs.set(id, key);
+    byRecord.set(key, details.get(id));
   }
-  if (!refs.size) return records;
-  const referenced = parseUsageRecords(root, accountId, [...ownIds, ...refs.values()], details);
+  const records = parseUsageRecords(root, accountId, [...ownIds, ...refs.values()], byRecord);
+  if (!records) return null;
   for (const [id, ref] of refs) {
-    const record = referenced?.get(ref);
-    if (record) records.set(id, record);
+    const record = records.get(ref);
+    if (record && !records.has(id)) {
+      if (ambiguous.has(ref)) throw new StructureError("设备用量引用不唯一");
+      records.set(id, record);
+    }
   }
   return records;
+}
+
+function simIdsForAccount(data: Record<string, Node>, accountId: string) {
+  const members = at(data["3"], 4);
+  const devices = Array.isArray(members) ? at(members.find((member) => at(member, 0) === accountId), 13) : null;
+  const ids = new Map<string, string>();
+  for (const device of Array.isArray(devices) ? devices : []) {
+    const ref = str(at(device, 0));
+    const sim = str(at(device, 2, 13));
+    if (ref && sim && /^89\d{30}$/.test(sim)) ids.set(ref, sim);
+  }
+  return ids;
 }
 
 export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com/account"): ParsedAccount {
@@ -424,13 +448,18 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
 
   const details = parseDetails(data);
   const ownIds = deviceEntries.map((e) => e.fiDeviceId);
-  const usageRecords = withReferencedRecords(data, accountId, ownIds, details, parseUsageRecords(data, accountId, ownIds, details));
+  const usageRecords = withReferencedRecords(data, accountId, ownIds, details);
   const firstRecord = usageRecords?.values().next().value;
   const cycleEnd = firstRecord ? firstRecord.cycleEnd : findCycleEnd(data);
 
+  const simIds = simIdsForAccount(data, accountId);
   const cards: ParsedCard[] = deviceEntries.map((e) => {
     const detail = details.get(e.fiDeviceId);
     if (!detail) throw new StructureError(`卡 ${e.fiDeviceId} 没有详情数据`);
+    const ref = str(at(detail, 1, 1, 0, 2, 3, 1)) ?? e.fiDeviceId.slice(7);
+    const rosterId = simIds.get(ref);
+    const labelId = str(at(detail, 1, 1, 1, 1, 0, 0, 4, 1, 1, 0, 1, 1, 1))?.match(/^SIM ID: (89\d{30})$/)?.[1];
+    if (rosterId && labelId && rosterId !== labelId) throw new StructureError("设备列表与详情中的 SIM ID 不一致");
     const record = usageRecords?.get(e.fiDeviceId);
     const displayText = findDisplayText(detail, "Device");
     let daily: DailySeries | null;
@@ -452,6 +481,7 @@ export function parseAccountHtml(html: string, finalUrl = "https://fi.google.com
     if (!device) throw new StructureError(`卡 ${e.fiDeviceId} 的 Daily 序列缺少 Device`);
     const role: Role = containsText(detail, "Data-only SIM") ? "data_only" : "main";
     return {
+      simId: labelId ?? rosterId,
       fiDeviceId: e.fiDeviceId,
       name: e.name,
       role,

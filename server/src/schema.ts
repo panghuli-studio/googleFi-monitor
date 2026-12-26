@@ -380,6 +380,17 @@ export const MIGRATIONS: string[] = [
     FROM cards c JOIN contacts ct ON ct.key = c.contact
     WHERE c.id = NEW.card_id AND ct.chat_id IS NOT NULL;
   END;`,
+  `CREATE TABLE sim_bindings (
+    account_id TEXT NOT NULL,
+    fi_device_id TEXT NOT NULL,
+    sim_id TEXT NOT NULL,
+    card_id TEXT NOT NULL,
+    contact_key TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
+    first_seen INTEGER NOT NULL,
+    last_seen INTEGER NOT NULL,
+    PRIMARY KEY (account_id, fi_device_id, sim_id, card_id, contact_key, chat_id)
+  );`,
 ];
 
 
