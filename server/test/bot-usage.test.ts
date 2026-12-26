@@ -79,3 +79,21 @@ test("usage keeps unread cards within their account and does not expose other ac
     assert.match(contact, /^账期 [\s\S]*Data SIM A/);
   } finally { db.close(); }
 });
+
+test("/usage all includes disconnected SIMs only within the caller's scope", async (t) => {
+  const db = configuredDb();
+  t.after(() => db.close());
+  const page = withUsage({ [DATA_A]: GiB });
+  const fetcher = fakeFetcher([page, withRemoved([DATA_A, DATA_B], 2, page)]);
+  for (let i = 0; i < 2; i++) assert.equal((await collectRound(db, fetcher)).ok, true);
+  const mine = handleMessage(db, "1002", "/usage@FiBot ALL");
+  assert.match(mine, /Data SIM A（已断开）\n[^\n]+10%\n1\.00 \/ 10 GB\n数据采集于/);
+  assert.doesNotMatch(mine, /Data SIM [BC]/);
+  assert.match(handleMessage(db, "1001", "/usage all"), /Data SIM B（已断开）/);
+  assert.match(handleMessage(db, "1001", "/usage all"), /Data SIM C\n/);
+  assert.equal(handleMessage(db, "1002", "/usage all extra"), "没有关联的卡。");
+  assert.equal(handleMessage(db, "999", "/usage all"), handleMessage(db, "999", "/usage"));
+  assert.match(handleMessage(db, "1002", "/help"), /\/usage all/);
+  writeLocale(db, { preference: "en", language: "en" });
+  assert.match(handleMessage(db, "1002", "/usage all"), /Data SIM A \(disconnected\)/);
+});

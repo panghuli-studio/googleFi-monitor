@@ -189,6 +189,8 @@ const en: Messages = {
     dailyDay: "{{day}}: {{used}} GB",
     dailyTotal: "Total {{used}} / {{limit}} GB ({{pct}}%)",
     helpHead: "Commands:",
+    disconnectedCard: "{{card}} (disconnected)",
+    helpUsageDisconnected: "/usage all show the latest usage for linked SIMs, including disconnected SIMs",
     helpUsageAll: "/usage show usage of all SIMs",
     helpUsageMine: "/usage show usage of your SIMs",
     helpDailyAll: "/daily show this billing cycle's daily usage of all SIMs",

@@ -189,6 +189,8 @@ const zh = {
     dailyDay: "{{day}}：{{used}} GB",
     dailyTotal: "合计 {{used}} / {{limit}} GB（{{pct}}%）",
     helpHead: "可用命令：",
+    disconnectedCard: "{{card}}（已断开）",
+    helpUsageDisconnected: "/usage all 查看所有关联卡的最近用量，含已断开的卡",
     helpUsageAll: "/usage 查看所有卡的用量",
     helpUsageMine: "/usage 查看你关联的卡的用量",
     helpDailyAll: "/daily 查看所有卡本账期的每日用量",
