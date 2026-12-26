@@ -153,6 +153,15 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState | 
     if (bound && account.detectContacts) linkContactsFromNames(db, accountId);
     const cards = listCards(db).filter((c) => c.accountId === accountId);
     const configured = new Map(cards.map((c) => [c.fiDeviceId, c]));
+    const observe = db.prepare(`INSERT INTO sim_bindings
+      (account_id, fi_device_id, sim_id, card_id, contact_key, chat_id, first_seen, last_seen)
+      VALUES (?, ?, ?, ?, ?, COALESCE((SELECT chat_id FROM contacts WHERE key = ?), ''), ?, ?)
+      ON CONFLICT DO UPDATE SET last_seen = excluded.last_seen`);
+    for (const pc of parsed.cards) {
+      if (!pc.simId) continue;
+      const card = configured.get(pc.fiDeviceId);
+      observe.run(accountId, pc.fiDeviceId, pc.simId, card?.id ?? "", card?.contact ?? "", card?.contact ?? null, t, t);
+    }
     const seen = new Set(parsed.cards.map((c) => c.fiDeviceId));
     const ignored = new Set(listIgnored(db).map((c) => c.fiDeviceId));
     let unconfigured = 0;
@@ -182,9 +191,15 @@ async function readAndStore(db: DB, fetcher: PageFetcher, state: StorageState | 
     if (previous.cycle !== null && parsed.cycleStart > previous.cycle) recordCycleStart(db, accountId, parsed.cycleStart);
     const parsedById = new Map(parsed.cards.map((c) => [c.fiDeviceId, c]));
     // Fi drops a removed device's ID and leaves an anonymous "(Removed device)" entry, so absence is only taken as
-    // removal when every configured card that is gone (already removed ones included) can be matched to such an entry.
+    // removal when the anonymous entries cover all missing cards except confirmed prior-cycle removals.
     // Main lines are excluded: a handset change also leaves such an entry, and the replacement above handles it.
-    const missing = cards.filter((c) => !parsedById.has(c.fiDeviceId));
+    const removedAt = db.prepare("SELECT MAX(created_at) AS t FROM events WHERE card_id = ? AND kind IN ('card_removed', 'card_disconnect')");
+    const missing = cards.filter((c) => {
+      if (parsedById.has(c.fiDeviceId)) return false;
+      if (!c.disconnected) return true;
+      const { t } = removedAt.get(c.id) as { t: number | null };
+      return t === null || t >= parsed.cycleStart;
+    });
     const removedNow = new Set(missing.length <= parsed.removedDevices ? missing.filter((c) => c.role !== "main").map((c) => c.id) : []);
     const setDisconnected = db.prepare("UPDATE cards SET disconnected = ? WHERE id = ?");
     for (const card of cards) {

@@ -387,3 +387,35 @@ test("collection that stops after a success opens a visible incident and recover
   checkStaleness(db);
   assert.equal((db.prepare("SELECT COUNT(*) n FROM incidents WHERE open = 1").get() as { n: number }).n, 0);
 });
+
+test("prior-cycle removals do not consume this cycle's anonymous removal entries", async () => {
+  const db = configuredDb();
+  db.prepare("UPDATE cards SET disconnected = 1 WHERE id = 'data_b'").run();
+  db.prepare("INSERT INTO events(created_at, kind, card_id, title, detail, dedup_key) VALUES (?, 'card_removed', 'data_b', '', '', 'old')").run(CYCLE_START - 1);
+  await collectRound(db, fakeFetcher([withRemoved([DATA_B, DATA_C], 1)]));
+  assert.equal(cardRow(db, "data_c").disconnected, 1);
+});
+
+test("open incidents refresh their detail without repeating notifications", () => {
+  const db = configuredDb();
+  openIncident(db, "stale", ACCOUNT, "A, B");
+  openIncident(db, "stale", ACCOUNT, "B");
+  assert.equal((db.prepare("SELECT detail FROM incidents WHERE open = 1").get() as { detail: string }).detail, "B");
+  assert.equal(outbox(db).length, 1);
+});
+
+test("SIM IDs stay internal and distinguish two same-name cards for different contacts", async () => {
+  const db = configuredDb();
+  const page = variant((text) => text.replaceAll("Data SIM B", "Data SIM A"));
+  assert.equal((await collectRound(db, fakeFetcher([page]))).ok, true);
+  const rows = db.prepare("SELECT card_id, contact_key, length(sim_id) AS digits FROM sim_bindings ORDER BY card_id").all();
+  assert.deepEqual(rows, [
+    { card_id: "data_a", contact_key: "c1", digits: 32 },
+    { card_id: "data_b", contact_key: "c2", digits: 32 },
+    { card_id: "data_c", contact_key: "c2", digits: 32 },
+  ]);
+  assert.doesNotMatch(JSON.stringify(loadConfig(db)), /89\d{30}/);
+  updateConfig(db, cfg => { cfg.cards.find(c => c.id === "data_a")!.contact = "c2"; });
+  await collectRound(db, fakeFetcher([page]));
+  assert.equal((db.prepare("SELECT count(*) AS n FROM sim_bindings WHERE card_id = 'data_a'").get() as { n: number }).n, 2);
+});
