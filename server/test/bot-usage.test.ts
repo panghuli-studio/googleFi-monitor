@@ -125,7 +125,7 @@ test("/usage history keeps the last linked reading and hides subsequent changes"
 });
 
 test("history migration limits former SIM readings to the verified chat and link interval", (t) => {
-  const db = openDb(":memory:", MIGRATIONS.length - 1);
+  const db = openDb(":memory:", MIGRATIONS.findIndex((sql) => sql.includes("CREATE TABLE telegram_card_history")));
   t.after(() => db.close());
   db.prepare("INSERT INTO contacts (key, name, chat_id, connected_at) VALUES ('c', 'Contact', '1002', 20)").run();
   const version = db.prepare("INSERT INTO config_versions (created_at, summary, snapshot) VALUES (?, '', ?)");

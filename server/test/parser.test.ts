@@ -513,3 +513,51 @@ test("the account email is read from Google's page data or the account button, a
   assert.equal(parseAccountEmail('<a aria-label="Google Account: Some One (someone@example.com)" href="#">'), "someone@example.com");
   assert.equal(parseAccountEmail(FIXTURE), null);
 });
+
+test("billing adjustments and old plan components in block 4 are not device summaries", () => {
+  const page = variant((text) => {
+    const data = JSON.parse(text);
+    const blocks = data["4"][1];
+    const billing = structuredClone(blocks[0]);
+    const component = billing[0][31][3][0];
+    setRawRecord(component, NEW_START, NEW_END, [1]);
+    billing[0][10] = [null, null, null, [structuredClone(component)]];
+    setRawRecord(billing[0][10][3][0], NEW_START, NEW_END, [-1]);
+    blocks.push(billing);
+    return JSON.stringify(data);
+  }, summaryAndComponents());
+  assert.deepEqual(parseAccountHtml(page).cards.map((card) => card.usageBytes), [150, 60]);
+});
+
+test("a referenced prior-cycle summary explains a nonzero display across rollover", () => {
+  const page = variant((text) => {
+    const data = JSON.parse(text);
+    const [block, copies] = data["4"][1][0];
+    for (const source of [block, copies[0][1]]) {
+      const values = Array(31).fill(0);
+      values[30] = 138361312;
+      setRawRecord(source[31][3][0], 1792911600, NEW_START, values);
+    }
+    return JSON.stringify(data);
+  }, usageFiledElsewhere(true));
+  assert.deepEqual(parseAccountHtml(page).cards.map((card) => card.usageBytes), [150, 0]);
+  assert.throws(() => parseAccountHtml(variant((s) => s.replace("0.13", "0.55"), page)), StructureError);
+});
+
+test("SIM identity uses the account member and detail reference, never another member's SIM", () => {
+  const page = variant((text) => {
+    const data = JSON.parse(text);
+    const detail = data["3"][27][10].find(([id]: string[]) => id === MAIN)[1];
+    const ref = detail[1][1][0][2][3][1];
+    const member = (account: string, sim: string) => {
+      const row = Array(14).fill(null);
+      row[0] = account;
+      const device = [ref, null, [...Array(13).fill(null), sim]];
+      row[13] = [device];
+      return row;
+    };
+    data["3"][4] = [member("other", "89" + "2".repeat(30)), member("100000000001", "89" + "1".repeat(30))];
+    return JSON.stringify(data);
+  });
+  assert.equal(parseAccountHtml(page).cards.find(c => c.role === "main")?.simId, "89" + "1".repeat(30));
+});

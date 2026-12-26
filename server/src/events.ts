@@ -101,11 +101,14 @@ export function isIncidentOpen(db: DB, key: string): boolean {
   return row?.open === 1;
 }
 
-/** Opens an admin incident; does nothing while it is already open (no repeat notifications). */
 /** `accountId` ties the incident to an account (its admin is told, and only that account's collection closes it). */
 export function openIncident(db: DB, type: IncidentType, scope: string, detail: Message | string, opts: { notifyAdmin?: boolean; accountId?: string } = {}) {
   const key = `${type}:${scope}`;
-  if (isIncidentOpen(db, key)) return;
+  if (isIncidentOpen(db, key)) {
+    db.prepare("UPDATE incidents SET detail = ?, detail_message = ? WHERE key = ?")
+      .run(render(readerOf(db), detail), isMessage(detail) ? JSON.stringify(detail) : null, key);
+    return;
+  }
   const t = now();
   const accountId = opts.accountId ?? (db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(scope) ? scope : null);
   const { seq } = db
