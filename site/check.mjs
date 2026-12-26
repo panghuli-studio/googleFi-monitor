@@ -1,6 +1,7 @@
 // Checks out/ before upload. Serves it the way the Worker does (/ → index.html, /privacy → privacy.html)
 // and, for each page at 375 and 1280 px in light and dark and in Chinese and English, checks the title,
 // horizontal overflow, requests to other origins, and axe (WCAG 2.2 AA) violations; then the self-hosted video.
+import { TYPES } from "./asset-types.mjs";
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -9,7 +10,6 @@ import assert from "node:assert/strict";
 
 const out = resolve(import.meta.dirname, "out");
 const axeSource = await readFile(resolve(import.meta.dirname, "node_modules/axe-core/axe.min.js"), "utf8");
-const types = { ".vtt": "text/vtt; charset=utf-8", ".txt": "text/plain", ".xml": "application/xml", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4" };
 
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -18,7 +18,7 @@ const server = createServer(async (req, res) => {
   try {
     if (!file.startsWith(out + sep)) throw new Error("outside out/");
     const body = await readFile(file);
-    res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }).end(body);
+    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);
   } catch {
     res.writeHead(404).end();
   }
@@ -159,6 +159,7 @@ try {
     assert.equal(track.kind, "captions");
     assert.equal(track.language, lang === "zh" ? "zh-CN" : "en");
     const captions = await page.request.get(`${origin}/${track.src}`);
+    assert.equal(captions.headers()["content-type"], "text/vtt");
     assert.ok(captions.ok() && (await captions.text()).startsWith("WEBVTT"), "caption file");
     const youtube = await page.locator('[data-i18n="videoYoutube"]').getAttribute("href");
     assert.equal(youtube, lang === "zh" ? "https://youtu.be/n1QvuEastGM" : "https://youtu.be/khT-ZRafuGU");
