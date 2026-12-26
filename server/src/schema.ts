@@ -344,6 +344,42 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (draft_id, chat_id)
   );`,
   `ALTER TABLE contacts ADD COLUMN wechat TEXT;`,
+  `CREATE TABLE telegram_card_history (
+    chat_id TEXT NOT NULL,
+    card_id TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    limit_gb REAL NOT NULL,
+    sample_id INTEGER REFERENCES samples(id) ON DELETE SET NULL,
+    PRIMARY KEY (chat_id, card_id)
+  );
+  CREATE INDEX telegram_history_sample ON telegram_card_history(sample_id);
+
+  -- Only the current verified binding proves ownership. Snapshot chat IDs can come from a client.
+  WITH versions AS (
+    SELECT id, snapshot, created_at, LEAD(created_at, 1, 9223372036854775807) OVER (ORDER BY id) AS ended
+    FROM config_versions
+  ), links AS (
+    SELECT v.id, ct.chat_id, c.value ->> 'id' AS card_id, c.value ->> 'displayName' AS name,
+      c.value ->> 'limitGb' AS quota, MAX(v.created_at, ct.connected_at) AS started, v.ended
+    FROM versions v, json_each(CASE WHEN json_valid(v.snapshot) THEN v.snapshot END, '$.cards') c
+    JOIN contacts ct ON ct.key = (c.value ->> 'contact')
+    WHERE ct.chat_id IS NOT NULL AND ct.connected_at < v.ended
+      AND v.created_at < v.ended
+  )
+  INSERT OR REPLACE INTO telegram_card_history
+  SELECT chat_id, card_id, name, quota,
+    (SELECT s.id FROM samples s WHERE s.card_id = links.card_id
+      AND s.collected_at >= started AND s.collected_at < ended
+      ORDER BY s.collected_at DESC, s.id DESC LIMIT 1) AS reading
+  FROM links WHERE card_id IS NOT NULL AND name IS NOT NULL AND quota > 0
+  ORDER BY reading IS NOT NULL, id;
+
+  CREATE TRIGGER record_telegram_usage AFTER INSERT ON samples BEGIN
+    INSERT OR REPLACE INTO telegram_card_history
+    SELECT ct.chat_id, c.id, c.display_name, c.limit_gb, NEW.id
+    FROM cards c JOIN contacts ct ON ct.key = c.contact
+    WHERE c.id = NEW.card_id AND ct.chat_id IS NOT NULL;
+  END;`,
 ];
 
 

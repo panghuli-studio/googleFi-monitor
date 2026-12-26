@@ -28,17 +28,21 @@ export function roleOf(db: DB, chatId: string): Role {
   return { kind: "contact", cardIds };
 }
 
-function visibleCards(db: DB, cardIds: Set<string> | null) {
-  return listCards(db).filter((c) => !c.disconnected && (cardIds === null || cardIds.has(c.id)));
+function visibleCards(db: DB, cardIds: Set<string> | null, includeDisconnected = false) {
+  return listCards(db).filter((c) => (includeDisconnected || !c.disconnected) && (cardIds === null || cardIds.has(c.id)));
+}
+
+function collectedAt(db: DB, time: number): string {
+  return render(readerOf(db), msg("bot.collectedAt", { at: { beijingTime: time } }));
 }
 
 function collectedLine(db: DB, cards: CardRow[]): string[] {
   const last = Math.max(0, ...cards.map((card) => latestSample(db, card.id)?.collected_at ?? 0));
-  return last ? [render(readerOf(db), msg("bot.collectedAt", { at: { beijingTime: last } }))] : [];
+  return last ? [collectedAt(db, last)] : [];
 }
 
-export function usageText(db: DB, cardIds: Set<string> | null): string {
-  const cards = visibleCards(db, cardIds);
+export function usageText(db: DB, cardIds: Set<string> | null, includeDisconnected = false): string {
+  const cards = visibleCards(db, cardIds, includeDisconnected);
   const language = languageOf(db);
   if (!cards.length) return render(language, msg("bot.noCards"));
   const t = now();
@@ -53,8 +57,9 @@ export function usageText(db: DB, cardIds: Set<string> | null): string {
     const unread: string[] = [];
     for (const card of group) {
       const s = latestSample(db, card.id);
+      const name = card.disconnected ? render(language, msg("bot.disconnectedCard", { card: card.displayName })) : card.displayName;
       if (!s) {
-        unread.push(render(language, msg("bot.noSample", { card: card.displayName })));
+        unread.push(render(language, msg("bot.noSample", { card: name })));
         continue;
       }
       const span = { start: { fiDate: s.cycle_start }, end: { fiDate: s.cycle_end - 1 } };
@@ -62,12 +67,40 @@ export function usageText(db: DB, cardIds: Set<string> | null): string {
       const lines = cycles.get(heading) ?? [heading];
       const percent = percentOf(s.usage_bytes, card.limitGb);
       const filled = Math.round(Math.min(100, Math.max(0, percent)) * 16 / 100);
-      lines.push(render(language, msg("bot.usage", { card: card.displayName, used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percent.toFixed(0), bar: "█".repeat(filled) + "░".repeat(16 - filled) })));
+      const usage = render(language, msg("bot.usage", { card: name, used: formatGb(s.usage_bytes), limit: card.limitGb, pct: percent.toFixed(0), bar: "█".repeat(filled) + "░".repeat(16 - filled) }));
+      lines.push(includeDisconnected ? `${usage}\n${collectedAt(db, s.collected_at)}` : usage);
       cycles.set(heading, lines);
     }
     const heading = accounts.size > 1 ? [render(language, accountLabel(db, accountId))] : [];
-    return [...heading, ...[...cycles.values()].map((lines) => lines.join("\n\n")), ...unread, ...collectedLine(db, group)].join("\n\n");
+    return [...heading, ...[...cycles.values()].map((lines) => lines.join("\n\n")), ...unread, ...(includeDisconnected ? [] : collectedLine(db, group))].join("\n\n");
   }).join("\n\n");
+}
+
+function usageHistory(db: DB, chatId: string, role: Exclude<Role, { kind: "none" }>): string {
+  const current = usageText(db, role.cardIds, true);
+  if (role.kind === "main") return current;
+  const rows = db.prepare(`SELECT h.card_id, h.display_name, h.limit_gb, s.collected_at, s.cycle_start, s.cycle_end, s.usage_bytes
+    FROM telegram_card_history h LEFT JOIN samples s ON s.id = h.sample_id
+    WHERE h.chat_id = ? ORDER BY s.collected_at DESC, h.display_name`).all(chatId) as {
+    card_id: string; display_name: string; limit_gb: number; collected_at: number | null;
+    cycle_start: number; cycle_end: number; usage_bytes: number;
+  }[];
+  const blocks = role.cardIds.size ? [current] : [];
+  for (const row of rows) {
+    if (role.cardIds.has(row.card_id)) continue;
+    const card = tr(db, "bot.unlinkedCard", { card: row.display_name });
+    if (row.collected_at === null) {
+      blocks.push(tr(db, "bot.noSample", { card }));
+      continue;
+    }
+    blocks.push([
+      card,
+      tr(db, "bot.dailyPeriod", { start: { fiDate: row.cycle_start }, end: { fiDate: row.cycle_end - 1 } }),
+      tr(db, "bot.dailyTotal", { used: formatGb(row.usage_bytes), limit: row.limit_gb, pct: percentOf(row.usage_bytes, row.limit_gb).toFixed(0) }),
+      collectedAt(db, row.collected_at),
+    ].join("\n"));
+  }
+  return blocks.length ? blocks.join("\n\n") : current;
 }
 
 export function dailyText(db: DB, cardIds: Set<string> | null): string {
@@ -140,7 +173,7 @@ function alertsReply(db: DB, chatId: string, args: string[]): string {
 }
 
 function helpText(language: Language, role: Role, disconnectAvailable = false): string {
-  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpDailyAll", disconnectAvailable ? "bot.helpDisconnectReady" : "bot.helpDisconnect", "bot.helpAlerts", "broadcast.help", "bot.helpRemind", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpDailyMine", "bot.helpAlerts", "bot.helpRemind", "bot.helpHelp"];
+  const lines = role.kind === "main" ? ["bot.helpHead", "bot.helpUsageAll", "bot.helpUsageHistory", "bot.helpDailyAll", disconnectAvailable ? "bot.helpDisconnectReady" : "bot.helpDisconnect", "bot.helpAlerts", "broadcast.help", "bot.helpRemind", "bot.helpHelp"] : ["bot.helpHead", "bot.helpUsageMine", "bot.helpUsageHistory", "bot.helpDailyMine", "bot.helpAlerts", "bot.helpRemind", "bot.helpHelp"];
   return lines.map((code) => render(language, msg(code, { days: REMINDER_DAYS }))).join("\n");
 }
 
@@ -218,7 +251,7 @@ export function handleMessage(db: DB, chatId: string, text: string, nowSec = now
   if (role.kind === "none") return tr(db, "bot.notInvited");
   switch (cmd) {
     case "/usage":
-      return usageText(db, role.cardIds);
+      return args.length === 1 && args[0].toLowerCase() === "history" ? usageHistory(db, chatId, role) : usageText(db, role.cardIds);
     case "/daily":
       return dailyText(db, role.cardIds);
     case "/disconnect":
