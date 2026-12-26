@@ -71,6 +71,12 @@ state API, then removes only its own disposable Compose volume. Update
 `scripts/selfhost-smoke.sh` whenever the README quick-start steps change. Run it
 locally with Docker and a free port 8080.
 
+## Chrome Web Store
+
+The [Chrome release workflow](store/CHROMEWEBSTORE.md#package-release-automation)
+checks the package on relevant pull requests. Store operations require a manual
+run on main with the dedicated publisher identity.
+
 ## Mobile releases
 
 `ios-release.yml` and `android-release.yml` remain separate, explicitly selected
