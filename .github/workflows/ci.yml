@@ -175,6 +175,7 @@ jobs:
       - run: node -e "require('better-sqlite3')(':memory:').close()"
       - name: Browser acceptance
         env:
+          HOME: /root
           BROWSER_FILES: ${{ toJSON(matrix.files) }}
           CI_BROWSER_MODE: ${{ needs.changes.outputs.mode }}
         run: |
