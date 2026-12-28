@@ -8,6 +8,13 @@ The hosted toolbar badge excludes disconnected SIMs, including their stale or ov
 
 ## Package release automation
 
+[Release Please](../../.github/workflows/release-please.yml) maintains a single
+version PR for eligible changes under `extension/` merged into `main`. Check
+shared code changes separately using the release review comment. The first
+comparison starts at the [0.4.2 submission](https://github.com/panghuli-studio/googleFi-monitor/actions/runs/52212842626).
+Review `extension/package.json`, the root lockfile, changelog and proposal
+boundary together. Merge the version PR only when ready to submit to the store.
+
 Use [Chrome release](../../.github/workflows/chrome-release.yml) on `main` for
 the existing store item. A pull request changing this workflow, its scripts or
 the extension version builds a production ZIP and tests the release rules with
