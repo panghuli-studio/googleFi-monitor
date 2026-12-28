@@ -1,0 +1,17 @@
+name: Release review
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    uses: panghuli-studio/.github/.github/workflows/release-review.yml@main
+    with:
+      targets: |
+        [
+          {"platforms":["Chrome"],"workflow":"chrome-release.yml","paths":["extension/","server/src/","web/","shared/","scripts/","package.json","package-lock.json"]},
+          {"platforms":["iOS"],"workflow":"ios-release.yml","paths":["mobile/","web/","shared/","scripts/","package.json","package-lock.json"]},
+          {"platforms":["Android"],"workflow":"android-release.yml","paths":["mobile/","web/","shared/","scripts/","package.json","package-lock.json"]}
+        ]
