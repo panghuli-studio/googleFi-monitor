@@ -11,7 +11,14 @@ The hosted toolbar badge excludes disconnected SIMs, including their stale or ov
 Use [Chrome release](../../.github/workflows/chrome-release.yml) on `main` for
 the existing store item. A pull request changing this workflow, its scripts or
 the extension version builds a production ZIP and tests the release rules with
-simulated responses. Only manual dispatch on main can contact the store.
+simulated responses. When a merge changes the extension version on main, the workflow builds the
+package and checks that the version exceeds every live version before upload.
+Chrome publishes the submitted version automatically after approval.
+
+The GitHub organization owns the repository. The studio Google account owns
+the Cloud project. The store publisher grants its linked service account access
+to all its items. GitHub exchanges its workflow identity for short-lived access
+to that account. Browser sign-in is only needed for dashboard administration.
 
 ### One-time identity setup
 
@@ -25,19 +32,19 @@ workflow identity. Set repository variables `CWS_WIF_PROVIDER` to the full
 provider resource name and `CWS_SERVICE_ACCOUNT` to the linked account email.
 The workflow requests a short-lived token scoped to the Chrome Web Store.
 
-### Release stages
+### Manual release and recovery
 
 1. Run `gh workflow run chrome-release.yml --ref main -f stage=build` to verify
    both environments and archive the production ZIP for seven days. Record its
    version, commit and SHA-256 from the run.
 2. Run `gh workflow run chrome-release.yml --ref main -f stage=status` to read
    the published and submitted versions. Wait for any active review to finish.
-3. After approval to submit, run `gh workflow run chrome-release.yml --ref main -f stage=submit -f version="$VERSION"`
+3. If the version was merged before automation was enabled, run `gh workflow run chrome-release.yml --ref main -f stage=submit -f version="$VERSION"`
    with the exact new version from the merged extension package. This builds
    and checks a fresh ZIP in the same run, uploads it once and requests
-   [staged review](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/publish).
+   [automatic publication after review](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/publish).
    Check the submitted version and state in the run log.
-4. Once status shows `STAGED` for that version and public release is authorized,
+4. For a legacy staged submission, once status shows `STAGED` for that version and public release is authorized,
    run `gh workflow run chrome-release.yml --ref main -f stage=publish -f version="$VERSION"`.
    This promotes the approved revision and verifies the published version.
 

@@ -23,7 +23,7 @@ export async function release(stage, version, token, zip) {
   assert.ok(token, "Missing Chrome Web Store access token");
   const store = new ChromeWebStoreV2({
     apiVersion: "v2", publisherId, extensionId, serviceAccountAccessToken: token, zip,
-    cancelPending: false, skipSubmitReview: false, publishType: "STAGED_PUBLISH",
+    cancelPending: false, skipSubmitReview: false, publishType: "DEFAULT_PUBLISH",
   });
   const status = async () => {
     const result = await store.getStatus();

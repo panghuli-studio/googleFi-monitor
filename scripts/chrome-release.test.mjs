@@ -35,10 +35,10 @@ test("status only reads and writes refuse pending reviews, stale versions and mi
   assert.ok(calls.every(([method, action]) => method === "GET" && action === "fetchStatus"));
 });
 
-test("submit uploads once, stages for review and verifies the version", async t => {
-  const calls = mockStore(t, [live, live, { uploadState: "SUCCEEDED" }, { state: "PENDING_REVIEW" }, staged]);
+test("submit uploads once, requests automatic publication and verifies the version", async t => {
+  const calls = mockStore(t, [live, live, { uploadState: "SUCCEEDED" }, { state: "PENDING_REVIEW" }, { ...live, submittedItemRevisionStatus: revision("PENDING_REVIEW", "0.4.2") }]);
   await release("submit", "0.4.2", "example", import.meta.filename);
-  assert.deepEqual(calls.filter(([method]) => method === "POST"), [["POST", "upload", false], ["POST", "publish", "STAGED_PUBLISH"]]);
+  assert.deepEqual(calls.filter(([method]) => method === "POST"), [["POST", "upload", false], ["POST", "publish", "DEFAULT_PUBLISH"]]);
   assert.equal(calls.at(-1)[1], "fetchStatus");
 });
 

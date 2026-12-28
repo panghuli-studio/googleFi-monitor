@@ -1,5 +1,8 @@
 name: Chrome release
 on:
+  push:
+    branches: [main]
+    paths: ['extension/package.json']
   pull_request:
     paths:
       - '.github/workflows/chrome-release.yml'
@@ -22,18 +25,31 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name == 'pull_request' || inputs.stage == 'build' || inputs.stage == 'submit'
+    if: github.event_name != 'workflow_dispatch' || inputs.stage == 'build' || inputs.stage == 'submit'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: npm
       - run: npm ci && npm --prefix web ci
+      - id: bump
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          previous=$(git show "$BEFORE:extension/package.json" | jq -er .version)
+          version=$(jq -er .version extension/package.json)
+          if [[ "$previous" != "$version" ]]; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
       - run: node --test scripts/chrome-release.test.mjs
       - run: npm run build:extension && npm --workspace extension run zip
       - run: node scripts/check-extension-environments.mjs && node scripts/chrome-release.mjs build
@@ -47,8 +63,10 @@ jobs:
   store:
     needs: package
     if: >-
-      !cancelled() && github.event_name == 'workflow_dispatch' &&
-      inputs.stage != 'build' && (inputs.stage != 'submit' || needs.package.result == 'success')
+      !cancelled() && (
+      (github.event_name == 'push' && needs.package.result == 'success' && needs.package.outputs.version != '') ||
+      (github.event_name == 'workflow_dispatch' &&
+      inputs.stage != 'build' && (inputs.stage != 'submit' || needs.package.result == 'success')))
     permissions:
       contents: read
       id-token: write
@@ -60,8 +78,8 @@ jobs:
     steps:
       - name: Check release inputs
         env:
-          STAGE: ${{ inputs.stage }}
-          VERSION: ${{ inputs.version }}
+          STAGE: ${{ inputs.stage || 'submit' }}
+          VERSION: ${{ inputs.version || needs.package.outputs.version }}
           PROVIDER: ${{ vars.CWS_WIF_PROVIDER }}
           ACCOUNT: ${{ vars.CWS_SERVICE_ACCOUNT }}
         run: |
@@ -78,7 +96,7 @@ jobs:
           node-version: 26
       - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.stage == 'submit'
+        if: github.event_name == 'push' || inputs.stage == 'submit'
         with:
           name: chrome-production
           path: extension/dist
@@ -92,7 +110,7 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/chromewebstore
       - name: Execute selected stage and verify receipt
         env:
-          STAGE: ${{ inputs.stage }}
-          VERSION: ${{ inputs.version }}
+          STAGE: ${{ inputs.stage || 'submit' }}
+          VERSION: ${{ inputs.version || needs.package.outputs.version }}
           CWS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: node scripts/chrome-release.mjs "$STAGE" "$VERSION"
