@@ -8,7 +8,7 @@ provider=github
 project_number=$(gcloud projects describe "$PLAY_CLOUD_PROJECT" --format='value(projectNumber)')
 repo_id=$(gh api "repos/$repo" --jq .id)
 owner_id=$(gh api "repos/$repo" --jq .owner.id)
-gcloud services enable androidpublisher.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project "$PLAY_CLOUD_PROJECT"
+gcloud services enable androidpublisher.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project "$PLAY_CLOUD_PROJECT"
 email="$account@$PLAY_CLOUD_PROJECT.iam.gserviceaccount.com"
 if ! gcloud iam service-accounts describe "$email" --project "$PLAY_CLOUD_PROJECT" >/dev/null 2>&1; then
   gcloud iam service-accounts create "$account" --display-name='Fi Google Play release' --project "$PLAY_CLOUD_PROJECT"
@@ -16,7 +16,7 @@ fi
 if ! gcloud iam workload-identity-pools describe "$pool" --location=global --project "$PLAY_CLOUD_PROJECT" >/dev/null 2>&1; then
   gcloud iam workload-identity-pools create "$pool" --location=global --display-name='Fi release CI' --project "$PLAY_CLOUD_PROJECT"
 fi
-condition="assertion.repository_id == '$repo_id' && assertion.repository_owner_id == '$owner_id' && (assertion.ref == 'refs/heads/main' || assertion.ref == 'refs/heads/feat/android-release')"
+condition="assertion.repository_id == '$repo_id' && assertion.repository_owner_id == '$owner_id' && assertion.ref == 'refs/heads/main' && assertion.workflow_ref == '$repo/.github/workflows/android-release.yml@refs/heads/main' && assertion.job_workflow_ref == assertion.workflow_ref && assertion.event_name == 'workflow_dispatch'"
 args=("$provider" --location=global --workload-identity-pool="$pool" --project="$PLAY_CLOUD_PROJECT" --issuer-uri=https://token.actions.githubusercontent.com --attribute-mapping=google.subject=assertion.sub,attribute.repository_id=assertion.repository_id --attribute-condition="$condition")
 if gcloud iam workload-identity-pools providers describe "$provider" --location=global --workload-identity-pool="$pool" --project "$PLAY_CLOUD_PROJECT" >/dev/null 2>&1; then
   gcloud iam workload-identity-pools providers update-oidc "${args[@]}"
