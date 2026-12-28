@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "ca64137ca9d62192f575827daa621747b9095435",
+  "separate-pull-requests": false,
+  "packages": {
+    "extension": {
+      "release-type": "node",
+      "component": "chrome",
+      "include-component-in-tag": true,
+      "bump-minor-pre-major": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/package-lock.json",
+          "jsonpath": "$.packages.extension.version"
+        }
+      ]
+    }
+  }
+}
