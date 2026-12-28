@@ -1,6 +1,6 @@
 # Chrome Web Store — Usage Monitor for Google Fi™
 
-Last Updated: 2026-12-26
+Last Updated: 2026-12-28
 
 This listing covers the standalone and self-hosted edition: the extension works on its own or connects to a server the user deploys. There is no official hosting. Publishing decisions are recorded under "Publisher decisions before submission".
 
@@ -183,7 +183,7 @@ The privacy policy lives in `docs/store/privacy.md`, the single source of its te
 
 ## Distribution
 
-Minimum Chrome 144. For store visibility and regions, see "Publisher decisions before submission". Run `npm --workspace extension run zip`; WXT 0.21.5 produces `extension/dist/googlefi-monitor-extension-0.4.1-chrome-production.zip`, with `manifest.json` at the archive root and only the extension's runtime files (scripts, styles, pages, icons, SQLite WebAssembly, `hosting-environment.json`). The archive is not committed; the package for submission should be rebuilt from the final merged commit, recording its path and sha256.
+Minimum Chrome 144. For store visibility and regions, see "Publisher decisions before submission". Run `npm --workspace extension run zip`; WXT 0.21.5 produces `extension/dist/googlefi-monitor-extension-0.4.2-chrome-production.zip`, with `manifest.json` at the archive root and only the extension's runtime files (scripts, styles, pages, icons, SQLite WebAssembly, `hosting-environment.json`). The archive is not committed; the package for submission should be rebuilt from the final merged commit, recording its path and sha256.
 
 ## Developer Info
 
@@ -195,6 +195,7 @@ Version 0.3.0 refreshes both language screenshot sets for the current account gr
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
+| 0.4.2 | 2026-12-28 | Isolate device totals across billing periods and track SIM identity during local collection. No new permissions. | Prepared |
 | 0.4.1 | 2026-12-22 | Exclude disconnected SIMs from the hosted toolbar badge; display the installed extension version in popup and settings; include plain-text Telegram usage progress bars in local and server modes; no new permissions or data collection | Published (confirmed 2026-12-26) |
 | 0.4.0 | 2026-12-07 | Only active SIMs appear in contact associations; optional WeChat handles with click-to-copy; Telegram usernames open chats instead of sending bot test messages | Published (Public; confirmed on the public listing on 2026-12-22) |
 | 0.3.0 | 2026-12-04 | Multi-account discovery and grouping; editable limits and USD monthly fees; next-cycle payment records; contact linking; confirmed main-contact broadcasts and per-contact alert commands on the server; typed pairing codes with copy controls; preserve server fees during bot handover | Published (Public; confirmed in the dashboard on 2026-12-07) |
