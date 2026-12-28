@@ -18,7 +18,7 @@ test('new browser scripts automatically enter the full matrix', () => {
   assert.deepEqual(browserMatrix('full', files), browserMatrix('full', files.toReversed()));
 });
 
-test('the PR matrix retains collection, pairing, persistence and native policy checks', () => {
+test('the local smoke matrix retains collection, pairing, persistence and native policy checks', () => {
   const files = browserMatrix('smoke').include.flatMap(group => group.files);
   for (const name of ['extension', 'account-refresh', 'popup-refresh', 'hide-disconnected', 'card-disconnect', 'card-settings', 'pairing', 'mobile-layout']) {
     assert.ok(files.includes(`server/test/${name}-browser.mjs`));

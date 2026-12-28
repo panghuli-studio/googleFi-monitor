@@ -72,7 +72,7 @@ jobs:
       - run: npm ci
         working-directory: web
       - run: npx playwright install --with-deps chromium
-      # Same fonts as the CI browser job, so CJK text renders and layouts match the store screenshots.
+      # Use consistent CJK fonts for store screenshots.
       - name: Browser fonts
         run: bash scripts/ci-browser-fonts.sh
       - env:

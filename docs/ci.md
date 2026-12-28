@@ -8,55 +8,47 @@ The final check records elapsed time and fails a PR that exceeds 300 seconds.
 
 `dorny/paths-filter` selects jobs through `.github/ci-paths.yml`. Documentation-only
 changes run planning and the final checks. Runtime changes run lint, type checks,
-unit tests, one shared web/extension build and the browser smoke suite. Website,
-Apple release configuration, Android release configuration and container checks
-run only for their affected files. A container change uses Docker BuildKit's
-`--check` and `docker compose config`, without building a complete image.
+unit tests and builds of the web export and both extension environments.
+Website builds reuse the web export. Apple and Android release configuration
+checks and Docker configuration checks run for affected paths.
 
-The smoke suite covers collection, account refresh, cached popup refresh,
-disconnected-card visibility, controlled disconnect, persisted settings, pairing
-and native hosting policy. It runs in two balanced groups through Node's built-in
-test runner. Native layout acceptance retains both platform adapters at 375px in
-Chinese/dark mode; the full language, theme, width and browser matrix is separate.
-Each browser script runs in its own process, with one script at a time per group.
+Branch protection requires an up-to-date branch and keeps the existing
+`playwright 浏览器脚本` check name. That check parses the scripts with
+`node --check` and verifies the local test plan. The `required` job checks
+the outcome of every planned job, including the site build, and rejects
+unexpected skips.
 
-`assets` builds the web export and both isolated extension environments once.
-Browser groups and website checks download that exact run's artifact. Both jobs use the official
-Playwright Noble image matching the root lockfile. It includes all three engines
-and their Linux libraries. Both consumers skip root install scripts to use
-the Linux x64 binary shipped in better-sqlite3 without invoking node-gyp.
-Each browser group opens an
-in-memory database before running its tests. When upgrading Playwright, verify the corresponding
-image tag exists. The font script extracts two checksum-verified Debian packages
-directly, avoiding apt index refreshes and runner-specific Ubuntu mirrors.
+## Local browser acceptance
 
-`system-ui` must resolve to Roboto and Noto Sans CJK SC through
-`scripts/ci-browser-fonts.sh`. The hosted runner's default DejaVu Sans is wider
-than phone fonts and invalidates narrow-screen comparisons. If a 375px assertion
-starts failing after a runner change, check `fc-match system-ui` before changing
-layout assertions. Tests use redacted fixtures and never collect real Fi accounts
-or send Telegram messages.
+During development run the relevant scripts on the revision under review.
+Use redacted fixtures. Record the commit, command, result and any gaps in
+the PR. After installing project dependencies, prepare the builds and run
+the local smoke suite from the repository root with Bash and Node 26.
 
-The `required` check verifies each job against the change plan. A planned job must
-succeed; cancellation, failure or an unexpected skip fails acceptance. An
-irrelevant job must be skipped. Branch protection uses this aggregate check and
-requires an up-to-date branch. The older check names remain for compatibility
-while the new aggregate is introduced.
+```bash
+npx playwright install chromium firefox webkit
+npm run build
+npm run build:extension:production
+node scripts/check-extension-environments.mjs
+set -o pipefail
+mode=smoke
+node scripts/ci-browser-plan.mjs "$mode" | node -e '
+  const groups = JSON.parse(require("node:fs").readFileSync(0, "utf8")).include
+  for (const { files } of groups) for (const file of files) process.stdout.write(file + "\0")
+' | CI_BROWSER_MODE="$mode" xargs -0 node --test --test-concurrency=1
+```
 
-## Full regression and release checks
+Use `mode=full` for all groups before a server release. For website changes,
+run `npm run test:site` locally after building to check layout, navigation
+and accessibility. Use `npm run test:plugin-ui` for the separate approved
+design comparison. Check local fonts when investigating narrow layouts.
+
+## Release checks and store assets
 
 ```sh
-gh workflow run ci.yml --ref main -f full=true
 gh workflow run selfhost.yml --ref main
 gh workflow run capture.yml --ref main -f scenes=ios/usage-overview -f request=review-example
 ```
-
-Full regression discovers all `server/test/*-browser.mjs` scripts plus the mobile
-hosting-policy script and runs them in four groups. The standalone approved-design
-comparison remains available through `npm run test:plugin-ui`; it is not part of
-runtime acceptance. New browser scripts automatically enter full regression.
-`scripts/ci-browser-timings.json` contains scheduling hints measured from the linked
-baseline run; these weights affect ordering only, never coverage or pass/fail.
 
 Run full regression and the Docker quick-start acceptance before a server release.
 Screenshots and recordings are requested explicitly for visual review or store
