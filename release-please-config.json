@@ -2,6 +2,8 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "bootstrap-sha": "ca64137ca9d62192f575827daa621747b9095435",
   "separate-pull-requests": false,
+  "pull-request-header": "Version update",
+  "pull-request-footer": "Review version files and release notes before merging.",
   "packages": {
     "extension": {
       "release-type": "node",
