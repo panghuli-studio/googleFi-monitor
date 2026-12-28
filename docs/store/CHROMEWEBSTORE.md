@@ -8,8 +8,10 @@ The hosted toolbar badge excludes disconnected SIMs, including their stale or ov
 
 ## Package release automation
 
-[Release Please](../../.github/workflows/release-please.yml) maintains a single
-version PR for eligible changes under `extension/` merged into `main`. Check
+The studio's central Release Please workflow checks `main` every two hours.
+It maintains one version PR for eligible changes under `extension/` using the
+[component settings](../../release-please-config.json) and
+[version manifest](../../.release-please-manifest.json). Check
 shared code changes separately using the release review comment. The first
 comparison starts at the [0.4.2 submission](https://github.com/panghuli-studio/googleFi-monitor/actions/runs/52212842626).
 Review `extension/package.json`, the root lockfile, changelog and proposal
