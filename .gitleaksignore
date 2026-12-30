@@ -1,0 +1,5 @@
+# Static signing fixture in the isolated temporary platform-auth test instance.
+0dce8d397485612afe1a60f3338e520420231b58:server/test/platform-auth.test.ts:generic-api-key:11
+697a5055d7f817d1ba711b2adab9bec50d3756da:server/test/platform-auth.test.ts:generic-api-key:11
+cacbd87a0b5948aef296abbcb1acd54ca790b0d5:server/test/platform-auth.test.ts:generic-api-key:11
+e89abca3fd1f09bb02cb26f90c682972417cf17b:server/test/platform-auth.test.ts:generic-api-key:11
